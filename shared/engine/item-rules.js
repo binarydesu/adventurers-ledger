@@ -36,6 +36,9 @@ export const RULE_LIMITS = Object.freeze({
 	bonus: 10, extra: 3, charges: 99, abilityBonus: 10, abilityScore: 30, base: 200, damage: 99, armorClass: 30, strength: 30,
 });
 
+/** A number with its sign, for a form: with a plain minus, so that the text is a number again. */
+export const signed = n => (n < 0 ? String(n) : `+${n}`);
+
 /** The code of a type or a property of the data: "M|XPHB" or {uid: "V|XPHB"}. */
 export const codeOf = value => String(value?.uid ?? value).split("|")[0];
 

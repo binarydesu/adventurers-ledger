@@ -2,8 +2,8 @@
 // to a limit.
 
 import {FOUNDRY_FLAG} from "./format.js";
+import {lc} from "../util.js";
 
-export const lc = s => String(s ?? "").toLowerCase();
 export const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 /** Read an own property. Inherited names such as `constructor` never count. */
 export const own = (o, k) => (isObj(o) && Object.hasOwn(o, k) ? o[k] : undefined);

@@ -1,11 +1,10 @@
 // "Show to players in initiative": puts the characters, the sidekicks and the monsters of an encounter on the list.
-import {get, put, storage} from "../../lib/api.js";
+import {get, put} from "../../lib/api.js";
 import {kindsOf, withFacts} from "./encounter-monsters.js";
+import {missingFrom, monsterOptions, partyCombatants, rollInit} from "./init-helpers.js";
 import {fighters, monsterId} from "@shared/encounter-plan.js";
-import {addCombatants, addWaiting, numbersOf, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
-import {monsterFields, newMonsters, newPlayer, newSidekick, npcFields} from "@shared/initiative.js";
+import {addCombatants, addWaiting, monsterFields, newMonsters, npcFields, numbersOf, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
-import {rollDice, d20Expr} from "@shared/dice.js";
 
 /** The monsters of the encounter with their data as it is now. Those of the start come first. */
 async function currentMonsters (encounter) {
@@ -18,12 +17,8 @@ async function currentMonsters (encounter) {
 
 /** The combatants that this list still misses: those of the start, and those that arrive `later`. */
 function newCombatants ({initiative, encounter, party, sidekicks, monsters, options}) {
-	const have = new Set(initiative.combatants.map(c => c.characterId).filter(Boolean));
-	const inList = new Set(initiative.combatants.filter(c => c.sidekick).map(c => c.npcId));
 	const {present, helpers} = fighters(encounter, party.members, sidekicks);
-	const characters = present.filter(m => !have.has(m.characterId))
-		.map(m => newPlayer({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}, newItemId));
-	const added = [...characters, ...helpers.filter(x => !inList.has(x.id)).map(x => newSidekick(x, newItemId))];
+	const added = partyCombatants(missingFrom(initiative, present, helpers));
 	const later = [];
 	const kinds = kindsOf(monsters);
 	for (const m of monsters) {
@@ -42,14 +37,13 @@ function newCombatants ({initiative, encounter, party, sidekicks, monsters, opti
  */
 export async function sendToInitiative ({party, sidekicks, encounter}) {
 	const url = `/api/parties/${party.id}/initiative`;
-	const group = storage.get("ledger.initGroup", true);
-	const auto = storage.get("ledger.initAuto", false);
-	const roll = bonus => (auto ? rollDice(d20Expr(bonus || 0)).total : null);
+	const auto = monsterOptions.auto();
+	const options = {group: monsterOptions.group(), roll: bonus => (auto ? rollInit(bonus) : null)};
 	const monsters = await currentMonsters(encounter);
 	let {initiative} = await get(url);
 	// A player can send a value at the same moment. Then the server refuses, and the next try starts from its list.
 	for (let tries = 0; tries < 4; tries++) {
-		const {added, later} = newCombatants({initiative, encounter, party, sidekicks, monsters, options: {group, roll}});
+		const {added, later} = newCombatants({initiative, encounter, party, sidekicks, monsters, options});
 		if ([...initiative.combatants, ...waitingOf(initiative)].length + added.length + later.length > MAX_COMBATANTS) return "full";
 		const res = await put(url, {initiative: addWaiting(addCombatants(initiative, added), later), version: initiative.version || 0});
 		if (!res.stale) return "sent";

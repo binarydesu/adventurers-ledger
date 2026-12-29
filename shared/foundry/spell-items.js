@@ -2,8 +2,7 @@
 
 import {entity, slug} from "./item-documents.js";
 import {spellPicture} from "./pictures.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../util.js";
 
 // The keys of these tables come from the data. `__proto__: null` keeps "constructor" and the like out.
 const SCHOOLS = Object.freeze({__proto__: null, A: "abj", C: "con", D: "div", E: "enc", V: "evo", I: "ill", N: "nec", T: "trs"});

@@ -44,8 +44,9 @@ function BagLine ({item, count}) {
 }
 
 /**
- * `handle`: the item can be dragged. `open`: the bag shows its contents. `bagName` is set when a search shows where an
- * item is. `bagCount` is the number of entries of a bag. `charges` is the line of the charges, or null.
+ * `handle`: the item can be dragged. `open`: the bag shows its contents. `bagName` is the name of the bag that has the
+ * item. `foundInBag`: a search shows the item, so the row names its bag. `bagCount` is the number of entries
+ * of a bag. `charges` is the line of the charges, or null.
  */
 export function InventoryRow ({
 	item: it, name, rowClass, handle, open, bagName, foundInBag, bagCount, max, readOnly, sheet, roll, change, charges,

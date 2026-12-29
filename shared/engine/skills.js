@@ -1,10 +1,9 @@
 // The skills of a character: the standard ones of 5e, and those that a homebrew file adds. A character knows a skill by
 // its name in lower case. The skills of a homebrew file are on the sheet when the character comes from this file, or
 // when something gives a proficiency in one of them.
-import {ABILITIES, SKILLS} from "../util.js";
+import {ABILITIES, SKILLS, lc} from "../util.js";
 import {SKILL_VARIANTS} from "./curated.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** Custom modifiers and effects name a skill in the same form (MOD_TARGETS_RE of shared/character.js). */
 const NAME_RE = /^[a-z][a-z ]{2,19}$/;
 

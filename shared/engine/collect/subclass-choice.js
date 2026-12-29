@@ -1,7 +1,6 @@
 // The Decision for the subclass of a class.
 import {classKey, subclassKey} from "../data-index.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../../util.js";
 
 /** The keys of the classes whose subclasses a class can take. A reskinned class also takes the ones of its base class. */
 function parentKeys (cls) {

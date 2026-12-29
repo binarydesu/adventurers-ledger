@@ -1,11 +1,10 @@
 // What an entry of the data gives in its fields: proficiencies, Expertise, resistances, immunities and senses. Species,
 // backgrounds, feats, optional features and features of classes have the same fields.
-import {displayName, slug} from "../../util.js";
+import {displayName, slug, lc} from "../../util.js";
 import {describeProfObject} from "../proficiency-words.js";
 import {readWeaponFilter} from "../weapon-proficiency.js";
 import {grantChoice, mixedOptions, skillOptions} from "./proficiency-options.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The kinds of proficiency and their field, in the order of their Decisions. */
 const PROFICIENCIES = [
 	["skill", "skillProficiencies"], ["language", "languageProficiencies"], ["tool", "toolProficiencies"],
@@ -37,7 +36,7 @@ export class Grants {
 	 * from its class.
 	 */
 	addProficiencies (kind, alternatives, idPrefix, origin, {isFirstClass = false} = {}) {
-		const grant = this.#oneOf(alternatives, {id: `${idPrefix}:${kind}:alt`, labelKey: `choice.${kind}.alt`, origin}, describeProfObject);
+		const grant = this.decisions.chooseOneOf(alternatives, {id: `${idPrefix}:${kind}:alt`, labelKey: `choice.${kind}.alt`, origin}, describeProfObject);
 		if (!grant || typeof grant !== "object") return;
 		// What the variant of the party adds for a new character: skills of its class, and skills in the place of others.
 		const {skills} = this.rules;
@@ -55,15 +54,6 @@ export class Grants {
 				this.#addNamed(kind, key, `${idPrefix}:${kind}`, origin, swaps);
 			}
 		}
-	}
-
-	/** One of several alternatives of the data. The first one without a Choice, when there is only one. null: none yet. */
-	#oneOf (alternatives, def, describe) {
-		if (!Array.isArray(alternatives) || !alternatives.length) return null;
-		if (alternatives.length === 1) return alternatives[0];
-		const options = alternatives.map((alternative, value) => ({value, label: describe(alternative)}));
-		const index = this.decisions.choose({type: "alt", options, ...def});
-		return index === null ? null : alternatives[index];
 	}
 
 	/** Opens a Choice and adds what the player picked. */
@@ -123,7 +113,7 @@ export class Grants {
 	/** Expertise: a named skill, or a number of skills that the player chooses among the proficient ones. */
 	#addExpertise (alternatives, idPrefix, origin) {
 		const def = {id: `${idPrefix}:expertise:alt`, labelKey: "choice.expertise.alt", origin};
-		const grant = this.#oneOf(alternatives, def, a => describeProfObject(a) || "\u2014");
+		const grant = this.decisions.chooseOneOf(alternatives, def, a => describeProfObject(a) || "\u2014");
 		if (!grant) return;
 		if (grant.anyProficientSkill) this.proficiencies.expertise.push({count: Number(grant.anyProficientSkill) || 1, origin});
 		for (const [name, value] of Object.entries(grant)) if (value === true) this.proficiencies.addSkill(name, 2);

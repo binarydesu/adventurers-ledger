@@ -1,10 +1,9 @@
 // The forms of what an entry gives: proficiencies, ability increases and defenses.
-import {SKILLS} from "../../util.js";
+import {SKILLS, lc} from "../../util.js";
 import {skillOf} from "../skills.js";
 import {ABILITY_BY_NAME} from "./abilities.js";
 import {count, isObj} from "./forms.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const letters = s => lc(s).replace(/[^a-z]/g, "");
 
 const SKILL_BY_LETTERS = new Map(Object.keys(SKILLS).map(s => [letters(s), s]));

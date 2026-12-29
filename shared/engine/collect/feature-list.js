@@ -1,7 +1,6 @@
 // The features of a character, in the order in which it gets them.
 import {featureRef} from "../data-index.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../../util.js";
 
 export class FeatureList {
 	constructor ({notes}) {

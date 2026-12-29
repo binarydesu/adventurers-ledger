@@ -1,11 +1,12 @@
 // The inventory of an imported character: the items of the data that the actor names, and own items for all others.
 
-import {at, htmlToText, int, lc, own, text} from "./actor-file.js";
+import {at, htmlToText, int, own, text} from "./actor-file.js";
 import {isBag, isContainerItem} from "../engine/bags.js";
 import {newItemId} from "../engine/equipment.js";
 import {readItemRules} from "../engine/item-rules.js";
 import {resolveItem} from "../engine/items.js";
 import {ITEM_DESCRIPTION_MAX, ITEM_NAME_MAX, ITEM_NOTE_MAX, cleanWeight} from "../engine/own-items.js";
+import {lc} from "../util.js";
 
 const CONTAINER_TYPES = new Set(["container", "backpack"]);
 const INVENTORY_TYPES = new Set(["weapon", "equipment", "consumable", "tool", "loot", ...CONTAINER_TYPES]);

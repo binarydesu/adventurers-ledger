@@ -7,7 +7,7 @@ import {
 const isWeaponItem = item => Boolean(item.weapon) || item.weaponCategory != null || ["M", "R"].includes(codeOf(item.type));
 
 /** The kind that an item of the data would have as an own item. */
-export function kindOfItem (item) {
+function kindOfItem (item) {
 	const type = codeOf(item.type ?? "");
 	if (isWeaponItem(item)) return type === "R" ? "ranged" : "melee";
 	if (["LA", "MA", "HA"].includes(type)) return "armor";

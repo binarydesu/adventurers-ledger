@@ -1,7 +1,7 @@
 // The proficiencies of a character, and where each skill, tool and language comes from.
 import {gainKey, givesGain} from "../gains.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const WEAPON_CATEGORIES = ["simple", "martial", "firearms"];
 
 export class Proficiencies {

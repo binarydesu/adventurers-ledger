@@ -1,9 +1,8 @@
 // Compact stat blocks of monsters and of the NPCs of a DM. Monster data is untrusted (homebrew), so every value is
 // type-checked, cut to a size limit and copied into plain objects. The browser uses this file for the preview of an NPC.
 
-import {ABILITIES, abilityMod, stripTags, crToNumber, crToPb} from "./util.js";
+import {ABILITIES, abilityMod, stripTags, crToNumber, crToPb, SIZE_NAMES} from "./util.js";
 
-export const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 export const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
 const ENTRY_TYPES = new Set(["entries", "list", "table", "item", "itemSub", "inset", "insetReadaloud", "quote", "cell", "section"]);
 const ENTRY_KEYS = ["type", "name", "entries", "items", "entry", "caption", "colLabels", "rows", "style"];

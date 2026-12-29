@@ -1,9 +1,8 @@
 // The armor class that stands only in the text of a trait of a species. The data has no field for it. The text counts
 // only with whole sentences of a fixed form, because a missing bonus is better than a wrong one.
-import {stripTags} from "../util.js";
+import {stripTags, lc} from "../util.js";
 import {sentences} from "./text-grants.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The books write "AC" and "Armor Class" for the same thing. */
 const shortName = text => text.replace(/\barmor class\b/gi, "AC");
 

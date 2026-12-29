@@ -1,13 +1,10 @@
 // The species of a character: which entry of the data it is, and what it gives.
-import {entKey} from "../../util.js";
+import {entKey, lc, SIZE_NAMES} from "../../util.js";
 import {settleVariant, speciesTraits, speciesVariants, variantOfOptions, withoutVariantOptions} from "../species.js";
 import {addTraitPool, chooseTraitOptions} from "./species-traits.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const keyOf = ent => entKey(ent.name, ent.source);
 
-// The keys come from the data. `__proto__: null` keeps "constructor" and the like out.
-const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
 /** Entries in the text of a species that are no trait. */
 const NO_TRAITS = ["age", "alignment", "size", "languages", "speed", "creature type", "ability score increase", "ability score increases"];
 

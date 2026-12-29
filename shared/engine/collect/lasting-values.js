@@ -1,8 +1,8 @@
 // The resistances, immunities, senses and speeds that a character always has, and the effects that only a text gives.
+import {DEFENSE_KINDS} from "../own-defenses.js";
 import {fixedValues} from "../text-grants.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
-const DEFENSES = ["resist", "immune", "conditionImmune"];
 const SPEED_KINDS = ["walk", "burrow", "climb", "fly", "swim"];
 
 export class LastingValues {
@@ -86,7 +86,7 @@ export class LastingValues {
 		const source = picked ? picked.parts.common : ent;
 
 		const {senses, speeds, walk, ...defenses} = fixedValues(source);
-		for (const kind of DEFENSES.filter(field => !source[field]?.length)) {
+		for (const kind of DEFENSE_KINDS.filter(field => !source[field]?.length)) {
 			for (const value of defenses[kind]) this[kind].add(value);
 		}
 		if (!source.senses?.length && !source.bonusSenses?.length) {

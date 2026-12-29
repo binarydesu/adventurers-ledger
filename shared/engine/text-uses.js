@@ -2,10 +2,8 @@
 // fixed sentences, like text-grants.js. A feature gets nothing when another sentence of its text also limits the uses,
 // or when it spends the uses of another feature: no counter is better than a wrong one. The data is untrusted, so the
 // walk and the length of a sentence have limits.
-import {stripTags} from "../util.js";
+import {stripTags, lc} from "../util.js";
 import {numberOf, sentences} from "./text-grants.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest)";
 const THIS = "(?:this (?:feature|ability|trait|benefit|power|energy|action|bonus action|reaction|magic action)|the feature)";
@@ -156,7 +154,7 @@ const cache = new WeakMap();
  * {count} or {pb} or {ability, min} with `recharge` like the counters, and `part` when the limit is only for the block
  * with this name. `sooner` and `changes` are about other features, and `spells` has the names of the spells in the text.
  */
-export function readUses (entries) {
+function readUses (entries) {
 	if (!Array.isArray(entries)) return {own: null, sooner: [], changes: [], spells: new Set()};
 	let hit = cache.get(entries);
 	if (hit) return hit;

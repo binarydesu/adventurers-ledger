@@ -1,11 +1,10 @@
 // The spells that species, backgrounds, feats, options and classes give, besides the ones that a class learns.
-import {ABILITIES, entKey} from "../../util.js";
+import {ABILITIES, entKey, lc} from "../../util.js";
 import {slotLevelOf} from "../class-table.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {spellLists} from "./spell-lists.js";
 import {findSpell, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([
 	["wizard", "int"], ["cleric", "wis"], ["druid", "wis"], ["bard", "cha"], ["sorcerer", "cha"], ["warlock", "cha"],

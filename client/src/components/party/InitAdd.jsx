@@ -1,6 +1,6 @@
 // The panels that add combatants: the party, typed names and monsters.
 import {useEffect, useState} from "react";
-import {get, storage} from "../../lib/api.js";
+import {get} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {sourceText} from "../../lib/source-text.js";
@@ -9,7 +9,7 @@ import {newItemId} from "@shared/engine/item-id.js";
 import {addCombatants, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, numbersOf, readInit, waitingOf,
 	MAX_COMBATANTS} from "@shared/initiative.js";
 import {Token} from "../Token.jsx";
-import {rollInit} from "./init-helpers.js";
+import {missingFrom, monsterOptions, partyCombatants, rollInit} from "./init-helpers.js";
 
 /** The NPCs of the DM and the monsters of the data whose name has the text `q`, after a short pause. */
 function useMonsterSearch (q) {
@@ -59,25 +59,20 @@ export function AddPanels ({party, sidekicks, init, change}) {
 	const [q, setQ] = useState("");
 	const results = useMonsterSearch(q);
 	const [count, setCount] = useState("1");
-	const [group, setGroup] = useState(() => storage.get("ledger.initGroup", true));
-	const [auto, setAuto] = useState(() => storage.get("ledger.initAuto", false));
+	const [group, setGroup] = useState(monsterOptions.group);
+	const [auto, setAuto] = useState(monsterOptions.auto);
 	const [entry, setEntry] = useState(NO_ENTRY);
 	const everybody = [...init.combatants, ...waitingOf(init)];
-	const have = new Set(init.combatants.map(c => c.characterId).filter(Boolean));
-	const missing = party.members.filter(m => !have.has(m.characterId));
-	const inList = new Set(init.combatants.filter(c => c.sidekick).map(c => c.npcId));
-	const helpers = sidekicks.filter(x => !inList.has(x.id));
-	const absent = missing.length + helpers.length;
+	const missing = missingFrom(init, party.members, sidekicks);
+	const absent = missing.members.length + missing.sidekicks.length;
+	const countNow = Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1));
 	/** `step` is the name of the step for the undo. */
 	const add = (list, step) => {
 		if (everybody.length + list.length > MAX_COMBATANTS) return toast(t("init.full", {n: MAX_COMBATANTS}), "error");
 		change(now => addCombatants(now, list), step);
 	};
 	const pc = fields => newPlayer(fields, newItemId);
-	const addParty = () => {
-		const players = missing.map(m => pc({name: m.name, characterId: m.characterId, initBonus: m.summary?.initiative || 0}));
-		add([...players, ...helpers.map(x => newSidekick(x, newItemId))], t("init.addPcs"));
-	};
+	const addParty = () => add(partyCombatants(missing), t("init.addPcs"));
 	const addNames = e => {
 		e.preventDefault();
 		const list = names.split(/[,;\n]/).map(x => x.trim().slice(0, 80)).filter(Boolean);
@@ -86,9 +81,9 @@ export function AddPanels ({party, sidekicks, init, change}) {
 		setNames("");
 	};
 	const addMonsters = (name, fields) => {
-		const n = Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1));
+		const n = countNow;
 		// The search finds the sidekick too. A single one is the one of the party, with the hit points of its card.
-		const helper = n === 1 && helpers.find(x => x.id === fields.npcId);
+		const helper = n === 1 && missing.sidekicks.find(x => x.id === fields.npcId);
 		if (helper) return add([{...newSidekick(helper, newItemId), init: auto ? rollInit(helper.init) : null}], t("init.step.add", {name}));
 		const made = newMonsters(numbersOf(init), name, n, fields, {group, roll: bonus => (auto ? rollInit(bonus) : null), newId: newItemId});
 		add(made, t("init.step.add", {name: n > 1 ? `${n}× ${name}` : name}));
@@ -106,12 +101,11 @@ export function AddPanels ({party, sidekicks, init, change}) {
 		<span>{label}</span>
 		<input type="number" inputMode="numeric" value={entry[key]} onChange={e => setEntry({...entry, [key]: e.target.value})} {...rest} />
 	</label>;
-	const option = (value, set, key, label) => <label className="row small"><input type="checkbox" checked={value} onChange={e => {
+	const option = (value, set, store, label) => <label className="row small"><input type="checkbox" checked={value} onChange={e => {
 		set(e.target.checked);
-		storage.set(key, e.target.checked);
+		store(e.target.checked);
 	}} /> {label}</label>;
 
-	const countInRange = () => setCount(String(Math.max(1, Math.min(20, Math.trunc(Number(count)) || 1))));
 	return <div className="init-add">
 		<div className="panel"><div className="panel__head"><h3 className="panel__title">{t("init.addPlayers")}</h3></div><div className="panel__body">
 			{party.members.length || sidekicks.length
@@ -129,10 +123,11 @@ export function AddPanels ({party, sidekicks, init, change}) {
 			<div className="row mb init-options">
 				<label className="row small">
 					{t("init.count")}{" "}
-					<input type="number" inputMode="numeric" min={1} max={20} value={count} onChange={e => setCount(e.target.value)} onBlur={countInRange} />
+					<input type="number" inputMode="numeric" min={1} max={20} value={count} onChange={e => setCount(e.target.value)}
+						onBlur={() => setCount(String(countNow))} />
 				</label>
-				{option(group, setGroup, "ledger.initGroup", t("init.group"))}
-				{option(auto, setAuto, "ledger.initAuto", t("init.auto"))}
+				{option(group, setGroup, monsterOptions.setGroup, t("init.group"))}
+				{option(auto, setAuto, monsterOptions.setAuto, t("init.auto"))}
 			</div>
 			<input type="search" className="init-search" placeholder={t("init.searchMonster")} aria-label={t("init.searchMonster")} value={q}
 				onChange={e => setQ(e.target.value)} />

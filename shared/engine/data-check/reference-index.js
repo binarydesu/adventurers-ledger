@@ -1,9 +1,7 @@
 // The names of the data, so that the data check finds what an entry refers to.
-import {entKey, parseUid, plainName} from "../../util.js";
+import {entKey, parseUid, plainName, lc} from "../../util.js";
 import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, subclassFeatureId} from "../data-index.js";
 import {addedSkills} from "../skills.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 const CORE_BOOKS = {2014: ["phb", "dmg", "xphb", "xdmg"], 2024: ["xphb", "xdmg", "phb", "dmg"]};
 

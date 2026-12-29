@@ -1,10 +1,9 @@
 // Things that a character uses up: healing potions and ammunition. The data is untrusted, so every field is checked.
-import {parseUid} from "../util.js";
+import {parseUid, lc} from "../util.js";
 import {parseDice} from "../dice.js";
 import {applyHeal} from "./damage.js";
 import {isWeapon, itemLabel, itemTypeCode} from "./items.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 // "You regain {@dice 2d4 + 2} hit points when you drink this potion".
 const REGAIN = /\bregains? \{@(?:dice|heal) ([^}|]{1,40})/;
 export const AMMO_TYPES = new Set(["A", "AF"]);

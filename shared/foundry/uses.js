@@ -2,8 +2,7 @@
 // same rule for the item of a counter, so the file needs no own field for it. See docs/FOUNDRY.md.
 
 import {chargeId, itemCharges, spentUses} from "../engine/counters.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../util.js";
 
 /** What Foundry does at a rest. It takes the first entry that fits, and at a long rest it also reads "sr". */
 const RECOVERY = new Map([

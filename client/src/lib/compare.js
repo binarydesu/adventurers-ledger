@@ -1,7 +1,7 @@
 // The rows of the comparison window: what belongs together stands in one line.
 import {getClassFeature, getSubclassFeature} from "../../../shared/engine/data-index.js";
+import {lc} from "../../../shared/util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** "Fiendish Legacy (Abyssal)" and "Fiendish Legacy (Chthonic)" are the same trait of two variants. */
 const traitKey = name => lc(name).replace(/\s*\([^)]*\)\s*$/, "").replace(/;.*$/, "").trim();
 

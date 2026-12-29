@@ -1,9 +1,8 @@
 // Weapon Mastery: the player picks kinds of weapons, and each weapon of these kinds has its mastery property.
-import {entKey} from "../util.js";
+import {entKey, lc} from "../util.js";
 import {isRangedWeapon, masteryWeapons, weaponKinds} from "./items.js";
 import {isProficientWeapon} from "./weapon-proficiency.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const keyOf = weapon => entKey(weapon.name, weapon.source);
 
 /** The names of the mastery properties of a weapon, such as ["Vex"]. */

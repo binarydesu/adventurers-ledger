@@ -2,8 +2,8 @@
 // are what `FeatureList` has, `modes` is the ModePicks of the character, and `classes` its ClassProgress.
 import {unarmoredMovement} from "../class-table.js";
 import {FLAT_EFFECTS, matchesRule} from "../curated.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The other types of an origin, such as "subclass", count as the class. */
 const OWN_ORIGINS = ["species", "background", "feat", "optionalfeature"];
 

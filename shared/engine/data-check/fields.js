@@ -1,5 +1,5 @@
 // The form of each field, for every kind of entry that the engine reads. Add a new field of 5etools here.
-import {CONDITIONS, DAMAGE_TYPES} from "../../util.js";
+import {CONDITIONS, DAMAGE_TYPES, lc} from "../../util.js";
 import {readFormula} from "../item-formula.js";
 import {ABILITY_BY_NAME} from "./abilities.js";
 import {anything, fields, isObj, list, map, number, plain, progression, text, textOrMap} from "./forms.js";
@@ -7,7 +7,6 @@ import {abilityEntry, defense, grant} from "./grant-forms.js";
 import {classFeatureRef, equipmentLine, featGrant, subclassFeatureRef} from "./reference-forms.js";
 import {spellBlock} from "./spell-forms.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const words = lines => lines.join(" ").split(" ");
 
 // --- Forms of single fields ----------------------------------------------------------------------------

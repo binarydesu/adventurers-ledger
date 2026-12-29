@@ -4,8 +4,8 @@ import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, NO_ARMOR_ITEMS, matchesRule} from "..
 import {isArmor, isShield, itemBonus, itemTypeCode} from "../items.js";
 import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
 import {sum} from "../numbers.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const ARMOR_KINDS = {__proto__: null, LA: "light", MA: "medium", HA: "heavy"};
 /** The most that Dexterity adds to medium armor. */
 const MEDIUM_DEX = 2;

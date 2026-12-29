@@ -1,8 +1,7 @@
 // Reads a block of `additionalSpells`, the field of the data for the spells that species, feats, classes and options
 // give. A block names its spells by level, and spells with a limited use also by how often they can be cast.
-import {ABILITIES} from "../../util.js";
+import {ABILITIES, lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const isObj = v => Boolean(v) && typeof v === "object";
 
 /** The number of free uses of a spell in the data: "2" or "2e", or what it comes from: "pb" or an ability, such as "cha". */

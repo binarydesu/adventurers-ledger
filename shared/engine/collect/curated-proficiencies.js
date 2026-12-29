@@ -1,7 +1,7 @@
 // The entries of FEATURE_PROFICIENCIES that a character has: proficiencies that the books give only as text.
 import {FEATURE_PROFICIENCIES} from "../curated.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const isOfYear = (rule, ruleset) => !rule.ruleset || rule.ruleset === ruleset;
 
 /** The rules for the named features, see `namedFeatures`. Only features of classes count. */

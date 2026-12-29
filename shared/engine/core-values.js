@@ -6,6 +6,8 @@
 // value than usual. `share` is about half of the usual share or less, so new books do not matter.
 // test/realdata/core-values.test.js compares the shares with real data.
 
+import {lc} from "../util.js";
+
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const number = v => typeof v === "number" && Number.isFinite(v);
 const list = v => (Array.isArray(v) ? v : []);
@@ -111,7 +113,6 @@ const CHECKS = [
 export const CORE_VALUES = [...new Set([...CHECKS.map(c => c.what), "edition", "action"])];
 
 const YEAR = {__proto__: null, one: "2024", classic: "2014"};
-const lc = s => String(s ?? "").toLowerCase();
 /** A copy with fewer classes is a part of the data, for example for tests. It says nothing about the format. */
 const MIN_CLASSES = 8;
 const MIN_ENTRIES = 8;

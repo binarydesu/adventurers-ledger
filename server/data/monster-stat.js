@@ -1,8 +1,8 @@
 // The data layer keeps one stat block per monster of the (policy-filtered) bestiary (shared/monster-stat.js), and the
 // short list of all monsters for the monster browser. Monster data is untrusted (homebrew).
 
-import {ABILITIES, CONDITIONS, DAMAGE_TYPES, entKey} from "../../shared/util.js";
-import {MOVES, SIZE_NAMES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, entKey, SIZE_NAMES} from "../../shared/util.js";
+import {MOVES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
 
 export {STAT_LIMITS, buildMonsterStat, initiativeBonus, speedLine, speedNumbers} from "../../shared/monster-stat.js";
 

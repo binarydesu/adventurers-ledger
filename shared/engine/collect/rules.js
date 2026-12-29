@@ -1,12 +1,10 @@
 // What stays the same while the engine collects: the character document, the rules data, and what of it the rules year,
 // the sources and the variants of the party allow.
-import {ABILITIES, parseUid, profBonus} from "../../util.js";
+import {ABILITIES, parseUid, profBonus, lc} from "../../util.js";
 import {getEntity} from "../data-index.js";
 import {moreAbilities, RAISED_BY_LEVELS} from "../more-abilities.js";
 import {skillsOf} from "../skills.js";
 import {backgroundFits, fitsRuleset, has2024Print, makeSourceFilter, spellFitsRuleset} from "../sources.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /** Whether an entry belongs to the rules year: its own `edition` says it, else the rule for its kind. */
 function fitsYear (idx, ruleset, ent, kind) {

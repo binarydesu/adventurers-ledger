@@ -1,7 +1,6 @@
 // What the parts of the data build need to know of a single entry: its key, its rules version and the fields that stay.
 
-/** Names and sources do not look at capital letters, as everywhere in 5etools. */
-export const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../../shared/util.js";
 
 /** "name|source" of an entry, and also of what a `_copy` names. */
 export const nameSource = e => `${lc(e.name)}|${lc(e.source)}`;

@@ -1,7 +1,6 @@
 // The form for the rules of an own item: its texts, and the rules that they give.
-import {BONUS_FIELDS, kindGroup, readItemRules} from "./item-rules.js";
+import {BONUS_FIELDS, kindGroup, readItemRules, signed} from "./item-rules.js";
 
-const signed = n => (n < 0 ? String(n) : `+${n}`);
 const textOf = n => (n ? String(n) : "");
 
 /** The rules as the texts of a form. */

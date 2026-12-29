@@ -4,10 +4,10 @@
 // The data is untrusted, so every cell is checked and copied into plain lists.
 
 import {parseDice} from "../../shared/dice.js";
+import {lc} from "../../shared/util.js";
 
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 const list = v => (Array.isArray(v) ? v : []);
-const lc = s => String(s ?? "").toLowerCase();
 
 const LEVELS = 20;
 const CR_RE = /^(\d{1,2}|1\/[248])$/;

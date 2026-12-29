@@ -1,11 +1,9 @@
 // Suggestions for treasure from the tables of the books (server/data/game-tables.js): what single monsters carry, and
 // hoards with gems, art objects and magic items. The result has the form of a prepared loot drop, so the game master
 // can change all of it.
-import {entKey} from "../util.js";
+import {entKey, lc} from "../util.js";
 import {cryptoRandInt, rollDice} from "../dice.js";
 import {resolveItem, variantName} from "./items.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 export const THEMES = ["arcana", "armaments", "implements", "relics"];
 /** Themes that pay a part of the coins in gems or art objects. */

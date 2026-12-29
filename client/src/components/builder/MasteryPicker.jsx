@@ -7,10 +7,9 @@ import {Entries} from "../Entries.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {FilterList} from "../FilterList.jsx";
 import {damageType} from "../../lib/format.js";
-import {parseUid, displayName} from "@shared/util.js";
+import {parseUid, displayName, lc} from "@shared/util.js";
 import {fitsCaps} from "@shared/engine/decisions.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 // Firearms of later ages are an option of some settings, so the list starts without them.
 const LATE_AGES = ["modern", "futuristic"];
 

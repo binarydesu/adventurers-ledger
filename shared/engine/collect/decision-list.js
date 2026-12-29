@@ -73,6 +73,18 @@ export class DecisionList {
 		return value;
 	}
 
+	/**
+	 * One of several alternatives of the data, or null when there is none yet. A single one needs no Choice.
+	 * `def` as for `choose`. `describe(alternative)` gives the label.
+	 */
+	chooseOneOf (alternatives, def, describe) {
+		if (!Array.isArray(alternatives) || !alternatives.length) return null;
+		if (alternatives.length === 1) return alternatives[0];
+		const options = alternatives.map((alternative, value) => ({value, label: describe(alternative)}));
+		const index = this.choose({type: "alt", options, ...def});
+		return index === null ? null : alternatives[index];
+	}
+
 	#read (def, raw) {
 		switch (def.type) {
 			case "pick": return readPick(def, raw);

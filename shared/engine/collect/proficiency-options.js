@@ -1,12 +1,10 @@
 // The options for the skills, tools, languages, weapons and saving throws that the player chooses. `rules` is what
 // `rulesOf` gives.
-import {displayName, entKey, summarizeEntries} from "../../util.js";
+import {displayName, entKey, summarizeEntries, lc} from "../../util.js";
 import {isWeapon, toolOptionItems} from "../items.js";
 import {withFreeAbilities} from "../more-abilities.js";
 import {fitsWeaponFilter, readWeaponFilter} from "../weapon-proficiency.js";
 import {languageOptions} from "./language-options.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 export function skillOption ({skills}, skill) {
 	const was = skills.was(skill);

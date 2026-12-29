@@ -7,11 +7,9 @@
 // class data. The engine never invents limits: when the data has no table that it can read, the limits are
 // unknown and the player chooses freely.
 
-import {stripTags, crToNumber, DAMAGE_TYPES} from "../util.js";
+import {stripTags, crToNumber, DAMAGE_TYPES, lc} from "../util.js";
 
 export const COMPANION_ROLES = ["familiar", "animal", "summoned", "mount", "other"];
-
-const lc = s => String(s ?? "").toLowerCase();
 
 // --- Hit points -----------------------------------------------------------------------------------
 

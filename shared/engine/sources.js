@@ -1,8 +1,6 @@
 // Source (book) filtering and ruleset (2014 vs 2024) fitting.
-import {parseUid} from "../util.js";
+import {parseUid, lc} from "../util.js";
 import {getEntity} from "./data-index.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 export const RULESETS = ["2014", "2024"];
 

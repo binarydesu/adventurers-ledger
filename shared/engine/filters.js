@@ -1,7 +1,7 @@
 // The filters that the 5etools data writes as text, such as "level=1|school=E;D" for spells or "type=martial
 // weapon|property=finesse;!heavy" for weapons.
 
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../util.js";
 
 /** The parts of a filter: Map of each name to its values, in lower case. The names come from the data. */
 export function readFilter (text) {

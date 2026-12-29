@@ -1,14 +1,12 @@
 // Randomizer: decides what to pick at random for a Decision. It never writes an Answer into a document.
 // `fill` in decisions.js does that. `random-character.js` builds whole random characters.
 
-import {ABILITIES, STANDARD_ARRAY, uniq} from "../util.js";
+import {ABILITIES, STANDARD_ARRAY, uniq, lc} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
 import {backgroundFits, fitsRuleset, makeSourceFilter} from "./sources.js";
 import {isOlderPrint, speciesFits} from "./species.js";
 import {MORE_SCORE, openAbilities, scoresFit, withScores} from "./more-abilities.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 const PRIMARY_2014 = {
 	__proto__: null, // The name of a class comes from the data.

@@ -5,6 +5,9 @@ export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 
 const SMALL_WORDS = new Set(["of", "the", "and", "or", "a", "an", "in", "on", "to", "for", "with"]);
 
+/** Lower case of any value. Names and sources do not look at capital letters, as everywhere in 5etools. */
+export const lc = s => String(s ?? "").toLowerCase();
+
 /** A name for a comparison. Homebrew uses other apostrophes and spaces than the books. */
 export const plainName = s => String(s ?? "").toLowerCase().replace(/[\u2018\u2019\u0060\u00b4]/g, "'").replace(/\s+/g, " ").trim();
 
@@ -22,8 +25,10 @@ export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
 export const POINT_COST = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9};
 export const POINT_BUY_BUDGET = 27;
 
-// Skill names as used by 5etools (lower case) -> governing ability.
-// The keys of these two tables come from the data. `__proto__: null` keeps "constructor" and the like out.
+// The keys of the tables below come from the data. `__proto__: null` keeps "constructor" and the like out.
+export const SIZE_NAMES = {__proto__: null, T: "Tiny", S: "Small", M: "Medium", L: "Large", H: "Huge", G: "Gargantuan"};
+
+// Skill names as used by 5etools (lower case) -> governing ability. `__proto__: null` keeps "constructor" and the like out.
 export const SKILLS = {
 	__proto__: null,
 	"acrobatics": "dex",

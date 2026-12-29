@@ -1,9 +1,10 @@
 // The global content policy of the admin, like the 5etools block list: blocked sources and entries never reach the clients.
 
-import {lc, nameSource} from "./entries.js";
+import {nameSource} from "./entries.js";
 import {basesFor} from "../../shared/engine/loot-generator.js";
 import {variantName} from "../../shared/engine/items.js";
 import {POLICY_KINDS} from "../../shared/engine/sources.js";
+import {lc} from "../../shared/util.js";
 
 const LIMITS = {sources: 2000, sourceId: 80, entities: 5000, name: 200};
 

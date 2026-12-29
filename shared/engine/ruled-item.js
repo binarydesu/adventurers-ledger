@@ -1,6 +1,6 @@
 // An own item with the fields that an item of the data has, so that the rest of the engine sees no difference.
 import {DMG_TYPE_CODES} from "../util.js";
-import {ARMOR_WEIGHTS, BONUSES, ITEM_KINDS, WEAPON_PROPERTIES, codeOf} from "./item-rules.js";
+import {ARMOR_WEIGHTS, BONUSES, ITEM_KINDS, WEAPON_PROPERTIES, codeOf, signed} from "./item-rules.js";
 
 /** The fields of an item of the data that the form sets. With a kind, the form has the last word, also when it is empty. */
 const MAGIC_DATA = [...BONUSES.map(([, prop]) => prop), "ability", "resist", "reqAttune", "charges", "recharge", "rechargeAmount"];
@@ -10,7 +10,6 @@ const KIND_DATA = [
 ];
 const ALL_PROPERTIES = new Set([...Object.values(WEAPON_PROPERTIES).flat(), "V", "A"]);
 
-const signed = n => (n < 0 ? String(n) : `+${n}`);
 const codeOfDamage = name => Object.keys(DMG_TYPE_CODES).find(code => DMG_TYPE_CODES[code] === name);
 
 /** The fields of a weapon. A property that the form does not have stays from the template. */

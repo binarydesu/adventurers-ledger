@@ -2,13 +2,11 @@
 // recharge: "short", "short1" (one use on a short rest, all on a long rest), "long", "day" or "none". The play state
 // stores the spent uses under the id, so the form of an id must not change (docs/adr/0003-ids-of-counters.md).
 // `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
-import {slug, stripTags} from "../util.js";
+import {slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
 import {itemLabel} from "./items.js";
 import {textUses} from "./text-uses.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 // -------------------------------------------------------------------------------------------------
 // What a counter belongs to

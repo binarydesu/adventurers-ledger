@@ -1,8 +1,8 @@
 // Which classes and subclasses have a spell. The 5etools data has a file of its own for this. Older formats and homebrew
 // write the classes at the spell, or the spells at the class.
 
-import {lc, nameSource, strip} from "./entries.js";
-import {plainName} from "../../shared/util.js";
+import {nameSource, strip} from "./entries.js";
+import {plainName, lc} from "../../shared/util.js";
 
 /** The class keys of a part of the file: {CLASS_SOURCE: {ClassName: ...}}. */
 function classKeys (bySource) {

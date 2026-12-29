@@ -3,9 +3,7 @@
 // the remaining tables in this file are original to this project.
 
 import {cryptoRandInt} from "../dice.js";
-import {stripTags} from "../util.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {stripTags, lc} from "../util.js";
 
 function rollTable (table, rand) {
 	if (!table?.length) return null;

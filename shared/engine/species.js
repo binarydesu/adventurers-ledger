@@ -1,12 +1,11 @@
 // Species with a fixed set of variants ("Tiefling; Abyssal Legacy", "Dragonborn (Black)"), and species that several
 // books print. The data describes a variant twice: as an own version of the species, and as single options of the
 // species, such as a list of resistances. The player must decide only once.
-import {parseUid, stripTags} from "../util.js";
+import {parseUid, stripTags, lc} from "../util.js";
 import {numberOf} from "./text-grants.js";
 import {fitsRuleset, reprintPasses} from "./sources.js";
 import {getEntity} from "./data-index.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** What a version can fix, and the base offers as an open choice. */

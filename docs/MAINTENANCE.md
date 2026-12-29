@@ -278,7 +278,7 @@ Know the reason before you change one of these points.
 
 - The tests in one file of `test/static` build on each other. After one failure, the later tests of the file do not run.
 - The curated rules depend on English feature names. Data in another language gets no curated rules.
-- There is no type check. The linter finds errors, but it does not check the style. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
+- There is no type check. The linter finds errors and long lines and functions, but it does not check the rest of the style. The style is: tabs, double quotes, a space before the parentheses of a function definition, comments in short English sentences.
 - The Foundry export has no automatic test inside Foundry. The open points are in [FOUNDRY.md](FOUNDRY.md).
 - `npm run test:links` and `npm run test:sheet` need the network, so no automatic check runs them. Run them before each release.
 - `npm run test:realdata` needs a 5etools copy, so no automatic check runs it. Run it after each change of the engine or the data build.

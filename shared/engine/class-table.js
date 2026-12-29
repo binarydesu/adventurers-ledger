@@ -5,7 +5,7 @@ import {stripTags} from "../util.js";
 const labelOf = column => stripTags(column).toLowerCase();
 
 /** The cell of a column at a level. `label` is in lower case. null when the class has no such column. */
-export function tableValue (cls, label, level) {
+function tableValue (cls, label, level) {
 	for (const group of cls?.classTableGroups || []) {
 		const column = (group.colLabels || []).findIndex(l => labelOf(l) === label);
 		if (column >= 0) return group.rows?.[level - 1]?.[column] ?? null;

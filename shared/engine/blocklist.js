@@ -4,6 +4,7 @@
 
 import {POLICY_KINDS, SOURCE_ID_RE, addSources} from "./sources.js";
 import {isLine} from "../text-rules.js";
+import {lc} from "../util.js";
 
 export const BLOCKLIST_LIMITS = Object.freeze({bytes: 2 * 1024 * 1024, entries: 10000});
 
@@ -23,7 +24,6 @@ export class BlocklistError extends Error {
 	}
 }
 
-const lc = s => String(s ?? "").toLowerCase();
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 // "constructor", "__proto__" and the like name members of every object. No source, kind or entry has such a name.
 const isProtoName = s => s === "prototype" || s in Object.prototype;

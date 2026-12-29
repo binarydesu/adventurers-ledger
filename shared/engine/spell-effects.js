@@ -4,8 +4,8 @@
 // long as this concentration lasts, also when it is on another version of the spell: the names count. An effect without
 // the mark comes from another character, or needs no concentration.
 import {SPELL_EFFECTS} from "./curated.js";
+import {lc} from "../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const nameOf = key => lc(key).split("|")[0];
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 

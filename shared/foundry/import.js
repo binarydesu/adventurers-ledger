@@ -1,7 +1,7 @@
 // Foundry VTT import: builds a character document from the JSON of a dnd5e actor.
 // The file is untrusted: actor-file.js reads each field. See docs/FOUNDRY.md.
 
-import {at, htmlToText, int, isObj, lc, own, readItems, text} from "./actor-file.js";
+import {at, htmlToText, int, isObj, own, readItems, text} from "./actor-file.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_LIMITS, isFoundryActor} from "./format.js";
 import {applyAnswers, fillFromFacts, readFacts} from "./import-answers.js";
 import {readInventory} from "./import-inventory.js";
@@ -12,7 +12,7 @@ import {pick} from "../engine/decisions.js";
 import {evaluate} from "../engine/evaluate.js";
 import {MORE_ABILITIES} from "../engine/more-abilities.js";
 import {fitsRuleset, makeSourceFilter} from "../engine/sources.js";
-import {ABILITIES} from "../util.js";
+import {ABILITIES, lc} from "../util.js";
 
 export class FoundryImportError extends Error {
 	constructor (code, message) {

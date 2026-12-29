@@ -2,15 +2,13 @@
 // character can read it, what the text of the scroll states (DCs and attack bonus), what the copy into a spellbook
 // costs, and how reading or copying changes the character. All functions return new values and never change what
 // they get. The data and the character are untrusted.
-import {stripTags} from "../util.js";
+import {stripTags, lc} from "../util.js";
 import {newState} from "../character.js";
 import {itemTypeCode} from "./items.js";
 import {makeSourceFilter, spellFitsRuleset} from "./sources.js";
 import {removeEntries} from "./bags.js";
 import {pay} from "./shop.js";
 import {setConcentration} from "./concentration.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /** The level of the spell that a scroll holds, or null. Other items have such a level too, so the type counts. */
 export function scrollLevel (item) {

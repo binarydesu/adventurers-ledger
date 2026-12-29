@@ -1,7 +1,7 @@
 // Random characters: builds a complete random character, or picks random starting equipment.
 // Decisions are written by `fill` in decisions.js; this file only starts from a random base.
 
-import {entKey, STANDARD_ARRAY} from "../util.js";
+import {entKey, STANDARD_ARRAY, lc} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {classKey} from "./data-index.js";
 import {equipmentLines, grantChoices, replaceStartingEquipment, toolPicks} from "./equipment.js";
@@ -10,8 +10,6 @@ import {newCharacter} from "../character.js";
 import {randomName} from "./generators.js";
 import {availableOptions, assignArray, classAbilityPriority, pickOne, rollAbilityScores} from "./randomize.js";
 import {fill} from "./decisions.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /** Starting equipment for class (first level) and background, chosen randomly. The builder can replace it later. */
 export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {

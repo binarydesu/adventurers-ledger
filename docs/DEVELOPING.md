@@ -418,7 +418,7 @@ Look at the first failure only. The later ones often follow from it.
 
 ## 14. The style of the code
 
-There is no formatter and no linter. Write as the code around your change:
+There is no formatter. `npm run lint` finds errors, functions over 150 lines and lines over 160 characters. For the rest, write as the code around your change:
 
 - Tabs, double quotes, semicolons.
 - A space before the parentheses in a function definition: `function entKey (name, source)`. No space in a call.

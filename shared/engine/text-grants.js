@@ -2,9 +2,8 @@
 // leaves them empty and writes "You have proficiency in the Stealth skill", and the books do the same in the features of
 // classes. This module reads a small set of fixed sentences. A sentence with another form gives nothing: a missing bonus
 // is better than a wrong one. `textGrants` reads optional features, `fixedValues` the features of classes and subclasses.
-import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, stripTags} from "../util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, stripTags, lc} from "../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const NUMBERS = new Map(NUMBER_WORDS.map((w, i) => [w, i + 1]));
 const DAMAGE = new Set(DAMAGE_TYPES);

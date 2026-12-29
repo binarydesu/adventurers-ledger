@@ -4,8 +4,8 @@
 import {FOUNDRY_FLAG, FOUNDRY_LIMITS} from "./format.js";
 import {entriesToHtml, escapeHtml} from "./text.js";
 import {FIVETOOLS_PAGES, siteLink} from "../tags.js";
+import {lc} from "../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 export const slug = s => lc(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
 
 const ID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";

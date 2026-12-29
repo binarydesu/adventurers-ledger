@@ -1,11 +1,10 @@
 // The features of the chosen subclass of one class. The text of a feature can name other features, and these can name
 // more. A feature that the text binds to a state, or that belongs to a Mode, changes no Decision.
-import {progressionAt} from "../../util.js";
+import {progressionAt, lc} from "../../util.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
 import {boundByState, collectRefs, strongerState} from "../feature-refs.js";
 import {fixedValues} from "../text-grants.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The level in a reference: "name|class|source|subclass|source|level". */
 const levelOf = ref => Number(String(ref).split("|")[5]);
 

@@ -1,8 +1,9 @@
 // The list of the sources of a build: the books and the homebrew files that the entries of the data name.
 
-import {editionOf, lc} from "./entries.js";
+import {editionOf} from "./entries.js";
 import {sourceOf} from "../../shared/engine/data-index.js";
 import {SOURCE_ABBREVIATIONS, SOURCE_NAMES} from "../../shared/source-names.js";
+import {lc} from "../../shared/util.js";
 
 const GROUPS = {__proto__: null, core: 0, supplement: 1, setting: 2, "supplement-alt": 3, adventure: 4, ua: 5, other: 6, homebrew: 7};
 /** A book from this day on is one of the 2024 rules. */

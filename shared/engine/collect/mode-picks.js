@@ -1,8 +1,7 @@
 // The Modes of a character: which of its features have one, and what the player has picked. modes.js reads the texts.
 import {collectRefs, stateOf} from "../feature-refs.js";
 import {modeId, modeOptions, modeParts, modeRule, pickedMode} from "../modes.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../../util.js";
 
 export class ModePicks {
 	/** `classes` is the ClassProgress of the character. */

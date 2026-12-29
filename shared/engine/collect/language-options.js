@@ -1,8 +1,7 @@
 // The languages that a character can choose. `rules` is what `rulesOf` gives.
-import {displayName} from "../../util.js";
+import {displayName, lc} from "../../util.js";
 import {fitsRuleset} from "../sources.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The languages that only a feature of a class teaches. */
 const SECRET = ["druidic", "thieves' cant"];
 

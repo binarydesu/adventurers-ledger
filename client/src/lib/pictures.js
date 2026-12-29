@@ -1,5 +1,7 @@
 // The pictures of an entry. A variant or an old print often has none, so a picture of the same species is shown then.
-const lc = s => String(s ?? "").toLowerCase();
+
+import {lc} from "../../../shared/util.js";
+
 const byName = new WeakMap(); // images of a bundle -> Map(species name -> key)
 
 function speciesByName (images) {

@@ -18,7 +18,7 @@ export class Increases {
 	/** Adds the field `ability` of an entry: a list of alternatives, of which the player takes one. */
 	add (alternatives, idPrefix, origin) {
 		if (!Array.isArray(alternatives) || !alternatives.length) return;
-		const grant = this.#oneOf(alternatives, `${idPrefix}:ability:alt`, origin);
+		const grant = this.decisions.chooseOneOf(alternatives, {id: `${idPrefix}:ability:alt`, labelKey: "choice.ability", origin}, describeAbilityAlt);
 		if (!grant) return;
 		const {choose, max} = grant;
 		const named = ABILITIES.filter(ab => typeof grant[ab] === "number").map(ab => [ab, grant[ab]]);
@@ -33,10 +33,4 @@ export class Increases {
 		this.addEach(picked, origin, max || choose.max);
 	}
 
-	#oneOf (alternatives, id, origin) {
-		if (alternatives.length === 1) return alternatives[0];
-		const options = alternatives.map((alternative, value) => ({value, label: describeAbilityAlt(alternative)}));
-		const index = this.decisions.choose({id, type: "alt", labelKey: "choice.ability", origin, options});
-		return index === null ? null : alternatives[index];
-	}
 }

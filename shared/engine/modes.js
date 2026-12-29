@@ -2,10 +2,9 @@
 // armor. The pick is play state: `state.modes` has {id: value}. It is no Decision, so it is never open. The table of the
 // features with a Mode is FEATURE_MODES in curated.js. This module reads the options from the data and splits a feature
 // into the part that always counts and the part of the picked option. The data and the character are untrusted.
-import {slug, stripTags} from "../util.js";
+import {slug, stripTags, lc} from "../util.js";
 import {FEATURE_MODES} from "./curated.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const MAX_DEPTH = 8;
 const MAX_OPTIONS = 20;
 const BLOCKS = [undefined, "entries", "section", "item"];

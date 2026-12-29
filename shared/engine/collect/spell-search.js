@@ -1,9 +1,8 @@
 // Finds the spells that a text of the data means: a filter, a list of names, or one name. Only spells that the sources
 // and the rules year allow count. `rules` is what `rulesOf` gives.
-import {displayName, entKey, parseUid, plainName} from "../../util.js";
+import {displayName, entKey, parseUid, plainName, lc} from "../../util.js";
 import {readFilter} from "../filters.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The most names of a fixed list. The data is untrusted, and each unknown name costs a search. */
 const MAX_LISTED_SPELLS = 60;
 

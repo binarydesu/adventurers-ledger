@@ -2,7 +2,7 @@
 // item, with a spell, and what everybody can do. The data has a field for this only for spells and for the standard
 // actions. For the rest, the rule text is read. The list is a help, not a ruling: the player can hide a row and add
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
-import {stripTags} from "../util.js";
+import {stripTags, lc} from "../util.js";
 import {countersNamed} from "./counters.js";
 import {PLAIN_PART} from "./text-uses.js";
 import {spellRolls} from "./casting.js";
@@ -55,7 +55,6 @@ const NOT_A_GRANT = [
 const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "refOptionalfeature"]);
 const REFS = new Set(["refClassFeature", "refSubclassFeature"]);
 
-const lc = text => String(text ?? "").toLowerCase();
 const partName = name => stripTags(String(name)).replace(/\s*[.:]\s*$/, "").trim();
 
 /** The types that one paragraph gives. */

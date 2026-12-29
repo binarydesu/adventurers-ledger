@@ -5,7 +5,7 @@ import {entKey} from "../../util.js";
 const keyOf = spell => entKey(spell.name, spell.source);
 
 /** The spell list of the data. A subclass caster without a list of its own uses the wizard list of the ruleset. */
-export function spellList ({idx, ruleset}, classKey, listKey) {
+function spellList ({idx, ruleset}, classKey, listKey) {
 	if (listKey === classKey) return idx.spellsByClass.get(classKey) || [];
 	const own = idx.spellsBySubclass.get(listKey) || [];
 	return own.length ? own : idx.spellsByClass.get(ruleset === "2024" ? "wizard|xphb" : "wizard|phb") || [];

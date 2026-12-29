@@ -1,9 +1,7 @@
 // The background of a character, and the languages that every new character of the 2024 rules chooses.
-import {ABILITIES, entKey} from "../../util.js";
+import {ABILITIES, entKey, lc} from "../../util.js";
 import {flexibleAbility} from "../data-index.js";
 import {languageOptions} from "./language-options.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 const isNamedFeature = ent => Boolean(ent?.name) && /^feature/i.test(ent.name);
 const isFeature = ent => Boolean(ent?.data?.isFeature) || isNamedFeature(ent);

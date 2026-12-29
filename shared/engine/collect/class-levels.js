@@ -1,5 +1,5 @@
 // The class levels of a character: hit points, proficiencies, the features of the class and of its subclass.
-import {progressionAt, slug, stripTags, summarizeEntries} from "../../util.js";
+import {progressionAt, slug, stripTags, summarizeEntries, lc} from "../../util.js";
 import {OPTIONAL_FEATURE_REPLACES} from "../curated.js";
 import {classKey, getClassFeature} from "../data-index.js";
 import {boundByState} from "../feature-refs.js";
@@ -10,8 +10,6 @@ import {ClassFeatures} from "./class-features.js";
 import {rulesOfSubclass} from "./curated-proficiencies.js";
 import {chooseSubclass} from "./subclass-choice.js";
 import {SubclassFeatures} from "./subclass-features.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /** Sources whose class features belong to this class: its own, and those of the class it reskins. */
 function ownSources (cls) {

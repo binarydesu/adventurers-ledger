@@ -41,7 +41,7 @@ export function BlockedEntries ({policy, setPolicy}) {
 	const [query, setQuery] = useState("");
 	const matches = useMemo(() => searchEntries(idx, query), [idx, query]);
 	// Blocked entries stay in the result list (marked), so the rows do not move under the pointer.
-	const blockedKeys = useMemo(() => new Set((policy.entities || []).map(e => `${e.kind}|${e.name.toLowerCase()}|${e.source.toLowerCase()}`)), [policy]);
+	const blockedKeys = useMemo(() => new Set((policy.entities || []).map(keyOf)), [policy]);
 	const openHits = matches.filter(m => !blockedKeys.has(keyOf(m)));
 	const blockedHits = matches.filter(m => blockedKeys.has(keyOf(m)));
 	const setEntities = entities => setPolicy({...policy, entities});
@@ -54,7 +54,7 @@ export function BlockedEntries ({policy, setPolicy}) {
 		const key = keyOf(m);
 		const isBlocked = blockedKeys.has(key);
 		const toggle = () => setEntities(isBlocked
-			? policy.entities.filter(e => `${e.kind}|${e.name.toLowerCase()}|${e.source.toLowerCase()}` !== key)
+			? policy.entities.filter(e => keyOf(e) !== key)
 			: [...policy.entities, m]);
 		return <li key={key}>
 			<span className="grow">{m.name} {kindOf(m)}</span>

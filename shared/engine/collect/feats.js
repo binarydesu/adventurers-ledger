@@ -1,8 +1,7 @@
 // The feats of a character: what each one of the queue gives.
-import {progressionAt, slug} from "../../util.js";
+import {progressionAt, slug, lc} from "../../util.js";
 import {prereqMetBySheet} from "../prerequisites.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 /** The most feats of one round. A feat can give another feat. */
 const MAX_ROUND = 100;
 

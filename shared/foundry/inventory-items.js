@@ -6,9 +6,8 @@ import {textToHtml} from "./text.js";
 import {chargesField, entryCharges} from "./uses.js";
 import {isMagic} from "../engine/item-rules.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel, baseNameOf, ruleNames} from "../engine/items.js";
-import {DMG_TYPE_CODES} from "../util.js";
+import {DMG_TYPE_CODES, lc} from "../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const gp = cp => Math.round((Number(cp) || 0)) / 100;
 
 // The keys of these tables come from the data. `__proto__: null` keeps "constructor" and the like out.

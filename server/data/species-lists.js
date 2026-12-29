@@ -2,10 +2,8 @@
 // calls them "race" and "subrace".
 
 import {expandVersions} from "./copy.js";
-import {lc, nameSource, strip} from "./entries.js";
-import {deepClone} from "../../shared/util.js";
-
-const ALL_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
+import {nameSource, strip} from "./entries.js";
+import {deepClone, lc, ABILITIES} from "../../shared/util.js";
 
 // --- Subraces (port of 5etools Renderer.race._getMergedSubrace, MIT) ---------------------------------
 
@@ -63,13 +61,15 @@ function mergeSubrace (raceIn, subIn) {
 	return Object.fromEntries(Object.entries({...merged, ...sub}).filter(([, v]) => v != null));
 }
 
+/** Ability scores as the data writes them: the player gives each of the `weights` to another ability. */
+export const weighted = weights => ({choose: {weighted: {from: [...ABILITIES], weights}}});
+
 // --- Lineages ----------------------------------------------------------------------------------------
 
 /** A lineage of the books before 2024 has its ability scores and its languages only in the text of the rules. */
 function applyLegacyLineage (race) {
 	const isLegacy = race.lineage && race.lineage !== true && (race.edition === "classic" || race.edition == null);
 	if (!isLegacy) return race;
-	const weighted = weights => ({choose: {weighted: {from: ALL_ABILITIES, weights}}});
 	const r = deepClone(race);
 	if (r.lineage === "VRGR") r.ability = r.ability || [weighted([2, 1]), weighted([1, 1, 1])];
 	else if (r.lineage === "UA1") r.ability = r.ability || [weighted([2, 1])];

@@ -6,8 +6,8 @@ import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
 import {masteryNames} from "../weapon-mastery.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const ARCHERY_BONUS = 2;
 const LONG_LIMBS = 5;
 

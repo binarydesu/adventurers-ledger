@@ -16,8 +16,8 @@ import {isObj, map} from "./data-check/forms.js";
 import {FORMS, isKnownField} from "./data-check/fields.js";
 import {referenceIndex} from "./data-check/reference-index.js";
 import {sourceOf} from "./data-index.js";
+import {lc} from "../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const MAX_NOTES = 12;
 const MAX_ROWS = 300;
 const MAX_NAMES = 5;

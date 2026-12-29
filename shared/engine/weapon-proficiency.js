@@ -1,9 +1,7 @@
 // Which weapons a character is proficient with: by category, by name, or by a filter of the data.
-import {displayName} from "../util.js";
+import {displayName, lc} from "../util.js";
 import {readFilter} from "./filters.js";
 import {isRangedWeapon, propertyCodes, ruleNames} from "./items.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 // The names of the weapon properties in a filter, by the code that a weapon has.
 const PROPERTY_NAMES = new Map([

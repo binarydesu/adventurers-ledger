@@ -2,8 +2,8 @@
 // none of these is an official source. So a file can never replace an official entry, also not when it was uploaded
 // before the official data was there.
 
-import {lc} from "./entries.js";
 import {sourceOf} from "../../shared/engine/data-index.js";
+import {lc} from "../../shared/util.js";
 
 const sourcesOf = brew => new Set((brew.data?._meta?.sources || []).map(s => lc(s?.json)).filter(Boolean));
 

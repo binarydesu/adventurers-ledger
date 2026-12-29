@@ -4,13 +4,13 @@
 // `parseNpc`. An NPC also has fields of the app: `ruleset`, `playersName`, `token`, the path of a picture of the data, the
 // private `note`, `from`, the monster that it is a copy of, `pb`, `prof` and `own` for the values that the app computes
 // (npc-values.js), and `sidekick` (sidekick-data.js).
-import {ABILITIES, CONDITIONS, DAMAGE_TYPES, IMAGE_PATH_RE, SKILLS} from "../util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, IMAGE_PATH_RE, SKILLS, SIZE_NAMES} from "../util.js";
 import {ValidationError} from "../character.js";
 import {ATTACK_KINDS, ATTACK_SCORES, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice, writeAttack} from "./npc-attack.js";
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
 import {isLine, isText, lineWithoutMarks, textWithoutMarks} from "../text-rules.js";
 import {MAX_SIDEKICK_LEVEL, SIDEKICK_LIMITS, sidekickFeatures, spellcastingOf} from "./sidekick-data.js";
-import {MOVES, SIZE_NAMES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "../monster-stat.js";
+import {MOVES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "../monster-stat.js";
 
 export const NPC_LIMITS = Object.freeze({
 	npcs: 200, name: 80, note: 3000, entryName: 120, line: 400,

@@ -1,7 +1,6 @@
 // The features that the action list reads, and how it finds a feature that only the text of another one names.
 import {getClassFeature, getSubclassFeature} from "../data-index.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../../util.js";
 
 /** The level in a reference, "name|class|source|level" or "name|class|source|subclass|source|level". */
 const levelIn = (uid, bySubclass) => Number(uid.split("|")[bySubclass ? 5 : 3]);

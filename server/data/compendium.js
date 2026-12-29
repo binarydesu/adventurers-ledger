@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import {resolveCopies, expandVersions} from "./copy.js";
-import {lc, nameSource, strip} from "./entries.js";
+import {nameSource, strip} from "./entries.js";
 import {allowedImages, applyContentPolicy, blockedFinishedItems, normaliseContentPolicy} from "./content-policy.js";
 import {HomebrewEntries} from "./homebrew-entries.js";
 import {BrewImages} from "./brew-images.js";
@@ -15,10 +15,10 @@ import {buildMonsterStat, monsterListAnswer} from "./monster-stat.js";
 import {monsterAverages} from "./monster-averages.js";
 import {buildGameTables, levelXp} from "./game-tables.js";
 import {buildSources} from "./source-list.js";
-import {buildSpecies} from "./species-lists.js";
+import {buildSpecies, weighted} from "./species-lists.js";
 import {linkSpells} from "./spell-classes.js";
 import {SOURCE_NAMES} from "../../shared/source-names.js";
-import {ABILITIES, entKey} from "../../shared/util.js";
+import {entKey, lc} from "../../shared/util.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
 import {checkData} from "../../shared/engine/data-check.js";
 import {sourceOf} from "../../shared/engine/data-index.js";
@@ -257,7 +257,6 @@ function withCustomBackground (backgrounds) {
 }
 
 function customBackground2024 () {
-	const weighted = weights => ({choose: {weighted: {from: [...ABILITIES], weights}}});
 	return {
 		name: "Custom Background",
 		source: "XDMG",

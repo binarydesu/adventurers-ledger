@@ -4,9 +4,7 @@ import {FOUNDRY_LIMITS} from "./format.js";
 import {entity, slug} from "./item-documents.js";
 import {classPicture, featurePicture} from "./pictures.js";
 import {placeCounters} from "./uses.js";
-import {entKey} from "../util.js";
-
-const lc = s => String(s ?? "").toLowerCase();
+import {entKey, lc} from "../util.js";
 
 // The keys of this table come from the data. `__proto__: null` keeps "constructor" and the like out.
 const CASTER_PROGRESSION = Object.freeze({__proto__: null, "full": "full", "1/2": "half", "1/3": "third", "artificer": "artificer", "pact": "pact"});

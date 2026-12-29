@@ -1,6 +1,7 @@
 // Whether a character meets the prerequisites of a feat or an optional feature. `shared/prerequisite.js` has their text.
 
-const lc = s => String(s ?? "").toLowerCase();
+import {lc} from "../util.js";
+
 const EPIC_BOON_LEVEL = 19;
 
 /** Whether a class feature is the "Epic Boon" of the 2024 rules: an epic boon or another feat. */

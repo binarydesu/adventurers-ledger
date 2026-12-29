@@ -1,15 +1,13 @@
 // Inventory item resolution (base items, magic items, magic variants) and helpers.
 
 import {getAnyItem} from "./data-index.js";
-import {entKey, DMG_TYPE_CODES, stripTags} from "../util.js";
+import {entKey, DMG_TYPE_CODES, stripTags, lc} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
 import {readItemRules} from "./item-rules.js";
 import {rulesOfItem} from "./item-template.js";
 import {ruledItem} from "./ruled-item.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /** "M|XPHB" -> "M" */
 export function itemTypeCode (item) {

@@ -1,9 +1,7 @@
 // The forms of the spells that an entry gives: `additionalSpells`.
-import {parseUid, plainName} from "../../util.js";
+import {parseUid, plainName, lc} from "../../util.js";
 import {ABILITY_BY_NAME} from "./abilities.js";
 import {fields, isObj, list, plain} from "./forms.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /** One spell of a list: its name, or a choice such as {choose: "level=1|class=Wizard"}. */
 function spellMember (sp, note, ctx) {

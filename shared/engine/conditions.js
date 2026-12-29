@@ -1,9 +1,8 @@
 // The conditions that a figure can have. The box on the sheet and the initiative list offer the same ones.
-import {displayName, entKey} from "../util.js";
+import {displayName, entKey, lc} from "../util.js";
 import {CONDITION_RULES} from "./curated.js";
 import {fitsRuleset, makeSourceFilter} from "./sources.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const BOOK = {2014: "PHB", 2024: "XPHB"};
 
 /** The conditions of a rules version, and those of the homebrew that fits it and that `policy` allows, by name. */

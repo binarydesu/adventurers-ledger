@@ -3,8 +3,8 @@ import {unarmoredMovement} from "../class-table.js";
 import {exhaustionLoss} from "../curated.js";
 import {isArmor, isShield, itemTypeCode} from "../items.js";
 import {dataNumber, sum} from "../numbers.js";
+import {lc} from "../../util.js";
 
-const lc = s => String(s ?? "").toLowerCase();
 const OTHER_KINDS = ["burrow", "climb", "fly", "swim"];
 const DEFAULT_WALK = 30;
 /** What heavy armor takes from a character who is too weak for it. */

@@ -1,9 +1,7 @@
 // Lookup structures over a compendium bundle (5etools format, pre-resolved by the server).
 
-import {entKey} from "../util.js";
+import {entKey, lc} from "../util.js";
 import {addedSkills} from "./skills.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 export function classKey (cls) {
 	return entKey(cls.name, cls.source);

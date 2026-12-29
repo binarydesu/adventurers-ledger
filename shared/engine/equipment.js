@@ -1,15 +1,13 @@
 // Starting equipment: turns 5etools `startingEquipment` (class / background) into selectable options
 // and applies a selection to the character's inventory.
 
-import {capital, parseUid} from "../util.js";
+import {capital, parseUid, lc} from "../util.js";
 import {getAnyItem} from "./data-index.js";
 import {equipmentTypeOptions, isArmor, isShield, isWeapon} from "./items.js";
 import {newItemId} from "./item-id.js";
 import {removeEntries} from "./bags.js";
 import {MAX_ENTRIES, unpackNew} from "./packs.js";
 import {pay, walletCp} from "./shop.js";
-
-const lc = s => String(s ?? "").toLowerCase();
 
 /**
  * Normalise startingEquipment into "lines"; each line has options (A/B/C...), each option a list of grants.

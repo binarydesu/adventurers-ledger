@@ -1,7 +1,8 @@
 // The pictures of the entries: which ones a page can show, and which paths the server gives out.
 
-import {lc, nameSource} from "./entries.js";
+import {nameSource} from "./entries.js";
 import {getSubraceName} from "./species-lists.js";
+import {lc} from "../../shared/util.js";
 
 const MAX_IMAGES = 3; // of one entry
 const MAX_PATH = 300;
