@@ -7,6 +7,7 @@ import path from "node:path";
 import {backupWorld, idOf, packBackup} from "../helpers/backup-world.mjs";
 import {BackupService} from "../../server/backup.js";
 import {DataService} from "../../server/datasvc.js";
+import {writeRestore} from "../../server/restore-write.js";
 
 let world;
 let service;
@@ -243,4 +244,29 @@ test("a restore that cannot store its files changes nothing", async () => {
 	assert.deepEqual(JSON.parse(await fs.readFile(path.join(own.dir, "characters", `${idOf("hero-a")}.json`), "utf8")), own.store.characters.get(idOf("hero-a")));
 	const again = await backup.plan(file);
 	assert.deepEqual([again.summary.characters.identical, again.summary.users.added], [4, []]);
+	assert.deepEqual(again.summary.parties, {inBundle: 2, added: 0, identical: 2, overwritten: []});
+});
+
+test("an account and a setting that change while a restore writes its files stay on the disk", async () => {
+	for (const fails of [false, true]) {
+		const own = await backupWorld();
+		const {users, settings} = own.store;
+		const {plan} = await new BackupService({...own, data: new DataService(own)}).plan(packBackup(own.bundle()));
+		const nina = {id: idOf("nina"), username: "nina", role: "user", createdAt: DAY, passHash: null};
+		const marker = path.join(own.dir, "restore-pending.json");
+		// A folder at the place of a new file: the last step fails, and the restore goes back.
+		if (fails) await fs.mkdir(path.join(own.dir, "characters", `${idOf("hero-new")}.json`));
+		const restore = writeRestore(plan, {store: own.store, auth: own.auth, live: null, marker, preRestore: "x"});
+		own.auth.users.push(nina);
+		settings.data.registration = "code";
+		await Promise.all([users.save(), settings.save()]);
+		if (fails) await assert.rejects(restore, {code: "restore_failed"});
+		else await restore;
+		const onDisk = async single => JSON.parse(await fs.readFile(single.file, "utf8"));
+		assert.deepEqual((await onDisk(users)).users, own.auth.users);
+		assert.ok(own.auth.users.some(u => u.id === nina.id));
+		assert.equal(own.auth.users.some(u => u.username === "zoe"), !fails);
+		assert.deepEqual(await onDisk(settings), settings.data);
+		assert.equal(settings.data.registration, "code");
+	}
 });

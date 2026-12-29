@@ -118,11 +118,18 @@ function fightOf ({initiative, members}) {
 	return {...initiative, turn: turnWithout(places, initiative.turn), combatants: places.filter(Boolean)};
 }
 
+/** A sidekick that travels with the party neither here nor in the file goes on as a monster in the fight. */
+function releaseSidekicks (party, npcCollections) {
+	for (const c of party.initiative.combatants) {
+		if (c.sidekick && !npcCollections.some(npcs => travels(party, npcs.get(c.npcId)))) delete c.sidekick;
+	}
+}
+
 /**
  * Makes the characters and the parties of the file agree with each other and with this server. Returns the number of
  * repairs. A character in `staying` leaves the party of the file, and this is no repair.
  */
-function matchParties ({characters, parties, staying, store, isKnownUser, limits}) {
+function matchParties ({characters, parties, staying, npcCollections, store, isKnownUser, limits}) {
 	let repairs = 0;
 	const stays = new Set(staying.map(c => c.id));
 	for (const party of parties.values()) {
@@ -132,6 +139,7 @@ function matchParties ({characters, parties, staying, store, isKnownUser, limits
 		repairs += listed.filter(m => !party.members.includes(m) && !stays.has(m.characterId)).length;
 		for (const {sharedWith} of party.sidekicks || []) if (sharedWith && sharedWith !== EVERYBODY) endShares(party, sharedWith);
 		party.initiative = fightOf(party);
+		releaseSidekicks(party, npcCollections);
 		// An open page takes only a newer list and a newer treasury.
 		for (const key of ["initiative", "treasury"]) if (party[key] && local?.[key]) party[key] = afterLocal(party[key], local[key]);
 		if (!isKnownUser(party.dmId)) throw bad("A party refers to an unknown Dungeon Master");
@@ -149,15 +157,6 @@ function matchParties ({characters, parties, staying, store, isKnownUser, limits
 		if (!party.members.every(isThere)) throw bad("A party lists a character that does not exist");
 	}
 	return repairs;
-}
-
-/** A sidekick that travels with the party neither here nor in the file goes on as a monster in the fight. */
-function releaseSidekicks (parties, npcCollections) {
-	for (const party of parties.values()) {
-		for (const c of party.initiative.combatants) {
-			if (c.sidekick && !npcCollections.some(npcs => travels(party, npcs.get(c.npcId)))) delete c.sidekick;
-		}
-	}
 }
 
 // ---------------------------------------------------------------------------------------
@@ -244,14 +243,14 @@ export function planRestore (file, {store, users, validateHomebrew, limits}) {
 	const inviteCodeOf = inviteCodes(store.parties.all());
 	const {parties, leftOut: rolls} = readParties(raw.parties, {accounts: accounts.ids, inviteCodeOf, limits});
 	const staying = keepNewerParty(characters, parties, store);
-	const partyRepairs = matchParties({characters, parties, staying, store, isKnownUser: id => knownUsers.has(id), limits});
 
 	const {brews: fileBrews, leftOut: officialBrews} = readHomebrew(raw.homebrew, accounts.ids, validateHomebrew);
 	const brews = matchBrews(fileBrews, store.homebrew);
 	const lostUploaders = [...fileBrews.values()].filter(b => b.uploadedBy === null).length;
 
 	const dm = DM_DOCS.map(kind => ({kind, docs: readDmDocs(kind, raw[kind.key], accounts.ids, limits)}));
-	releaseSidekicks(parties, [dm.find(x => x.kind.key === "npcs").docs, store.npcs]);
+	const npcCollections = [dm.find(x => x.kind.key === "npcs").docs, store.npcs];
+	const partyRepairs = matchParties({characters, parties, staying, npcCollections, store, isKnownUser: id => knownUsers.has(id), limits});
 
 	const contentPolicy = readContentPolicy(raw.settings, limits);
 	const policyChanged = contentPolicy !== undefined && !same(contentPolicy, store.settings.data.contentPolicy || null);

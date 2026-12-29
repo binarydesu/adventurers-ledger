@@ -31,6 +31,7 @@ function changesOf (coll, docs, isSame = same) {
 //   takeBack()   gives the memory the old state
 //   rewrite()    writes the old state to the disk
 //   enqueue(run) runs a write behind the ones that are already queued for this file
+//   late(staged) what the file gets instead of the staged text, if the memory changed since then. Else null.
 
 /** The new end of a queue of writes, and the promise of this one. A failed write does not stop the next one. */
 function behind (queue, run) {
@@ -50,6 +51,7 @@ function documentPart ({coll, id, doc, prev}) {
 			// Remove only a file. Something else at this path is not ours.
 			if ((await fs.stat(file).catch(() => null))?.isFile()) await fs.rm(file, {force: true});
 		},
+		late: () => null,
 		enqueue: run => {
 			const {job, end} = behind(coll.queues.get(id), run);
 			coll.queues.set(id, end);
@@ -66,7 +68,12 @@ function singlePart (single, {text, put, takeBack}) {
 		text,
 		put,
 		takeBack: () => takeBack(JSON.parse(old)),
-		rewrite: () => atomicWrite(single.file, old),
+		// Not `old`: an account or a setting can be newer than the start of the restore.
+		rewrite: () => atomicWrite(single.file, JSON.stringify(single.data)),
+		late: staged => {
+			const now = JSON.stringify(single.data);
+			return now === staged ? null : now;
+		},
 		enqueue: run => {
 			const {job, end} = behind(single.queue, run);
 			single.queue = end;
@@ -184,9 +191,14 @@ export async function writeRestore (plan, {store, auth, live, marker, preRestore
 	const stagedName = part => `${part.file}.restore-${id}.tmp`;
 	const unstage = () => Promise.all(parts.map(part => fs.rm(stagedName(part), {force: true}))).catch(() => {});
 
+	const staged = new Map(); // the text of each new file
+
 	// 1. A failure here changes nothing.
 	try {
-		for (const part of parts) await writeNew(stagedName(part), part.text());
+		for (const part of parts) {
+			staged.set(part, part.text());
+			await writeNew(stagedName(part), staged.get(part));
+		}
 		await atomicWrite(marker, JSON.stringify({id, startedAt: new Date().toISOString(), preRestore}));
 	} catch (e) {
 		await unstage();
@@ -197,7 +209,13 @@ export async function writeRestore (plan, {store, auth, live, marker, preRestore
 
 	// 2. and 3. No await until all writes are in their queues.
 	const tells = changeMemory(changes, singles, {store, live});
-	const renames = parts.map(part => part.enqueue(() => fs.rename(stagedName(part), part.file)));
+	const renames = parts.map(part => {
+		const late = part.late(staged.get(part));
+		return part.enqueue(async () => {
+			if (late !== null) await writeNew(stagedName(part), late);
+			await fs.rename(stagedName(part), part.file);
+		});
+	});
 	try {
 		await Promise.all(renames);
 	} catch (e) {
