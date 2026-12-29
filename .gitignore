@@ -2,7 +2,7 @@ node_modules/
 client/dist/
 client/dist-static/
 client/dist-hosted/
-storage/
+/storage/
 storage-*/
 backups/
 release/
