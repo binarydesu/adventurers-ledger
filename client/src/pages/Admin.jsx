@@ -1,131 +1,36 @@
-import {useCallback, useEffect, useMemo, useState} from "react";
-import {get, post, put} from "../lib/api.js";
+// The page of the admin: the data source, the website, the content rules, the state of the server and the backups.
+import {useCallback, useEffect, useState} from "react";
+import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
 import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {Confirm, DataBuilding, PageWait} from "../components/ui.jsx";
+import {DataBuilding, PageWait} from "../components/ui.jsx";
 import {BackupPanel} from "../components/storage/BackupPanel.jsx";
-import {BlocklistImport, countText} from "../components/sources/BlocklistImport.jsx";
-import {SourceList} from "../components/sources/SourceList.jsx";
 import {FindingsDialog} from "../components/sources/Findings.jsx";
-import {sourceOf} from "@shared/engine/data-index.js";
-import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
-import {mergeIntoContentPolicy} from "@shared/engine/blocklist.js";
-import {GITHUB_SOURCE} from "../lib/public-repos.js";
+import {DataSourceForm} from "../components/admin/DataSourceForm.jsx";
+import {WebsiteForm} from "../components/admin/WebsiteForm.jsx";
+import {ContentPolicyPanel} from "../components/admin/ContentPolicyPanel.jsx";
 
-/** The search for entries to block shows this many hits. */
-const MAX_HITS = 40;
-
-export function DataSourceForm ({onSaved}) {
+/** The state of the server: its data, the check of it, the stored pictures and the requests. `act` runs a button. */
+function StatusPanel ({status, act, onShowFindings}) {
 	const t = useT();
-	const {reloadSession, toast, setIdx} = useApp();
-	const [info, setInfo] = useState(null);
-	const [f, setF] = useState({mode: "url", url: "", user: "", pass: "", dir: "", imgUrl: ""});
-	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState(null);
-	const load = useCallback(async () => {
-		setError(null);
-		const res = await get("/api/admin/datasource");
-		setInfo(res);
-		const ds = res.dataSource;
-		if (ds && !ds.envManaged && ds.configured) setF({mode: ds.mode, url: ds.url || "", user: ds.user || "", pass: "", dir: ds.dir || "", imgUrl: ds.imgUrl || ""});
-	}, []);
-	const start = useCallback(() => load().catch(e => setError(e.message)), [load]);
-	useEffect(() => {
-		start();
-	}, [start]);
-	if (!info) return <PageWait error={error} retry={start} />;
-	const ds = info.dataSource;
-	const st = info.status;
-	return <div className="panel">
-		<div className="panel__head"><h2 className="panel__title">{t("data.title")}</h2><span className="pill">{t(`data.state.${st.state}`, {fallback: st.state})}</span></div>
-		<div className="panel__body">
-			{st.error ? <div className="alert alert-danger">{st.error}</div> : null}
-			{ds.envManaged ? <>
-				<div className="alert alert-info">{t("data.envManaged")}</div>
-				<p className="small">{ds.location}{ds.auth && ds.auth !== "none" ? ` (${t("data.auth", {auth: ds.auth})})` : ""}</p>
-			</> : <form onSubmit={async e => {
-				e.preventDefault();
-				setBusy(true);
-				setError(null);
-				try {
-					await put("/api/admin/datasource", {...f, imgUrl: f.mode === "url" && f.imgUrl.trim() ? f.imgUrl.trim() : undefined});
-					toast(t("common.saved"), "success");
-					setIdx(null);
-					await reloadSession();
-					await load();
-					onSaved?.();
-				} catch (err) {
-					setError(err.message);
-				} finally {
-					setBusy(false);
-				}
-			}}>
-				<p className="small">{t("data.intro")}</p>
-				{error ? <div className="alert alert-danger">{error}</div> : null}
-				<div className="btn-group mb">
-					<button type="button" className={`btn btn-sm${f.mode === "url" ? " active" : ""}`} onClick={() => setF({...f, mode: "url"})}>{t("data.mode.url")}</button>
-					<button type="button" className={`btn btn-sm${f.mode === "dir" ? " active" : ""}`} onClick={() => setF({...f, mode: "dir"})}>{t("data.mode.dir")}</button>
-				</div>
-				{f.mode === "url" ? <>
-					<div className="alert alert-info small">{t("data.githubHint")}{" "}
-						<button type="button" className="btn btn-xs" onClick={() => setF({...f, mode: "url", url: GITHUB_SOURCE.url, imgUrl: GITHUB_SOURCE.imgUrl, user: "", pass: ""})}>{t("data.useGithub")}</button>
-					</div>
-					<div className="field"><label htmlFor="ds-url">{t("data.url")}</label><input id="ds-url" type="url" value={f.url} onChange={e => setF({...f, url: e.target.value})} required placeholder="https://" /><span className="hint">{t("data.urlHint")}</span></div>
-					<div className="row">
-						<div className="field grow"><label htmlFor="ds-user">{t("data.user")}</label><input id="ds-user" type="text" autoComplete="off" value={f.user} onChange={e => setF({...f, user: e.target.value})} /></div>
-						<div className="field grow"><label htmlFor="ds-pass">{t("data.pass")}</label><input id="ds-pass" type="password" autoComplete="new-password" value={f.pass} onChange={e => setF({...f, pass: e.target.value})} placeholder={ds.passwordSet ? t("data.passKeep") : ""} /></div>
-					</div>
-					<div className="field"><label htmlFor="ds-img">{t("data.imgUrl")}</label><input id="ds-img" type="url" value={f.imgUrl} onChange={e => setF({...f, imgUrl: e.target.value})} placeholder="https://" /><span className="hint">{t("data.imgUrlHint")}</span></div>
-				</> : <div className="field"><label htmlFor="ds-dir">{t("data.dir")}</label><input id="ds-dir" type="text" value={f.dir} onChange={e => setF({...f, dir: e.target.value})} required /></div>}
-				<button className="btn btn-primary" disabled={busy}>{busy ? t("common.saving") : t("data.save")}</button>
-				<p className="small muted mt">{t("data.legal")}</p>
-			</form>}
-			{st.counts ? <p className="small muted">{Object.entries(st.counts).filter(([k]) => ["class", "subclass", "race", "background", "feat", "spell", "item"].includes(k)).map(([k, v]) => `${v} ${k}`).join(", ")}, {t("data.monsters", {n: st.monsters})} {st.builtAt ? t("data.built", {when: new Date(st.builtAt).toLocaleString()}) : ""}</p> : null}
+	const {findings, brewFindings} = status.data;
+	const found = findings ? <button className="btn btn-sm btn-link" onClick={onShowFindings}>
+		{findings === 1 ? t("finding.one") : t("finding.count", {n: findings})}
+	</button> : t("admin.dataCheck.ok");
+	return <div className="panel admin-status">
+		<div className="panel__head"><h2 className="panel__title">{t("admin.status")}</h2>
+			<button className="btn btn-sm" onClick={() => act(() => post("/api/admin/data/refresh"), t("data.state.refreshing"))}>{t("data.refresh")}</button>
+			<button className="btn btn-sm" onClick={() => act(() => post("/api/admin/images/clear"), t("common.done"))}>{t("admin.clearImages")}</button>
 		</div>
-	</div>;
-}
-
-/** Links from the app to the operator's own 5etools website. */
-export function WebsiteForm () {
-	const t = useT();
-	const {reloadSession, toast} = useApp();
-	const [info, setInfo] = useState(null);
-	const [url, setUrl] = useState("");
-	const [links, setLinks] = useState(true);
-	const [error, setError] = useState(null);
-	const take = w => {
-		setInfo(w);
-		setUrl(w.url);
-		setLinks(w.links);
-	};
-	useEffect(() => {
-		get("/api/admin/datasource").then(res => take(res.website)).catch(e => setError(e.message));
-	}, []);
-	if (!info) return error ? <div className="alert alert-danger">{error}</div> : null;
-	return <div className="panel">
-		<div className="panel__head"><h2 className="panel__title">{t("website.title")}</h2></div>
-		<div className="panel__body">
-			<p className="small">{t("website.intro")}</p>
-			{info.fixed ? <div className="alert alert-info small">{t("website.fixed", {url: info.fixed})}</div> : <form onSubmit={async e => {
-				e.preventDefault();
-				setError(null);
-				try {
-					take((await put("/api/admin/website", {url, links})).website);
-					await reloadSession();
-					toast(t("common.saved"), "success");
-				} catch (err) {
-					setError(err.message);
-				}
-			}}>
-				{error ? <div className="alert alert-danger">{error}</div> : null}
-				<label className="row small mb"><input type="checkbox" checked={links} onChange={e => setLinks(e.target.checked)} /> {t("website.links")}</label>
-				<div className="field"><label htmlFor="web-url">{t("website.url")}</label>
-					<input id="web-url" type="url" maxLength={300} value={url} disabled={!links} onChange={e => setUrl(e.target.value)} placeholder={info.automatic || "https://"} />
-					<span className="hint">{info.automatic ? t("website.automatic", {url: info.automatic}) : t("website.noAutomatic")}</span>
-				</div>
-				<button className="btn">{t("common.save")}</button>
-			</form>}
+		<div className="panel__body small">
+			<p>{t("admin.counts", status)}</p>
+			{status.data.state === "ready" ? <p>
+				{t("admin.dataCheck")}: {found}
+				{brewFindings ? <>{" "}<a href="#/homebrew">{t("admin.dataCheck.brews", {n: brewFindings})}</a></> : null}
+			</p> : null}
+			<p>{t("admin.images", {files: status.images.files, mb: (status.images.bytes / 1e6).toFixed(1)})}</p>
+			{status.data.stats ? <p className="muted">{t("admin.requests", status.data.stats)}</p> : null}
 		</div>
 	</div>;
 }
@@ -156,181 +61,13 @@ export function AdminPage () {
 		<DataSourceForm onSaved={load} />
 		<WebsiteForm />
 		{status?.data?.state === "ready" ? <ContentPolicyPanel /> : null}
-		{status ? <div className="panel admin-status">
-			<div className="panel__head"><h2 className="panel__title">{t("admin.status")}</h2>
-				<button className="btn btn-sm" onClick={() => act(() => post("/api/admin/data/refresh"), t("data.state.refreshing"))}>{t("data.refresh")}</button>
-				<button className="btn btn-sm" onClick={() => act(() => post("/api/admin/images/clear"), t("common.done"))}>{t("admin.clearImages")}</button>
-			</div>
-			<div className="panel__body small">
-				<p>{t("admin.counts", status)}</p>
-				{status.data.state === "ready" ? <p>{t("admin.dataCheck")}: {status.data.findings
-					? <button className="btn btn-sm btn-link" onClick={() => setShowFindings(true)}>{status.data.findings === 1 ? t("finding.one") : t("finding.count", {n: status.data.findings})}</button>
-					: t("admin.dataCheck.ok")}{status.data.brewFindings ? <>{" "}<a href="#/homebrew">{t("admin.dataCheck.brews", {n: status.data.brewFindings})}</a></> : null}</p> : null}
-				<p>{t("admin.images", {files: status.images.files, mb: (status.images.bytes / 1e6).toFixed(1)})}</p>
-				{status.data.stats ? <p className="muted">{t("admin.requests", status.data.stats)}</p> : null}
-			</div>
-		</div> : <PageWait error={error} retry={load} />}
-		{showFindings ? <FindingsDialog title={t("finding.title", {name: "5etools"})} url="/api/admin/data/findings" onClose={() => setShowFindings(false)} /> : null}
+		{status ? <StatusPanel status={status} act={act} onShowFindings={() => setShowFindings(true)} /> : <PageWait error={error} retry={load} />}
+		{showFindings
+			? <FindingsDialog title={t("finding.title", {name: "5etools"})} url="/api/admin/data/findings" onClose={() => setShowFindings(false)} />
+			: null}
 		<BackupPanel onRestored={() => {
 			load();
 			takeNewData();
 		}} />
-	</div>;
-}
-
-const ENTITY_KINDS = [["class", "classes"], ["subclass", "subclasses"], ["race", "races"], ["background", "backgrounds"], ["feat", "feats"], ["optionalfeature", "optionalfeatures"], ["spell", "spells"], ["item", "items"], ["baseitem", "baseitems"], ["magicvariant", "magicvariants"]];
-
-/** Server-wide block list or allow list of sources, plus single blocked entries (like the 5etools block list). */
-export function ContentPolicyPanel () {
-	const t = useT();
-	const {toast, idx, takeNewData} = useApp();
-	const [state, setState] = useState(null);
-	const [policy, setPolicy] = useState(null);
-	const [query, setQuery] = useState("");
-	const [busy, setBusy] = useState(false);
-	const [imported, setImported] = useState(false);
-	const {load, error} = usePageLoad(useCallback(async () => {
-		const res = await get("/api/admin/content");
-		setState(res);
-		setPolicy(res.policy);
-		setImported(false);
-	}, []));
-	useEffect(() => {
-		load();
-	}, [load]);
-	const listed = useMemo(() => new Set((policy?.sources || []).map(x => x.toLowerCase())), [policy]);
-	const matches = useMemo(() => {
-		const q = query.trim().toLowerCase();
-		if (!idx || q.length < 2) return [];
-		const out = [];
-		for (const [kind, prop] of ENTITY_KINDS) {
-			for (const e of idx[prop]?.values?.() || []) {
-				if (!e?.name || !e.name.toLowerCase().includes(q) || e._versionOf) continue;
-				// A magic variant is blocked as an item. Homebrew can have an item of the same name.
-				const hit = {kind: kind === "magicvariant" ? "item" : kind, name: e.name, source: sourceOf(kind, e)};
-				if (kind === "magicvariant" && out.some(o => o.kind === "item" && o.name.toLowerCase() === hit.name.toLowerCase() && String(o.source).toLowerCase() === hit.source.toLowerCase())) continue;
-				out.push(hit);
-				if (out.length >= MAX_HITS) return out;
-			}
-		}
-		return out;
-	}, [idx, query]);
-	// Blocked entries stay in the result list (marked), so the rows do not move under the pointer.
-	const blockedKeys = useMemo(() => new Set((policy?.entities || []).map(e => `${e.kind}|${e.name.toLowerCase()}|${e.source.toLowerCase()}`)), [policy]);
-	const [confirmMode, setConfirmMode] = useState(null);
-	if (!state || !policy) return <PageWait error={error} retry={load} />;
-	const keyOf = e => `${e.kind}|${e.name.toLowerCase()}|${String(e.source).toLowerCase()}`;
-	const openHits = matches.filter(m => !blockedKeys.has(keyOf(m)));
-	const blockedHits = matches.filter(m => blockedKeys.has(keyOf(m)));
-	const unblock = entries => {
-		const gone = new Set(entries.map(keyOf));
-		setPolicy({...policy, entities: policy.entities.filter(e => !gone.has(keyOf(e)))});
-	};
-	const setSources = list => setPolicy({...policy, sources: [...new Set(list)]});
-	const pick = (ids, on) => {
-		const gone = new Set(ids.map(id => id.toLowerCase()));
-		setSources(on ? addSources(policy.sources, ids) : policy.sources.filter(id => !gone.has(id.toLowerCase())));
-	};
-	const idsOf = pred => (state.sources || []).filter(pred).map(x => x.id);
-	const save = async () => {
-		setBusy(true);
-		try {
-			await put("/api/admin/content", policy);
-			toast(t("content.saved"), "success");
-			takeNewData();
-			await load();
-		} catch (e) {
-			toast(e.message, "error");
-		} finally {
-			setBusy(false);
-		}
-	};
-	const white = policy.mode === "whitelist";
-	/** A 5etools blocklist changes the form only. The server checks the result on "Save". */
-	const planImport = parsed => {
-		const res = mergeIntoContentPolicy(policy, parsed);
-		const counts = field => ({sources: countText(t, "sources", res.sources[field]), entries: countText(t, "entries", res.entities[field])});
-		const notes = [];
-		if (res.sources.already || res.entities.already) notes.push(t("content.import.already", counts("already")));
-		if (white && res.sources.blocked) notes.push(t("content.import.allowList"));
-		return {
-			headline: t("content.import.willBlock", counts("blocked")),
-			warning: res.problem ? t(`content.import.problem.${res.problem}`) : null,
-			notes,
-			apply: res.sources.blocked || res.entities.blocked ? () => {
-				setPolicy(res.policy);
-				setImported(true);
-			} : null,
-		};
-	};
-	return <div className="panel">
-		<div className="panel__head"><h2 className="panel__title">{t("content.title")}</h2>
-			<BlocklistImport className="btn btn-sm" knownIds={(state.sources || []).map(x => x.id)} plan={planImport} />
-		</div>
-		<div className="panel__body">
-			<p className="small">{t("content.intro")}</p>
-			<div className="row mb wrap">
-				<div className="btn-group">
-					{["blacklist", "whitelist"].map(mode => <button key={mode} type="button" className={`btn btn-sm${policy.mode === mode ? " active" : ""}`} aria-pressed={policy.mode === mode} onClick={() => {
-						if (policy.mode === mode) return;
-						// The checked sources mean the opposite in the other mode: start with an empty list.
-						if (policy.sources.length) setConfirmMode(mode);
-						else setPolicy({...policy, mode});
-					}}>{t(`content.mode.${mode}`)}</button>)}
-				</div>
-				<span className="small muted">{white ? (policy.sources.length ? t("content.mode.whitelistHint") : t("content.mode.whitelistEmpty")) : t("content.mode.blacklistHint")}</span>
-			</div>
-			<div className="row mb wrap">
-				<span className="small muted">{t("content.quick")}:</span>
-				{white ? <>
-					<button type="button" className="btn btn-xs" onClick={() => setSources(idsOf(x => x.group === "core"))}>{t("content.quick.core")}</button>
-					<button type="button" className="btn btn-xs" onClick={() => setSources(idsOf(x => x.group !== "ua" && x.group !== "homebrew" && x.group !== "other"))}>{t("content.quick.official")}</button>
-				</> : <>
-					<button type="button" className="btn btn-xs" onClick={() => setSources([...policy.sources, ...idsOf(x => x.group === "ua")])}>{t("content.quick.ua")}</button>
-					<button type="button" className="btn btn-xs" onClick={() => setSources([...policy.sources, ...idsOf(x => x.group === "adventure")])}>{t("content.quick.adventures")}</button>
-					<button type="button" className="btn btn-xs" onClick={() => setSources([...policy.sources, ...idsOf(x => x.group === "other")])}>{t("content.quick.other")}</button>
-					<button type="button" className="btn btn-xs" onClick={() => setSources([...policy.sources, ...idsOf(x => x.group === "homebrew")])}>{t("content.quick.homebrew")}</button>
-				</>}
-				{/* Check every source of one rules year, in addition to the checked ones. */}
-				{["2014", "2024"].map(year => <button key={year} type="button" className="btn btn-xs" onClick={() => setSources(addSources(policy.sources, sourcesOfEdition(state.sources, year)))}>{t("content.quick.year", {year})}</button>)}
-				<button type="button" className="btn btn-xs" onClick={() => setSources([])}>{t("content.quick.clear")}</button>
-				<span className="small muted">{t(white ? "content.countAllowed" : "content.countBlocked", {n: policy.sources.length, s: policy.sources.length === 1 ? "" : "s"})}</span>
-			</div>
-			<SourceList sources={state.sources || []} picked={listed} onPick={pick} />
-
-			<h3 className="section-title mt">{t("content.entities")}</h3>
-			<p className="small muted">{t("content.entitiesHint")}</p>
-			<input type="search" placeholder={t("content.searchEntities")} value={query} onChange={e => setQuery(e.target.value)} style={{maxWidth: 320}} />
-			{matches.length ? <div className="row mt wrap">
-				<button type="button" className="btn btn-xs" disabled={!openHits.length} onClick={() => setPolicy({...policy, entities: [...policy.entities, ...openHits]})}>{t("content.blockShown", {n: openHits.length})}</button>
-				<button type="button" className="btn btn-xs" disabled={!blockedHits.length} onClick={() => unblock(blockedHits)}>{t("content.unblockShown", {n: blockedHits.length})}</button>
-				{matches.length >= MAX_HITS ? <span className="small muted">{t("content.firstHits", {n: MAX_HITS})}</span> : null}
-			</div> : null}
-			{matches.length ? <ul className="list-plain mt">{matches.map(m => {
-				const key = `${m.kind}|${m.name.toLowerCase()}|${String(m.source).toLowerCase()}`;
-				const isBlocked = blockedKeys.has(key);
-				return <li key={key}>
-					<span className="grow">{m.name} <span className="small muted">{t(`content.kind.${m.kind}`, {fallback: m.kind})} · {m.source}</span></span>
-					<button type="button" className={`btn btn-xs${isBlocked ? " active" : ""}`} aria-pressed={isBlocked}
-						onClick={() => setPolicy({...policy, entities: isBlocked
-							? policy.entities.filter(e => `${e.kind}|${e.name.toLowerCase()}|${e.source.toLowerCase()}` !== key)
-							: [...policy.entities, m]})}>{isBlocked ? t("content.blocked") : t("content.block")}</button>
-				</li>;
-			})}</ul> : null}
-			{policy.entities.length > 1 ? <div className="row mt"><button type="button" className="btn btn-xs" onClick={() => unblock(policy.entities)}>{t("content.unblockAll", {n: policy.entities.length})}</button></div> : null}
-			{policy.entities.length ? <ul className="list-plain mt">{policy.entities.map((e, i) => <li key={`${e.kind}|${e.name}|${e.source}`}>
-				<span className="grow"><b>{e.name}</b> <span className="small muted">{t(`content.kind.${e.kind}`, {fallback: e.kind})} · {e.source}</span></span>
-				<button type="button" className="btn btn-xs" onClick={() => setPolicy({...policy, entities: policy.entities.filter((_, j) => j !== i)})}>{t("content.unblock")}</button>
-			</li>)}</ul> : <p className="small muted mt">{t("content.noEntities")}</p>}
-
-			<div className="row mt">
-				<button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? t("common.saving") : t("common.save")}</button>
-				{imported ? <span className="small muted" role="status">{t("content.import.pending")}</span> : null}
-			</div>
-		</div>
-		{confirmMode ? <Confirm message={t("content.mode.switchConfirm", {n: policy.sources.length})} onNo={() => setConfirmMode(null)} onYes={() => {
-			setPolicy({...policy, mode: confirmMode, sources: []});
-			setConfirmMode(null);
-		}} /> : null}
 	</div>;
 }
