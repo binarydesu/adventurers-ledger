@@ -9,10 +9,12 @@ const lc = s => String(s ?? "").toLowerCase();
 
 const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest)";
 const THIS = "(?:this (?:feature|ability|trait|benefit|power|energy|action|bonus action|reaction|magic action)|the feature)";
-const AGAIN = `(?:you can't (?:use|take|do) (?:it|so|${THIS}) again until you finish ${REST}|you must finish ${REST} before you can (?:use|take|do) (?:it|so|${THIS}) again)`;
+const USE_IT = `(?:use|take|do) (?:it|so|${THIS})`;
+const AGAIN = `(?:you can't ${USE_IT} again until you finish ${REST}|you must finish ${REST} before you can ${USE_IT} again)`;
 /** One use, and the text then lets the player pay for more: "unless you expend a spell slot to use it again". */
 const PAY = "(?:,? unless you (?:expend|spend|destroy) [^.]{1,120}|,? or (?:until you )?expend a spell slot[^.]{0,60})?";
-const TIMES = "(once|twice|(?:two|three|four|five|six|\\d) times|a number of times equal to your (?:proficiency bonus|(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier(?:,? \\((?:a )?minimum of (?:once|one|1)\\))?))";
+const MODIFIER = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier(?:,? \\((?:a )?minimum of (?:once|one|1)\\))?";
+const TIMES = `(once|twice|(?:two|three|four|five|six|\\d) times|a number of times equal to your (?:proficiency bonus|${MODIFIER}))`;
 /** What the player does. A word for one of several things, or a number, says that the limit is not for the whole feature. */
 const DO = "(?:(?!\\b(?:either|one of|each|times|once|twice|level|cast an?|cast one|cast any)\\b)[^,.:;]){1,80}?";
 const ALL_BACK = `regain (?:(?:all|any)(?: of)? )?(?:your )?expended uses(?: of (?:it|${THIS}))?`;
@@ -32,11 +34,16 @@ const RULES = complete([
 	["you regain one expended use when you finish a short rest, and you regain all expended uses when you finish a long rest", () => ({rest: "one"})],
 ]);
 
+/** The name of another feature. */
+const OTHER = "(?:your )?([^,.]{2,60}?)(?: feature)?";
 /** A later feature that gives the uses of another one back sooner: match => {name, recharge}. */
 const SOONER = complete([
-	["you (?:now )?regain all(?: of)?(?: your)? expended uses of (?:your )?([^,.]{2,60}?)(?: feature)? when you finish (?:a short or long rest|a short rest)", m => ({name: m[1], recharge: "short"})],
-	["you (?:now )?regain one expended use of (?:your )?([^,.]{2,60}?)(?: feature)? when you finish a short rest", m => ({name: m[1], recharge: "short1"})],
-	["when you finish a short rest, you regain one expended use of (?:your )?([^,.]{2,60}?)(?: feature)?", m => ({name: m[1], recharge: "short1"})],
+	[
+		`you (?:now )?regain all(?: of)?(?: your)? expended uses of ${OTHER} when you finish (?:a short or long rest|a short rest)`,
+		m => ({name: m[1], recharge: "short"}),
+	],
+	[`you (?:now )?regain one expended use of ${OTHER} when you finish a short rest`, m => ({name: m[1], recharge: "short1"})],
+	[`when you finish a short rest, you regain one expended use of ${OTHER}`, m => ({name: m[1], recharge: "short1"})],
 ]);
 
 /** Another way to get a use back, which the player marks by hand. It changes neither the number nor the rest. */
@@ -124,51 +131,71 @@ function numberIn (times) {
 	return {count: {once: 1, twice: 2}[times] || numberOf(times.split(" ")[0])};
 }
 
+/** When the uses come back, as in the counters. `rest` is a text of REST, or "one" for one use on a short rest. */
+function rechargeOf (rest) {
+	if (rest === "one") return "short1";
+	return /short/.test(rest) ? "short" : "long";
+}
+
+/** The limit of a feature from its parts, as `own` of `readUses`. Two parts with a limit are not clear. */
+function ownUses (parts) {
+	const limited = parts.map(({name, lines}) => ({name, found: readPart(lines)})).filter(p => p.found !== null);
+	if (!limited.length) return null;
+	const [{name: part, found}] = limited;
+	if (limited.length > 1 || !found) return false;
+	return {...numberIn(found.times), recharge: rechargeOf(found.rest), ...(part ? {part} : {})};
+}
+
+/** A sentence in the form that the expressions read. */
+const plainLine = sentence => lc(sentence.slice(0, MAX_SENTENCE)).replace(/’/g, "'").replace(/\s+/g, " ");
+
 const SPELL = /\{@spell ([^|}]{1,80})/g;
 const cache = new WeakMap();
 /**
  * What the text of a feature says about uses. `own` is null without a limit, false with one that is not clear, or
  * {count} or {pb} or {ability, min} with `recharge` like the counters, and `part` when the limit is only for the block
- * with this name. `sooner` and `changes` are about other features,
- * and `spells` has the names of the spells in the text.
+ * with this name. `sooner` and `changes` are about other features, and `spells` has the names of the spells in the text.
  */
 export function readUses (entries) {
 	if (!Array.isArray(entries)) return {own: null, sooner: [], changes: [], spells: new Set()};
 	let hit = cache.get(entries);
 	if (hit) return hit;
-	const texts = partsOf(entries);
-	const lines = texts.map(part => part.texts.flatMap(sentences).map(s => lc(s.slice(0, MAX_SENTENCE)).replace(/’/g, "'").replace(/\s+/g, " ")));
 	const sooner = [];
 	const changes = [];
-	const others = lines.map(part => part.filter(line => {
+	const parts = partsOf(entries);
+	const isAboutThis = line => {
 		const found = firstMatch(SOONER, line);
 		if (found) sooner.push(found);
 		else if (!EXTRA.test(line) && CHANGE.some(rx => rx.test(line))) changes.push(line);
 		return !found;
-	}));
-	const limited = others.map((part, i) => ({name: texts[i].name, found: readPart(part)})).filter(p => p.found !== null);
-	const [{name: part, found} = {}] = limited;
-	const own = !limited.length ? null : limited.length === 1 && found ? {...numberIn(found.times), recharge: found.rest === "one" ? "short1" : /short/.test(found.rest) ? "short" : "long", ...(part ? {part} : {})} : false;
-	hit = {own, sooner, changes, spells: new Set(texts.flatMap(p => p.texts).flatMap(t => [...t.matchAll(SPELL)].map(m => lc(m[1]))))};
+	};
+	const own = ownUses(parts.map(({name, texts}) => ({name, lines: texts.flatMap(sentences).map(plainLine).filter(isAboutThis)})));
+	const spells = parts.flatMap(p => p.texts).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1])));
+	hit = {own, sooner, changes, spells: new Set(spells)};
 	cache.set(entries, hit);
 	return hit;
 }
 
 /**
  * The uses of class features from their texts, as a Map from the feature to {count} or {pb} or {ability, min}, with
- * `recharge`, `spells` and maybe `part`. `features` are {name, classKey, entries} in the order in which the character gets them.
+ * `recharge`, `spells` and maybe `part`. `features` are {name, classKey, entries} in the order in which the character gets
+ * them.
  */
 export function textUses (features) {
 	const out = new Map();
 	const byClass = new Map();
-	for (const f of features) byClass.set(f.classKey, [...(byClass.get(f.classKey) || []), {f, name: lc(f.name), text: readUses(f.entries)}]);
+	for (const f of features) {
+		if (!byClass.has(f.classKey)) byClass.set(f.classKey, []);
+		byClass.get(f.classKey).push({f, name: lc(f.name), text: readUses(f.entries)});
+	}
 	for (const all of byClass.values()) {
 		for (const {f, name, text} of all) {
 			if (!text.own) continue;
 			// The same name again at a higher level: the last text counts.
 			const names = [name, ...(text.own.part ? [lc(text.own.part)] : [])];
 			const last = all.filter(o => o.name === name && o.text.own !== null).at(-1).text;
-			if (!last.own || all.some(o => o.name !== name && o.text.changes.some(line => names.some(n => line.includes(n))))) continue;
+			const isChanged = all.some(o => o.name !== name && o.text.changes.some(line => names.some(n => line.includes(n))));
+			if (!last.own || isChanged) continue;
 			const sooner = all.flatMap(o => o.text.sooner).filter(s => names.includes(s.name)).map(s => s.recharge);
 			const recharge = [last.own.recharge, ...sooner].includes("short") ? "short" : sooner[0] || last.own.recharge;
 			out.set(f, {...last.own, recharge, spells: last.spells});
