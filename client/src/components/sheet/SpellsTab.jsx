@@ -5,7 +5,7 @@ import {useApp} from "../../lib/app.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "../FilterList.jsx";
 import {SourceBadge, Modal} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
-import {spellLevelLabel, spellTime, isConcentration, isRitual} from "../../lib/format.js";
+import {spellLevelLabel, spellMaterial, spellTime, isConcentration, isRitual} from "../../lib/format.js";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {SpellPoints} from "./SpellPoints.jsx";
@@ -18,10 +18,13 @@ import {SPELL_CHIPS, castingTimes, passesChips, spellBoxes, preparableSpells} fr
 import {togglePrepared} from "@shared/engine/decisions.js";
 
 /**
- * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. Only C is a
- * button: it starts or ends the concentration on this spell. R and M are marks.
+ * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. C starts or ends the
+ * concentration on this spell. R is a mark. The title of M names the material, and a click opens the spell, because a
+ * touch screen shows no title.
  */
-function SpellProps ({sp, concentrating, onConcentrate, t}) {
+function SpellProps ({sp, concentrating, onConcentrate, onShow, t}) {
+	const text = spellMaterial(sp);
+	const material = text ? t("sheet.materialOf", {text}) : t("sheet.material");
 	const empty = <span className="spell-prop spell-prop--none" aria-hidden="true" />;
 	return <span className="spell-props">
 		{isConcentration(sp)
@@ -30,7 +33,8 @@ function SpellProps ({sp, concentrating, onConcentrate, t}) {
 				title={t(concentrating ? "sheet.concentrationStop" : "sheet.concentrationStart")} onClick={onConcentrate}>C</button>
 			: empty}
 		{isRitual(sp) ? <span className="spell-prop spell-prop--r" title={t("sheet.ritual")}>R</span> : empty}
-		{sp.components?.m ? <span className="spell-prop spell-prop--m" title={t("sheet.material")}>M</span> : empty}
+		{sp.components?.m ? <button type="button" className="spell-prop spell-prop--m" aria-haspopup="dialog" aria-label={`${sp.name}: ${material}`}
+			title={material} onClick={onShow}>M</button> : empty}
 	</span>;
 }
 
@@ -115,7 +119,8 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 					</td>
 					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
 					<td className="col-props">
-						<SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)} t={t} />
+						<SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)}
+							onShow={() => onShow(sp)} t={t} />
 					</td>
 					{show.roll ? <td className="col-roll"><SpellNumbers sp={sp} row={row} roll={roll} modeOf={modeOf} mods={mods} t={t} /></td> : null}
 					{show.from ? <td className="col-from">{row.from ? <SpellOrigin row={row} t={t} /> : null}</td> : null}

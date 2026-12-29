@@ -36,3 +36,11 @@ test("a broken range or duration gives no words", () => {
 	for (const duration of [undefined, 5, {}, [null, 5, {}]]) assert.equal(spellDuration({duration}), "");
 	assert.equal(spellDuration({duration: [{type: "timed", concentration: true, duration: {type: "minute", amount: 10, upTo: true}}, {type: "permanent", ends: ["trigger"]}]}), "Concentration, up to 10 minutes or Until dispelled or triggered");
 });
+
+test("the material of a spell: a text, a text with a price, or no text", () => {
+	const of = m => [format.spellMaterial({components: {m}}), format.spellComponents({components: {v: true, m}})];
+	assert.deepEqual(of("a test token"), ["a test token", "V, M (a test token)"]);
+	assert.deepEqual(of({text: "{@item dust|tst} worth 25 GP", cost: 2500}), ["dust worth 25 GP", "V, M (dust worth 25 GP)"]);
+	assert.deepEqual([of(true), of({}), of({text: 5})], [["", "V, M"], ["", "V, M"], ["", "V, M"]]);
+	assert.equal(format.spellMaterial({}), "");
+});

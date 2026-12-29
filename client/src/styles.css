@@ -1628,6 +1628,10 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .action-cols__head::after { flex: 1; height: 1px; min-width: 20px; background: color-mix(in srgb, var(--type) 45%, transparent); content: ""; }
 .action-cols__levels { display: inline-flex; flex-wrap: wrap; gap: 3px; letter-spacing: 0; text-transform: none; }
+/* The star stays beside the name. A long name takes more lines, and the star does not go below it. */
+.action-cols__top { display: flex; align-items: center; }
+.action-cols__top > :first-child { min-width: 0; }
+.action-cols__top > .fav-star { flex: none; }
 .action-cols__sub { line-height: 1.35; }
 .action-cols__damage, .action-cols__hit { font-size: 14px; }
 .action-cols__save { color: var(--c-text); }
@@ -1644,6 +1648,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__line .class-dice { margin-top: 0; }
 /* A gray line only between two rows. The heading of the next part has a line of its own. */
 .action-cols .action-cols__row:not(:has(+ .action-cols__row)) td { border-bottom: 0; }
+.chip__level { font-size: 11px; }
 .chip--more { border-style: dashed; color: var(--c-link); }
 /* The line "On you" below the hit points: effects, conditions and concentration, or small marks for them. */
 .on-you { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; margin-bottom: 12px; padding: 6px 10px; border: 1px solid var(--c-border); border-radius: 4px; }
@@ -1977,7 +1982,9 @@ input[type=search].inv-search { width: 100%; max-width: 340px; margin-bottom: 8p
 .spell-table__on { background: var(--c-select); }
 .spell-props { display: grid; grid-template-columns: repeat(3, 24px); gap: 4px; align-items: center; }
 .spell-prop { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 12px; font-weight: 700; line-height: 1; border-radius: 4px; }
-.spell-prop--r, .spell-prop--m { color: var(--c-muted); border: 1px dashed var(--c-border); }
+.spell-prop--r { color: var(--c-success-text); border: 1px solid currentColor; }
+.spell-prop--m { cursor: pointer; padding: 0; color: var(--c-muted); background: none; border: 1px solid var(--c-border); }
+.spell-prop--m:hover { background: var(--c-select); }
 .spell-prop--c { cursor: pointer; padding: 0; color: var(--c-link); background: none; border: 1px solid var(--c-link); border-radius: 50%; }
 .spell-prop--c:hover:not(.on) { background: var(--c-select); }
 .spell-prop--c.on { color: #1b1300; background: #f2c230; border-color: #b88a00; box-shadow: 0 0 6px rgb(242 194 48 / 75%); }

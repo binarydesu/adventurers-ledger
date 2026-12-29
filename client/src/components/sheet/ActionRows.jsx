@@ -41,11 +41,12 @@ function Row ({name, onShow, star = null, sub, below = null, values = true, hit,
 	if (!values) endSpan = showEnd ? 4 : 3;
 	return <tr className="action-cols__row">
 		<td className="action-cols__name">
-			{onShow ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={onShow}>
-				<b>{name}</b>{" "}
-				<span className="small muted">ⓘ</span>
-			</button> : <b>{name}</b>}
-			{star}
+			<div className="action-cols__top">
+				{onShow ? <button type="button" className="plain-btn attack-name" title={t("common.details")} onClick={onShow}>
+					<b>{name}</b>{"\u00a0"}<span className="small muted">ⓘ</span>
+				</button> : <b>{name}</b>}
+				{star}
+			</div>
 			{sub?.length ? <div className="small muted action-cols__sub">{sub.map((part, i) => <span key={i}>{i ? " · " : ""}{part}</span>)}</div> : null}
 			{below}
 		</td>
@@ -205,12 +206,15 @@ export function FeatureRow ({row, resources, state, setState, showEnd}) {
 		showEnd={showEnd} />;
 }
 
+/** "Cantrip" or "2nd level". */
+const levelText = (sp, t) => (sp.level ? t("sheet.actions.spellLevel", {level: spellLevelLabel(sp.level)}) : spellLevelLabel(0));
+
 /** What a player must know about a spell in a list: its level, its concentration, where it comes from and when it works. */
 function spellNotes (row, sp, manyClasses, t) {
 	const {fromType, name} = row.origin;
 	const {castLevel} = row.spell.row;
 	return [
-		sp.level ? t("sheet.actions.spellLevel", {level: spellLevelLabel(sp.level)}) : spellLevelLabel(0),
+		levelText(sp, t),
 		...(castLevel && castLevel !== sp.level ? [t("sheet.castAt", {level: castLevel})] : []),
 		...(isConcentration(sp) ? [<ConcentrationMark key="c" />] : []),
 		...((fromType && fromType !== "class") || manyClasses ? [name || (fromType ? t(`sheet.fromType.${fromType}`) : "")].filter(Boolean) : []),
@@ -301,7 +305,8 @@ export function SpellChips ({list, manyClasses, resourcesOf, state, onCast}) {
 			onClick={() => (onCast ? onCast(row) : setPopover({kind: "spell", entity: sp}))}>
 			{sp.name}
 			{from ? <span className="muted"> ({from})</span> : null}
-			{uses.map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
+			<span className="muted chip__level"> {levelText(sp, t)}</span>
+			{uses.map(r => <span key={r.id} className="muted"> · {usesLeft(state, r)}/{r.max}</span>)}
 		</button>;
 	});
 }

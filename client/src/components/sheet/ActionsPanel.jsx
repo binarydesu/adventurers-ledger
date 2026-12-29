@@ -42,9 +42,6 @@ function UsedActions ({turn}) {
 	</div>;
 }
 
-/** From this number of spell rows in a group, buttons for the levels make the list short. */
-const LONG_LIST = 11;
-
 /**
  * One part of a group: its rows, and below them the small buttons `more`. Without a row, the name of the part and the
  * buttons share one line, so that no empty heading stands above them. `head` is a control beside the name.
@@ -70,22 +67,22 @@ function Part ({part, name = part, icon, columns, head = null, rows, more}) {
 	</>;
 }
 
-/** The spells of one group. A long list has buttons for the spell levels in its head. */
+/** The spells of one group. Rows with more than one spell level have buttons for the levels in their head. */
 function SpellPart ({list, more, columns, rowProps, moreProps}) {
 	const t = useT();
 	const [level, setLevel] = useState(null);
 	const levels = [...new Set([...list, ...more].map(x => x.sp.level))].sort((a, b) => a - b);
-	const long = levels.length > 1 && list.length >= LONG_LIST;
-	const only = long && levels.includes(level) ? level : null;
+	const choice = levels.length > 1 && list.length > 0;
+	const only = choice && levels.includes(level) ? level : null;
 	const [rows, chips] = [list, more].map(spells => (only === null ? spells : spells.filter(x => x.sp.level === only)));
 	const button = (value, label) => <button key={label} type="button" className={`btn btn-xs${only === value ? " active" : ""}`} aria-pressed={only === value}
 		onClick={() => setLevel(value)}>{label}</button>;
-	const buttons = long ? <span className="action-cols__levels" role="group" aria-label={t("sheet.actions.levels")}>
+	const buttons = choice ? <span className="action-cols__levels" role="group" aria-label={t("sheet.actions.levels")}>
 		{button(null, t("common.all"))}
 		{levels.map(n => button(n, n ? spellLevelLabel(n) : t("sheet.cantrips")))}
 	</span> : null;
 	return <Part part="spells" icon="book" columns={columns} head={buttons}
-		rows={rows.length || long ? rows.map(x => <SpellRow key={x.row.id} {...x} {...rowProps(x.row)} />) : null}
+		rows={rows.length || choice ? rows.map(x => <SpellRow key={x.row.id} {...x} {...rowProps(x.row)} />) : null}
 		more={chips.length ? <SpellChips list={chips} {...moreProps} /> : null} />;
 }
 

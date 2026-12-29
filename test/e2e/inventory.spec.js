@@ -536,7 +536,7 @@ test("item charges: with two equal wands, the player chooses which one pays", as
 
 	// A row of a spell in the Actions box has a named counter for each wand. A spell without a value is a button with the uses.
 	await page.getByRole("tab", {name: "Main"}).click();
-	await expect(page.locator(".actions-panel .chip", {hasText: "Fireflies"})).toHaveText("Fireflies 7/7 4/7");
+	await expect(page.locator(".actions-panel .chip", {hasText: "Fireflies"})).toHaveText("Fireflies 3rd level · 7/7 · 4/7");
 	const uses = page.locator(".actions-panel .action-cols__row", {hasText: "Spark"}).locator(".action-use");
 	await expect(uses).toHaveCount(2);
 	await expect(uses.nth(0)).toContainText("Wand of Test Sparks (1)");

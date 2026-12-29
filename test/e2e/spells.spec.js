@@ -167,6 +167,12 @@ test("spells: with one caster class, granted spells are in the level groups with
 	await expect(spellRows(box, "Fireflies").locator(".spell-from")).toHaveAttribute("title", /^Item: /);
 	// Casting times in words.
 	await expect(spellRows(box, "Mend Wounds").locator(".col-time")).toHaveText("Action");
+	// M names the material. A click opens the spell, because a touch screen shows no title.
+	const material = spellRows(box, "Mend Wounds").getByRole("button", {name: "Mend Wounds: Material: a test token"});
+	await expect(material).toHaveAttribute("title", "Material: a test token");
+	await material.click();
+	await expect(page.getByRole("dialog")).toContainText("M (a test token)");
+	await page.getByRole("dialog").locator(".modal__close").click();
 	await expect(spellRows(box, "Quick Word").locator(".col-time")).toHaveText("Bonus action");
 	await expect(spellRows(box, "Parry Ward").locator(".col-time")).toHaveText("Reaction");
 	await expect(spellRows(box, "Long Prayer").locator(".col-time")).toHaveText("10 min");

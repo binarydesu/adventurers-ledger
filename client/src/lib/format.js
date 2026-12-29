@@ -30,12 +30,19 @@ export function spellTime (sp) {
 	return (sp.time || []).map(textOf).join(" or ");
 }
 
+/** The material that a spell needs, for example "a bit of wool", or "" if the data does not say it. */
+export function spellMaterial (sp) {
+	const m = sp.components?.m;
+	const text = typeof m === "string" ? m : m?.text;
+	return typeof text === "string" ? stripTags(text) : "";
+}
+
 export function spellComponents (sp) {
 	const c = sp.components || {};
 	const parts = [];
 	if (c.v) parts.push("V");
 	if (c.s) parts.push("S");
-	if (c.m) parts.push(`M (${stripTags(typeof c.m === "string" ? c.m : c.m.text || "")})`);
+	if (c.m) parts.push(spellMaterial(sp) ? `M (${spellMaterial(sp)})` : "M");
 	if (c.r) parts.push("R");
 	return parts.join(", ");
 }

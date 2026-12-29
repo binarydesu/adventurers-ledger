@@ -198,7 +198,7 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await expect(pressed(row("Spark"))).toHaveCount(0);
 	await row("Spark").getByRole("button", {name: "Wand of Test Sparks for Spark 1", exact: true}).click();
 	await expect(pressed(row("Spark"))).toHaveCount(1);
-	await expect(box.getByRole("button", {name: "Cast Fireflies"})).toHaveText("Fireflies 6/7");
+	await expect(box.getByRole("button", {name: "Cast Fireflies"})).toHaveText("Fireflies 3rd level · 6/7");
 	await expect(pressed(page.locator(".panel", {has: page.getByRole("heading", {name: "Resources"})}).locator("li", {hasText: "Wand of Test Sparks"}))).toHaveCount(1);
 
 	await page.setViewportSize({width: 390, height: 844});
@@ -221,10 +221,21 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	const used = scope => scope.locator('.pip[aria-pressed="true"]');
 	const lastRoll = page.locator(".dice-panel .roll").first();
 	const dialog = page.getByRole("dialog");
-	await expect(box.locator(".action-cols__part")).toHaveText(["Weapons", "Spells"]);
+	await expect(box.locator(".action-cols__part")).toHaveText(["Weapons", /^\s*Spells/]);
 	await expect(row("Spark")).toContainText("Cantrip");
 	await expect(row("Burst").locator(".action-cols__hit")).toHaveText("DEX 13");
 	await expect(row("Burst").locator(".action-cols__range")).toHaveText("60 ft.");
+	// The buttons for the levels show for a short list too. They count for the rows and for the small buttons.
+	const levels = box.getByRole("group", {name: "Spell level"});
+	const bolt = box.getByRole("button", {name: "Cast Bolt"});
+	await expect(levels.getByRole("button")).toHaveText(["All", "Cantrips", "1st", "2nd"]);
+	await expect(bolt).toHaveText("Bolt 1st level");
+	await expect(box.getByRole("button", {name: "Cast Glimmer"})).toHaveText("Glimmer Cantrip");
+	await levels.getByRole("button", {name: "2nd"}).click();
+	await expect(row("Burst")).toHaveCount(1);
+	await expect(row("Spark")).toHaveCount(0);
+	await expect(bolt).toHaveCount(0);
+	await levels.getByRole("button", {name: "All"}).click();
 	// A spell without a value is a button, and an unprepared spell of the book is not here.
 	await expect(box.getByRole("button", {name: "Cast Bolt"})).toHaveClass(/chip/);
 	await expect(box).not.toContainText("Veil");
