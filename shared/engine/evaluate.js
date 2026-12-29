@@ -7,10 +7,9 @@ import {featCategoryName} from "../prerequisite.js";
 import {
 	ABILITIES, abilityMod, displayName, entKey, parseUid, progressionAt, slug, stripTags, summarizeEntries,
 } from "../util.js";
-import {abilitySpec, describeAbilityAlt, onlyAbilityValue} from "./ability-increases.js";
-import {isBag} from "./bags.js";
 import {exhaustionLoss, OPTIONAL_FEATURE_REPLACES} from "./curated.js";
-import {classKey, flexibleAbility, getAnyItem, getClassFeature, getSubclassFeature, subclassKey} from "./data-index.js";
+import {classKey, flexibleAbility, getClassFeature, getSubclassFeature, subclassKey} from "./data-index.js";
+import {AbilityScores, checkBaseScores, customModifiers} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
 import {ClassProgress} from "./collect/class-progress.js";
 import {rulesOfFeatures, rulesOfSubclass} from "./collect/curated-proficiencies.js";
@@ -18,6 +17,8 @@ import {DecisionList} from "./collect/decision-list.js";
 import {FeatureList} from "./collect/feature-list.js";
 import {GrantedSpells} from "./collect/granted-spells.js";
 import {Grants} from "./collect/grants.js";
+import {Increases} from "./collect/increases.js";
+import {readInventory} from "./collect/inventory.js";
 import {languageOptions} from "./collect/language-options.js";
 import {LastingValues} from "./collect/lasting-values.js";
 import {ModePicks} from "./collect/mode-picks.js";
@@ -30,20 +31,18 @@ import {findSpell} from "./collect/spell-search.js";
 import {pickExpertise} from "./expertise.js";
 import {boundByState, collectOptionBlocks, collectRefs, strongerState} from "./feature-refs.js";
 import {averageHp} from "./hit-points.js";
-import {itemActive, itemLabel, meleeOnlyMastery, resolveItem} from "./items.js";
-import {baseScore, MAX_SCORE, MIN_SCORE, openAbilities, pointBudget, pointsSpent, scoresFit, withFreeAbilities} from "./more-abilities.js";
+import {meleeOnlyMastery} from "./items.js";
 import {meetsRequirement, multiclassRequirement} from "./multiclass.js";
-import {clampInt, dataNumber, sum} from "./numbers.js";
+import {clampInt, sum} from "./numbers.js";
 import {optionTimes, pickId, pickName} from "./option-picks.js";
-import {comesFromOption, fromExtra, originLevel} from "./origins.js";
+import {comesFromOption} from "./origins.js";
 import {ownDefenses} from "./own-defenses.js";
 import {featLevel, isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
 import {settleVariant, speciesTraits, speciesVariants, traitOptions, variantOfOptions, withoutVariantOptions} from "./species.js";
 import {activeSpellEffects} from "./spell-effects.js";
-import {itemSpellNumbers, parseAttachedSpells} from "./spell-list.js";
-import {abilityMaximum, fixedValues, textGrants} from "./text-grants.js";
+import {fixedValues, textGrants} from "./text-grants.js";
 import {pickMasteries} from "./weapon-mastery.js";
 
 const lc = s => String(s ?? "").toLowerCase();
@@ -103,7 +102,6 @@ export class Evaluation {
 		Object.assign(this, {ruleset, variants, skills, more: moreAbilities, abilities, freeAbilities, totalLevel, pb});
 		this.notes = new Notes();
 		this.decisions = new DecisionList(this.rules, this.notes);
-		this.abilityParts = [];
 		this.featQueue = [];
 		this.openFeats = [];
 		this.classes = new ClassProgress(idx);
@@ -113,6 +111,7 @@ export class Evaluation {
 		this.values = new LastingValues(this);
 		this.proficiencies = new Proficiencies(this);
 		this.grants = new Grants(this);
+		this.increases = new Increases(this);
 		this.size = null;
 		this.subclassByClass = new Map();
 		this.optPools = []; // {id, label, types, limit, origin}
@@ -121,7 +120,6 @@ export class Evaluation {
 		// Weapon Mastery: the kinds of each class, by class key, and those that a feat adds. They add up.
 		this.classMasteries = new Map();
 		this.featMasteries = 0;
-		this.itemSpells = [];
 		const own = activeEffects(this.char);
 		this.spellEffects = activeSpellEffects(this.char.state, idx, own.map(e => e.name));
 		this.activeEffects = [...own, ...this.spellEffects];
@@ -141,7 +139,7 @@ export class Evaluation {
 		if (!ent) return null;
 		const feature = this.features.add(ent, origin, extra);
 		const id = `${idPrefix}:gain:${slug(ent.name)}`;
-		this.applyAbility(ent.ability, id, origin);
+		this.increases.add(ent.ability, id, origin);
 		this.grants.add(this.withLastingDefenses(ent), id, origin);
 		if (!bound) this.values.addFromText(ent, extra.classKey);
 		return feature;
@@ -200,7 +198,7 @@ export class Evaluation {
 		if (pick === 1) this.features.add(of, origin, extra);
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (grants.listSpell && !of.additionalSpells) this.spells.addFromClassList(grants.listSpell, entKey(of.name, of.source), idPrefix, origin);
-		if (!own) this.applyAbility(of.ability, idPrefix, origin);
+		if (!own) this.increases.add(of.ability, idPrefix, origin);
 		this.grants.add(ent, idPrefix, origin);
 		for (const kind of grants.speeds || []) this.values.addSpeedLikeWalking(kind);
 		if (grants.rules || grants.armorClass || grants.unarmed) this.values.textEffects.push({name: of.name, rules: grants.rules || [], armorClass: grants.armorClass || null, unarmed: grants.unarmed || null});
@@ -253,26 +251,6 @@ export class Evaluation {
 
 	// ---------------------------------------------------------------------------------------------
 	// Grant parsing (5etools proficiency / ability / spell structures)
-
-	/** Ability score increases: `ability` is an array of alternatives. */
-	applyAbility (arr, idPrefix, origin) {
-		if (!Array.isArray(arr) || !arr.length) return;
-		let alt = arr[0];
-		if (arr.length > 1) {
-			const i = this.decisions.choose({id: `${idPrefix}:ability:alt`, type: "alt", labelKey: "choice.ability", origin, options: arr.map((a, ix) => ({value: ix, label: describeAbilityAlt(a)}))});
-			if (i == null) return;
-			alt = arr[i];
-		}
-		for (const ab of ABILITIES) {
-			if (typeof alt[ab] === "number") this.abilityParts.push({ability: ab, amount: alt[ab], origin, max: alt.max});
-		}
-		if (alt.choose) {
-			const spec = abilitySpec(alt.choose);
-			spec.from = withFreeAbilities(spec.from, this.freeAbilities);
-			const val = this.decisions.choose({id: `${idPrefix}:ability`, type: "ability", labelKey: "choice.ability", origin, spec, fixed: onlyAbilityValue(spec), params: {summary: describeAbilityAlt({choose: alt.choose})}});
-			if (val) for (const [ab, amt] of Object.entries(val)) this.abilityParts.push({ability: ab, amount: amt, origin, max: alt.max || alt.choose.max});
-		}
-	}
 
 	/** Feats granted by species/backgrounds (`feats` arrays). */
 	applyFeatGrants (arr, idPrefix, origin, level) {
@@ -370,7 +348,7 @@ export class Evaluation {
 
 		// 2024: ability increases come from the background. Species from older books lose theirs
 		// (PHB 2024, "Backgrounds and Species from Older Books").
-		if (this.ruleset !== "2024") this.applyAbility(race.ability, P, origin);
+		if (this.ruleset !== "2024") this.increases.add(race.ability, P, origin);
 		this.notes.addChecked(race);
 		this.grants.add(race, P, origin);
 		this.applyFeatGrants(race.feats, P, origin, 1);
@@ -486,7 +464,7 @@ export class Evaluation {
 		// 2024 rules with a background from an older book: it gives the 2024 ability increases (any three
 		// abilities) and an Origin feat (PHB 2024, "Backgrounds and Species from Older Books").
 		const older2024 = this.ruleset === "2024" && !bg.ability && !bg._custom;
-		this.applyAbility(older2024 ? flexibleAbility(ABILITIES) : bg.ability, P, origin);
+		this.increases.add(older2024 ? flexibleAbility(ABILITIES) : bg.ability, P, origin);
 		this.notes.addChecked(bg);
 		// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
 		this.grants.add(bg.skillToolLanguageProficiencies ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, P, origin);
@@ -648,7 +626,7 @@ export class Evaluation {
 			} else {
 				const opts = [{value: "asi", label: "asi"}, ...this.featOptions(null, origin.charLevel, this.decisions.stored(`${P}:asi`)?.feat)];
 				const v = this.decisions.choose({id: `${P}:asi`, type: "asi", labelKey: "choice.asiOrFeat", origin: {...origin, feature: feat.name}, options: opts, level: n, ...(this.more.length ? {from: this.freeAbilities} : {})});
-				if (v?.mode === "asi") for (const [ab, amt] of Object.entries(v.bonuses)) this.abilityParts.push({ability: ab, amount: amt, origin});
+				if (v?.mode === "asi") this.increases.addEach(v.bonuses, origin);
 				else if (v?.mode === "feat") this.featQueue.push({key: v.feat, originId: `${P}:asi`, origin, level: n});
 				else if (!v) this.featQueue.push({key: null, originId: `${P}:asi`, origin, level: n});
 			}
@@ -865,7 +843,7 @@ export class Evaluation {
 		let guard = 0;
 		while (this.featQueue.length && guard < 100) {
 			const q = this.featQueue.shift();
-			q.partsBefore = q.partsAfter = this.abilityParts.length;
+			q.partsBefore = q.partsAfter = this.increases.all.length;
 			if (q.key == null) {
 				this.openFeats.push(q);
 				continue;
@@ -879,8 +857,8 @@ export class Evaluation {
 			const origin = {type: "feat", name: feat.name, from: q.origin, level: q.level};
 			this.features.add(feat, origin, {feat: true});
 			const P = `feat:${q.originId}`;
-			this.applyAbility(feat.ability, P, origin);
-			q.partsAfter = this.abilityParts.length;
+			this.increases.add(feat.ability, P, origin);
+			q.partsAfter = this.increases.all.length;
 			const abilityChoice = this.decisions.answered(`${P}:ability`);
 			const chosenAbility = abilityChoice ? Object.keys(abilityChoice.value || {}).find(a => this.abilities.includes(a)) || null : null;
 			// Resilient: the saving throw belongs to the ability that increases (one decision, not two).
@@ -1010,10 +988,14 @@ export class Evaluation {
 			this.processFeatQueue();
 		}
 		this.hideTakenOptions();
-		this.processInventory();
-		for (const {kind, value} of ownDefenses(this.char)) this.values.addDefense(kind, value);
-		this.computeAbilities();
-		this.checkBaseScores();
+		this.inventory = readInventory(this.rules, this.notes);
+		for (const {kind, value} of [...this.inventory.defenses, ...ownDefenses(this.char)]) this.values.addDefense(kind, value);
+		this.scores = new AbilityScores({
+			rules: this.rules, increases: this.increases.all, items: this.inventory.active, effects: this.activeEffects,
+		});
+		this.mod = Object.fromEntries(this.abilities.map(ab => [ab, abilityMod(this.scores.current[ab])]));
+		this.spells.setUses({pb: this.pb, mod: this.mod});
+		checkBaseScores(this);
 		const {all} = this.features;
 		this.withUses = namedFeatures(all, this.modes, this.classes);
 		this.named = this.withUses.filter(n => !n.feature.state);
@@ -1035,117 +1017,22 @@ export class Evaluation {
 		};
 	}
 
-	processInventory () {
-		this.inventory = [];
-		for (const entry of Array.isArray(this.char.inventory) ? this.char.inventory : []) {
-			const item = resolveItem(this.idx, entry);
-			if (!item) {
-				// An item from a base item and a magic variant: the base item counts first.
-				const madeOf = entry?.variant && entry.base ? (getAnyItem(this.idx, entry.base) ? entry.variant : entry.base) : null;
-				this.notes.add("warn.unknownItem", {ref: madeOf || entry?.ref || entry?.base});
-				continue;
-			}
-			this.notes.addChecked(item);
-			// An own item whose template is not in the data any more keeps what the form says. The text and the spells are gone.
-			if (item.rules?.base && !getAnyItem(this.idx, item.rules.base)) this.notes.add("warn.unknownItem", {ref: item.rules.base});
-			this.inventory.push({entry, item, active: itemActive(entry, item), bag: isBag(entry, item), container: null});
-		}
-		// A reference counts only from something that is no bag to a bag. A bag changes nothing but the weight.
-		const bagIds = new Set(this.inventory.filter(i => i.bag).map(i => i.entry.id));
-		for (const i of this.inventory) if (!i.bag && bagIds.has(i.entry.container)) i.container = i.entry.container;
-		this.attunedCount = this.inventory.filter(i => i.entry.attuned && i.item.reqAttune).length;
-		for (const {entry, item, active} of this.inventory) {
-			if (!active) continue;
-			for (const f of ["resist", "immune", "conditionImmune"]) if (Array.isArray(item[f])) item[f].forEach(v => typeof v === "string" && this.values.addDefense(f, v));
-			if (item.attachedSpells) this.itemSpells.push({item: itemLabel(item), entryId: entry.id, numbers: itemSpellNumbers(item.entries), ...parseAttachedSpells(item.attachedSpells)});
-		}
-	}
-
-	computeAbilities () {
-		this.scores = this.scoresWith(this.abilityParts);
-		this.mod = Object.fromEntries(this.abilities.map(ab => [ab, abilityMod(this.scores[ab])]));
-		this.spells.setUses(this);
-	}
-
-	/** The ability scores with these increases. `lasting` leaves out what can end: the items and the active effects. `items` keeps the items. */
-	scoresWith (parts, {lasting = false, items: withItems = !lasting} = {}) {
-		const scores = {};
-		for (const ab of this.abilities) {
-			let s = baseScore(this.char.abilities, ab);
-			// What the DM gave or took during play counts first, so that a later increase of a level is not lost at the maximum.
-			if (this.more.includes(ab)) s = Math.max(MIN_SCORE, s + clampInt(this.char.state?.scoreChange?.[ab], -29, 29, 0));
-			for (const part of parts) {
-				if (part.ability !== ab) continue;
-				const cap = Math.max(part.max || 20, 20);
-				s = Math.min(s + part.amount, Math.max(cap, s));
-			}
-			for (const m of this.customMods(`ability.${ab}`, {lasting})) s += m;
-			// The order of the inventory must not matter: first all bonuses, then the highest fixed score.
-			const items = (withItems ? this.inventory : []).filter(i => i.active && i.item.ability).map(i => i.item);
-			// A penalty counts first, and a bonus with a low maximum before one with a higher maximum.
-			const bonuses = items.filter(i => typeof i.ability[ab] === "number").map(i => ({amount: i.ability[ab], max: abilityMaximum(i.entries, ab, i.ability[ab])}));
-			bonuses.sort((a, b) => (a.amount > 0) - (b.amount > 0) || (a.max > b.max) - (a.max < b.max));
-			for (const {amount, max} of bonuses) s = amount > 0 ? Math.max(s, Math.min(s + amount, max)) : s + amount;
-			for (const item of items) s = Math.max(s, dataNumber(item.ability.static?.[ab]));
-			// Honor never leaves its limits. Another score can go over 20, for example with an epic boon.
-			scores[ab] = !this.more.includes(ab) ? s : Math.max(MIN_SCORE, this.freeAbilities.includes(ab) ? s : Math.min(MAX_SCORE, s));
-		}
-		return scores;
-	}
-
-	/**
-	 * The ability scores that the character has before a feat (an entry of the feat queue). Increases of the same level
-	 * count in the order of the queue. An increase without a known level counts. For a feat without a known level, all
-	 * increases but its own count. A feat from the DM can come at any time, so there the scores of the sheet count.
-	 * With `items`, the active items count too.
-	 */
-	scoresBefore (q, {items = false} = {}) {
-		if (fromExtra(q.origin)) return this.scores;
-		const at = originLevel(q.origin);
-		return this.scoresWith(this.abilityParts.filter((part, i) => {
-			if (i >= q.partsBefore && i < q.partsAfter) return false;
-			const level = originLevel(part.origin);
-			return at === null || level === null || level < at || (level === at && i < q.partsBefore);
-		}), {lasting: true, items});
-	}
-
-	/** Base scores must match the chosen generation method; otherwise the step stays open. */
-	checkBaseScores () {
-		const ab = this.char.abilities || {};
-		if (ab.method === "pointbuy") {
-			const base = this.abilities.map(a => baseScore(ab, a));
-			const [cost, budget] = [pointsSpent(ab, this.more), pointBudget(this.more)];
-			if (cost > budget || base.some(v => v < 8 || v > 15)) this.notes.add("warn.pointBuy", {cost: Math.min(cost, 999), budget});
-		}
-		if (scoresFit(ab, this.more)) return;
-		// A character from before the variant needs only the additional score. The six stay as they are.
-		const open = openAbilities(ab, this.more);
-		const onlyMore = open.length && scoresFit(ab, this.more.filter(a => !open.includes(a)));
-		this.decisions.addOpen("abilities", onlyMore ? "choice.moreAbilities" : "choice.abilities");
-	}
-
 	checkPrereqs (sheet) {
 		for (const {cls, requirement} of this.multiclassChecks || []) {
-			if (!meetsRequirement(requirement, this.scores)) this.notes.add("warn.multiclassPrereq", {cls: cls.name});
+			if (!meetsRequirement(requirement, this.scores.current)) this.notes.add("warn.multiclassPrereq", {cls: cls.name});
 		}
 		for (const {feat, q} of this.featPrereqChecks || []) {
 			const fits = scores => prereqMetBySheet(feat.prerequisite, sheet, q.level || this.totalLevel, scores);
-			if (fits(this.scoresBefore(q))) continue;
+			if (fits(this.scores.before(q))) continue;
 			// With `item`, the warning says why the score of the sheet is not enough.
-			const item = fits(this.scores) && fits(this.scoresBefore(q, {items: true}));
+			const item = fits(this.scores.current) && fits(this.scores.before(q, {items: true}));
 			this.notes.add("warn.featPrereq", {feat: feat.name, ...(item ? {item} : {})});
 		}
 		// The random character checks the feats of an open Decision with the same scores.
 		for (const q of this.openFeats) {
 			const choice = this.decisions.choices.find(c => c.id === q.originId);
-			if (choice) choice.scoresBefore = this.scoresBefore(q);
+			if (choice) choice.scoresBefore = this.scores.before(q);
 		}
-	}
-
-	/** The numbers of the custom modifiers and of the active effects for a target. `lasting` leaves out the effects. */
-	customMods (target, {lasting = false} = {}) {
-		const fixed = (this.char.customModifiers || []).filter(m => m && m.target === target).map(m => clampInt(m.value, -99, 99, 0));
-		return lasting ? fixed : [...fixed, ...effectValues(this.activeEffects, target)];
 	}
 
 	/** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
@@ -1178,18 +1065,18 @@ export class Evaluation {
 			char, idx, ruleset, variants: this.variants,
 			totalLevel: this.totalLevel, pb: this.pb, classes: this.classes.keys.map(ck => this.classes.of(ck)),
 			species: this.species, background: this.background, size: this.size, hpLevelRolls: this.hpLevelRolls,
-			abilities: this.abilities, scores: this.scores, mod: this.mod,
+			abilities: this.abilities, scores: this.scores.current, mod: this.mod,
 			skills: this.skills, prof: this.proficiencies, mastery: this.mastery,
 			features: this.features.all, named: this.named, withUses: this.withUses,
 			idleParts: idleParts(this.features.all, this.modes, this.classes),
 			actionSources: actionSources(this), modes: this.modes.byId, effects: this.effects, textEffects: this.values.textEffects,
 			baseSpeed: this.values.speed, textSpeeds: this.values.textSpeeds,
 			senses: this.values.senses, resist: this.values.resist, immune: this.values.immune, conditionImmune: this.values.conditionImmune,
-			inventory: this.inventory, attunedCount: this.attunedCount, itemSpells: this.itemSpells,
+			inventory: this.inventory.rows, attunedCount: this.inventory.attunedCount, itemSpells: this.inventory.spells,
 			spellGrants: this.spells.list, knownReserved: this.spells.reserved,
 			exhaustion, d20Penalty: 0 - exhaustionLoss(ruleset, exhaustion).d20,
 			conditionRules: this.conditionRules, activeEffects: this.activeEffects, spellEffects: this.spellEffects,
-			modifier: target => sum(this.customMods(target)),
+			modifier: target => sum([...customModifiers(char, target), ...effectValues(this.activeEffects, target)]),
 			isUsableSpell: this.rules.allowsSpell,
 			findSpell: ref => findSpell(this.rules, ref),
 		};
