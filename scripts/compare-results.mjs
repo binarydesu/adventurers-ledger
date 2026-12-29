@@ -2,7 +2,8 @@
 // VTT, the checked character and the data build. For a change that makes the code easier to read and changes no result.
 //   node scripts/compare-results.mjs [commit] [--count 200] [--from 0] [--only sheet]
 // The commit is `HEAD` without an argument. The rules data is the synthetic data of the tests, or the 5etools copy of
-// FIVETOOLS_DIR. The synthetic data has few classes, so it finds only a part of the errors. The script stores nothing. It ends with an error when a result is different.
+// FIVETOOLS_DIR. The synthetic data has few classes, so it finds only a part of the errors. The script stores nothing. It
+// ends with an error when a result is different.
 import {execFileSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +14,10 @@ import {makeFieldsPdf} from "../test/fixtures/make-form-pdf.mjs";
 import {seededRand} from "../test/helpers/helpers.mjs";
 import {madeCharacters} from "../test/helpers/made-characters.mjs";
 
-const {values: args, positionals: [commit = "HEAD"]} = parseArgs({allowPositionals: true, options: {count: {type: "string", default: "200"}, from: {type: "string", default: "0"}, only: {type: "string"}}});
+const {values: args, positionals: [commit = "HEAD"]} = parseArgs({
+	allowPositionals: true,
+	options: {count: {type: "string", default: "200"}, from: {type: "string", default: "0"}, only: {type: "string"}},
+});
 const SHOWN = 12;
 const here = path.resolve(import.meta.dirname, "..");
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-compare-"));

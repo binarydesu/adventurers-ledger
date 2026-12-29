@@ -15,7 +15,9 @@ export function strField (v, max, name, {required = false} = {}) {
 
 export function sourcePolicyField (sp) {
 	if (sp == null) return {mode: "all", list: []};
-	if (typeof sp !== "object" || !["all", "whitelist", "blacklist"].includes(sp.mode) || !Array.isArray(sp.list) || sp.list.length > 300) throw new HttpError(400, "invalid", "Invalid source policy");
+	const hasMode = ["all", "whitelist", "blacklist"].includes(sp.mode);
+	const hasList = Array.isArray(sp.list) && sp.list.length <= 300;
+	if (typeof sp !== "object" || !hasMode || !hasList) throw new HttpError(400, "invalid", "Invalid source policy");
 	return {mode: sp.mode, list: sp.list.map(s => strField(s, 80, "source", {required: true}))};
 }
 

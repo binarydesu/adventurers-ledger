@@ -8,12 +8,12 @@ export function registerRulesData (router, deps, helpers) {
 	const {requireUser, limit} = helpers;
 
 	const compiled = ctx => {
-		if (!data.compendium) {
-			const {error} = data.status;
-			// The text of an error can have a folder or an address of the server.
-			throw new HttpError(503, "data_unavailable", !error ? "Data is still loading" : ctx.user.role === "admin" ? error : "The server could not load the rules data. An admin sees the reason on the admin page.");
-		}
-		return data.compendium;
+		if (data.compendium) return data.compendium;
+		const {error} = data.status;
+		if (!error) throw new HttpError(503, "data_unavailable", "Data is still loading");
+		// The text of an error can have a folder or an address of the server.
+		const hidden = "The server could not load the rules data. An admin sees the reason on the admin page.";
+		throw new HttpError(503, "data_unavailable", ctx.user.role === "admin" ? error : hidden);
 	};
 	/** An answer of the data build: compressed once, and the browser asks again with the ETag. */
 	const sendBuilt = (ctx, {json, gzip, etag}) => {

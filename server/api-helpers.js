@@ -114,9 +114,22 @@ function characterHelpers (deps) {
 	/** Whether the party opens a level for the character now. Null without a rule: then the experience points decide. */
 	const levelReady = doc => {
 		const party = partyOf(doc);
-		return !party?.leveling || party.leveling.mode === "free" ? null : levelIsReady({leveling: party.leveling, granted: party.members.find(m => m.characterId === doc.id)?.level, level: doc.data.levels.length, xp: doc.data.state?.xp});
+		if (!party?.leveling || party.leveling.mode === "free") return null;
+		const granted = party.members.find(m => m.characterId === doc.id)?.level;
+		return levelIsReady({leveling: party.leveling, granted, level: doc.data.levels.length, xp: doc.data.state?.xp});
 	};
-	const charListItem = doc => ({id: doc.id, name: doc.data.name, ruleset: doc.data.ruleset, partyId: doc.partyId || null, updatedAt: doc.updatedAt, version: doc.version, summary: doc.summary || null, levelReady: levelReady(doc), xp: doc.data.state?.xp ?? null, ...lookOf(doc.data)});
+	const charListItem = doc => ({
+		id: doc.id,
+		name: doc.data.name,
+		ruleset: doc.data.ruleset,
+		partyId: doc.partyId || null,
+		updatedAt: doc.updatedAt,
+		version: doc.version,
+		summary: doc.summary || null,
+		levelReady: levelReady(doc),
+		xp: doc.data.state?.xp ?? null,
+		...lookOf(doc.data),
+	});
 	/** The journal and the plan are private: the DM and the other players of the party get the character without them. */
 	const visibleData = (doc, access) => {
 		return access === "owner" ? doc.data : withoutPrivate(doc.data);
@@ -181,7 +194,18 @@ function partyHelpers (deps, helpers) {
 	const partyView = (party, role, user) => {
 		const members = party.members.map(m => {
 			const c = store.characters.get(m.characterId);
-			return c ? {characterId: c.id, userId: m.userId, player: usernameOf(m.userId), name: c.data.name, summary: c.summary, state: c.data.state, ...lookOf(c.data), version: c.version, level: c.data.levels.length, granted: m.level ?? null} : null;
+			return c && {
+				characterId: c.id,
+				userId: m.userId,
+				player: usernameOf(m.userId),
+				name: c.data.name,
+				summary: c.summary,
+				state: c.data.state,
+				...lookOf(c.data),
+				version: c.version,
+				level: c.data.levels.length,
+				granted: m.level ?? null,
+			};
 		}).filter(Boolean);
 		return {
 			id: party.id,
@@ -205,7 +229,14 @@ function partyHelpers (deps, helpers) {
 	const levelOf = m => store.characters.get(m.characterId)?.data.levels.length || 1;
 
 	/** What a party has at its start, besides its name and its rules. */
-	const emptyParty = user => ({dmId: user.id, inviteCode: inviteCode(), members: [], log: [], initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt: new Date().toISOString()});
+	const emptyParty = user => ({
+		dmId: user.id,
+		inviteCode: inviteCode(),
+		members: [],
+		log: [],
+		initiative: {...EMPTY_INITIATIVE, combatants: []},
+		createdAt: new Date().toISOString(),
+	});
 
 	return {sidekicks, undoMember, afterMember, partyView, levelOf, emptyParty};
 }

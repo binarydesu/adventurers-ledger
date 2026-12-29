@@ -34,7 +34,9 @@ export function loadConfig (env = process.env) {
 		registration: ["open", "code", "closed"].includes(env.REGISTRATION) ? env.REGISTRATION : "closed",
 		registrationCode: env.REGISTRATION_CODE?.length >= MIN_REGISTRATION_CODE ? env.REGISTRATION_CODE : null,
 		// The start of the server writes them into the log.
-		warnings: env.REGISTRATION_CODE && env.REGISTRATION_CODE.length < MIN_REGISTRATION_CODE ? [`REGISTRATION_CODE is shorter than ${MIN_REGISTRATION_CODE} characters, so nobody can register with it`] : [],
+		warnings: env.REGISTRATION_CODE && env.REGISTRATION_CODE.length < MIN_REGISTRATION_CODE
+			? [`REGISTRATION_CODE is shorter than ${MIN_REGISTRATION_CODE} characters, so nobody can register with it`]
+			: [],
 		imgCacheMaxMb: num(env.IMG_CACHE_MAX_MB, 1024, 16, 1024 * 64),
 		fivetoolsPublicUrl: env.FIVETOOLS_PUBLIC_URL || null,
 		// A timer takes 24 days at most.

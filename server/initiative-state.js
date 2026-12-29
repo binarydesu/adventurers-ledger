@@ -19,6 +19,7 @@ export function readInitiative (value, {fail, isMember, isSidekick}) {
 	const list = key => (Array.isArray(value[key]) ? value[key] : []);
 	const ids = new Set();
 	const once = new Set(); // the characters and the sidekicks that are in the list
+	const conditions = keys => [...new Set(keys.slice(0, LIMITS.conditions).map(x => line(x, LIMITS.key, "condition", {required: true})))];
 	const read = (c, later = false) => {
 		if (!isObj(c)) return null;
 		const kind = c.kind === "pc" ? "pc" : "npc";
@@ -29,7 +30,7 @@ export function readInitiative (value, {fail, isMember, isSidekick}) {
 			init: readInit(c.init),
 			initBonus: clamp(c.initBonus, -20, 30),
 			// A character of the app has its conditions on the sheet only.
-			conditions: Array.isArray(c.conditions) && c.characterId == null ? [...new Set(c.conditions.slice(0, LIMITS.conditions).map(x => line(x, LIMITS.key, "condition", {required: true})))] : [],
+			conditions: Array.isArray(c.conditions) && c.characterId == null ? conditions(c.conditions) : [],
 			hidden: c.hidden === true,
 			note: line(c.note, 200, "note"),
 		};
@@ -67,15 +68,22 @@ export function readInitiative (value, {fail, isMember, isSidekick}) {
 	const started = isRunning(value);
 	const present = new Set(places.filter(Boolean).map(c => c.id));
 	const isNew = c => !present.has(c.id);
+	// The monsters that arrive in a later round. One that is in the list already has arrived.
+	const waiting = list("waiting").slice(0, MAX_COMBATANTS).filter(c => isObj(c) && c.kind !== "pc" && isNew(c));
+	// Only a running fight has removed monsters. The newest ones count.
+	const removed = (started ? list("removed").slice(-MAX_REMOVED) : []).filter(c => isObj(c) && isId(c.id) && isNew(c));
 	return {
 		round: clamp(value.round || 1, 1, 999),
 		turn: turnWithout(places, value.turn),
 		started,
 		combatants: places.filter(Boolean),
-		// The monsters that arrive in a later round. One that is in the list already has arrived.
-		waiting: list("waiting").slice(0, MAX_COMBATANTS).filter(c => isObj(c) && c.kind !== "pc" && isNew(c)).map(c => ({...read(c, true), arrives: clamp(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})})),
-		// Only a running fight has removed monsters. The newest ones count.
-		removed: (started ? list("removed").slice(-MAX_REMOVED) : []).filter(c => isObj(c) && isId(c.id) && isNew(c)).map(c => ({id: c.id, name: line(c.name, 80, "name", {required: true}), hidden: Boolean(c.hidden), defeated: Boolean(c.defeated)})),
+		waiting: waiting.map(c => ({...read(c, true), arrives: clamp(c.arrives, 1, 999), ...(c.told === true ? {told: true} : {})})),
+		removed: removed.map(c => ({
+			id: c.id,
+			name: line(c.name, 80, "name", {required: true}),
+			hidden: Boolean(c.hidden),
+			defeated: Boolean(c.defeated),
+		})),
 		usedNames: [...new Set(list("usedNames").slice(-MAX_USED_NAMES).map(x => line(x, 80, "name", {required: true})))],
 	};
 }

@@ -21,7 +21,8 @@ export function registerAdmin (router, deps, helpers) {
 		limit(`adminwrite:${admin.id}`, 60, 60e3);
 		const body = await readJson(ctx.req);
 		const tempPassword = randomToken(12);
-		const user = await auth.createUser({username: body.username, password: tempPassword, role: body.role === "admin" ? "admin" : "user", mustChangePassword: true});
+		const role = body.role === "admin" ? "admin" : "user";
+		const user = await auth.createUser({username: body.username, password: tempPassword, role, mustChangePassword: true});
 		console.log(`[security] admin "${admin.username}" created user "${user.username}"`);
 		sendJson(ctx.res, 201, {user: auth.publicUser(user), tempPassword});
 	});
@@ -59,7 +60,16 @@ export function registerAdmin (router, deps, helpers) {
 	router.add("GET", "/api/admin/status", async ctx => {
 		requireAdmin(ctx);
 		const s = settings();
-		sendJson(ctx.res, 200, {data: data.statusInfo(), images: await images.usage(), registration: s.registration, registrationCodeSet: Boolean(s.registrationCode), homebrewUploads: s.homebrewUploads, users: auth.users.length, characters: store.characters.all().length, parties: store.parties.all().length});
+		sendJson(ctx.res, 200, {
+			data: data.statusInfo(),
+			images: await images.usage(),
+			registration: s.registration,
+			registrationCodeSet: Boolean(s.registrationCode),
+			homebrewUploads: s.homebrewUploads,
+			users: auth.users.length,
+			characters: store.characters.all().length,
+			parties: store.parties.all().length,
+		});
 	});
 
 	router.add("PUT", "/api/admin/settings", async ctx => {
@@ -69,7 +79,9 @@ export function registerAdmin (router, deps, helpers) {
 		if (body.registration && ["open", "code", "closed"].includes(body.registration)) store.settings.data.registration = body.registration;
 		if (body.registrationCode !== undefined) {
 			const code = body.registrationCode == null ? null : strField(body.registrationCode, 100, "registrationCode");
-			if (code && code.length < MIN_REGISTRATION_CODE) throw new HttpError(400, "invalid", `Registration code must have at least ${MIN_REGISTRATION_CODE} characters`);
+			if (code && code.length < MIN_REGISTRATION_CODE) {
+				throw new HttpError(400, "invalid", `Registration code must have at least ${MIN_REGISTRATION_CODE} characters`);
+			}
 			store.settings.data.registrationCode = code;
 		}
 		if (body.homebrewUploads !== undefined) {
@@ -143,7 +155,11 @@ export function registerContentPolicy (router, deps, helpers) {
 		const p = store.settings.data.contentPolicy || {};
 		sendJson(ctx.res, 200, {
 			policy: {mode: p.mode === "whitelist" ? "whitelist" : "blacklist", sources: p.sources || [], entities: p.entities || []},
-			sources: (data.compendium?.sources || []).map(src => ({id: src.id, name: src.name, group: src.group, edition: src.edition, published: src.published, blocked: Boolean(src.blocked), count: Object.values(src.counts || {}).reduce((a, b) => a + b, 0)})),
+			sources: (data.compendium?.sources || []).map(({id, name, group, edition, published, blocked, counts}) => ({
+				id, name, group, edition, published,
+				blocked: Boolean(blocked),
+				count: Object.values(counts || {}).reduce((a, b) => a + b, 0),
+			})),
 		});
 	});
 

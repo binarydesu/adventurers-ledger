@@ -2,6 +2,9 @@
 import {textOf} from "./api-fields.js";
 import {HttpError, oneLine, quoted, readJson, sendJson, timingSafeEqualStr} from "./http.js";
 
+/** Compares a text with a secret of the server. Without a secret, no text is right. */
+const isSecret = (text, secret) => Boolean(secret) && timingSafeEqualStr(text, secret);
+
 export function registerAccounts (router, deps, helpers) {
 	const {cfg, auth, data, live, limiter} = deps;
 	const {requireUser, limit, settings, websiteLink} = helpers;
@@ -29,7 +32,9 @@ export function registerAccounts (router, deps, helpers) {
 		const body = await readJson(ctx.req);
 		// From the machine itself (no proxy in front) the setup token is not needed.
 		const loopback = !cfg.trustProxy && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ctx.req.socket.remoteAddress);
-		if (!loopback && (!deps.setupToken || !timingSafeEqualStr(textOf(body.token).trim(), deps.setupToken))) throw new HttpError(403, "bad_setup_token", "Invalid setup token (see server log)");
+		if (!loopback && !isSecret(textOf(body.token).trim(), deps.setupToken)) {
+			throw new HttpError(403, "bad_setup_token", "Invalid setup token (see server log)");
+		}
 		const user = await auth.createUser({username: body.username, password: body.password, role: "admin"});
 		deps.consumeSetupToken();
 		await auth.createSession(ctx.res, ctx.req, user);
@@ -42,7 +47,9 @@ export function registerAccounts (router, deps, helpers) {
 		const s = settings();
 		if (s.registration === "closed") throw new HttpError(403, "registration_closed", "Registration is closed - ask your admin for an account");
 		const body = await readJson(ctx.req);
-		if (s.registration === "code" && (!s.registrationCode || !timingSafeEqualStr(textOf(body.code), s.registrationCode))) throw new HttpError(403, "bad_code", "Invalid registration code");
+		if (s.registration === "code" && !isSecret(textOf(body.code), s.registrationCode)) {
+			throw new HttpError(403, "bad_code", "Invalid registration code");
+		}
 		const user = await auth.createUser({username: body.username, password: body.password});
 		await auth.createSession(ctx.res, ctx.req, user);
 		console.log(`[security] user "${user.username}" registered from ${oneLine(ctx.ip)}`);
