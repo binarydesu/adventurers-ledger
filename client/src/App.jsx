@@ -12,21 +12,29 @@ import {DiceLog} from "./components/DiceLog.jsx";
 import {EntityPopover} from "./components/EntityView.jsx";
 import {LoginPage, SetupPage, ForcePasswordPage} from "./pages/Auth.jsx";
 import {RosterPage} from "./pages/Roster.jsx";
-import {NewCharacterPage} from "./pages/NewCharacter.jsx";
 import {MoreMenu} from "./components/sheet/SheetTop.jsx";
 import {usePhone} from "./lib/narrow.js";
-import {BuilderPage} from "./pages/Builder.jsx";
 import {SheetPage} from "./pages/Sheet.jsx";
-import {LevelUpPage} from "./pages/LevelUp.jsx";
-import {PlanPage} from "./pages/Plan.jsx";
-import {PrintPage} from "./pages/Print.jsx";
-import {PartiesPage, PartyPage} from "./pages/Party.jsx";
-import {HomebrewPage} from "./pages/Homebrew.jsx";
-import {ToolsPage} from "./pages/Tools.jsx";
-import {AdminPage, DataSourceForm} from "./pages/Admin.jsx";
-import {AccountPage} from "./pages/Account.jsx";
-import {UsersPage} from "./pages/Users.jsx";
-import {GameDataPage} from "./pages/GameData.jsx";
+import {lazyComponent, part} from "./lib/parts.jsx";
+
+// The roster and the sheet come with the app. The browser loads the other pages in these groups.
+const making = part(() => import("./pages/making.js"));
+const NewCharacterPage = lazyComponent(making, "NewCharacterPage");
+const BuilderPage = lazyComponent(making, "BuilderPage");
+const LevelUpPage = lazyComponent(making, "LevelUpPage");
+const PlanPage = lazyComponent(making, "PlanPage");
+const PrintPage = lazyComponent(part(() => import("./pages/Print.jsx")), "PrintPage");
+const party = part(() => import("./pages/Party.jsx"));
+const PartiesPage = lazyComponent(party, "PartiesPage");
+const PartyPage = lazyComponent(party, "PartyPage");
+const ToolsPage = IN_SITE ? null : lazyComponent(part(() => import("./pages/Tools.jsx")), "ToolsPage");
+const server = STATIC ? null : part(() => import("./pages/server-pages.js"));
+const HomebrewPage = STATIC ? null : lazyComponent(server, "HomebrewPage");
+const AdminPage = STATIC ? null : lazyComponent(server, "AdminPage");
+const DataSourceForm = STATIC ? null : lazyComponent(server, "DataSourceForm");
+const AccountPage = STATIC ? null : lazyComponent(server, "AccountPage");
+const UsersPage = STATIC ? null : lazyComponent(server, "UsersPage");
+const GameDataPage = HOSTED ? lazyComponent(part(() => import("./pages/GameData.jsx")), "GameDataPage") : null;
 
 const NAV_ICONS = {roster: "sheet", parties: "users", tools: "search", homebrew: "star", data: "star", users: "lock", admin: "build"};
 

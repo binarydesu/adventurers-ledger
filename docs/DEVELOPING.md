@@ -348,6 +348,7 @@ night mode, write `html.night .btn`. The build changes it for the site.
 ## 11. Example: a new page or dialog
 
 1. Add the address to `ROUTES` in `client/src/lib/router.js` and the page to `Page` in `client/src/App.jsx`.
+   Import the page with `part()` and `lazyComponent()`, as the others there. Then the first start does not load it.
 2. Take the parts from `client/src/components/ui.jsx`: `Modal`, `Confirm`, `PageWait`, `Spinner`, `Banner`, `Icon`,
    `IntField`. They handle the focus, the keyboard and small screens.
 3. Put all texts into `client/src/i18n/en.js`, and use `t("key")`. If the code uses an unknown key,

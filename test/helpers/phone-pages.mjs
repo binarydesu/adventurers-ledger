@@ -182,7 +182,7 @@ export const DIALOGS = {
 	"Party.jsx blocked.title": "join a party that blocks a source",
 	"PartyAssign.jsx party.assign.title": "party of a character",
 	"PartySidekicks.jsx shown.name": "—The player of a party with two browsers sees it. It has the stat block of \"initiative, stat block\".",
-	"Portrait.jsx picture.title": "picture of the character",
+	"PictureDialog.jsx picture.title": "picture of the character",
 	"RestDialog.jsx rest.title": "rest dialog with a Mode",
 	"RollTables.jsx rtab.editTitle": "roll table, form",
 	"SidekickDialog.jsx side.back.title": "sidekick, nine levels",
@@ -194,6 +194,7 @@ export const DIALOGS = {
 	"Treasury.jsx treasury.split": "split the coins",
 	"Initiative.jsx init.clear": "the end of a fight",
 	"Initiative.jsx init.start": "initiative, start the fight",
+	"parts.jsx common.loading": "a dialog that does not load",
 	"ui.jsx common.delete": "delete a clock",
 };
 
@@ -855,6 +856,9 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("delete a character for good");
 	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
 }
+
+/** The files of the hosted edition that the browser loads later (client/src/lib/parts.jsx). */
+export const LATER_PARTS = /\/assets\/(?!hosted-|data-worker-)[^/]+\.js$/;
 
 /** The demo of the hosted edition, from its button on the first page to its end. */
 export async function walkDemo (page, check) {

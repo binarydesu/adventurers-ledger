@@ -143,6 +143,9 @@ This separation makes the engine a candidate for reuse in other tools that read 
     change of each field next to the character (`times`). These times never leave the server.
   - The newest value of a field wins. The sender gets a notice about each value that got lost.
   - `client/src/lib/save-queue.js` keeps the changes until the server confirms them.
+- `client/src/lib/parts.jsx` loads the pages and the rare dialogs only when somebody needs them. The roster and the sheet
+  come with the app. A module that the app imports in the normal way is in the first file again, so look at the sizes of
+  the build after a new import. The static edition stays one file.
 - `shared/leveling.js` says which level a character may reach. The party stores the rule, the experience points of each
   level from the game data and the released level of each member. So the server checks a save without the game data. It
   drops only the change of the levels, with a notice, and the other changes of the save count.

@@ -1,6 +1,6 @@
 // The pages of the hosted edition on a phone. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, LONG, WIDTHS, json, openPhone, walkDemo, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
+import {BREW, LATER_PARTS, LONG, WIDTHS, json, openPhone, walkDemo, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
 
 const PAGE = "./";
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;
@@ -54,6 +54,20 @@ for (const width of WIDTHS) {
 		await page.getByRole("button", {name: "Use this data"}).click();
 		await expect(page.getByText("No characters yet.")).toBeVisible();
 		await walkDialogs(page, check, PAGE);
+		await done();
+	});
+
+	test(`a page and a dialog that do not load, on a phone of ${width} px`, async ({browser}) => {
+		const {page, check, done} = await openPhone(browser, width, {serviceWorkers: "block"});
+		await page.route(LATER_PARTS, route => route.abort());
+		await page.goto(`${PAGE}?demo#/`);
+		await page.locator(".app-nav").getByRole("link", {name: "Parties"}).click();
+		await expect(page.getByText("This part of the app did not load.")).toBeVisible();
+		await check("a page that does not load");
+		await page.goto(`${PAGE}?demo#/c/demo-mara/sheet`);
+		await page.getByRole("button", {name: "Change the picture of the character"}).click();
+		await expect(page.getByRole("dialog")).toContainText("This part of the app did not load.");
+		await check("a dialog that does not load");
 		await done();
 	});
 }

@@ -12,7 +12,7 @@
 // The report also has {code: "field"} for fields that the app does not know, {code: "list"} for empty lists,
 // {code: "source"} for homebrew entries with the source of another file, and {code: "clash"} for homebrew that is not used.
 
-import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, entKey, parseUid} from "../util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, entKey, parseUid, plainName} from "../util.js";
 import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, sourceOf, subclassFeatureId} from "./data-index.js";
 import {readFormula} from "./item-formula.js";
 import {addedSkills, skillOf} from "./skills.js";
@@ -26,9 +26,6 @@ const MAX_NAMES = 5;
 
 /** The entry kinds that the engine reads for a character. */
 export const CHECKED_KINDS = ["class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell", "item", "baseitem", "magicvariant"];
-
-/** A name for a comparison. Homebrew uses other apostrophes and spaces than the books. */
-export const plainName = s => lc(s).replace(/[\u2018\u2019\u0060\u00b4]/g, "'").replace(/\s+/g, " ").trim();
 
 const SKILL_BY_LETTERS = new Map(Object.keys(SKILLS).map(s => [letters(s), s]));
 const ABILITY_BY_NAME = new Map(["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"].flatMap((name, i) => [[name, ABILITIES[i]], [ABILITIES[i], ABILITIES[i]]]));

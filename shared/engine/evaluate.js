@@ -3,7 +3,7 @@
 // Pure function of (character, data, options) - no I/O, no framework.
 
 import {multiclassRequirement, meetsRequirement} from "./multiclass.js";
-import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, summarizeEntries, slug} from "../util.js";
+import {ABILITIES, abilityMod, profBonus, entKey, parseUid, progressionAt, stripTags, crToPb, displayName, plainName, summarizeEntries, slug} from "../util.js";
 import {classKey, subclassKey, getClassFeature, getSubclassFeature, featureRef, getEntity, flexibleAbility, getAnyItem} from "./data-index.js";
 import {featCategoryName} from "../prerequisite.js";
 import {makeSourceFilter, fitsRuleset, reprintPasses, spellFitsRuleset} from "./sources.js";
@@ -24,7 +24,6 @@ import {packParts} from "./packs.js";
 import {healingDice, weaponAmmo} from "./consumables.js";
 import {activeEffects, conditionRules, effectValues, rollMods} from "./roll-mods.js";
 import {activeSpellEffects} from "./spell-effects.js";
-import {plainName} from "./data-check.js";
 import {skillsOf} from "./skills.js";
 import {ownDefenses} from "./own-defenses.js";
 import {MAX_SCORE, MIN_SCORE, RAISED_BY_LEVELS, baseScore, moreAbilities, openAbilities, pointBudget, pointsSpent, scoresFit} from "./more-abilities.js";

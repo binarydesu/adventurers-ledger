@@ -11,8 +11,8 @@ import {sheetSpells} from "@shared/engine/spell-list.js";
 import {pointsText} from "@shared/pdf/sheet-pdf.js";
 import {spellLevelLabel, coinsText, damageType} from "../lib/format.js";
 import {sheetSpeedText} from "../lib/speed.js";
-import {downloadSheetPdf} from "../lib/pdf-download.js";
-import {OfficialSheetDialog} from "../components/sheet/OfficialSheetDialog.jsx";
+import {downloadSheetPdf} from "../lib/pdf-part.js";
+import {OfficialSheetDialog} from "../components/sheet/lazy-parts.js";
 import {SpellCards} from "../components/sheet/SpellCards.jsx";
 import {extraDamageText} from "@shared/engine/item-rules.js";
 

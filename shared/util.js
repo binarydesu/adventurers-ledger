@@ -5,6 +5,9 @@ export const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 
 const SMALL_WORDS = new Set(["of", "the", "and", "or", "a", "an", "in", "on", "to", "for", "with"]);
 
+/** A name for a comparison. Homebrew uses other apostrophes and spaces than the books. */
+export const plainName = s => String(s ?? "").toLowerCase().replace(/[\u2018\u2019\u0060\u00b4]/g, "'").replace(/\s+/g, " ").trim();
+
 /** Title case for names that the data stores in lower case: "sleight of hand" -> "Sleight of Hand". */
 export function displayName (value) {
 	return String(value ?? "").split(/(\s+)/).map((w, i) => {

@@ -7,6 +7,7 @@ import {DEMO, IN_SITE, STATIC} from "./lib/edition.js";
 import {startKeeping} from "./lib/keep-data.js";
 import {startStateCopy} from "./lib/state-copy.js";
 import {App} from "./App.jsx";
+import {loadRest} from "./lib/parts.jsx";
 import {ErrorBoundary} from "./components/ErrorBoundary.jsx";
 import "./styles.css";
 
@@ -45,6 +46,8 @@ createRoot(document.getElementById("root")).render(
 		<Root />
 	</StrictMode>,
 );
+
+window.addEventListener("load", loadRest);
 
 // Service worker: installable app + offline app shell. Only in production builds and secure contexts.
 // On a page of a 5etools site, the service worker of that site is in charge. The hosted edition has a worker of its own

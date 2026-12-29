@@ -30,6 +30,8 @@ const scopedStyles = {
 const siteFiles = {
 	entryFileNames: "js/ledger/[name].js",
 	chunkFileNames: "js/ledger/[name].js",
+	// One file for the whole app. Its parts would have fixed names too, so a browser could mix the parts of two versions.
+	codeSplitting: false,
 	assetFileNames: asset => (asset.names?.some(n => n.endsWith(".css")) ? "css/ledger/[name][extname]" : "js/ledger/[name][extname]"),
 };
 

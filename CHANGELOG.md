@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+
+- Server edition and hosted edition: the app starts faster on a slow connection. The browser loads the pages for the builder, the parties and the administration after the first page, and the first file is about 30 percent smaller.
+
 ## 0.11.0 (2026-12-29)
 
 **In short**

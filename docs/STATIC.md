@@ -75,9 +75,8 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | File | Content | Source |
 |---|---|---|
 | `ledger.html` | The page | `client/ledger.html` |
-| `js/ledger/ledger.js` | The app | `client/src/main.jsx` and all that it imports |
+| `js/ledger/ledger.js` | The app. The other editions load some pages later. Here, all is in one file: the names have no hash, so a browser could mix the parts of two versions. | `client/src/main.jsx` and all that it imports |
 | `js/ledger/data-worker.js` | The data build | `static/data-worker.js` |
-| `js/ledger/image.js` | The work on uploaded pictures. It loads only when a page needs it. | `client/src/lib/image.js` |
 | `css/ledger/ledger.css` | The styles of the app | `client/src/styles.css` |
 | `css/ledger/site.css` | The border between the styles of the site and of the app | `client/public-static` |
 

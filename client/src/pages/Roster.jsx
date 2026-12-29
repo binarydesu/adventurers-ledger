@@ -10,8 +10,6 @@ import {Confirm, Icon, PageWait} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
-import {isFoundryActor, FOUNDRY_LIMITS} from "@shared/foundry/export.js";
-import {importFoundryActor, parseFoundryText} from "@shared/foundry/import.js";
 import {loadEvaluated} from "../lib/character.js";
 import {computeSummary} from "../lib/summary.js";
 import {MoreMenu} from "../components/sheet/SheetTop.jsx";
@@ -22,7 +20,8 @@ import {resumeFolder, saveIsDue, useKeepData} from "../lib/keep-data.js";
 import {SiteContent, SiteProblems} from "../components/sources/SiteContent.jsx";
 import {StateOffer} from "../components/storage/StateOffer.jsx";
 import {Trash} from "../components/storage/Trash.jsx";
-import {FoundryDialog} from "../components/sheet/FoundryDialog.jsx";
+import {FoundryDialog} from "../components/sheet/lazy-parts.js";
+import {part} from "../lib/parts.jsx";
 
 /** One line for a toast: what an import from Foundry could not match. Null for a file of this app. */
 export function importReportMessage (t, report) {
@@ -37,11 +36,14 @@ export function importReportMessage (t, report) {
 	return parts.join(" ");
 }
 
+const foundryFile = part(() => import("../lib/foundry-file.js"));
+
 /**
  * Read a character file: JSON of this app or the actor JSON of Foundry VTT. The file is untrusted.
  * Returns the saved character. A Foundry file also gives `report`, the list of what the import could not match.
  */
 export async function importCharacterFile (file, idx, t) {
+	const {FOUNDRY_LIMITS, importFoundryActor, isFoundryActor, parseFoundryText} = await foundryFile();
 	if (file.size > FOUNDRY_LIMITS.fileBytes) throw new Error(t("common.fileTooLarge"));
 	const raw = parseFoundryText(await file.text());
 	// It would become a character without a name and without content.

@@ -64,6 +64,7 @@ export default {
 	"common.saving": "Saving...",
 	"common.notSaved": "Not saved yet (no connection). Trying again…",
 	"common.retry": "Try again",
+	"app.partMissing": "This part of the app did not load. Check your connection.",
 	"common.unnamed": "Unnamed",
 	"common.listNotLoaded": "The list did not load.",
 	"app.unreachable": "The server cannot be reached. Check the connection, then try again.",

@@ -34,15 +34,20 @@ In this page, `static/` stands for the folder `client/src/backend/static/`.
 | File | What it is | Where it comes from |
 |---|---|---|
 | `index.html` | The page | `client/hosted.html` |
-| `assets/hosted-<hash>.js`, `.css` | The app and its styles | `client/src/main.jsx` and all that it imports |
+| `assets/hosted-<hash>.js`, `.css` | The app with the roster and the sheet, and the styles | `client/src/main.jsx` and all that it imports |
+| `assets/<name>-<hash>.js` | The other pages and the rare dialogs (see below) | The places that call `part()` of `client/src/lib/parts.jsx` |
 | `assets/data-worker-<hash>.js` | The data build | `static/data-worker.js` |
-| `assets/image-<hash>.js` | The work on uploaded pictures, which loads only when a page needs it | `client/src/lib/image.js` |
 | `demo/` | The invented rules data and the start of the demo (see part 5) | `client/demo/rules.mjs`, `client/demo/start.mjs` |
 | `sw.js` | The service worker | `client/hosted-sw.js`, completed by `scripts/hosted-sw.mjs` |
 | `lib/peerjs.js` | The library for direct connections | The package `peerjs` |
 | `lib/LICENSES.txt`, `LICENSE`, `NOTICE.md` | Licenses of the shipped code | `client/vite.config.js` collects them |
 | `manifest.webmanifest`, `icons/` | Name and icons of the installed app | `client/public-hosted`, `client/public/icons` |
 | `legal.html` | Legal notice and privacy notice. Only there when the build gets the three `LEGAL_…` values | `client/legal-page.html`, `scripts/legal-page.mjs` |
+
+The browser loads a page or a rare dialog only when somebody opens it. When the page has nothing to do, it gets the
+other parts one after the other. Thus a page that is open during an update has all parts already. If a part does not
+load, the page says so and has the button "Try again". The second try loads the whole page again. The service worker
+keeps all parts for a start without a connection.
 
 All addresses in the page are relative. Thus the page works in each folder of a web server.
 
@@ -352,6 +357,7 @@ The test page and the real page have the same origin, so they would share one st
 |---|---|
 | `test/hosted/hosted.spec.js` | Data source, homebrew, pages, parties between two browsers |
 | `test/hosted/demo.spec.js` | The demo, and that it leaves the data of the user alone |
+| `test/hosted/parts.spec.js` | The pages and dialogs that load later, also when they do not load |
 | `test/hosted/keep.spec.js` | The ways to keep the characters |
 | `test/hosted/offline.spec.js` | The service worker, with two versions of the page |
 | `test/hosted/phone.spec.js` | All pages and dialogs in the size of a phone |
