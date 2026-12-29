@@ -14,6 +14,7 @@
 
 **Fixed**
 
+- On the page "Roster", the four buttons of a character stay on one line, also when many cards are next to each other.
 - Server edition: when the disk does not take a change, the app says that it is not saved, and a deleted character or party does not get lost.
 - "Join" and "Leave" of a party work at the second try after such an error.
 - Server edition: a damaged file of the accounts or the settings stops the start with a message. Before, the server started without accounts and replaced the file.

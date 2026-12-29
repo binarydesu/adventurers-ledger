@@ -1368,6 +1368,7 @@ test("roster: the whole card opens the sheet, and the rare actions are in a menu
 });
 
 test("roster: the labels and the buttons of the cards in one row are on one line", async () => {
+	const size = page.viewportSize();
 	const card = (id, name, species) => ({id, name, ruleset: "2024", version: 1, summary: {species, classes: "Fighter 1", pending: 0}});
 	await page.route("**/api/characters", route => route.fulfill({json: {characters: [card("a", "Short", "Human"), card("b", "Long", "A species with a very long name that needs more than one line on its card")]}}));
 	try {
@@ -1380,7 +1381,18 @@ test("roster: the labels and the buttons of the cards in one row are on one line
 		expect(lines[1].text).toBeGreaterThan(lines[0].text);
 		expect(Math.abs(lines[1].label - lines[0].label)).toBeLessThan(1);
 		expect(Math.abs(lines[1].buttons - lines[0].buttons)).toBeLessThan(1);
+		// The four buttons of a card are on one line, also where one more card fits next to the others.
+		await page.unroute("**/api/characters");
+		await page.route("**/api/characters", route => route.fulfill({json: {characters: Array.from({length: 6}, (_, i) => card(`c${i}`, `Hero ${i}`, "Human"))}}));
+		await page.reload();
+		await expect(cards).toHaveCount(6);
+		for (let width = 360; width <= 1560; width += 40) {
+			await page.setViewportSize({width, height: 800});
+			const tops = await cards.locator(".card__actions").evaluateAll(list => list.map(el => new Set([...el.children].map(x => Math.round(x.getBoundingClientRect().y))).size));
+			expect(Math.max(...tops), `lines of buttons at ${width} px`).toBe(1);
+		}
 	} finally {
+		await page.setViewportSize(size);
 		await page.unroute("**/api/characters");
 		await page.reload();
 	}
