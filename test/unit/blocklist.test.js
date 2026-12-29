@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BLOCKLIST_LIMITS, BlocklistError, parseBlocklist, parseBlocklistText, mergeIntoContentPolicy, mergeIntoSourcePolicy} from "../../shared/engine/blocklist.js";
-import {normaliseContentPolicy} from "../../server/data/compendium.js";
+import {normaliseContentPolicy} from "../../server/data/content-policy.js";
 import {POLICY_KINDS} from "../../shared/engine/sources.js";
 
 // As in real data, the id of a source differs from its abbreviation. Only the id counts.

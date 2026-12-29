@@ -134,7 +134,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 ### A new data file or a new data field
 
 1. For a new file, add it to `STATIC_FILES` in `server/data/loader.js`, and read it in `server/data/compendium.js`.
-2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `compendium.js`.
+2. For a field that the app removes until now, take it out of `STRIP_PROPS` in `server/data/entries.js`.
 3. Add the form of the field to the table in `shared/engine/data-check.js`.
 4. Add an example with invented content to the test data.
 
