@@ -3,7 +3,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {naturalWeapons} from "../../shared/engine/natural-weapons.js";
+import {naturalWeapons, unarmedDice} from "../../shared/engine/natural-weapons.js";
 import {hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
@@ -101,4 +101,16 @@ test("one trait with several weapons has a row for each of them", () => {
 	assert.deepEqual(read(...several).map(w => [w.name, w.die, w.type, w.feature]), [["Beak", "1d4", "piercing", "Barbs"], ["Tail", "1d6", "bludgeoning", "Barbs"]]);
 	assert.deepEqual(read(...several.slice(1)), [], "nothing says that these are natural weapons");
 	assert.deepEqual(read("While shifted, you can make unarmed strikes with your beak.", several[1]), []);
+});
+
+test("a better unarmed strike changes the row of the unarmed strike, and is no weapon of its own", () => {
+	const texts = [
+		"When you hit with your {@variantrule Unarmed Strike|XPHB} and deal damage, you can deal Bludgeoning damage equal to {@dice 1d4} plus your Strength modifier instead of the normal damage of an Unarmed Strike.",
+		"Your unarmed strikes can deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier on a hit.",
+	];
+	const features = texts.map((text, i) => ({name: `Fists ${i}`, origin: "feat", entries: [text]}));
+	assert.deepEqual([naturalWeapons(features), unarmedDice(features)], [[], ["1d4", "1d6"]]);
+	const feats = new Map(idx.feats).set("fists|hb", {name: "Fists", source: "HB", category: "O", entries: [texts[1]]});
+	const {attacks: rows} = evaluate(hero("barbling", {pools: {"extra:feats": ["fists|hb"]}}), {...idx, feats}).sheet;
+	assert.deepEqual(rows.map(a => [a.name, a.damage]), [["Barbs", "1d6+3"], ["Unarmed Strike", "1d6+3"]]);
 });

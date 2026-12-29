@@ -2,7 +2,7 @@
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
-import {naturalWeapons} from "../natural-weapons.js";
+import {naturalWeapons, unarmedDice} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
 import {masteryNames} from "../weapon-mastery.js";
@@ -114,10 +114,10 @@ function weaponAttack (facts, style, {entry, item, active}) {
 }
 
 /** What an unarmed strike has from features: the ability for its rolls, and the best die, or undefined for no die. */
-function strikeValues ({mod, textEffects}, style, ownDie = null) {
+function strikeValues ({mod, textEffects}, style, ownDice) {
 	const fromText = textEffects.find(e => e.unarmed)?.unarmed || null;
 	const ability = (style.martialArts || fromText?.dex) && mod.dex > mod.str ? "dex" : "str";
-	const [die] = [ownDie, style.martialArts, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
+	const [die] = [...ownDice, style.martialArts, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
 	return {ability, die};
 }
 
@@ -137,7 +137,7 @@ function bodyAttack (facts, style, ability) {
 }
 
 function naturalAttack (facts, style, weapon) {
-	const {ability, die} = weapon.unarmed ? strikeValues(facts, style, weapon.die) : weapon;
+	const {ability, die} = weapon.unarmed ? strikeValues(facts, style, [weapon.die]) : weapon;
 	return {
 		...bodyAttack(facts, style, ability),
 		id: `natural:${lc(weapon.name)}`,
@@ -151,7 +151,7 @@ function naturalAttack (facts, style, weapon) {
 
 function unarmedStrike (facts, style) {
 	const {mod} = facts;
-	const {ability, die} = strikeValues(facts, style);
+	const {ability, die} = strikeValues(facts, style, unarmedDice(facts.named));
 	return {
 		...bodyAttack(facts, style, ability),
 		id: "unarmed",

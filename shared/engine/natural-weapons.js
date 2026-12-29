@@ -19,6 +19,8 @@ const STRIKES = [
 	new RegExp(`${HIT}(?:you (?:can )?deal|(?:the strike|it) deals|the target takes) ${DIE} ${STRENGTH} ${TYPE} damage\\b`, "i"),
 	new RegExp(`^you are proficient with your unarmed strikes, which deal ${DIE} ${TYPE} damage on a hit\\.$`, "i"),
 ];
+/** A better unarmed strike, such as the one of a fighting style, is no weapon of its own. */
+const BETTER_STRIKE = new RegExp(`^your unarmed strikes? (?:can )?deals? ${TYPE} damage equal to ${DIE} ${STRENGTH}(?: on a hit)?\\.$`, "i");
 const IS_STRIKE = /\bunarmed strikes?\b/i;
 
 /** A weapon that is no unarmed strike. Its text names the ability for the rolls. */
@@ -48,14 +50,16 @@ function readParagraph (lines, before) {
 		const at = lines.findIndex(line => expr.test(line));
 		return at >= 0 && isAlways(lines.slice(0, at + 1)) ? expr.exec(lines[at]).groups : null;
 	};
+	const better = find(BETTER_STRIKE);
+	if (better) return {die: better.die, better: true};
 	const readStrike = () => {
 		const strike = STRIKES.map(find).find(Boolean);
 		return strike ? {die: strike.die, type: lc(strike.type), ability: "str", unarmed: true, weapon: strike.weapon} : null;
 	};
 	const isStrike = line => IS_STRIKE.test(line);
 	if (lines.some(isStrike)) {
-		const {weapon: _, ...strike} = readStrike() || {};
-		return strike;
+		const {weapon, ...strike} = readStrike() || {};
+		return IS_STRIKE.test(weapon) ? {die: strike.die, better: true} : strike;
 	}
 	if (before.some(isStrike)) {
 		const {weapon, ...strike} = (isAlways(before) && readStrike()) || {};
@@ -84,21 +88,25 @@ function readEntries (name, entries, depth) {
 	}).filter(weapon => weapon.die);
 }
 
+/** The features of classes do not count, because their weapons belong to a state such as Rage. */
+const readFeatures = named => named.filter(n => n.origin !== "class")
+	.flatMap(({name, entries}) => readEntries(name, entries, 0).map(weapon => ({...weapon, feature: name})));
+
 /**
  * The natural weapons of the named features: [{name, die, type, ability, unarmed, feature}]. `unarmed`: the character
  * makes unarmed strikes with it. `feature` is the name of the feature with the text.
- * The features of classes do not count, because their weapons belong to a state such as Rage.
  */
 export function naturalWeapons (named) {
 	const found = new Map();
-	for (const feature of named.filter(n => n.origin !== "class")) {
-		for (const weapon of readEntries(feature.name, feature.entries, 0)) {
-			const name = String(weapon.name).slice(0, MAX_NAME);
-			if (!found.has(lc(name))) found.set(lc(name), {...weapon, name, feature: feature.name});
-		}
+	for (const weapon of readFeatures(named).filter(w => !w.better)) {
+		const name = String(weapon.name).slice(0, MAX_NAME);
+		if (!found.has(lc(name))) found.set(lc(name), {...weapon, name});
 	}
 	return [...found.values()];
 }
+
+/** The dice that features give to the unarmed strike itself. */
+export const unarmedDice = named => readFeatures(named).filter(w => w.better).map(w => w.die);
 
 /** "You can make a special attack with your bite": the words of a feature that uses a natural weapon in its own way. */
 const SPECIAL_ATTACK = /\byou can make (?:an|one|a special) attack with your ([a-z' ]{1,60}?)(?=[.,;]| as an? )/gi;
