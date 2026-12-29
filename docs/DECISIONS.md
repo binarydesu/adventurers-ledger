@@ -13,6 +13,10 @@ repository.
 - There is at most one release in two weeks, and no new function before 1.0. Lost data and security problems are the
   exception. See [VERSIONS.md](VERSIONS.md).
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
+- The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
+  browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
+- Partner content and homebrew in the 5etools format must always work, now and in each later version. They count as much
+  as the official books.
 - `npm run test:realdata` must pass before each release. It never runs on GitHub, because it needs a 5etools copy.
 - The export to Foundry VTT supports version 14 only.
 - The zip of the static edition has no script that changes the 5etools site. The project publishes no image of a 5etools

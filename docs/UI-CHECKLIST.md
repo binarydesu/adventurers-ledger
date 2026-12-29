@@ -10,7 +10,7 @@ Use this list to check a change of the user interface, or to review the app. It 
    - Does the user see the control?
    - Does the label say what the user wants to do?
    - Does the user see after it that it worked?
-3. Then check the rules on each page: 1280 x 800 and 390 x 844, day and night mode, mouse and keyboard.
+3. Then check the rules on each page: 1280 x 800 (computer), 820 x 1180 and 1180 x 820 (tablet) and 390 x 844 (phone), day and night mode, mouse, touch and keyboard.
 
 | Severity | Meaning |
 |---|---|
@@ -67,6 +67,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R16. Everything works with the keyboard. The focus is visible, no bar covers it, and Escape closes a dialog.
 - R17. Text has a contrast of at least 4.5 to 1, and color is never the only sign.
 - R18. The app does not ask twice for what the user entered before.
+- R26. Each page works and looks right in Chrome, Edge, Firefox and Safari, on a computer, a tablet and a phone. No function needs a mouse, a hover or a function that only one browser has. If a browser cannot do something, the page offers another way or says so.
 
 ### Getting around
 

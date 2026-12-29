@@ -106,7 +106,8 @@ All editions have the features on this page. What only one edition has is in its
   - Epic Heroism or Gritty Realism: the rests take less or more time, and the dialog of a rest follows this.
   - Proficiency dice: the sheet shows and rolls a die in the place of the proficiency bonus.
 - A banner above the sheet names the parts of a character that the app does not apply.
-- The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
+- The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
+- The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.
 
 ## Export and import
@@ -119,7 +120,7 @@ All editions have the features on this page. What only one edition has is in its
 
 ## Interface
 
-- Works on phones and tablets, with controls that are large enough for touch (WCAG 2.2 target size).
+- Made for a computer, a tablet and a phone, with controls that are large enough for touch (WCAG 2.2 target size). The goal is that every page works well and looks right on all of them, in all common browsers. The tests at each change use the sizes of a computer and of a phone. No test at each change uses the size of a tablet yet, and tests on real devices are open ([#9](https://github.com/binarydesu/adventurers-ledger/issues/9)).
 - English. You can add other languages, see [TRANSLATING.md](TRANSLATING.md).
 
 ## What version 1 promises

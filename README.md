@@ -7,7 +7,7 @@ D&D 5e character builder, sheet and party tracker for the 2014 and 2024 rules, w
 - **Players** build a character step by step and play with the sheet.
 - **The Dungeon Master (DM)** sees the party live, prepares encounters and runs the initiative.
 
-It runs in the browser, on a computer, a tablet or a phone. The app contains no game content. It reads all game data from a 5etools copy that you choose.
+It runs in the browser. The goal is that every page works well and looks right on a computer, a tablet and a phone, in all common browsers. [Tested versions](docs/FEATURES.md#what-version-1-promises) shows what the tests cover today. The app contains no game content. It reads all game data from a 5etools copy that you choose.
 
 **[Try the demo](https://binarydesu.github.io/adventurers-ledger/?demo#/c/demo-mara/sheet)** · **[Open the app](https://binarydesu.github.io/adventurers-ledger/)** · [Download](https://github.com/binarydesu/adventurers-ledger/releases/latest) · [All features](docs/FEATURES.md) · [Changes](CHANGELOG.md)
 
@@ -34,7 +34,7 @@ Your characters are only in your browser, so save them to a file from time to ti
 - Connects the browsers of a party directly, so a group can play without a server
 - Plans encounters, NPCs, sidekicks and loot for the DM
 - Changes the rules for a party, for example spell points or longer rests
-- Reads homebrew in the 5etools format, and names what it cannot apply
+- Reads homebrew and partner content in the 5etools format, and names what it cannot apply. The goal is that both work as well as the official books.
 - Fills your own copy of the official 2024 character sheet, and exports to [Foundry VTT 14](docs/FOUNDRY.md)
 
 [docs/FEATURES.md](docs/FEATURES.md) has the full list, the tested versions and [what version 1 promises](docs/FEATURES.md#what-version-1-promises).
