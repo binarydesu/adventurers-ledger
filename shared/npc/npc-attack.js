@@ -26,14 +26,24 @@ export function tidyDice (text) {
 	}
 }
 
+/** The average of dice with its fraction. Throws for a text that is no dice. */
+export const unroundedAverage = dice => parseDice(dice).reduce((sum, x) => sum + x.sign * (x.type === "dice" ? x.count * (x.faces + 1) / 2 : x.value), 0);
+
 /** The average of dice as the books write it. */
-export const average = dice => Math.max(0, Math.floor(parseDice(dice).reduce((sum, x) => sum + x.sign * (x.type === "dice" ? x.count * (x.faces + 1) / 2 : x.value), 0)));
+export const average = dice => Math.max(0, Math.floor(unroundedAverage(dice)));
 
 /** The text behind the damage: a new sentence, or the rest of the same one. */
 function joined (sentence, extra) {
 	if (!extra) return `${sentence}.`;
 	if (/^[,;:.]/.test(extra)) return sentence + extra;
 	return /^[a-z(]/.test(extra) ? `${sentence} ${extra}` : `${sentence}. ${extra}`;
+}
+
+/** One part of the damage, such as "5 ({@damage 1d6 + 2}) Piercing damage". The type has a capital letter since 2024. */
+function damagePart ({dice, type}, old) {
+	const amount = isNumber(dice) ? dice : `${average(dice)} ({@damage ${dice}})`;
+	if (!type) return `${amount} damage`;
+	return `${amount} ${old ? type : type[0].toUpperCase() + type.slice(1)} damage`;
 }
 
 /** The entries of an attack for a stat block of these rules. */
@@ -43,7 +53,7 @@ export function writeAttack ({kind, toHit, reach, range, target, damage, extra},
 	const who = target || (old ? TARGET : "");
 	const head = old ? `{@atk ${kind}} {@hit ${toHit}} to hit` : `{@atkr ${kind.replace(/[ws]/g, "")}} {@hit ${toHit}}`;
 	const where = [head, far, who].filter(Boolean).join(", ");
-	const hits = damage.map(({dice, type}) => `${isNumber(dice) ? dice : `${average(dice)} ({@damage ${dice}})`} ${type ? `${old ? type : type[0].toUpperCase() + type.slice(1)} ` : ""}damage`).join(" plus ");
+	const hits = damage.map(part => damagePart(part, old)).join(" plus ");
 	const [first = "", ...more] = extra;
 	const inline = typeof first === "string" ? first : "";
 	return [`${where}${where.endsWith(".") ? "" : "."} {@h}${hits ? joined(hits, inline) : inline}`, ...(inline || first === "" ? more : [first, ...more])];
@@ -79,7 +89,12 @@ export function readAttack (entries) {
 	}
 	const tail = rest.trim();
 	const attack = {
-		kind, toHit: Number(toHit), reach: reach ? Number(reach) : null, range: range || null, target: !target || target === TARGET ? "" : target.trim(), damage,
+		kind,
+		toHit: Number(toHit),
+		reach: reach ? Number(reach) : null,
+		range: range || null,
+		target: !target || target === TARGET ? "" : target.trim(),
+		damage,
 		extra: [damage.length ? tail.replace(/^\.\s*(?=[^a-z(,;:.\s])|^\.$/, "") : tail, ...more],
 	};
 	if (attack.extra.length === 1 && !attack.extra[0]) attack.extra = [];

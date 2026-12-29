@@ -2,7 +2,10 @@
 // no text and no picture for a player may have it. Pure functions, for the server, the table and the pages of the DM.
 
 /** Words that tell nothing about a name. */
-const SMALL = new Set(["a", "al", "an", "and", "as", "at", "by", "da", "de", "del", "der", "des", "di", "du", "el", "for", "from", "in", "la", "le", "of", "on", "or", "the", "to", "van", "von", "with"]);
+const SMALL = new Set([
+	"a", "al", "an", "and", "as", "at", "by", "da", "de", "del", "der", "des", "di", "du", "el", "for", "from", "in", "la", "le",
+	"of", "on", "or", "the", "to", "van", "von", "with",
+]);
 const wordsOf = text => String(text ?? "").match(/\p{L}+/gu) || [];
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

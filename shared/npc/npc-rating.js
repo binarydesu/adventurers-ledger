@@ -6,7 +6,7 @@
 // An NPC that has no values yet, from an empty form, gets the averages themselves.
 import {parseDice, DICE_LIMITS} from "../dice.js";
 import {crToNumber, crToPb} from "../util.js";
-import {average as diceAverage} from "./npc-attack.js";
+import {average as diceAverage, unroundedAverage} from "./npc-attack.js";
 import {MAX_HIT_DICE, averageHp, hitDice, hitDiceCount} from "./npc-values.js";
 import {ATTACK_LISTS, NPC_LISTS, npcStat, parseNpc} from "./npc.js";
 import {freeText, mapSaveDcs, mapTexts, saveDcs} from "./npc-numbers.js";
@@ -42,7 +42,7 @@ export function averageAt (table, cr, value) {
 /** The average of dice without rounding, or null for a text that is no dice. */
 function exactAverage (dice) {
 	try {
-		return parseDice(dice).reduce((sum, x) => sum + x.sign * (x.type === "dice" ? x.count * (x.faces + 1) / 2 : x.value), 0);
+		return unroundedAverage(dice);
 	} catch {
 		return null;
 	}
@@ -67,11 +67,19 @@ export function scaleDice (dice, target) {
 	const bonus = terms.reduce((sum, x) => sum + (x.type === "dice" ? 0 : x.sign * x.value), 0);
 	const main = {...first, count: count((target - rest - bonus * factor) / half(first))};
 	const left = Math.round(target - rest - main.count * half(main));
-	const next = bonus > 0 ? clamp(left, 0, DICE_LIMITS.maxConstant) : bonus < 0 ? clamp(left, -DICE_LIMITS.maxConstant, 0) : 0;
-	return [main, ...others].map((x, i) => `${i ? (x.sign < 0 ? " - " : " + ") : ""}${x.count}d${x.faces}`).join("") + (next ? ` ${next < 0 ? "-" : "+"} ${Math.abs(next)}` : "");
+	// The new bonus has the same sign as the old one.
+	const lowest = bonus < 0 ? -DICE_LIMITS.maxConstant : 0;
+	const highest = bonus > 0 ? DICE_LIMITS.maxConstant : 0;
+	const next = clamp(left, lowest, highest);
+	const signOf = n => (n < 0 ? " - " : " + ");
+	const dicePart = (x, i) => `${i ? signOf(x.sign) : ""}${x.count}d${x.faces}`;
+	return [main, ...others].map(dicePart).join("") + (next ? `${signOf(next)}${Math.abs(next)}` : "");
 }
 
-/** The damage of an attack times `factor`. What one part loses or gains with whole dice, the next part makes good. A part with a bonus comes last, because it can fit exactly. */
+/**
+ * The damage of an attack times `factor`. What one part loses or gains with whole dice, the next part makes good. A part with
+ * a bonus comes last, because it can fit exactly.
+ */
 function scaleDamage (damage, factor) {
 	const out = [...damage];
 	let left = 0;
@@ -86,10 +94,17 @@ function scaleDamage (damage, factor) {
 const hpText = ({average, formula, special}) => (formula || special ? `${average ?? "–"} (${formula || special})` : String(average ?? "–"));
 const damageText = damage => damage.map(({dice, type}) => [/^\d+$/.test(dice) ? dice : `${diceAverage(dice)} (${dice})`, type].filter(Boolean).join(" ")).join(" + ");
 
-/** True for an NPC without values to start from: a rating is missing, or the form still has the armor class and the hit points of an empty one. */
+const hasOwnHp = npc => npc.own.includes("hp") || npc.own.includes("hpDice");
+
+/**
+ * True for an NPC without values to start from: a rating is missing, or the form still has the armor class and the hit points
+ * of an empty one.
+ */
 export function isBlank (npc) {
 	if (npc.cr == null) return true;
-	return !npc.from && (npc.cr === "0" || (npc.ac.length === 1 && npc.ac[0] === 10 && hitDiceCount(npc.hp.formula) === 1 && !npc.own.some(k => k === "hp" || k === "hpDice")));
+	if (npc.from) return false;
+	const hasEmptyArmor = npc.ac.length === 1 && npc.ac[0] === 10;
+	return npc.cr === "0" || (hasEmptyArmor && hitDiceCount(npc.hp.formula) === 1 && !hasOwnHp(npc));
 }
 
 /** The hit points for a new average. The same kind of die stays, and the average belongs to the dice. Null when there are none. */
@@ -112,6 +127,17 @@ function newHp (npc, target) {
 	return {hp: {average: averageHp(next), formula: next}, own: []};
 }
 
+/** The armor for a new challenge rating, or null when it does not change. `usual` is the usual armor class for this rating. */
+function newArmor (npc, armorNow, {scaled, usual, blank}) {
+	if (!armorNow) return blank && !npc.ac.length ? [Math.round(usual)] : null;
+	const factor = scaled(armorNow) / armorNow;
+	const change = v => clamp(Math.round(v * factor), 1, 99);
+	return npc.ac.map(a => {
+		if (typeof a === "number") return change(a);
+		return a.ac == null ? a : {...a, ac: change(a.ac)};
+	});
+}
+
 /**
  * The changes of an NPC for a new challenge rating. `averages` is {2014: table, 2024: table}.
  * @returns {{blank: boolean, thin: object[], rows: object[]}} Without monsters for the rules version, `rows` is empty.
@@ -125,7 +151,12 @@ export function ratingChanges (npc, cr, averages) {
 	const pool = value => {
 		const now = averageAt(table, cr, value);
 		const before = blank ? null : averageAt(table, npc.cr, value);
-		return now && (blank || before) ? {to: now.average, from: before?.average, lists: [[npc.cr, before], [cr, now]].filter(([rating, x]) => x && x.ratings.join() !== rating).map(([rating, x]) => ({cr: rating, ratings: x.ratings}))} : null;
+		if (!now || (!blank && !before)) return null;
+		// The ratings that count for a rating with too few monsters.
+		const lists = [[npc.cr, before], [cr, now]]
+			.filter(([rating, x]) => x && x.ratings.join() !== rating)
+			.map(([rating, x]) => ({cr: rating, ratings: x.ratings}));
+		return {to: now.average, from: before?.average, lists};
 	};
 	const pools = Object.fromEntries(["hp", "ac", "hit", "damage", "dc"].map(value => [value, pool(value)]));
 	if (!pools.hp) return {blank, thin: [], rows: []};
@@ -133,7 +164,8 @@ export function ratingChanges (npc, cr, averages) {
 	/** The new value. A ratio says nothing about zero or less, so the difference counts there. */
 	const scaled = (value, v) => {
 		const {to, from} = pools[value];
-		return blank ? to : v > 0 && from > 0 ? v * to / from : v + to - from;
+		if (blank) return to;
+		return v > 0 && from > 0 ? v * to / from : v + to - from;
 	};
 	const rows = [];
 	const add = (value, row, isOwn = false) => {
@@ -143,13 +175,11 @@ export function ratingChanges (npc, cr, averages) {
 
 	const base = npc.own.includes("hp") ? npc.hp.average : exactAverage(npc.hp.formula || "") ?? npc.hp.average;
 	const hp = blank || base != null ? newHp(npc, Math.max(1, scaled("hp", base ?? 0))) : null;
-	if (hp) add("hp", {id: "hp", kind: "hp", from: hpText(npc.hp), to: hpText(hp.hp), hp}, npc.own.some(k => k === "hp" || k === "hpDice"));
+	if (hp) add("hp", {id: "hp", kind: "hp", from: hpText(npc.hp), to: hpText(hp.hp), hp}, hasOwnHp(npc));
 
 	if (pools.ac) {
 		const armor = npcStat(npc);
-		const factor = armor.ac ? scaled("ac", armor.ac) / armor.ac : 1;
-		const change = v => clamp(Math.round(v * factor), 1, 99);
-		const ac = armor.ac ? npc.ac.map(a => (typeof a === "number" ? change(a) : a.ac == null ? a : {...a, ac: change(a.ac)})) : blank && !npc.ac.length ? [Math.round(pools.ac.to)] : null;
+		const ac = newArmor(npc, armor.ac, {scaled: v => scaled("ac", v), usual: pools.ac.to, blank});
 		if (ac) add("ac", {id: "ac", kind: "ac", from: armor.acText || "–", to: npcStat({...npc, ac}).acText, ac});
 	}
 
@@ -163,12 +193,17 @@ export function ratingChanges (npc, cr, averages) {
 		if (pools.damage && all > 0) {
 			const factor = scaled("damage", all) / all;
 			const damage = scaleDamage(attack.damage, factor);
-			add("damage", {id: `damage.${list}.${i}`, kind: "damage", name, from: damageText(attack.damage), to: damageText(damage), list, i, attack: {damage}});
+			const [from, to] = [attack.damage, damage].map(damageText);
+			add("damage", {id: `damage.${list}.${i}`, kind: "damage", name, from, to, list, i, attack: {damage}});
 		}
 	}
 	const entries = Object.keys(NPC_LISTS).flatMap(list => npc[list]);
 	const dcs = [...new Set(entries.flatMap(x => saveDcs(freeText(x))))].sort((a, b) => a - b);
-	if (pools.dc) for (const dc of dcs) add("dc", {id: `dc.${dc}`, kind: "dc", name: [...new Set(entries.filter(x => saveDcs(freeText(x)).includes(dc)).map(x => x.name))].join(", "), from: String(dc), to: String(clamp(Math.round(scaled("dc", dc)), 1, 99)), dc});
+	const namesWith = dc => [...new Set(entries.filter(x => saveDcs(freeText(x)).includes(dc)).map(x => x.name))];
+	for (const dc of pools.dc ? dcs : []) {
+		const to = clamp(Math.round(scaled("dc", dc)), 1, 99);
+		add("dc", {id: `dc.${dc}`, kind: "dc", name: namesWith(dc).join(", "), from: String(dc), to: String(to), dc});
+	}
 	// An empty form has no attack yet, so the DM only sees what is usual.
 	if (blank) {
 		if (pools.hit && !attacks.length) add("hit", {id: "hit", kind: "hit", hint: true, from: "–", to: signed(Math.round(pools.hit.to))});
@@ -202,7 +237,8 @@ export function applyRating (npc, cr, rows, chosen) {
 	}
 	if (dcs.size) {
 		const change = entries => mapTexts(entries, str => mapSaveDcs(str, dc => dcs.get(dc) ?? dc));
-		for (const list of Object.keys(NPC_LISTS)) next[list] = next[list].map(x => (x.attack ? {...x, attack: {...x.attack, extra: change(x.attack.extra)}} : {...x, entries: change(x.entries)}));
+		const withNewDcs = x => (x.attack ? {...x, attack: {...x.attack, extra: change(x.attack.extra)}} : {...x, entries: change(x.entries)});
+		for (const list of Object.keys(NPC_LISTS)) next[list] = next[list].map(withNewDcs);
 	}
 	// A new NPC can still be without a name.
 	return next.name ? parseNpc(next) : {...parseNpc({...next, name: "x"}), name: ""};

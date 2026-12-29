@@ -86,7 +86,10 @@ function parseType (v) {
 
 /** The number of characters of a text of a stat block. Throws when one part of it is too large. */
 function measure (node, what, depth = 0) {
-	if (typeof node === "string") return node.length > STAT_LIMITS.string ? fail(`A paragraph in ${what} has at most ${STAT_LIMITS.string} characters`) : node.length;
+	if (typeof node === "string") {
+		if (node.length > STAT_LIMITS.string) fail(`A paragraph in ${what} has at most ${STAT_LIMITS.string} characters`);
+		return node.length;
+	}
 	if (node === null || typeof node !== "object" || depth > STAT_LIMITS.depth) return 0;
 	const parts = Object.values(node);
 	if (Array.isArray(node) && parts.length > STAT_LIMITS.items) fail(`A text in ${what} has at most ${STAT_LIMITS.items} paragraphs, items or rows`);
@@ -101,7 +104,11 @@ function parseAttack (a, name) {
 	const extra = Array.isArray(a.extra) ? a.extra : [];
 	measure(extra, what);
 	const attack = {
-		kind: a.kind, toHit: whole(a.toHit, -20, 99, "The attack bonus"), reach: wholeOrNull(a.reach, 0, 999, "The reach"), range: a.range ?? null, target: line(a.target, 200, "The target"),
+		kind: a.kind,
+		toHit: whole(a.toHit, -20, 99, "The attack bonus"),
+		reach: wholeOrNull(a.reach, 0, 999, "The reach"),
+		range: a.range ?? null,
+		target: line(a.target, 200, "The target"),
 		damage: list(a.damage, MAX_DAMAGE, "The damage").map(d => {
 			const dice = typeof d?.dice === "string" ? tidyDice(d.dice) : null;
 			if (dice === null) fail("The damage is dice such as 1d8 + 3, or a number");
@@ -126,6 +133,24 @@ function parseEntry (x, what, canAttack) {
 
 const without = o => Object.fromEntries(Object.entries(o).filter(([, v]) => (typeof v === "object" ? Object.keys(v ?? {}).length : v)));
 
+/** What the class of a sidekick has at a level: the numbers of cantrips and spells, and the slots. */
+const parseCast = cast => ({
+	cantrips: whole(cast.cantrips ?? 0, 0, 40, "The number of cantrips"),
+	spells: whole(cast.spells ?? 0, 0, 40, "The number of spells"),
+	slots: list(cast.slots, SIDEKICK_LIMITS.slots, "The spell slots").map(n => whole(n, 0, 99, "The spell slots")),
+});
+
+/** The role that gives a sidekick its spells. */
+function parseRole ({name, ability, title, classes}) {
+	const what = "The spell list of the role";
+	return {
+		name: line(name, 80, "The role"),
+		ability,
+		title: line(title, NPC_LIMITS.entryName, "The role", {required: true}),
+		classes: list(classes, SIDEKICK_LIMITS.classes, what).map(c => line(c, 80, what, {required: true})),
+	};
+}
+
 /** One level of a sidekick: only what it has changed. */
 function parseLevel (x) {
 	const what = "A level of the sidekick";
@@ -136,32 +161,50 @@ function parseLevel (x) {
 	};
 	const scores = isObj(x.scores) ? x.scores : {};
 	const {cast, role} = x;
-	if ((cast != null && !isObj(cast)) || (role != null && (!isObj(role) || !ABILITIES.includes(role.ability)))) fail(`${what} is not valid`);
+	const isRole = r => isObj(r) && ABILITIES.includes(r.ability);
+	if ((cast != null && !isObj(cast)) || (role != null && !isRole(role))) fail(`${what} is not valid`);
+	const scoreOf = ability => (Object.hasOwn(scores, ability) ? whole(scores[ability], 0, 20, "An ability score") : 0);
 	return {
 		hp: wholeOrNull(x.hp, 1, 99, "The roll of the hit die"),
 		...without({
-			scores: without(Object.fromEntries(ABILITIES.map(a => [a, Object.hasOwn(scores, a) ? whole(scores[a], 0, 20, "An ability score") : 0]))),
-			saves: words(x.saves, ABILITIES), skills: words(x.skills, Object.keys(SKILLS)), expertise: words(x.expertise, Object.keys(SKILLS)),
-			attack: whole(x.attack ?? 0, 0, 9, "The attack bonus"), ac: whole(x.ac ?? 0, 0, 9, "The armor class"),
+			scores: without(Object.fromEntries(ABILITIES.map(a => [a, scoreOf(a)]))),
+			saves: words(x.saves, ABILITIES),
+			skills: words(x.skills, Object.keys(SKILLS)),
+			expertise: words(x.expertise, Object.keys(SKILLS)),
+			attack: whole(x.attack ?? 0, 0, 9, "The attack bonus"),
+			ac: whole(x.ac ?? 0, 0, 9, "The armor class"),
 			features: list(x.features, SIDEKICK_LIMITS.features, "A level of the sidekick").map(f => parseEntry(f, "the features", false)),
-			cast: cast ? {cantrips: whole(cast.cantrips ?? 0, 0, 40, "The number of cantrips"), spells: whole(cast.spells ?? 0, 0, 40, "The number of spells"), slots: list(cast.slots, SIDEKICK_LIMITS.slots, "The spell slots").map(n => whole(n, 0, 99, "The spell slots"))} : {},
-			role: role ? {
-				name: line(role.name, 80, "The role"), ability: role.ability, title: line(role.title, NPC_LIMITS.entryName, "The role", {required: true}),
-				classes: list(role.classes, SIDEKICK_LIMITS.classes, "The spell list of the role").map(c => line(c, 80, "The spell list of the role", {required: true})),
-			} : {},
+			cast: cast ? parseCast(cast) : {},
+			role: role ? parseRole(role) : {},
 		}),
+	};
+}
+
+function parsePartyId (party) {
+	const isParty = isObj(party) && typeof party.id === "string" && ID_RE.test(party.id);
+	if (!isParty) fail("A party of the sidekick is not valid");
+	return party.id;
+}
+
+function parseSpell (spell) {
+	if (!isObj(spell)) fail("A spell of the sidekick is not valid");
+	return {
+		name: line(spell.name, 120, "A spell", {required: true}),
+		source: line(spell.source, 40, "A spell", {required: true}),
+		level: whole(spell.level, 0, 9, "The level of a spell"),
 	};
 }
 
 function parseSidekick (x) {
 	if (x == null) return null;
 	const what = "The sidekick class";
-	if (!isObj(x) || !isObj(x.class) || !Array.isArray(x.levels) || !x.levels.length || x.levels.length > MAX_SIDEKICK_LEVEL) fail(`${what} is not valid`);
-	const parties = list(x.parties, SIDEKICK_LIMITS.parties, "The list of parties").map(p => (isObj(p) && typeof p.id === "string" && ID_RE.test(p.id) ? p.id : fail("A party of the sidekick is not valid")));
+	const hasLevels = levels => Array.isArray(levels) && levels.length > 0 && levels.length <= MAX_SIDEKICK_LEVEL;
+	if (!isObj(x) || !isObj(x.class) || !hasLevels(x.levels)) fail(`${what} is not valid`);
+	const parties = list(x.parties, SIDEKICK_LIMITS.parties, "The list of parties").map(parsePartyId);
 	return {
 		class: {key: line(x.class.key, 200, what, {required: true}), name: line(x.class.name, 120, what, {required: true})},
 		levels: x.levels.map(parseLevel),
-		spells: list(x.spells, SIDEKICK_LIMITS.spells, "The list of spells").map(s => (isObj(s) ? {name: line(s.name, 120, "A spell", {required: true}), source: line(s.source, 40, "A spell", {required: true}), level: whole(s.level, 0, 9, "The level of a spell")} : fail("A spell of the sidekick is not valid"))),
+		spells: list(x.spells, SIDEKICK_LIMITS.spells, "The list of spells").map(parseSpell),
 		parties: [...new Set(parties)].map(id => ({id})),
 	};
 }
@@ -173,7 +216,10 @@ export const entriesOf = (x, ruleset) => (x.attack ? writeAttack(x.attack, rules
 const listOf = (npc, key) => (key === "trait" ? [...npc.trait, ...sidekickFeatures(npc.sidekick)] : npc[key]);
 
 /** The number of characters in all lists of an NPC. */
-const charsOf = npc => Object.keys(NPC_LISTS).reduce((sum, key) => sum + listOf(npc, key).reduce((n, x) => n + measure(entriesOf(x, npc.ruleset), x.name), 0), 0) + measure(spellcastingOf(npc), "the spells");
+function charsOf (npc) {
+	const entries = Object.keys(NPC_LISTS).flatMap(key => listOf(npc, key));
+	return entries.reduce((sum, x) => sum + measure(entriesOf(x, npc.ruleset), x.name), 0) + measure(spellcastingOf(npc), "the spells");
+}
 
 /** The proficiencies of an NPC and its overwritten values. Only what belongs to a value of this NPC stays. */
 function parseProf (prof, npc) {
@@ -183,6 +229,41 @@ function parseProf (prof, npc) {
 		skill: Object.fromEntries(Object.keys(npc.skill).filter(k => canCompute(`skill.${k}`)).map(k => [k, has("skill", k) === 2 ? 2 : 1])),
 		initiative: isObj(prof) && [1, 2].includes(prof.initiative) ? prof.initiative : 0,
 	};
+}
+
+/** The hit points: a number, and hit dice or a text. */
+function parseHp ({average}, formula, special) {
+	return {
+		average: average === undefined ? undefined : wholeOrNull(average, 0, 99999, "The hit points"),
+		...(formula ? {formula} : {}),
+		...(special ? {special} : {}),
+	};
+}
+
+/** The monster that an NPC is a copy of. */
+function parseOrigin (from) {
+	if (!isObj(from)) return null;
+	const what = "The monster of the copy";
+	return {key: line(from.key, 200, what, {required: true}), name: line(from.name, 120, what, {required: true})};
+}
+
+function parseSpeed (speed) {
+	const moves = MOVES.map(k => [k, whole(speed[k] ?? 0, 0, 999, "A speed")]);
+	return {...Object.fromEntries(moves), ...(speed.canHover === true ? {canHover: true} : {})};
+}
+
+/** A defense: a damage type or a condition, or an own text. */
+function parseDefense (x) {
+	const what = "A defense";
+	return isObj(x) ? {special: line(x.special, 200, what, {required: true})} : line(x, 60, what, {required: true});
+}
+
+/** What the stat block has no room for. Each check stands for a limit of the stat block or of an NPC. */
+function checkRoom (npc) {
+	if (charsOf(npc) > NPC_LIMITS.chars) fail(`The texts of an NPC have at most ${NPC_LIMITS.chars.toLocaleString("en")} characters together`);
+	if (npc.sidekick && listOf(npc, "trait").length + spellcastingOf(npc).length > STAT_LIMITS.sections) {
+		fail(`An NPC has at most ${STAT_LIMITS.sections} traits, together with the features of its sidekick class`);
+	}
 }
 
 /**
@@ -196,24 +277,25 @@ export function parseNpc (input) {
 	const hp = isObj(input.hp) ? input.hp : {};
 	const formula = line(hp.formula, 40, "The hit dice");
 	const special = line(hp.special, 100, "The text of the hit points");
-	const speed = isObj(input.speed) ? input.speed : {};
 	const size = list(input.size, 6, "The size");
 	if (!size.every(s => typeof s === "string" && Object.hasOwn(SIZE_NAMES, s))) fail("The size is not valid");
 	if (input.cr != null && (typeof input.cr !== "string" || !CR_RE.test(input.cr))) fail("The challenge rating is not valid");
-	const from = isObj(input.from) ? {key: line(input.from.key, 200, "The monster of the copy", {required: true}), name: line(input.from.name, 120, "The monster of the copy", {required: true})} : null;
+	const from = parseOrigin(input.from);
 	const playersName = line(input.playersName, NPC_LIMITS.name, "The name for the players");
 	const token = input.token || null;
 	if (token && (typeof token !== "string" || !IMAGE_PATH_RE.test(token))) fail("The picture is not one of the data");
 	const fields = {
-		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}), ...(playersName ? {playersName} : {}), ...(token ? {token} : {}),
+		name: line(input.name, NPC_LIMITS.name, "The name", {required: true}),
+		...(playersName ? {playersName} : {}),
+		...(token ? {token} : {}),
 		ruleset: input.ruleset === "2014" ? "2014" : "2024",
 		note, from, sidekick: parseSidekick(input.sidekick),
 		size: [...size],
 		type: parseType(input.type),
 		cr: input.cr ?? null,
 		ac: list(input.ac, 5, "The armor class").map(parseArmor),
-		hp: {average: hp.average === undefined ? undefined : wholeOrNull(hp.average, 0, 99999, "The hit points"), ...(formula ? {formula} : {}), ...(special ? {special} : {})},
-		speed: {...Object.fromEntries(MOVES.map(k => [k, whole(speed[k] ?? 0, 0, 999, "A speed")])), ...(speed.canHover === true ? {canHover: true} : {})},
+		hp: parseHp(hp, formula, special),
+		speed: parseSpeed(isObj(input.speed) ? input.speed : {}),
 		...Object.fromEntries(ABILITIES.map(a => [a, whole(input[a] ?? 10, 0, 99, "An ability score")])),
 		save: values(input.save, 6, k => ABILITIES.includes(k), "Saving throws"),
 		skill: values(input.skill, 20, k => SKILL_RE.test(k), "Skills"),
@@ -222,15 +304,19 @@ export function parseNpc (input) {
 		initiative: wholeOrNull(input.initiative, -20, 99, "The initiative") ?? undefined,
 		passive: input.passive === undefined ? undefined : wholeOrNull(input.passive, 0, 99, "Passive Perception"),
 		languages: list(input.languages, 15, "The languages").map(x => line(x, 200, "A language", {required: true})),
-		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(x => (isObj(x) ? {special: line(x.special, 200, "A defense", {required: true})} : line(x, 60, "A defense", {required: true})))])),
-		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, list(input[key], STAT_LIMITS.sections, `The list of ${NPC_LISTS[key]}`).map(x => parseEntry(x, NPC_LISTS[key], ATTACK_LISTS.includes(key)))])),
+		...Object.fromEntries(DEFENSES.map(key => [key, list(input[key], 30, "A list of defenses").map(parseDefense)])),
+		...Object.fromEntries(Object.entries(NPC_LISTS).map(([key, title]) => {
+			const entries = list(input[key], STAT_LIMITS.sections, `The list of ${title}`);
+			return [key, entries.map(x => parseEntry(x, title, ATTACK_LISTS.includes(key)))];
+		})),
 	};
 	// The stat block cuts a longer line, and the form of the DM starts from the stat block.
 	if (armorClass(fields.ac).text.length > STAT_LIMITS.ac) fail(`The armor class has at most ${STAT_LIMITS.ac} characters`);
-	for (const key of DEFENSES) if (damageText(fields[key]).length > STAT_LIMITS.defense) fail(`A list of defenses has at most ${STAT_LIMITS.defense} characters`);
+	for (const key of DEFENSES) {
+		if (damageText(fields[key]).length > STAT_LIMITS.defense) fail(`A list of defenses has at most ${STAT_LIMITS.defense} characters`);
+	}
 	const npc = withComputed(Array.isArray(input.own) ? {...fields, prof: parseProf(input.prof, fields), own: input.own} : readValues(fields));
-	if (charsOf(npc) > NPC_LIMITS.chars) fail(`The texts of an NPC have at most ${NPC_LIMITS.chars.toLocaleString("en")} characters together`);
-	if (npc.sidekick && listOf(npc, "trait").length + spellcastingOf(npc).length > STAT_LIMITS.sections) fail(`An NPC has at most ${STAT_LIMITS.sections} traits, together with the features of its sidekick class`);
+	checkRoom(npc);
 	return npc;
 }
 
@@ -314,18 +400,27 @@ export function emptyNpc (ruleset) {
 	return {...parseNpc({name: "x", ruleset, size: ["M"], type: "humanoid", cr: "0", ac: [10], hp: {formula: "1d8"}, speed: {walk: 30}}), name: ""};
 }
 
+/** The fields of an NPC that a monster of the bestiary does not have. */
+const APP_FIELDS = new Set(["ruleset", "note", "from", "playersName", "token", "pb", "prof", "own", "sidekick"]);
+
 /** The NPC as an entry of the bestiary, without the fields of the app. */
 export function npcMonster (npc) {
-	const {ruleset, note: _note, from: _from, playersName: _playersName, token: _token, pb: _pb, prof: _prof, own: _own, sidekick: _sidekick, ...monster} = npc;
+	const monster = Object.fromEntries(Object.entries(npc).filter(([key]) => !APP_FIELDS.has(key)));
+	const entries = key => listOf(npc, key).map(x => ({name: x.name, entries: entriesOf(x, npc.ruleset)}));
 	const spellcasting = spellcastingOf(npc);
 	return {
-		...monster, ...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, listOf(npc, key).map(x => ({name: x.name, entries: entriesOf(x, ruleset)}))])),
-		...(spellcasting.length ? {spellcasting} : {}), source: "",
+		...monster,
+		...Object.fromEntries(Object.keys(NPC_LISTS).map(key => [key, entries(key)])),
+		...(spellcasting.length ? {spellcasting} : {}),
+		source: "",
 	};
 }
 
 /** The stat block of an NPC, in the same form as the one of a monster. The private note is not in it. */
 export function npcStat (npc, key = null) {
 	const {sidekick} = npc;
-	return {...buildMonsterStat(npcMonster(npc), key, {entryChars: NPC_LIMITS.chars}), ...(sidekick ? {sidekick: {name: sidekick.class.name, level: sidekick.levels.length}} : {})};
+	return {
+		...buildMonsterStat(npcMonster(npc), key, {entryChars: NPC_LIMITS.chars}),
+		...(sidekick ? {sidekick: {name: sidekick.class.name, level: sidekick.levels.length}} : {}),
+	};
 }

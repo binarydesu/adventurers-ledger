@@ -33,13 +33,15 @@ export function playerStat (npc) {
 
 /** What the DM and the players both get of a sidekick. `stat` is the stat block that this person may see. */
 const card = ({id, version}, entry, stat, {name, token}) => ({
-	id, version: version + entry.version, name, token, ac: stat.ac, hp: sidekickHp(entry.hp, stat.hp), hpMax: stat.hp, init: stat.initiative, sidekick: stat.sidekick,
+	id, version: version + entry.version, name, token,
+	ac: stat.ac, hp: sidekickHp(entry.hp, stat.hp), hpMax: stat.hp, init: stat.initiative, sidekick: stat.sidekick,
 });
 
 /** The card of the DM: {id, version, name, playersName, token, ac, hp, hpMax, init, sidekick: {name, level}, sharedWith}. */
 export function dmCard (doc, entry) {
 	const {data} = doc;
-	return {...card(doc, entry, npcStat(data), {name: data.name, token: data.token || null}), playersName: data.playersName || null, sharedWith: entry.sharedWith};
+	const shown = card(doc, entry, npcStat(data), {name: data.name, token: data.token || null});
+	return {...shown, playersName: data.playersName || null, sharedWith: entry.sharedWith};
 }
 
 /** The values of a sidekick in the initiative. The list takes them from here each time, so there is one place for them. */
