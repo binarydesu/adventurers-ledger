@@ -4,6 +4,9 @@ Adventurer's Ledger is a character builder and party tracker for D&D 5e, for the
 rules. It is a web app: players need only a browser. The project ships no game content. It reads data in the
 5etools format. The code has the MIT license.
 
+The goal is full support for both versions of the rules, also with partner content and homebrew. The tests at each change
+and the tests with real data use both versions. The tests at each change use the 2024 rules more often.
+
 All editions have the features on this page. What only one edition has is in its own README:
 [server edition](server/README.md), [static edition](static/README.md), [hosted edition](hosted/README.md).
 

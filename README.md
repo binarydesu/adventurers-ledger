@@ -27,7 +27,7 @@ Your characters are only in your browser, so save them to a file from time to ti
 
 ## What it does
 
-- Builds characters from level 1 to 20 for both versions of the rules, and shows each decision that is still open
+- Builds characters from level 1 to 20 for both versions of the rules, and shows each decision that is still open. The goal is that the 2014 rules work as fully as the 2024 rules, also with homebrew and partner content.
 - Puts weapons, spells and features for your turn into one list, by action, bonus action and reaction
 - Counts effects such as Bless and Guidance in the values and in the rolls
 - Shows the DM all characters live, and runs an initiative that the players see too

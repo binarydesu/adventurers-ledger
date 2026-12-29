@@ -13,6 +13,7 @@ Three editions come from the same code: the server edition, a static edition tha
 - Every change must work in all editions. The static edition and the hosted edition run `server/api.js` in the browser, so `server/api.js` and the files that it imports use only the Node functions that `client/src/backend/static/node-shims.js` has.
 - Every page and every function must work on a computer, a tablet and a phone, in Chrome, Edge, Firefox and Safari. Use nothing that only one browser has without a way for the others. Check a change in the sizes that `docs/UI-CHECKLIST.md` names. Name a device or a browser as tested only if a test or a person tested it.
 - Partner content and homebrew in the 5etools format must always work, as well as the official books. A change of the rules or the data build must not read only the official sources. When you search the data for a missing rule, search partner content and homebrew too. What the app cannot apply, it names.
+- The 2014 rules count as much as the 2024 rules, also with partner content and homebrew. A change that depends on the rules needs tests for both versions. If a rule exists in only one version, a test shows that the other version does not get it.
 - In the static edition and in the hosted edition, everything that comes over the direct connection of a party is untrusted. `client/src/backend/static/answers.js` builds it again field by field. A new field in an answer of the party API needs an entry there, or the pages of the players do not get it.
 
 ## Where things go

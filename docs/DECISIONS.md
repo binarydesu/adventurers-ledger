@@ -17,6 +17,8 @@ repository.
   browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
 - Partner content and homebrew in the 5etools format must always work, now and in each later version. They count as much
   as the official books.
+- The app supports the 2014 rules as fully as the 2024 rules, also with partner content and homebrew. A change that depends
+  on the rules needs tests for both versions.
 - `npm run test:realdata` must pass before each release. It never runs on GitHub, because it needs a 5etools copy.
 - The export to Foundry VTT supports version 14 only.
 - The zip of the static edition has no script that changes the 5etools site. The project publishes no image of a 5etools
