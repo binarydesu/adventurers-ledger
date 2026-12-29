@@ -96,9 +96,10 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 
 	const proficient = isKnown || isProficientWeapon(prof, item);
 	const bonusOf = prop => (active ? itemBonus(item, "bonusWeapon") + itemBonus(item, prop) : 0);
+	const magic = {attack: bonusOf("bonusWeaponAttack"), damage: bonusOf("bonusWeaponDamage")};
 	const archery = style.hasArchery && isRanged ? ARCHERY_BONUS : 0;
-	const toHit = mod[ability] + (proficient ? pb : 0) + bonusOf("bonusWeaponAttack") + archery + style.toHit;
-	const bonus = mod[ability] + bonusOf("bonusWeaponDamage") + style.damage + (isThrown && isRanged ? style.thrownBonus : 0);
+	const toHit = mod[ability] + (proficient ? pb : 0) + magic.attack + archery + style.toHit;
+	const bonus = mod[ability] + magic.damage + style.damage + (isThrown && isRanged ? style.thrownBonus : 0);
 	return {
 		id: entry.id,
 		name: itemLabel(item),
@@ -115,6 +116,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 		...(isMonk && style.martialArts ? {monk: true} : {}),
 		mastery: masteryOf(item, facts),
 		duelingApplies: style.hasDueling && !isRanged && !properties.includes("2H"),
+		...(magic.attack || magic.damage ? {magic} : {}),
 		// The item key, so the sheet can open the item details.
 		ref: entry.ref || null,
 		// An own item and a magic form have no key, so the item itself.
