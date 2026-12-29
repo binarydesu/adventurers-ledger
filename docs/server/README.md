@@ -68,7 +68,7 @@ To prevent the warning, right-click the zip file before you extract it, select *
 
 Each release has a finished image for amd64 and arm64: `ghcr.io/binarydesu/adventurers-ledger`.
 
-1. Save the file [docker-compose.yml](https://raw.githubusercontent.com/binarydesu/adventurers-ledger/main/docker-compose.yml) in a new folder.
+1. Save the file [docker-compose.yml](https://github.com/binarydesu/adventurers-ledger/blob/main/docker-compose.yml) in a new folder.
 2. Start the container in this folder:
 
    ```sh
