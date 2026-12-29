@@ -77,12 +77,20 @@ export function LocalBackup ({canSave, onRestored, onCharacter}) {
 	return <><div className="row local-backup" id="local-backup" data-testid="local-backup">
 		<span className="local-backup__text">
 			{t("local.note")}{hasContent ? <> <b>{savedAt ? t("source.savedAt", {day: savedAt}) : t("source.savedNever")}</b></> : null}
-			{folder ? <> {folder.trouble ? <b>{t(`keep.trouble.${folder.trouble}`)}</b> : t("keep.on", {folder: folder.name})}</> : isWebKit() && !installed ? <> {t("source.safari")}</> : null}
+			{folder ? <>{" "}
+				{folder.trouble ? <b>{t(`keep.trouble.${folder.trouble}`)}</b> : t("keep.on", {folder: folder.name})}
+			</> : isWebKit() && !installed ? <> {t("source.safari")}</> : null}
 			{copyTrouble ? <> <b>{t(`state.trouble.${copyTrouble}`)}</b></> : null}
 			{" "}<button type="button" className="plain-btn local-backup__more" onClick={() => setOpen(true)}>{t("keep.more")}</button>
 		</span>
-		<button type="button" className="btn btn-sm" disabled={busy || !hasContent} onClick={() => run(save)}><Icon name="download" size={16} /> {t("local.save")}</button>
-		<button type="button" className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} /> {t("local.restore")}</button>
+		<button type="button" className="btn btn-sm" disabled={busy || !hasContent} onClick={() => run(save)}>
+			<Icon name="download" size={16} />{" "}
+			{t("local.save")}
+		</button>
+		<button type="button" className="btn btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+			<Icon name="upload" size={16} />{" "}
+			{t("local.restore")}
+		</button>
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label={t("local.restore")} onChange={e => {
 			const f = e.target.files?.[0];
 			e.target.value = "";

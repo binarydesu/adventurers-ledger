@@ -32,7 +32,11 @@ export function KeepDataDialog ({onClose}) {
 		<h4 className="section-title">{t("keep.browser")}</h4>
 		<p className="small" data-testid="keep-state">{t(kept ? "keep.kept" : "keep.notKept")}{webKit && !installed ? ` ${t("source.safari")}` : null}</p>
 		{refused && !kept ? <p className="small" role="status">{t("keep.refused")}</p> : null}
-		{kept === false ? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(async () => setRefused(!await askToKeep()))}>{t("keep.ask")}</button> : null}
+		{kept === false
+			? <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(async () => setRefused(!await askToKeep()))}>
+				{t("keep.ask")}
+			</button>
+			: null}
 
 		{HOSTED && !installed && (canInstall || webKit) ? <>
 			<h4 className="section-title">{t("keep.install")}</h4>
@@ -53,11 +57,18 @@ export function KeepDataDialog ({onClose}) {
 
 		<h4 className="section-title">{t("keep.folder")}</h4>
 		{!canUseFolder() ? <p className="small">{t("keep.folderMissing")}</p> : folder ? <>
-			<p className="small" data-testid="keep-folder">{t("keep.folderNow", {folder: folder.name, file: folder.file})} {folder.at ? t("keep.folderAt", {time: showTime(folder.at)}) : t("keep.folderEmpty")}</p>
+			<p className="small" data-testid="keep-folder">
+				{t("keep.folderNow", {folder: folder.name, file: folder.file})}{" "}
+				{folder.at ? t("keep.folderAt", {time: showTime(folder.at)}) : t("keep.folderEmpty")}
+			</p>
 			{folder.trouble ? <p className="small" role="status"><b>{t(`keep.trouble.${folder.trouble}`)}</b></p> : null}
 			<div className="row">
-				{folder.trouble === "permission" ? <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(resumeFolder)}>{t("keep.allow")}</button> : null}
-				{folder.trouble === "write" ? <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(chooseFolder)}>{t("keep.choose")}</button> : null}
+				{folder.trouble === "permission"
+					? <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(resumeFolder)}>{t("keep.allow")}</button>
+					: null}
+				{folder.trouble === "write"
+					? <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => run(chooseFolder)}>{t("keep.choose")}</button>
+					: null}
 				<button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(stopFolder)}>{t("keep.stop")}</button>
 			</div>
 		</> : <>
