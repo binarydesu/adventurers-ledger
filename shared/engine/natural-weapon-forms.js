@@ -7,7 +7,8 @@ const DIE = "(?<die>\\d{0,2}d\\d{1,3})(?: points of)?";
 const TYPES = DAMAGE_TYPES.join("|");
 /** "Bludgeoning, piercing, or slashing damage (your choice)" is bludgeoning in the row. */
 const TYPE = `(?<type>${TYPES})(?:(?:, or |, | or )(?:${TYPES}))*`;
-const MODIFIER = "(?:\\+|plus) (?:your )?(?<ability>strength|dexterity|constitution)(?: or (?:your )?(?<other>strength|dexterity))?(?: modifier)?\\b";
+const ABILITY = "strength|dexterity|constitution|intelligence|wisdom|charisma";
+const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b`;
 /** "Piercing damage equal to 1d6 + your Strength modifier", and the other orders of these words. */
 const DAMAGE = [
 	`${TYPE} damage equal to ${DIE} ${MODIFIER}`,
@@ -50,30 +51,39 @@ export const STRIKES = [
 	...STARTS_OF_HIT.flatMap(start => DAMAGE.map(damage => `^${start} ${damage}`)),
 	`^your unarmed strikes? with (?<weapon>your ${WORDS}) uses? an? ${DIE} (?:as|for) (?:its|their|the) damage die,?`
 		+ ` and (?:it |they )?deals? ${TYPE} damage\\b`,
+	// "Your teeth, which deal 1d6 + your Strength modifier piercing damage"
+	...DAMAGE.map(damage => `^you can use [^.]{1,80} rolls of (?<weapon>your ${WORDS}), which deals? ${damage}`),
+	// "You can roll 1d6 in place of the normal damage of your Unarmed Strike"
+	`^you can (?:roll|use) (?:an? )?${DIE} in place of the normal damage of your unarmed strikes?\\b`,
 	`^you are proficient with your unarmed strikes, which deal ${DIE} ${TYPE} damage on a hit\\.$`,
 ].map(form => new RegExp(form, "i"));
 /** "Your unarmed strikes deal 1d6 ..." without a word about a weapon is a better unarmed strike: feature-weapons.js reads it. */
-const BETTER = /^your (?:[a-z']+ )?unarmed (?:strikes?|attacks?)\b/i;
+const BETTER = /^your (?:[a-z']+ )?unarmed (?:strikes?|attacks?)\b|\bnormal damage of your unarmed strikes?\b/i;
 export const IS_STRIKE = /\bunarmed (?:strikes?|attacks?)\b/i;
+/** "This attack is not an Unarmed Strike." */
+export const IS_NO_STRIKE = /\bnot an unarmed strike\b/i;
 
-/** A weapon that is no unarmed strike. The text can name the ability for the rolls. */
-export const IS_WEAPON = /\bnatural (?:melee )?weapons?\b/i;
+/** A weapon that is no unarmed strike: "a natural weapon", "a Bite attack that you may use in place of any weapon attack" */
+export const IS_WEAPON = /\bnatural (?:melee )?weapons?\b|\battack that you (?:may|can) use in place of any weapon attack\b/i;
 export const OWN_ABILITY = /^you add your (?<ability>[a-z]+) modifier(?:, instead of your strength modifier,)? to the attack and damage rolls\b/i;
+const REACH = "a reach of (?<reach>\\d{1,2}) feet";
 export const WEAPON_DAMAGE = [
-	...DAMAGE.map(damage => `^(?:your (?<weapon>${WORDS})|it|they|this attack)(?: has a reach of (?<reach>\\d{1,2}) feet and)? deals? ${damage}`),
+	...DAMAGE.map(damage => `^(?:your (?<weapon>${WORDS})|it|they|th(?:is|ese) (?:manifested )?attacks?)(?: has ${REACH} and)? deals? ${damage}`),
 	// "When making a melee attack with your beak, you have a reach of 5 feet and deal"
-	...DAMAGE.map(damage => `^when making a melee attack with your (?<weapon>${WORDS}), you have a reach of (?<reach>\\d{1,2}) feet and deal ${damage}`),
+	...DAMAGE.map(damage => `^when making a melee attack with your (?<weapon>${WORDS}), you have ${REACH} and deal ${damage}`),
 	...DAMAGE.map(damage => `\\bnatural (?:melee )?weapons?(?: attack)? that (?:deals?|does|do) ${damage}`),
 ].map(form => new RegExp(form, "i"));
 
+/** "You can use your Wisdom modifier, instead of Strength, for the attack and damage rolls with your claws." */
+const OTHER_ABILITY = new RegExp(`\\bcan use your (?<other>${ABILITY}) modifier,? (?:instead of|in place of) (?:your )?strength\\b`, "i");
 /** "You can use Strength or Dexterity for the attack and damage rolls." */
 const WITH_DEXTERITY = /\bstrength or (?:your )?dexterity\b|\bdexterity (?:modifier )?(?:instead of|in place of|rather than) (?:your )?strength\b|\bfinesse\b/i;
 /** A die that grows with the level: "The die becomes 1d8 at 5th level and 1d10 at 11th level." */
 const GROWS = /\b(?:increases?|becomes?|grows?|changes?)\b/i;
 /** "The d6 becomes a d8": the first die is the old one. */
 const OLD_DIE = /\b(?:the|this) \d{0,2}d\d{1,3} (?=increases?|becomes?|grows?|changes?)/gi;
-/** "If your heart is dark, the die increases to a 1d8." Not every character has this. */
-const FOR_SOME = /^if your\b/i;
+/** "If your heart is dark, the die increases to a 1d8." This is no growth with the level. */
+const HAS_CONDITION = /^if\b/i;
 const OF_MORE_DAMAGE = /\b(?:extra|additional|bonus|poison)\b/i;
 const LEVELS = /\b(\d{1,2})(?:st|nd|rd|th)[ -]level\b|\blevels? (\d{1,2})\b/gi;
 const DICE = /\b(\d{0,2}d\d{1,3})\b/gi;
@@ -115,10 +125,10 @@ export function nounIn (lines) {
 export function laterDice (lines) {
 	const out = [];
 	for (const line of lines) {
-		if (!GROWS.test(line) || OF_MORE_DAMAGE.test(line) || FOR_SOME.test(line)) continue;
+		if (!GROWS.test(line) || OF_MORE_DAMAGE.test(line)) continue;
 		const dice = [...line.replace(OLD_DIE, "").matchAll(DICE)].map(m => fullDie(m[1]));
 		const levels = [...line.matchAll(LEVELS)].map(m => Number(m[1] || m[2]));
-		if (!dice.length) continue;
+		if (!dice.length || (HAS_CONDITION.test(line) && !levels.length)) continue;
 		if (dice.length !== levels.length) return null;
 		out.push(...dice.map((die, i) => ({die, level: levels[i]})));
 	}
@@ -134,9 +144,14 @@ export function isBareStrike ({weapon, line, lines, noun}) {
 	return isUnnamed && BETTER.test(line) && !lines.some(l => IS_WEAPON.test(l));
 }
 
-/** The abilities that a hit can use: `ability`, and `dex` when Dexterity can take its place. */
+/**
+ * The abilities that a hit can use: {ability, orAbility}. The character uses `orAbility` when it is better, and it is
+ * there only when the text allows it.
+ */
 export function abilitiesOf ({ability = "strength", other}, lines) {
-	const [first, second] = [abilityOf(ability), other ? abilityOf(other) : null];
-	const isFree = first !== "con" && (second && second !== first || (first === "str" && lines.some(line => WITH_DEXTERITY.test(line))));
-	return isFree ? {ability: "str", dex: true} : {ability: first};
+	const first = abilityOf(ability);
+	const beside = lines.map(line => OTHER_ABILITY.exec(line)?.groups.other).find(Boolean);
+	const second = other || beside || (lines.some(line => WITH_DEXTERITY.test(line)) ? "dexterity" : null);
+	const isFixed = !second || abilityOf(second) === first || (!other && first !== "str");
+	return isFixed ? {ability: first} : {ability: first, orAbility: abilityOf(second)};
 }

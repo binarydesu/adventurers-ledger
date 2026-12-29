@@ -12,6 +12,7 @@ import {AmmoField, DrinkButton} from "./Consumables.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {hasNick} from "@shared/engine/actions.js";
 import {timeText} from "@shared/engine/attack-time.js";
 import {shownItem} from "@shared/engine/items.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
@@ -90,8 +91,8 @@ function WeaponDamage ({a, attacks}) {
 		{a.versatile ? <> / {other(a.versatile, " (two-handed)", "sheet.twoHanded")}</> : null}
 		{a.thrownDamage ? <> / {other(a.thrownDamage, " (thrown)", "sheet.thrown")} <span className="small muted">{t("sheet.thrown")}</span></> : null}
 		<ExtraDamage a={a} damage={damage} />
-		{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}>
-			<span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span>{" "}
+		{a.offhand && hasNick(a) ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}>
+			<span className="muted">{t("sheet.offhandNick")}</span>{" "}
 			<button type="button" className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})}
 				onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button>
 		</div> : null}
@@ -136,6 +137,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const details = weaponDetails(a, {sheet, features, idx, t});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
+		...(a.isOffhand ? [<span key="offhand" title={t("sheet.offhandHelp")}>{t("sheet.offhand")}</span>] : []),
 		...(a.when ? [timeText(a.when, t)] : a.ofFeature && a.feature !== a.name ? [a.feature] : []),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
@@ -209,7 +211,7 @@ function WeaponPick ({row, onPick}) {
 	const [first] = row.attackWith;
 	return <select className="weapon-pick no-print" aria-label={t("sheet.actions.weaponFor", {name: row.name})} value={row.attack.with.id}
 		onChange={e => onPick(row, e.target.value === first.id ? null : e.target.value)}>
-		{row.attackWith.map(({id, name}) => <option key={id} value={id}>{name}</option>)}
+		{row.attackWith.map(({id, name, when}) => <option key={id} value={id}>{when ? `${name} (${timeText(when, t)})` : name}</option>)}
 	</select>;
 }
 
@@ -221,9 +223,10 @@ export function FeatureRow ({row, resources, state, setState, potion = null, she
 	const {setPopover} = useApp();
 	const t = useT();
 	const weapon = row.attack?.with && !(row.attackWith && onPick) ? [row.attack.with.name] : [];
+	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
 	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
-		below={<WeaponPick row={row} onPick={onPick} />} sub={[...featureOrigin(row, t), ...weapon, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+		below={<WeaponPick row={row} onPick={onPick} />} sub={[...featureOrigin(row, t), ...weapon, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}

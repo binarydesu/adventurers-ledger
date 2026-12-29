@@ -38,6 +38,7 @@ test("the weapon of each armor model uses Intelligence", opts, () => {
 	const found = [];
 	for (const [cls, subclass] of [["artificer|tce", "artificer|tce|armorer|tce"], ["artificer|efa", "artificer|efa|armorer|efa"]]) {
 		const [mode] = sheetOf(cls, subclass, 5).modes;
+		for (const {value} of mode.options) assert.ok(sheetOf(cls, subclass, 5, {state: {modes: {[mode.id]: value}}}).attacks.every(a => !a.when), `${value} is always there`);
 		for (const {value} of mode.options) found.push(...shown(sheetOf(cls, subclass, 5, {state: {modes: {[mode.id]: value}}})).map(([, toHit, damage]) => `${value} ${toHit} ${damage}`));
 	}
 	assert.deepEqual(found.sort(), ["dreadnaught 7 1d10+4", "guardian 7 1d8+4", "guardian 7 1d8+4", "infiltrator 7 1d6+4", "infiltrator 7 1d6+4"]);

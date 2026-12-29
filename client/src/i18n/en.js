@@ -1127,7 +1127,7 @@ export default {
 	"sheet.hit": "{type}: −{damage}",
 	"sheet.critical": "Critical",
 	"sheet.criticalOf": "{name} critical damage",
-	"sheet.offhand": "Off-hand, bonus action:",
+	"sheet.offhand": "Off-hand",
 	"sheet.offhandNick": "Off-hand, with Nick:",
 	"sheet.offhandOf": "{name}: off-hand damage",
 	"sheet.offhandHelp": "The extra attack with a second light weapon. A positive ability modifier counts only with the Two-Weapon Fighting style. With Nick, the attack is part of the Attack action.",

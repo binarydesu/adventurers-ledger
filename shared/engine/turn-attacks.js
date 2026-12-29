@@ -181,7 +181,8 @@ export function attackFacts (attacks, inventory, idx) {
 	const baseName = item => lc(item.baseItem).split("|")[0];
 	let names = null;
 	return {
-		known: attacks,
+		// A weapon that only its own bonus action uses is no weapon for other features.
+		known: attacks.filter(a => !a.action),
 		namesOf: ({id}) => (items.has(id) ? [baseName(items.get(id)), lc(items.get(id).name)].filter(Boolean) : []),
 		isWeaponName: word => (names ||= new Set([...idx.baseitems.values()].filter(isWeapon).map(item => lc(item.name)))).has(word),
 	};
@@ -189,13 +190,14 @@ export function attackFacts (attacks, inventory, idx) {
 
 /**
  * The part of a row that shows its attack: {attack, attackWith}. `attackWith` has the weapons of which the player picks one,
- * as [{id, name}], and it is there only for more than one. `picked` is the id of the attack that the player took.
+ * as [{id, name, when?}], and it is there only for more than one. `picked` is the id of the attack that the player took.
  */
 export function rowAttack (row, options, picked) {
 	const used = options.find(a => a.id === picked) || options[0];
 	if (!used) return {};
+	const {inRow: _inRow, ...values} = used;
 	return {
-		attack: {...used, id: row.id, name: row.name, offhand: null, with: {id: used.id, name: used.name}},
-		...(options.length > 1 ? {attackWith: options.map(({id, name}) => ({id, name}))} : {}),
+		attack: {...values, id: row.id, name: row.name, offhand: null, with: {id: used.id, name: used.name}},
+		...(options.length > 1 ? {attackWith: options.map(({id, name, when}) => ({id, name, ...(when ? {when} : {})}))} : {}),
 	};
 }

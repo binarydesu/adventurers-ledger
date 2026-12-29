@@ -2,7 +2,8 @@
 // armor model, claws during a rage, a bolt of light. They stand only in the text. The module reads sentences of a fixed
 // form, like natural-weapons.js, and never the name of a feature. The data is untrusted, so the walk has limits.
 import {cellValue} from "./class-dice.js";
-import {isForATime, timeOf} from "./attack-time.js";
+import {attackAction} from "./attack-action.js";
+import {hasCondition, timeOf} from "./attack-time.js";
 import {ABILITIES, DAMAGE_TYPES, stripTags, lc} from "../util.js";
 import {sentences} from "./text-grants.js";
 
@@ -191,8 +192,8 @@ function sharedAbility ({classKey, feature}, named) {
  *   entry of the data
  * - `special`: an attack that is no weapon
  * - `limbs`: unarmed strikes in another form
- * A weapon that exists only for a time counts, and `when` says for which one (attack-time.js). `findItem(name, source)`
- * gives an entry of the data.
+ * A weapon that exists only for a time counts, and `when` says for which one (attack-time.js). `action` is there when only a
+ * bonus action or a reaction makes the attack. `findItem(name, source)` gives an entry of the data.
  */
 export function featureWeapons (named, findItem) {
 	const found = [];
@@ -210,7 +211,8 @@ export function featureWeapons (named, findItem) {
 			const feature = one.of || one.name;
 			const before = wordsBefore(block, weapon);
 			const when = timeOf(before, block.lines.filter(line => !before.includes(line)), feature);
-			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {})});
+			const action = attackAction([...before, ...block.lines]);
+			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {}), ...(action ? {action} : {})});
 		}
 	}
 	return found;
@@ -240,7 +242,7 @@ export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false
 		if (!Array.isArray(entries) || (state && (state !== "unarmored" || isArmored))) continue;
 		for (const {lines, above} of blocksOf("", entries)) {
 			const at = lines.findIndex(line => BETTER_STRIKES.some(expr => expr.test(line)));
-			if (at < 0 || [...above, ...lines.slice(0, at)].some(line => isForATime(line) || PICK.test(line))) continue;
+			if (at < 0 || [...above, ...lines.slice(0, at)].some(line => hasCondition(line) || PICK.test(line))) continue;
 			const {die, column, ability, both, type} = find([lines[at]], BETTER_STRIKES).groups;
 			const isFree = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
 			const larger = hasEmptyHands ? find(lines.slice(at + 1), [EMPTY_HANDS])?.groups.die : null;

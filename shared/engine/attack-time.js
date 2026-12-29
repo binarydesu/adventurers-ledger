@@ -10,38 +10,52 @@ const RAGE = new RegExp([
 	"\\bwhile (?:you(?:'re| are) )?raging\\b",
 	"\\bwhile you rage\\b",
 ].join("|"), "i");
-/** "While shifted, ...", "While you are transformed, ...". Nothing else follows, so "while holding a sword" is no state. */
-const STATE = /\bwhile (?:you(?:'re| are) )?(?<state>[a-z]{3,20}(?:ed|ing))(?=[,.;:]| you\b| your\b)/i;
+/** "While shifted, ...", "While you are transformed, ...". Armor is no state in this sense. */
+const STATE = /\bwhile (?:you(?:'re| are) )?(?<state>(?!un|armored|mounted)[a-z]{3,20}ed)(?=[,.;:]| you\b| your\b)/i;
 /** "While in your wolf form", "in this hybrid form". The words "in this form" name nothing. */
 const FORM = /\b(?:while (?:you(?:'re| are) )?(?:in )?(?:your |this |that )?|in (?:your|this|that) )(?<form>[a-z]{3,20}(?: [a-z]{3,20})? form)\b/i;
 const NO_NAME = /^(?:the|this|that|your|new|own|its|in) /i;
 
-/** "While climbing", "while holding a sword": this says when something helps, and not how long a weapon exists. */
-const DOING = /\bwhile (?:you(?:'re| are) )?(?:not )?(?:climbing|holding|wielding|wearing|carrying|grappling|swimming|burrowing)\b/gi;
 /** The text gives a time in other words. */
-const FOR_A_TIME = /\b(?:while|until|during|shifted|transform(?:ed|s)?|minutes?|hours?|rounds?)\b/i;
+const FOR_A_TIME = new RegExp([
+	// "for 1 minute", "lasts up to 10 minutes", but not "a 1-hour ritual"
+	"\\b(?:for|lasts?)(?: up to)? (?:\\d{1,2}|one|ten|an?) (?:minutes?|hours?|rounds?)\\b",
+	// "until you dismiss it", "until the trance ends"
+	"\\buntil you (?:dismiss|end|use|choose|revert|change|finish|die|are)\\b",
+	"\\buntil (?:the|your|it|this)\\b",
+	// "while in this form", "while the armor is active", "while you have these claws"
+	"\\bwhile (?:you(?:'re| are) )?in (?:this|that|your|the)\\b",
+	"\\bwhile (?:this|that|the|your|these) [^,.]{1,60} (?:is|are) (?:active|manifested|bound)\\b",
+	"\\bwhile you have (?:this|these|your)\\b",
+	"\\bwhile it lasts\\b",
+	// "you can transform", but not "one of your arms is transformed"
+	"\\byou (?:can |may )?(?:magically )?transform\\b",
+].join("|"), "i");
 /** The time can also stand behind the weapon. Then it must be about the weapon, and not about a poisoned target. */
-const LASTS = /\b(?:transformation|form|shape|change|mutation|effect|weapons?|claws?|fangs?|it|they|these|this) (?:lasts?|remains?) (?:for|until)\b/i;
+const LASTS = new RegExp(
+	"\\b(?:transformation|form|shape|change|mutation|effect|weapons?|claws?|fangs?|it|they|these|this)"
+	+ " (?:lasts? (?:for|until)|remains? (?:for|until you (?:dismiss|end|use)))\\b", "i",
+);
+
+/** "While climbing", "while you aren't holding anything": this says when something helps, and not how long it exists. */
+const DOING = /\bwhile (?:you(?:'re| are| aren't| are not) )?(?:not )?(?:climbing|holding|wielding|wearing|carrying|grappling|swimming|burrowing)\b/gi;
+const IS_CONDITION = /\b(?:while|until|during)\b/i;
 
 /** "As an action, you can hurl a boulder", "In place of an unarmed strike, you can bite" */
 const ONE_ATTACK = /^(?:as an? (?:bonus )?action, you\b|in place of an? (?:unarmed strike|attack)\b)/i;
 /** "You can use this trait a number of times", "After you make the attack, the blade vanishes" */
 const FEW_USES = /\byou can use (?:this|it)\b[^.]*\b(?:a number of times|once|twice)\b|\bafter you make the attack, the\b/i;
 
-/** Whether a sentence says that something lasts only for a time. */
-export const isForATime = line => FOR_A_TIME.test(line.replace(DOING, ""));
-
-/** The name of a state in the sentences, such as "shifted" or "in wolf form", or null. */
-function stateIn (lines) {
-	for (const line of lines) {
-		const text = line.replace(DOING, "");
-		const state = STATE.exec(text)?.groups.state;
-		if (state) return state.toLowerCase();
-		const form = FORM.exec(text)?.groups.form;
-		if (form && !NO_NAME.test(form)) return `in ${form.toLowerCase()}`;
-	}
-	return null;
+/** The name of a state in a sentence, such as "shifted" or "in wolf form", or null. */
+function stateIn (line) {
+	const state = STATE.exec(line)?.groups.state;
+	if (state) return state.toLowerCase();
+	const form = FORM.exec(line)?.groups.form;
+	return form && !NO_NAME.test(form) ? `in ${form.toLowerCase()}` : null;
 }
+
+/** Whether a sentence sets a condition or a time for what follows. Such a sentence is not always clear. */
+export const hasCondition = line => RAGE.test(line) || IS_CONDITION.test(line.replace(DOING, ""));
 
 /**
  * The time for which a weapon exists, or null for a weapon that is always there. `before` are the sentences up to the
@@ -52,9 +66,9 @@ function stateIn (lines) {
  */
 export function timeOf (before, after, feature) {
 	if (before.some(line => RAGE.test(line))) return {state: "raging"};
-	const state = stateIn(before);
+	const state = before.map(stateIn).find(Boolean);
 	if (state) return {state};
-	if (before.some(isForATime) || after.some(line => LASTS.test(line))) return {feature};
+	if (before.some(line => FOR_A_TIME.test(line)) || after.some(line => LASTS.test(line))) return {feature};
 	const isOneAttack = before.some(line => ONE_ATTACK.test(line)) && [...before, ...after].some(line => FEW_USES.test(line));
 	return isOneAttack ? {limited: true} : null;
 }

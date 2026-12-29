@@ -355,9 +355,9 @@ test("actions: weapons for a time wait behind one line that says when they are t
 		})),
 	});
 	const row = name => page.locator(".actions-panel .action-cols__type--action .action-cols__row", {has: page.getByText(name, {exact: true})});
-	for (const [species, title, names] of [["moonling", "While shifted:", ["Moon Claw", "Moon Tail"]], ["duskling", "Situational:", ["Moon Claw", "Moon Tail", "Dusk Blade"]]]) {
+	for (const [species, ruleset, title, names] of [["moonling", "2014", "While shifted:", ["Moon Claw", "Moon Tail"]], ["duskling", "2024", "Situational:", ["Moon Claw", "Moon Tail", "Dusk Blade"]]]) {
 		await importCharacter({
-			...newCharacter({ruleset: "2024", name: `Moon ${species}`}), species: {key: `${species}|hbmoon`},
+			...newCharacter({ruleset, name: `Moon ${species}`}), species: {key: `${species}|hbmoon`},
 			abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10}}, levels: [{class: "barbarian|ts1", hp: null}],
 		});
 		await page.getByRole("tab", {name: "Main"}).click();
@@ -373,6 +373,37 @@ test("actions: weapons for a time wait behind one line that says when they are t
 			await page.setViewportSize({width, height: 900});
 			await noSideScrollNow();
 			if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${species}-${size}.png`});
+		}
+		await page.setViewportSize({width: 1280, height: 720});
+	}
+});
+
+test("actions: an attack that takes a bonus action stands under it with its values, for both rules", async () => {
+	await addHomebrew("Star Book", {
+		_meta: {sources: [{json: "HBStar", full: "The Star Book", abbreviation: "HBStar"}], edition: "one"},
+		race: [{name: "Starling", source: "HBStar", size: ["M"], speed: 30, entries: [{type: "entries", name: "Star Change", entries: ["While shifted, you can use your sharp teeth to make an unarmed strike as a bonus action. If you hit with your teeth, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."]}]}],
+	});
+	const row = (type, name) => page.locator(`.actions-panel .action-cols__type--${type} .action-cols__row`, {has: page.getByText(name, {exact: true})});
+	const values = async line => [await line.locator(".action-cols__hit").innerText(), await line.locator(".action-cols__damage").innerText()];
+	for (const ruleset of ["2014", "2024"]) {
+		await importCharacter({
+			...newCharacter({ruleset, name: `Star Hero ${ruleset}`}), species: {key: "starling|hbstar"},
+			abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10}}, levels: [{class: "barbarian|ts1", hp: null}],
+			inventory: [{id: "d", ref: "dagger|tst", qty: 2, equipped: true}],
+		});
+		await page.getByRole("tab", {name: "Main"}).click();
+		expect(await values(row("bonus", "Star Change"))).toEqual(["+4", "1d6+2 piercing"]);
+		await expect(row("bonus", "Star Change")).toContainText("While shifted");
+		await expect(page.locator(".action-cols__timed")).toHaveCount(0);
+		expect(await values(row("bonus", "Dagger"))).toEqual(["+4", "1d4 piercing"]);
+		await expect(row("bonus", "Dagger")).toContainText("Off-hand");
+		await expect(row("action", "Dagger")).not.toContainText("Off-hand");
+		await row("bonus", "Dagger").locator(".action-cols__damage button").first().click();
+		await expect(page.locator(".dice-panel .roll").first()).toContainText("Dagger");
+		for (const [size, width] of [["desktop", 1280], ["tablet", 820], ["phone", 390]]) {
+			await page.setViewportSize({width, height: 900});
+			await noSideScrollNow();
+			if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/bonus-${ruleset}-${size}.png`});
 		}
 		await page.setViewportSize({width: 1280, height: 720});
 	}

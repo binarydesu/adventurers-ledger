@@ -72,7 +72,9 @@ function addWeapon (documents, attack) {
 			properties: [...new Set((attack.properties || []).map(code => WEAPON_PROPERTIES[code]).filter(Boolean))],
 			damage: {base: damagePart(attack), ...(attack.versatile ? {versatile: damagePart({...attack, damage: attack.versatile})} : {})},
 			range: {...rangeOf(attack), units: "ft"},
-			activities: attackActivity(documents, attack, {seed, activation: "action", damage: {critical: {bonus: ""}, includeBase: true, parts: []}}),
+			activities: attackActivity(documents, attack, {
+				seed, activation: attack.action || "action", damage: {critical: {bonus: ""}, includeBase: true, parts: []},
+			}),
 		},
 		flags: {attack: true},
 		seed,

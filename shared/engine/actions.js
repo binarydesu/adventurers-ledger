@@ -308,12 +308,26 @@ export function spellValues (spell, listRow, {characterLevel = 1, mod = {}} = {}
 // Weapons
 
 /** An attack as a row of the action list. The player puts it below "More weapons" like any other row. */
-const attackRow = attack => ({id: `attack:${attack.id}`, type: "action", name: attack.name, attack});
+const attackRow = attack => ({id: `attack:${attack.id}`, type: attack.action || "action", name: attack.name, attack});
 
-/** The attacks of a sheet as rows: {rows, more}. `more` has those that the player took out of the main list. */
+/** With the mastery property Nick, the attack with the second light weapon belongs to the Attack action. */
+export const hasNick = attack => (attack.mastery || []).some(name => lc(name) === "nick");
+
+/** The attack with a second light weapon takes a bonus action, so it has a row there. Null when the weapon has no such attack. */
+function secondWeapon (attack) {
+	if (!attack.offhand || hasNick(attack)) return null;
+	const {id, offhand: damage} = attack;
+	return {...attack, id: `offhand:${id}`, damage, versatile: null, thrownDamage: null, offhand: null, isOffhand: true, action: "bonus"};
+}
+
+/**
+ * The attacks of a sheet as rows: {rows, more}. `more` has those that the player took out of the main list. An attack
+ * that the row of its feature shows (`inRow`) has no second one.
+ */
 export function attackRows (attacks, own) {
 	const hidden = new Set(own?.hidden || []);
-	const all = (attacks || []).map(attackRow);
+	const shown = (attacks || []).filter(attack => !attack.inRow);
+	const all = [...shown, ...shown.map(secondWeapon).filter(Boolean)].map(attackRow);
 	return {rows: all.filter(row => !hidden.has(row.id)), more: all.filter(row => hidden.has(row.id))};
 }
 
@@ -337,10 +351,11 @@ const FEW = 3;
 
 /**
  * The standard actions of one group: {common, more}. "Attack" and "Magic" say nothing beside a list of the weapons and
- * the spells.
+ * the spells, and "Two-Weapon Fighting" nothing beside the row of the second weapon.
  */
-export function splitStandard (list, {weapons = false, spells = false} = {}) {
-	const useful = list.filter(a => !(weapons && lc(a.name) === "attack") && !(spells && ["magic", "cast a spell"].includes(lc(a.name))));
+export function splitStandard (list, {weapons = false, spells = false, secondWeapon: hasSecond = false} = {}) {
+	const known = new Set([...(weapons ? ["attack"] : []), ...(spells ? ["magic", "cast a spell"] : []), ...(hasSecond ? ["two-weapon fighting"] : [])]);
+	const useful = list.filter(a => !known.has(lc(a.name)));
 	const common = useful.filter(a => COMMON.has(lc(a.name)));
 	const more = useful.filter(a => !common.includes(a));
 	return common.length && more.length >= FEW ? {common, more} : {common: useful, more: []};

@@ -154,9 +154,13 @@ const strikeDamage = (die, bonus) => (die ? withMod(die, bonus) : String(Math.ma
 /** An unarmed strike with a natural weapon can use what the character knows about unarmed strikes, but not with an ability of its own. */
 function naturalValues (facts, style, weapon) {
 	const {mod} = facts;
-	if (weapon.unarmed && weapon.ability === "str") return strikeValues(facts, style, {ownDice: [weapon.die], canUseDex: weapon.dex});
-	return {ability: weapon.dex && mod.dex > mod.str ? "dex" : weapon.ability, die: weapon.die};
+	const {orAbility} = weapon;
+	const own = weapon.unarmed && weapon.ability === "str" ? strikeValues(facts, style, {ownDice: [weapon.die]}) : {ability: weapon.ability, die: weapon.die};
+	return orAbility && mod[orAbility] > mod[own.ability] ? {...own, ability: orAbility} : own;
 }
+
+/** When a weapon of the body or of a feature exists, and the action that its attack takes. */
+const timeAndAction = ({when, action}) => ({...(when ? {when} : {}), ...(action ? {action} : {})});
 
 function naturalAttack (facts, style, weapon) {
 	const {ability, die} = naturalValues(facts, style, weapon);
@@ -171,7 +175,7 @@ function naturalAttack (facts, style, weapon) {
 		natural: true,
 		...(weapon.unarmed ? {asStrike: true} : {}),
 		feature: weapon.feature,
-		...(weapon.when ? {when: weapon.when} : {}),
+		...timeAndAction(weapon),
 	};
 }
 
@@ -239,7 +243,7 @@ function createdAttack (facts, style, weapon) {
 	const [id, {item, own, proficient, known}] = [`feature:${lc(weapon.name)}`, weapon];
 	const common = {
 		id, name: weapon.name, feature: weapon.feature, ofFeature: true,
-		...(weapon.special ? {isOption: true} : {}), ...(weapon.when ? {when: weapon.when} : {}),
+		...(weapon.special ? {isOption: true} : {}), ...timeAndAction(weapon),
 	};
 	if (weapon.special) return {...specialAttack(facts, style, weapon), ...common};
 	if (weapon.limbs) return {...limbAttack(facts, style, weapon), ...common};

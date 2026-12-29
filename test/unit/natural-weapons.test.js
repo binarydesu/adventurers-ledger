@@ -5,7 +5,7 @@ import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {betterStrikes} from "../../shared/engine/feature-weapons.js";
 import {attacksWithNaturalWeapon, naturalWeapons, specialAttack} from "../../shared/engine/natural-weapons.js";
-import {hideAction} from "../../shared/engine/actions.js";
+import {attackRows, hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
 const OLD = "Your barbed tail is a natural weapon, which you can use to make unarmed strikes. If you hit with it, you deal piercing damage equal to {@damage 1d6} + your Strength modifier, instead of the bludgeoning damage normal for an unarmed strike.";
@@ -65,7 +65,8 @@ test("the sentences of the older and the newer books count", () => {
 
 test("a weapon for a time says when it is there, and an option gives no attack", () => {
 	const inTime = when => [{...strike("1d6", "piercing")[0], when}];
-	assert.deepEqual(read("While shifted, you can use your barbs to make an unarmed strike as a bonus action. If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."), inTime({state: "shifted"}));
+	const [quick] = inTime({state: "shifted"});
+	assert.deepEqual(read("While shifted, you can use your barbs to make an unarmed strike as a bonus action. If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."), [{...quick, action: "bonus"}]);
 	assert.deepEqual(read("Barbs grow for 1 minute. You can make unarmed strikes with them. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."), inTime({feature: "Barbs"}));
 	assert.deepEqual(read({type: "list", items: [{type: "item", name: "Tail", entry: OLD, entries: [OLD]}]}), []);
 	assert.deepEqual(read("You know much about natural weapons and unarmed strikes."), []);
@@ -129,7 +130,7 @@ test("homebrew writes the same thing with other words", () => {
 	];
 	for (const form of forms) assert.deepEqual(read(form), strike("1d6", "piercing"), form);
 	const [either] = read(`${make} If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength or Dexterity modifier.`);
-	assert.equal(either.dex, true);
+	assert.equal(either.orAbility, "dex");
 	for (const extra of ["you deal an extra {@damage 1d6} piercing damage.", "the damage die increases to {@dice 1d6}."]) assert.deepEqual(read(`${make} If you hit with them, ${extra}`), []);
 });
 
@@ -145,7 +146,7 @@ test("a time or a choice in the text above counts for what stands below it", () 
 	assert.deepEqual(read("As a bonus action, you change your arm until you end it.", list)[0].when, {feature: "Barbs"});
 	assert.deepEqual(read("Choose what you grow:", list), []);
 	const [tail] = read("It lasts for 1 hour.", {type: "entries", name: "Tail", entries: [OLD]});
-	assert.deepEqual([tail.name, tail.when], ["Tail", {feature: "Barbs"}]);
+	assert.deepEqual([tail.name, tail.when], ["Barbed tail", {feature: "Barbs"}], "the words of the text say more than the name of a form");
 });
 
 test("the words of an attack with a natural weapon", () => {
@@ -193,9 +194,9 @@ test("the longer forms of homebrew name the weapon, the damage and the ability",
 	const [plain] = read(`${make} If you hit with them, you deal damage equal to {@damage 1d6} + your Strength modifier.`);
 	assert.equal(plain.type, "bludgeoning", "without a type it is the one of an unarmed strike");
 	const [free] = read(`${make} If you hit with them, you deal {@damage 1d6} slashing damage. You can use Strength or Dexterity for the attack and damage rolls.`);
-	assert.deepEqual([free.dex, free.type], [true, "slashing"]);
+	assert.deepEqual([free.orAbility, free.type], ["dex", "slashing"]);
 	const [tough] = read(`${make} If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Constitution modifier.`);
-	assert.deepEqual([tough.ability, tough.dex], ["con", undefined]);
+	assert.deepEqual([tough.ability, tough.orAbility], ["con", undefined]);
 	const [melee] = read("Your barbs are natural melee weapons. Your barbs deal {@damage 1d6} piercing damage.");
 	assert.deepEqual([melee.die, melee.unarmed], ["1d6", false]);
 	assert.deepEqual(read(`${make} If you hit with them, you deal {@damage 1d6} poison damage.`), [], "poison comes on top of a hit");
@@ -258,4 +259,44 @@ test("a weapon from a feature of a class is there while its form lasts", () => {
 	assert.deepEqual(inForm(`${OLD} The transformation lasts for 1 minute.`)[0][2], {feature: "Moon Form"});
 	assert.equal(inForm(`${OLD} The target is poisoned for 1 minute.`)[0][2], undefined, "this time is about the target");
 	assert.deepEqual(inForm("In place of an unarmed strike, you can nip a creature. On a hit, you deal {@damage 1d6} piercing damage.", "You can use this trait a number of times equal to your proficiency bonus.")[0][2], {limited: true});
+});
+
+test("a weapon that attacks with a bonus action stands only there, with its values", () => {
+	const hit = "If you hit with your barbs, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier.";
+	const sheetOf = text => {
+		const feats = new Map(idx.feats).set("moon|hb", {name: "Moon", source: "HB", category: "O", entries: [text]});
+		return evaluate(hero("nobody", {pools: {"extra:feats": ["moon|hb"]}}), {...idx, feats}).sheet;
+	};
+	const shown = ({attacks: all, actions}) => ({
+		action: attackRows(all).rows.filter(r => r.type === "action").map(r => r.name),
+		bonus: actions.rows.filter(r => r.type === "bonus" && r.origin.type === "feat").map(r => [r.name, r.attack?.damage, r.attack?.with.name, r.attack?.when]),
+	});
+	const quick = sheetOf(`While shifted, you can use your barbs to make an unarmed strike as a bonus action. ${hit}`);
+	assert.deepEqual(shown(quick), {action: ["Unarmed Strike"], bonus: [["Moon", "1d6+3", "Barbs", {state: "shifted"}]]});
+	const grown = sheetOf(`As a bonus action, you grow barbs for 1 minute, which you can use to make unarmed strikes. ${hit}`);
+	assert.deepEqual(shown(grown), {action: ["Unarmed Strike", "Barbs"], bonus: [["Moon", undefined, undefined, undefined]]}, "the bonus action only brings the weapon");
+	const both = sheetOf(`You can use your barbs to make unarmed strikes. ${hit} You can also make one attack with your barbs as a bonus action.`);
+	assert.deepEqual(shown(both).action, ["Moon", "Unarmed Strike"]);
+});
+
+test("forms of partnered books that last for a time", () => {
+	const inForm = (...entries) => naturalWeapons([{name: "Moon Form", origin: "optionalfeature", entries}], 5).map(({name, die, type, ability, orAbility, unarmed, when}) => [name, die, type, ability, orAbility, unarmed, when]);
+	const list = text => ({type: "list", items: [text]});
+	assert.deepEqual(
+		inForm("While in your hybrid moon form, the following rules apply:", list("You gain a Claw attack that you may use in place of any weapon attack. This attack deals {@damage 1d8} plus your Strength or Dexterity modifier Slashing damage. This attack is not an Unarmed Strike, nor can it be used in place of an Unarmed Strike.")),
+		[["Moon Form", "1d8", "slashing", "str", "dex", false, {state: "in hybrid moon form"}]],
+	);
+	assert.deepEqual(
+		inForm("For 1 hour, you gain natural weapons. You can roll {@dice 1d6} in place of the normal damage of your Unarmed Strike. This damage can be Piercing or Slashing."),
+		[["Moon Form", "1d6", "piercing", "str", undefined, true, {feature: "Moon Form"}]],
+	);
+	const claws = "Your claws are natural weapons, which you can use to make unarmed strikes. You can use your Wisdom modifier, instead of Strength, for the attack and damage rolls with your claws. If you hit with them, you deal slashing damage equal to {@damage 2d6} + your Strength or Wisdom modifier.";
+	assert.deepEqual(
+		inForm("You gain the following benefits while in that form:", {type: "list", items: [{type: "item", entries: [{type: "entries", name: "Claws", entries: [claws]}]}]}),
+		[["Claws", "2d6", "slashing", "str", "wis", true, {feature: "Moon Form"}]],
+	);
+	assert.deepEqual(
+		inForm("As a bonus action, you can grow your teeth into natural weapons, which you can use to make unarmed strikes for 1 minute. You can use Strength or Dexterity for the attack and damage rolls of your teeth, which deal {@damage 1d6} + your Strength or Dexterity modifier piercing damage instead of the normal damage."),
+		[["Teeth", "1d6", "piercing", "str", "dex", true, {feature: "Moon Form"}]],
+	);
 });

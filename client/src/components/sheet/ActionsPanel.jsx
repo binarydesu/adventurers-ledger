@@ -137,22 +137,22 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 		const sp = idx.spells.get(row.spell.key);
 		return [row.id, {row, sp, values: spellValues(sp, row.spell.row, {characterLevel: sheet.totalLevel, mod: sheet.mod})}];
 	})), [sheet, idx]);
-	const {always, timed} = useMemo(() => splitTimed(weapons.rows), [weapons]);
 	const {rows, more} = sheet.actions;
 	const groups = ACTION_TYPES.map(type => {
 		const [list, small] = [rows, more].map(x => x.filter(row => row.type === type));
 		const spellsOf = x => x.filter(row => row.spell).map(row => spells.get(row.id));
 		const featuresOf = x => x.filter(row => !row.spell);
-		const action = type === "action";
+		const {always, timed} = splitTimed(weapons.rows.filter(row => row.type === type));
 		const of = {
-			type, dice: action && sheet.classDice.length > 0,
-			weapons: action ? always : [], timed: action ? timed : null, moreWeapons: action ? weapons.more : [],
+			type, dice: type === "action" && sheet.classDice.length > 0,
+			weapons: always, timed, moreWeapons: weapons.more.filter(row => row.type === type),
 			spells: spellsOf(list), moreSpells: spellsOf(small), features: featuresOf(list), moreFeatures: featuresOf(small),
 		};
 		return {
 			...of,
 			standard: splitStandard(sheet.standardActions.filter(a => a.type === type), {
-				weapons: of.weapons.length + of.moreWeapons.length > 0 || Boolean(of.timed), spells: of.spells.length + of.moreSpells.length > 0
+				weapons: of.weapons.length + of.moreWeapons.length > 0 || Boolean(of.timed), spells: of.spells.length + of.moreSpells.length > 0,
+				secondWeapon: of.weapons.some(row => row.attack.isOffhand),
 			})
 		};
 	}).filter(g => g.dice || g.timed || g.standard.common.length || [

@@ -56,6 +56,7 @@ test("a weapon that exists only for a time says for which one", () => {
 	assert.deepEqual(timeIn(`As a bonus action, you grow a claw for 1 minute. ${claw}`), [{feature: "Gift"}]);
 	assert.deepEqual(timeIn(`While transformed, you have a claw. ${claw}`), [{state: "transformed"}]);
 	assert.deepEqual(timeIn(`While you are in your wolf form, you have a claw. ${claw}`), [{state: "in wolf form"}]);
+	for (const always of ["While you aren't holding anything, you have a claw.", "As a 1-hour ritual, you make a claw.", "One of your arms is transformed into a claw.", "While hurt you glow, and you have a claw."]) assert.deepEqual(timeIn(`${always} ${claw}`), [undefined], always);
 	assert.deepEqual(timeIn(`While holding a stone, you have a claw. ${claw}`, "Until you rest, you are tired."), [undefined]);
 });
 

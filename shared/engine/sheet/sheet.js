@@ -110,8 +110,11 @@ function actionRows ({char, idx, ruleset, actionSources, inventory: carried}, {i
 	const known = attackFacts(attacks, carried, idx);
 	const parts = [...rows, ...more].filter(row => row.from);
 	const partsBeside = row => new Set(parts.filter(part => part.id !== row.id && part.featureId === row.featureId).map(part => lc(part.name)));
+	/** The attacks that only this row makes, such as fangs that strike with a bonus action. */
+	const ownAttacks = row => attacks.filter(a => a.action === row.type && a.feature === row.name);
 	const attackOf = row => {
-		const options = turnAttacks(row, known, partsBeside(row));
+		const own = ownAttacks(row);
+		const options = own.length ? own : turnAttacks(row, known, partsBeside(row));
 		if (options.length) return rowAttack(row, options, char.actionList?.weapons?.[row.id]);
 		const attack = specialAttack(row, attacks);
 		return attack ? {attack} : {};
@@ -120,6 +123,13 @@ function actionRows ({char, idx, ruleset, actionSources, inventory: carried}, {i
 	// The attack of a feature stands among the weapons, so the feature needs no second row in the same group.
 	const isAttack = row => row.type === "action" && !row.manual && attacks.some(a => a.ofFeature && a.feature === row.name && a.isOption);
 	return {rows: complete(rows.filter(row => !isAttack(row))), more: complete(more.filter(row => !isAttack(row)))};
+}
+
+/** The attacks, with `inRow` for each one that the row of its feature shows. The box "Actions" then has no second row for it. */
+function markAttacksInRows (attacks, {rows, more}) {
+	const shown = row => (row.attackWith || [row.attack?.with]).map(weapon => weapon?.id);
+	const inRows = new Set([...rows, ...more].flatMap(shown));
+	return attacks.map(attack => (attack.action && inRows.has(attack.id) ? {...attack, inRow: true} : attack));
 }
 
 function originFields ({char, species, background, size}) {
@@ -194,6 +204,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	const inventory = inventoryRows(facts, {counters: resources, scrolls});
 
 	const attacks = attackRows(facts);
+	const actions = actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks});
 	return {
 		name: facts.char.name || "",
 		ruleset,
@@ -219,12 +230,12 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		immune: [...facts.immune].sort(),
 		conditionImmune: [...facts.conditionImmune].sort(),
 		proficiencies: proficiencyLists(facts),
-		attacks,
+		attacks: markAttacksInRows(attacks, actions),
 		attacksPerAction: Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named)),
 		spellcasting,
 		...counters,
 		classDice: classDice(classes),
-		actions: actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks}),
+		actions,
 		standardActions: standardActions(facts.idx.actions, ruleset),
 		inventory,
 		attunement: attuned,

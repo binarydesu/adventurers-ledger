@@ -349,3 +349,13 @@ test("attacks that exist only for a time stand in a group of their own", () => {
 	assert.deepEqual(splitTimed([axe, claw, tail]), {always: [axe], timed: {when: {state: "raging"}, rows: [claw, tail]}});
 	assert.deepEqual(splitTimed([claw, fang]), {always: [], timed: {when: null, rows: [claw, fang]}}, "two times have no common name");
 });
+
+test("the attack with a second light weapon is a bonus action, and with Nick it stays with the Attack action", () => {
+	const knife = {id: "k", name: "Knife", damage: "1d4+3", offhand: "1d4", mastery: []};
+	const [first, second] = attackRows([knife]).rows;
+	assert.deepEqual([first.type, second.type, second.name, second.attack.damage, second.attack.offhand], ["action", "bonus", "Knife", "1d4", null]);
+	assert.deepEqual(attackRows([{...knife, mastery: ["Nick"]}]).rows.map(row => row.type), ["action"]);
+	const standard = [{name: "Two-Weapon Fighting", type: "bonus"}];
+	assert.equal(splitStandard(standard, {secondWeapon: true}).common.length, 0, "the row says the same");
+	assert.equal(splitStandard(standard).common.length, 1);
+});
