@@ -206,6 +206,7 @@ export function meleeOnlyMastery (feature) {
 	return ofWeapons.length > 0 && ofWeapons.every(f => /melee weapon=/i.test(f));
 }
 
+const ATTUNE_TEXT = /\battune to up to (four|five|six|[4-6]) magic items\b/gi;
 const ATTUNE_NUMBERS = new Map([["four", 4], ["five", 5], ["six", 6], ["4", 4], ["5", 5], ["6", 6]]);
 
 /**
@@ -216,7 +217,7 @@ export function attunementLimit (features) {
 	let max = 3;
 	const read = (node, depth) => {
 		if (typeof node === "string") {
-			for (const m of stripTags(node).matchAll(/\battune to up to (four|five|six|[4-6]) magic items\b/gi)) max = Math.max(max, ATTUNE_NUMBERS.get(m[1].toLowerCase()));
+			for (const [, number] of stripTags(node).matchAll(ATTUNE_TEXT)) max = Math.max(max, ATTUNE_NUMBERS.get(number.toLowerCase()));
 		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) read(child, depth + 1);
 	};
 	for (const feature of features) read(feature?.entries, 0);

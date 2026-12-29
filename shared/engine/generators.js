@@ -38,8 +38,9 @@ export function randomName (idx, {species, gender = null, rand = cryptoRandInt} 
 	const set = nameTablesFor(idx, species) || pick(idx.bundle?.names || [], rand);
 	if (!set) return null;
 	const g = gender || pick(["female", "male"], rand);
-	const given = set.tables.find(t => lc(t.option).includes(g) && !lc(t.option).includes("child")) || set.tables.find(t => /female|male|adult/i.test(t.option)) || set.tables[0];
-	const family = set.tables.find(t => /family|clan|surname|house/i.test(t.option) && !/duergar/i.test(t.option));
+	const tableOf = fits => set.tables.find(t => fits(lc(t.option)));
+	const given = tableOf(option => option.includes(g) && !option.includes("child")) || tableOf(option => /female|male|adult/.test(option)) || set.tables[0];
+	const family = tableOf(option => /family|clan|surname|house/.test(option) && !/duergar/.test(option));
 	const first = rollTable(given.table, rand);
 	const last = family ? rollTable(family.table, rand) : null;
 	return [first, last].filter(Boolean).join(" ") || null;
