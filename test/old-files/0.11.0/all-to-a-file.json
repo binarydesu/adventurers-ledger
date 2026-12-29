@@ -1,0 +1,1203 @@
+{
+	"app": "adventurers-ledger",
+	"kind": "backup",
+	"characters": [
+		{
+			"id": "3fb4398fa4544331b511ea66ae8a630d",
+			"createdAt": "2026-12-29T16:05:44.392Z",
+			"updatedAt": "2026-12-29T16:05:44.392Z",
+			"data": {
+				"schema": 1,
+				"name": "Old Fig",
+				"ruleset": "2024",
+				"sourcePolicy": {
+					"mode": "blacklist",
+					"list": [
+						"UA2099"
+					]
+				},
+				"abilities": {
+					"method": "roll",
+					"base": {
+						"str": 15,
+						"dex": 12,
+						"con": 14,
+						"int": 16,
+						"wis": 12,
+						"cha": 12
+					},
+					"rolled": [
+						16,
+						15,
+						14,
+						12,
+						12,
+						12
+					],
+					"more": {
+						"hon": 13,
+						"san": 11
+					},
+					"moreRolled": {
+						"hon": 13,
+						"san": 11
+					},
+					"rollFormula": "4d6dl1"
+				},
+				"species": {
+					"key": "testling|tst"
+				},
+				"background": {
+					"key": "sentinel|tst",
+					"customName": "Lamp keeper"
+				},
+				"levels": [
+					{
+						"class": "fighter|tst",
+						"hp": null
+					},
+					{
+						"class": "fighter|tst",
+						"hp": 7
+					},
+					{
+						"class": "fighter|tst",
+						"hp": 6
+					},
+					{
+						"class": "fighter|tst",
+						"hp": 8
+					},
+					{
+						"class": "fighter|tst",
+						"hp": 5
+					},
+					{
+						"class": "wizard|tst",
+						"hp": 4
+					},
+					{
+						"class": "wizard|tst",
+						"hp": null
+					},
+					{
+						"class": "wizard|tst",
+						"hp": 3
+					}
+				],
+				"subclasses": {
+					"fighter|tst": "fighter|tst|champion|tst"
+				},
+				"choices": {
+					"L1:class:skill:0": [
+						"athletics",
+						"survival"
+					],
+					"origin:languages": [
+						"elvish",
+						"dwarvish"
+					],
+					"species:size": [
+						"M"
+					],
+					"species:skill:0": [
+						"insight"
+					]
+				},
+				"pools": {
+					"spells:wizard|tst:cantrips": [
+						"spark|tst"
+					],
+					"spells:wizard|tst:book": [
+						"bolt|tst",
+						"veil|tst"
+					],
+					"spells:wizard|tst:prepared": [
+						"bolt|tst"
+					],
+					"extra:feats": [
+						"tough|tst"
+					]
+				},
+				"plan": {
+					"levels": [
+						{
+							"class": "wizard|tst",
+							"hp": null
+						}
+					],
+					"subclasses": {},
+					"choices": {
+						"L9:class:note": [
+							"later"
+						]
+					},
+					"pools": {
+						"spells:wizard|tst:book": [
+							"leap|tst"
+						]
+					}
+				},
+				"copiedSpells": {
+					"wizard|tst": [
+						"burst|tst"
+					]
+				},
+				"inventory": [
+					{
+						"id": "mail0001",
+						"qty": 1,
+						"equipped": true,
+						"attuned": false,
+						"notes": null,
+						"ref": "chain mail|tst"
+					},
+					{
+						"id": "shield01",
+						"qty": 1,
+						"equipped": true,
+						"attuned": false,
+						"notes": null,
+						"ref": "shield|tst",
+						"name": "Door of the mill",
+						"weight": 5.5
+					},
+					{
+						"id": "bow00001",
+						"qty": 1,
+						"equipped": true,
+						"attuned": false,
+						"notes": null,
+						"ref": "longbow|tst",
+						"ammo": "arrows01"
+					},
+					{
+						"id": "arrows01",
+						"qty": 17,
+						"equipped": false,
+						"attuned": false,
+						"notes": null,
+						"ref": "test arrow|tst"
+					},
+					{
+						"id": "sword001",
+						"qty": 1,
+						"equipped": true,
+						"attuned": false,
+						"notes": null,
+						"variant": "+1 weapon|tst",
+						"base": "longsword|tst"
+					},
+					{
+						"id": "belt0001",
+						"qty": 1,
+						"equipped": false,
+						"attuned": true,
+						"notes": "From the giant",
+						"ref": "belt of test strength|tst"
+					},
+					{
+						"id": "pack0001",
+						"qty": 1,
+						"equipped": true,
+						"attuned": false,
+						"notes": null,
+						"ref": "test backpack|tst"
+					},
+					{
+						"id": "wand0001",
+						"qty": 1,
+						"equipped": false,
+						"attuned": false,
+						"notes": null,
+						"ref": "wand of test sparks|tst",
+						"container": "pack0001"
+					},
+					{
+						"id": "scroll01",
+						"qty": 2,
+						"equipped": false,
+						"attuned": false,
+						"notes": null,
+						"ref": "test scroll (level 1)|tst",
+						"spell": "bolt|tst",
+						"container": "pack0001"
+					},
+					{
+						"id": "own00001",
+						"qty": 1,
+						"equipped": false,
+						"attuned": false,
+						"notes": null,
+						"custom": {
+							"name": "Box of buttons",
+							"description": "Ninety buttons",
+							"weight": 1.25
+						},
+						"bag": true
+					}
+				],
+				"currency": {
+					"cp": 1,
+					"sp": 2,
+					"ep": 3,
+					"gp": 40,
+					"pp": 5
+				},
+				"startingGear": {
+					"ids": [
+						"mail0001",
+						"shield01"
+					],
+					"cp": 500
+				},
+				"customModifiers": [
+					{
+						"id": "mod00001",
+						"target": "save.wis",
+						"value": 1,
+						"note": "A lucky stone"
+					}
+				],
+				"customDefenses": [
+					{
+						"id": "def00001",
+						"kind": "resist",
+						"value": "fire",
+						"note": "The stone again"
+					}
+				],
+				"favorites": [
+					"skill:athletics",
+					"resource:custom:luck0001"
+				],
+				"effects": [
+					{
+						"id": "eff00001",
+						"name": "Warm tea",
+						"until": "short",
+						"changes": [
+							{
+								"target": "speed",
+								"value": 5
+							},
+							{
+								"target": "attack",
+								"dice": "1d4"
+							},
+							{
+								"target": "check",
+								"mode": "advantage"
+							}
+						]
+					}
+				],
+				"customResources": [
+					{
+						"id": "luck0001",
+						"name": "Luck",
+						"max": 3,
+						"recharge": "long"
+					}
+				],
+				"companions": [
+					{
+						"id": "comp0001",
+						"monster": "test goblin|tst",
+						"name": "Gob",
+						"role": "animal",
+						"hpMax": 9,
+						"notes": "Likes cheese"
+					}
+				],
+				"actionList": {
+					"hidden": [
+						"second wind|tst|fighter|tst||bonus"
+					],
+					"added": [
+						{
+							"feature": "weapon mastery|tst|fighter|tst",
+							"type": "action"
+						}
+					]
+				},
+				"details": {
+					"alignment": "The alignment of Fig",
+					"age": "The age of Fig",
+					"height": "The height of Fig",
+					"weight": "The weight of Fig",
+					"eyes": "The eyes of Fig",
+					"skin": "The skin of Fig",
+					"hair": "The hair of Fig",
+					"faith": "The faith of Fig",
+					"appearance": "The appearance of Fig",
+					"personality": "The personality of Fig",
+					"ideals": "The ideals of Fig",
+					"bonds": "The bonds of Fig",
+					"flaws": "The flaws of Fig",
+					"backstory": "The backstory of Fig",
+					"allies": "The allies of Fig",
+					"notes": "The notes of Fig",
+					"player": "The player of Fig"
+				},
+				"journal": [
+					{
+						"id": "note0001",
+						"date": "Day 3",
+						"title": "The mill",
+						"text": "The mill is empty.\nWe go north."
+					}
+				],
+				"portrait": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+				"crest": {
+					"figure": "swords",
+					"figureColor": "blue",
+					"shield": "round",
+					"field": "pale",
+					"color1": "blue",
+					"color2": "blue",
+					"accent": "stars",
+					"rim": "bold",
+					"trim": "silver",
+					"top": "crown",
+					"side": "laurel",
+					"base": "gem"
+				},
+				"avatar": {
+					"head": "square",
+					"skin": "fair",
+					"ears": "pointed",
+					"horns": "small",
+					"eyes": "wide",
+					"eyeColor": "green",
+					"mouth": "smile",
+					"mark": "scar",
+					"hair": "crew",
+					"hairColor": "brown",
+					"beard": "stubble",
+					"hat": "hood",
+					"outfit": "leather",
+					"color1": "wine",
+					"color2": "wine",
+					"neck": "cloak",
+					"gear": "sword",
+					"back": "feathers",
+					"scene": "sunset",
+					"sceneColor": "wine"
+				},
+				"picture": "avatar",
+				"state": {
+					"hp": {
+						"current": 31,
+						"temp": 4
+					},
+					"deathSaves": {
+						"success": 2,
+						"fail": 1
+					},
+					"hitDiceUsed": {
+						"d10": 2,
+						"d6": 1
+					},
+					"slotsUsed": [
+						2,
+						1,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0
+					],
+					"pactUsed": 1,
+					"resourcesUsed": {
+						"res:fighter|tst:second-wind": 1,
+						"custom:luck0001": 2,
+						"item:wand0001": 3
+					},
+					"conditions": [
+						"poisoned|tst"
+					],
+					"exhaustion": 1,
+					"concentration": "bless|xphb",
+					"concentrationChecks": [
+						{
+							"id": "check001",
+							"spell": "bless|xphb",
+							"damage": 12,
+							"before": {
+								"hp": {
+									"current": 43,
+									"temp": 4
+								},
+								"wildShape": null
+							},
+							"after": {
+								"hp": {
+									"current": 31,
+									"temp": 4
+								},
+								"wildShape": null
+							}
+						}
+					],
+					"inspiration": true,
+					"activeEffects": [
+						"eff00001"
+					],
+					"companionHp": {
+						"comp0001": {
+							"current": 4,
+							"temp": 2
+						}
+					},
+					"wildShape": {
+						"form": "test goblin|tst",
+						"name": "Test Goblin",
+						"hp": 5,
+						"hpMax": 7,
+						"pool": true
+					},
+					"spellPoints": {
+						"used": 5,
+						"high": [
+							6
+						]
+					},
+					"modes": {
+						"armor-model:fighter|tst": "bulwark"
+					},
+					"xp": 35000,
+					"scoreChange": {
+						"hon": 1,
+						"san": -2
+					},
+					"spellEffects": {
+						"bless|xphb": {
+							"own": true
+						},
+						"guidance|xphb": {
+							"choice": "skill.athletics"
+						}
+					}
+				}
+			},
+			"summary": {
+				"level": 8,
+				"classes": "Fighter 5 (Champion) / Wizard 3",
+				"species": "Testling",
+				"hpMax": 79,
+				"ac": 18,
+				"passivePerception": 12,
+				"passiveInsight": 12,
+				"passiveInvestigation": 11,
+				"initiative": 2,
+				"initiativeDice": "-1+1d6",
+				"speed": 30,
+				"spellDc": 14,
+				"more": {
+					"hon": 14,
+					"san": 9
+				},
+				"pending": 9,
+				"slots": [
+					4,
+					2,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"pact": null,
+				"resources": [
+					{
+						"name": "Second Wind",
+						"max": 3,
+						"used": 1
+					},
+					{
+						"name": "Action Surge",
+						"max": 1,
+						"used": 0
+					},
+					{
+						"name": "Arcane Recovery",
+						"max": 1,
+						"used": 0
+					},
+					{
+						"name": "Luck",
+						"max": 3,
+						"used": 2
+					}
+				]
+			}
+		},
+		{
+			"id": "2216cc71b0ef4402aaed1085d3da835b",
+			"createdAt": "2026-12-29T16:05:44.394Z",
+			"updatedAt": "2026-12-29T16:05:44.394Z",
+			"data": {
+				"schema": 1,
+				"name": "Old Barb",
+				"ruleset": "2014",
+				"sourcePolicy": {
+					"mode": "whitelist",
+					"list": [
+						"TS1",
+						"TST"
+					]
+				},
+				"abilities": {
+					"method": "pointbuy",
+					"base": {
+						"str": 15,
+						"dex": 14,
+						"con": 15,
+						"int": 10,
+						"wis": 10,
+						"cha": 10
+					}
+				},
+				"species": {
+					"key": "oldling|ts1"
+				},
+				"background": {
+					"key": "clerk|ts1"
+				},
+				"levels": [
+					{
+						"class": "barbarian|ts1",
+						"hp": 12
+					},
+					{
+						"class": "barbarian|ts1",
+						"hp": 7
+					},
+					{
+						"class": "barbarian|ts1",
+						"hp": 9
+					},
+					{
+						"class": "barbarian|ts1",
+						"hp": 11
+					},
+					{
+						"class": "barbarian|ts1",
+						"hp": 6
+					}
+				],
+				"subclasses": {},
+				"choices": {
+					"L1:class:skill:0": [
+						"athletics",
+						"nature"
+					],
+					"species:subrace": "oldling|ts1|high|ts1"
+				},
+				"pools": {},
+				"inventory": [
+					{
+						"id": "club0001",
+						"qty": 2,
+						"equipped": true,
+						"attuned": false,
+						"notes": null,
+						"ref": "old club|ts1"
+					},
+					{
+						"id": "potion01",
+						"qty": 3,
+						"equipped": false,
+						"attuned": false,
+						"notes": null,
+						"ref": "potion of test healing|tst"
+					}
+				],
+				"currency": {
+					"cp": 0,
+					"sp": 0,
+					"ep": 0,
+					"gp": 12,
+					"pp": 0
+				},
+				"customModifiers": [],
+				"customResources": [],
+				"companions": [],
+				"details": {},
+				"journal": [],
+				"portrait": null,
+				"crest": {
+					"figure": "dagger"
+				},
+				"avatar": null,
+				"picture": "crest",
+				"state": {
+					"hp": {
+						"current": 20,
+						"temp": 0
+					},
+					"deathSaves": {
+						"success": 0,
+						"fail": 0
+					},
+					"hitDiceUsed": {},
+					"slotsUsed": [
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0
+					],
+					"pactUsed": 0,
+					"resourcesUsed": {
+						"res:barbarian|ts1:rages": 2
+					},
+					"conditions": [],
+					"exhaustion": 0,
+					"concentration": null,
+					"concentrationChecks": [],
+					"inspiration": false,
+					"activeEffects": [],
+					"companionHp": {},
+					"wildShape": null
+				}
+			},
+			"summary": {
+				"level": 5,
+				"classes": "Barbarian 5",
+				"species": "Oldling",
+				"hpMax": 60,
+				"ac": 15,
+				"passivePerception": 10,
+				"passiveInsight": 10,
+				"passiveInvestigation": 13,
+				"initiative": 3,
+				"speed": 40,
+				"spellDc": null,
+				"pending": 3,
+				"slots": [
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"pact": null,
+				"resources": [
+					{
+						"name": "Rages",
+						"max": 3,
+						"used": 2
+					}
+				]
+			}
+		}
+	],
+	"parties": [
+		{
+			"id": "664be436c515439f91d59b609f984029",
+			"createdAt": "2026-12-29T16:05:44.396Z",
+			"updatedAt": "2026-12-29T16:05:44.411Z",
+			"name": "Old party",
+			"ruleset": "2024",
+			"sourcePolicy": {
+				"mode": "whitelist",
+				"list": [
+					"TST",
+					"XPHB"
+				]
+			},
+			"notes": [
+				{
+					"id": "b557f69db2f44b5899c950d4bb80d3a8",
+					"date": "Day 2",
+					"title": "The key",
+					"text": "Mira has it.",
+					"visible": false,
+					"createdAt": "2026-12-29T16:05:44.398Z",
+					"updatedAt": "2026-12-29T16:05:44.398Z"
+				},
+				{
+					"id": "6767cf0b12fb4074ac0e1469e2295bd2",
+					"date": "",
+					"title": "The inn",
+					"text": "It is warm.",
+					"visible": true,
+					"createdAt": "2026-12-29T16:05:44.398Z",
+					"updatedAt": "2026-12-29T16:05:44.398Z"
+				}
+			],
+			"clocks": [
+				{
+					"id": "eeb7d0454b064f6c93e67148f47ed2e4",
+					"name": "The ritual",
+					"steps": 6,
+					"value": 0,
+					"visible": true,
+					"version": 1,
+					"createdAt": "2026-12-29T16:05:44.399Z"
+				}
+			],
+			"treasury": {
+				"coins": {
+					"cp": 0,
+					"sp": 3,
+					"ep": 0,
+					"gp": 70,
+					"pp": 0
+				},
+				"items": [
+					{
+						"id": "4158b8f7908a4637aee89a133ffd63e5",
+						"name": "Old rope",
+						"qty": 2,
+						"note": "A little wet",
+						"key": null,
+						"weight": 5
+					},
+					{
+						"id": "eee90ccb1f284c2c8c6af112a686b48a",
+						"name": "Longsword",
+						"qty": 1,
+						"note": null,
+						"key": "longsword|tst"
+					}
+				],
+				"history": [
+					{
+						"id": "9521d74d35004c4696c498e0db9d2fae",
+						"at": "2026-12-29T16:05:44.400Z",
+						"by": "The old DM",
+						"kind": "coins",
+						"coins": {
+							"cp": 0,
+							"sp": 3,
+							"ep": 0,
+							"gp": 70,
+							"pp": 0
+						}
+					},
+					{
+						"id": "ad1511dc0561475f9a7f0d3d77d1bfba",
+						"at": "2026-12-29T16:05:44.401Z",
+						"by": "The old DM",
+						"kind": "item.add",
+						"item": {
+							"name": "Old rope",
+							"qty": 2
+						}
+					},
+					{
+						"id": "29d0dccdbf214abe8cbf2c8533c49146",
+						"at": "2026-12-29T16:05:44.401Z",
+						"by": "The old DM",
+						"kind": "item.add",
+						"item": {
+							"name": "Longsword",
+							"qty": 1
+						}
+					}
+				],
+				"version": 4
+			},
+			"loot": [
+				{
+					"id": "557e7dad7642424393177831cba0ad46",
+					"version": 1,
+					"name": "Chest",
+					"coins": {
+						"cp": 0,
+						"sp": 0,
+						"ep": 0,
+						"gp": 5,
+						"pp": 0
+					},
+					"entries": [
+						{
+							"id": "5f8005cdd9d54716b6f9fe7d4bae4461",
+							"name": "Bag",
+							"qty": 1,
+							"note": null,
+							"key": null,
+							"contents": [
+								{
+									"id": "ca3f1d1b59e44002a687713d3ab168b6",
+									"name": "Pearl",
+									"qty": 3,
+									"note": null,
+									"key": null
+								}
+							]
+						},
+						{
+							"id": "2408ac1a6f7a4cd389cf4da13c9fbfb6",
+							"name": "Scroll",
+							"qty": 1,
+							"note": null,
+							"key": "test scroll (level 1)|tst",
+							"spell": "bolt|tst"
+						}
+					]
+				}
+			],
+			"encounters": [
+				{
+					"id": "12fdc3c7aac54fcc96d82b959a3ba62e",
+					"version": 1,
+					"name": "Bridge",
+					"monsters": [
+						{
+							"key": "test goblin|tst",
+							"name": "Test Goblin",
+							"cr": "1/4",
+							"count": 3
+						},
+						{
+							"npcId": "21a1fd7c1f014a79a96f37a3af94411b",
+							"name": "Mira",
+							"cr": "2",
+							"count": 1,
+							"arrives": 2
+						}
+					],
+					"note": "At night",
+					"absent": [],
+					"guests": [
+						3
+					],
+					"lootId": "557e7dad7642424393177831cba0ad46"
+				}
+			],
+			"sidekicks": [
+				{
+					"npcId": "68bc668c94864cb1977c7b93f1322e93",
+					"sharedWith": "all",
+					"hp": 17,
+					"version": 2
+				}
+			],
+			"playersAddItems": false,
+			"leveling": {
+				"mode": "milestone",
+				"averageHp": false,
+				"multiclass": true,
+				"steps": null
+			},
+			"variants": {
+				"spells": "points",
+				"rests": "gritty",
+				"honor": "on",
+				"sanity": "on"
+			}
+		}
+	],
+	"npcs": [
+		{
+			"id": "21a1fd7c1f014a79a96f37a3af94411b",
+			"createdAt": "2026-12-29T16:05:44.402Z",
+			"updatedAt": "2026-12-29T16:05:44.402Z",
+			"data": {
+				"name": "Mira",
+				"playersName": "Hooded figure",
+				"ruleset": "2024",
+				"note": "She has the key",
+				"from": {
+					"key": "test goblin|tst",
+					"name": "Test Goblin"
+				},
+				"sidekick": null,
+				"size": [
+					"M"
+				],
+				"type": "humanoid",
+				"cr": "2",
+				"ac": [
+					{
+						"ac": 15,
+						"from": [
+							"a coat"
+						]
+					}
+				],
+				"hp": {
+					"average": 20,
+					"formula": "4d8 + 2"
+				},
+				"speed": {
+					"walk": 30,
+					"fly": 20,
+					"swim": 0,
+					"climb": 0,
+					"burrow": 0,
+					"canHover": true
+				},
+				"str": 10,
+				"dex": 16,
+				"con": 10,
+				"int": 10,
+				"wis": 10,
+				"cha": 10,
+				"save": {
+					"dex": "+5"
+				},
+				"skill": {
+					"stealth": "+7"
+				},
+				"senses": [
+					"darkvision 60 ft."
+				],
+				"pb": 2,
+				"initiative": 3,
+				"passive": 10,
+				"languages": [
+					"Common"
+				],
+				"vulnerable": [],
+				"resist": [
+					"cold"
+				],
+				"immune": [
+					"poison"
+				],
+				"conditionImmune": [
+					"poisoned"
+				],
+				"trait": [
+					{
+						"name": "Luck",
+						"entries": [
+							"She is lucky."
+						]
+					}
+				],
+				"action": [
+					{
+						"name": "Stab",
+						"attack": {
+							"kind": "mw",
+							"toHit": 5,
+							"reach": 5,
+							"range": null,
+							"target": "one target",
+							"damage": [
+								{
+									"dice": "1d6 + 3",
+									"type": "piercing"
+								}
+							],
+							"extra": [
+								"The target smiles."
+							]
+						}
+					}
+				],
+				"bonus": [],
+				"reaction": [
+					{
+						"name": "Duck",
+						"entries": [
+							"She ducks."
+						]
+					}
+				],
+				"legendary": [],
+				"prof": {
+					"save": {
+						"dex": 1
+					},
+					"skill": {
+						"stealth": 2
+					},
+					"initiative": 0
+				},
+				"own": [
+					"hpDice"
+				]
+			}
+		},
+		{
+			"id": "68bc668c94864cb1977c7b93f1322e93",
+			"createdAt": "2026-12-29T16:05:44.406Z",
+			"updatedAt": "2026-12-29T16:05:44.406Z",
+			"data": {
+				"name": "Pip",
+				"ruleset": "2024",
+				"note": "She has the key",
+				"from": {
+					"key": "test goblin|tst",
+					"name": "Test Goblin"
+				},
+				"sidekick": {
+					"class": {
+						"key": "helper|tst",
+						"name": "Helper"
+					},
+					"levels": [
+						{
+							"hp": 4,
+							"features": [
+								{
+									"name": "Lesson",
+									"entries": [
+										"Pip learns."
+									]
+								}
+							]
+						},
+						{
+							"hp": 5
+						}
+					],
+					"spells": [],
+					"parties": [
+						{
+							"id": "664be436c515439f91d59b609f984029"
+						}
+					]
+				},
+				"size": [
+					"M"
+				],
+				"type": "humanoid",
+				"cr": "2",
+				"ac": [
+					{
+						"ac": 15,
+						"from": [
+							"a coat"
+						]
+					}
+				],
+				"hp": {
+					"average": 20,
+					"formula": "4d8 + 2"
+				},
+				"speed": {
+					"walk": 30,
+					"fly": 20,
+					"swim": 0,
+					"climb": 0,
+					"burrow": 0,
+					"canHover": true
+				},
+				"str": 10,
+				"dex": 16,
+				"con": 10,
+				"int": 10,
+				"wis": 10,
+				"cha": 10,
+				"save": {
+					"dex": "+5"
+				},
+				"skill": {
+					"stealth": "+7"
+				},
+				"senses": [
+					"darkvision 60 ft."
+				],
+				"pb": 2,
+				"initiative": 3,
+				"passive": 10,
+				"languages": [
+					"Common"
+				],
+				"vulnerable": [],
+				"resist": [
+					"cold"
+				],
+				"immune": [
+					"poison"
+				],
+				"conditionImmune": [
+					"poisoned"
+				],
+				"trait": [
+					{
+						"name": "Luck",
+						"entries": [
+							"She is lucky."
+						]
+					}
+				],
+				"action": [
+					{
+						"name": "Stab",
+						"attack": {
+							"kind": "mw",
+							"toHit": 5,
+							"reach": 5,
+							"range": null,
+							"target": "one target",
+							"damage": [
+								{
+									"dice": "1d6 + 3",
+									"type": "piercing"
+								}
+							],
+							"extra": [
+								"The target smiles."
+							]
+						}
+					}
+				],
+				"bonus": [],
+				"reaction": [
+					{
+						"name": "Duck",
+						"entries": [
+							"She ducks."
+						]
+					}
+				],
+				"legendary": [],
+				"prof": {
+					"save": {
+						"dex": 1
+					},
+					"skill": {
+						"stealth": 2
+					},
+					"initiative": 0
+				},
+				"own": [
+					"hpDice"
+				]
+			}
+		}
+	],
+	"rollTables": [
+		{
+			"id": "84162797342b4138bb680445ef9cf0ad",
+			"createdAt": "2026-12-29T16:05:44.410Z",
+			"updatedAt": "2026-12-29T16:05:44.410Z",
+			"data": {
+				"name": "Rumors",
+				"lines": [
+					{
+						"min": 1,
+						"max": 3,
+						"text": "The well is dry"
+					},
+					{
+						"min": 4,
+						"max": 6,
+						"text": "The mill is loud"
+					}
+				]
+			}
+		}
+	]
+}
