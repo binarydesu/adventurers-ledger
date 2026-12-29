@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {openPdf, readPdfForm, fillPdfForm} from "../../shared/pdf/pdf-form.js";
+import {openPdf} from "../../shared/pdf/pdf-file.js";
+import {readPdfForm, fillPdfForm} from "../../shared/pdf/pdf-form.js";
 import {makeFormPdf} from "../fixtures/make-form-pdf.mjs";
 
 const byName = form => new Map(form.fields.map(f => [f.name, f]));
