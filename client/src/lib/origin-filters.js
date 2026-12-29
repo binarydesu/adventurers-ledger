@@ -4,9 +4,15 @@ import {ABILITY_ORDER, CASTER_ORDER, SIZE_ORDER, SPEED_ORDER, classFilterValues,
 
 const ABILITY = {order: ABILITY_ORDER};
 const GROUPS = {
-	class: [["primary", "filter.primaryAbility", ABILITY], ["die", "filter.hitDie"], ["save", "filter.saveProficiency", ABILITY], ["caster", "filter.spellcasting", {order: CASTER_ORDER}]],
+	class: [
+		["primary", "filter.primaryAbility", ABILITY], ["die", "filter.hitDie"], ["save", "filter.saveProficiency", ABILITY],
+		["caster", "filter.spellcasting", {order: CASTER_ORDER}],
+	],
 	background: [["abilityBonus", "filter.abilityBonus", ABILITY], ["skill", "filter.skill"], ["tool", "filter.tool"], ["feat", "filter.feat", {folded: true}]],
-	species: [["abilityBonus", "filter.abilityBonus", ABILITY], ["size", "filter.size", {order: SIZE_ORDER}], ["speed", "filter.speed", {order: SPEED_ORDER}], ["trait", "filter.trait"], ["guard", "filter.guard"], ["creature", "filter.creatureType"], ["language", "filter.language", {folded: true}]],
+	species: [
+		["abilityBonus", "filter.abilityBonus", ABILITY], ["size", "filter.size", {order: SIZE_ORDER}], ["speed", "filter.speed", {order: SPEED_ORDER}],
+		["trait", "filter.trait"], ["guard", "filter.guard"], ["creature", "filter.creatureType"], ["language", "filter.language", {folded: true}],
+	],
 };
 const VALUES = {class: classFilterValues, background: backgroundFilterValues, species: speciesFilterValues};
 

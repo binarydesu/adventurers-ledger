@@ -6,7 +6,10 @@ import {usePartyList} from "./party-list.js";
 
 /** An answer and a live update can arrive in any order, so only a newer card replaces the shown one. */
 const newer = (list, card) => list.map(x => (x.id === card.id && card.version >= x.version ? card : x));
-const withCard = (list, card) => (list.some(x => x.id === card.id) ? newer(list, card) : [...list, card].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)));
+function withCard (list, card) {
+	if (list.some(x => x.id === card.id)) return newer(list, card);
+	return [...list, card].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+}
 
 /** `list` is null until the first answer. The changes return true, false without an answer, or null when the server refuses. */
 export function useSidekicks (partyId) {

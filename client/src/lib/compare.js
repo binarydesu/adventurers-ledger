@@ -18,7 +18,9 @@ function features (refs, find) {
 export function partsOf (idx, kind, ent) {
 	if (!ent) return [];
 	if (kind === "subclass" || kind === "class") {
-		const list = kind === "class" ? features(ent.classFeatures, ref => getClassFeature(idx, ref)) : features(ent.subclassFeatures, ref => getSubclassFeature(idx, ref));
+		const list = kind === "class"
+			? features(ent.classFeatures, ref => getClassFeature(idx, ref))
+			: features(ent.subclassFeatures, ref => getSubclassFeature(idx, ref));
 		const levels = new Map();
 		for (const f of list) {
 			if (!levels.has(f.level)) levels.set(f.level, []);
@@ -29,7 +31,9 @@ export function partsOf (idx, kind, ent) {
 	const parts = [];
 	const text = [];
 	for (const e of ent.entries || []) {
-		if (e && typeof e === "object" && e.name && Array.isArray(e.entries)) parts.push({key: `trait:${traitKey(e.name)}`, title: {name: e.name}, entries: e.entries});
+		if (e && typeof e === "object" && e.name && Array.isArray(e.entries)) {
+			parts.push({key: `trait:${traitKey(e.name)}`, title: {name: e.name}, entries: e.entries});
+		}
 		else text.push(e);
 	}
 	if (ent.entriesHigherLevel) text.push(...ent.entriesHigherLevel);
@@ -50,7 +54,10 @@ export function compareRows (columns) {
 			row.titles.add(JSON.stringify(titleOf(x)));
 			row.cells[i] = row.cells[i] ? [].concat(row.cells[i], cellOf(x)) : cellOf(x);
 		}));
-		return [...rows.values()].map(({titles, ...r}) => ({...r, equal: titles.size === 1 && r.cells.every(c => JSON.stringify(c) === JSON.stringify(r.cells[0]))}));
+		return [...rows.values()].map(({titles, ...r}) => {
+			const equal = titles.size === 1 && r.cells.every(c => JSON.stringify(c) === JSON.stringify(r.cells[0]));
+			return {...r, equal};
+		});
 	};
 	const parts = collect(c => c.parts, p => p.key, p => (p.title.name ? {name: p.title.name.replace(columns.length > 1 ? /\s*\([^)]*\)\s*$/ : /$^/, "").replace(/;.*$/, "")} : p.title), p => p.entries);
 	return {

@@ -22,7 +22,8 @@ export class InitSync {
 	 * `onClash(clash)`: without a connection, the own changes and those of the server hit the same values (initiative-clash.js).
 	 * Nothing goes to the server until `choose`. Null means that the question is over.
 	 */
-	constructor ({send, onShow, steps = [], keep = () => {}, onClash = () => {}, onState = () => {}, onError = () => {}, setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id)}) {
+	constructor ({send, onShow, steps = [], keep = () => {}, onClash = () => {}, onState = () => {}, onError = () => {},
+		setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id)}) {
 		Object.assign(this, {send, onShow, steps, keep, onClash, onState, onError, setTimer, clearTimer});
 		this.base = null; // the list of the server that the own changes start from
 		this.mine = null; // the list on the screen

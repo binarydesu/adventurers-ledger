@@ -17,9 +17,13 @@ const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 /** The names for the short codes of the data. An unknown code has no name, so it is no value. */
 const coded = (codes, names) => list(codes).map(c => (typeof c === "string" ? names.get(c) : null)).filter(Boolean);
 const abilities = codes => unique(coded(codes, ABILITY_BY_KEY));
-const damages = (entry, extra = []) => [["resist", "resistance"], ["immune", "immunity"], ["vulnerable", "vulnerability"], ...extra].flatMap(([key, what]) => words(entry?.[key]).map(x => `${x} ${what}`));
+const damages = (entry, extra = []) => [["resist", "resistance"], ["immune", "immunity"], ["vulnerable", "vulnerability"], ...extra]
+	.flatMap(([key, what]) => words(entry?.[key]).map(x => `${x} ${what}`));
 
-const TIMES = new Map([["action", "Action"], ["bonus", "Bonus action"], ["reaction", "Reaction"], ["round", "Rounds"], ["minute", "Minutes"], ["hour", "Hours"], ["day", "Hours"]]);
+const TIMES = new Map([
+	["action", "Action"], ["bonus", "Bonus action"], ["reaction", "Reaction"], ["round", "Rounds"], ["minute", "Minutes"], ["hour", "Hours"],
+	["day", "Hours"],
+]);
 export const TIME_ORDER = [...new Set(TIMES.values()), "Special"];
 
 /** The steps of the duration, from short to long. The filter is a range over them, as on 5etools. */
@@ -48,12 +52,18 @@ function rangeGroup (sp) {
 	return to === "self" ? "Self" : to === "touch" ? "Touch" : "Point";
 }
 
-const AREAS = new Map([["ST", "Single target"], ["MT", "Multiple targets"], ["R", "Circle"], ["N", "Cone"], ["C", "Cube"], ["Y", "Cylinder"], ["H", "Hemisphere"], ["E", "Emanation"], ["L", "Line"], ["S", "Sphere"], ["Q", "Square"], ["W", "Wall"]]);
+const AREAS = new Map([
+	["ST", "Single target"], ["MT", "Multiple targets"], ["R", "Circle"], ["N", "Cone"], ["C", "Cube"], ["Y", "Cylinder"], ["H", "Hemisphere"],
+	["E", "Emanation"], ["L", "Line"], ["S", "Sphere"], ["Q", "Square"], ["W", "Wall"],
+]);
 export const AREA_ORDER = [...AREAS.values()];
 const SPELL_TAGS = new Map([
-	["HL", "Healing"], ["THP", "Grants temporary hit points"], ["SGT", "Requires sight"], ["PRM", "Permanent effects"], ["SCL", "Scaling effects"], ["SCT", "Scaling targets"],
-	["SMN", "Summons a creature"], ["MAC", "Modifies AC"], ["TP", "Teleportation"], ["FMV", "Forced movement"], ["RO", "Rollable effects"], ["LGTS", "Creates sunlight"],
-	["LGT", "Creates light"], ["UA", "Uses an action"], ["UBA", "Uses a bonus action"], ["PS", "Plane shifting"], ["OBS", "Obscures vision"], ["DFT", "Difficult terrain"],
+	["HL", "Healing"], ["THP", "Grants temporary hit points"], ["SGT", "Requires sight"], ["PRM", "Permanent effects"],
+	["SCL", "Scaling effects"], ["SCT", "Scaling targets"],
+	["SMN", "Summons a creature"], ["MAC", "Modifies AC"], ["TP", "Teleportation"], ["FMV", "Forced movement"],
+	["RO", "Rollable effects"], ["LGTS", "Creates sunlight"],
+	["LGT", "Creates light"], ["UA", "Uses an action"], ["UBA", "Uses a bonus action"], ["PS", "Plane shifting"],
+	["OBS", "Obscures vision"], ["DFT", "Difficult terrain"],
 	["AAD", "Additional attack damage"], ["OBJ", "Affects objects"], ["ADV", "Grants advantage"], ["PIR", "Permanent if repeated"], ["BO", "Burns objects"],
 	["WLT", "Targets willing creatures"], ["ALT", "Targets allies"],
 ]);
@@ -94,9 +104,12 @@ export function spellFilterValues (sp) {
 
 /** What an entry asks for, by the fields of its prerequisites. A level has a group of its own. */
 const PREREQUISITES = new Map([
-	["ability", "Ability score"], ["race", "Species"], ["species", "Species"], ["spellcasting", "Spellcasting"], ["spellcasting2020", "Spellcasting"], ["spellcastingFeature", "Spellcasting"],
-	["spellcastingPrepared", "Spellcasting"], ["proficiency", "Proficiency"], ["feat", "Feat"], ["featCategory", "Feat"], ["exclusiveFeatCategory", "Feat"], ["feature", "Feature"], ["optionalfeature", "Feature"],
-	["background", "Background"], ["campaign", "Campaign"], ["spell", "Spell"], ["item", "Item"], ["pact", "Pact boon"], ["patron", "Patron"], ["other", "Special"], ["otherSummary", "Special"],
+	["ability", "Ability score"], ["race", "Species"], ["species", "Species"], ["spellcasting", "Spellcasting"],
+	["spellcasting2020", "Spellcasting"], ["spellcastingFeature", "Spellcasting"],
+	["spellcastingPrepared", "Spellcasting"], ["proficiency", "Proficiency"], ["feat", "Feat"], ["featCategory", "Feat"],
+	["exclusiveFeatCategory", "Feat"], ["feature", "Feature"], ["optionalfeature", "Feature"],
+	["background", "Background"], ["campaign", "Campaign"], ["spell", "Spell"], ["item", "Item"],
+	["pact", "Pact boon"], ["patron", "Patron"], ["other", "Special"], ["otherSummary", "Special"],
 ]);
 export const NO_PREREQUISITE = "None";
 export function prerequisiteValues (entry) {
@@ -114,8 +127,12 @@ function abilityBonuses (entry) {
 	return abilities(keys);
 }
 
-const BENEFITS = [["armorProficiencies", "Armor proficiency"], ["languageProficiencies", "Language proficiency"], ["skillProficiencies", "Skill proficiency"], ["expertise", "Expertise"],
-	["savingThrowProficiencies", "Saving throw proficiency"], ["additionalSpells", "Spellcasting"], ["toolProficiencies", "Tool proficiency"], ["weaponProficiencies", "Weapon proficiency"], ["repeatable", "Repeatable"]];
+const BENEFITS = [
+	["armorProficiencies", "Armor proficiency"], ["languageProficiencies", "Language proficiency"],
+	["skillProficiencies", "Skill proficiency"], ["expertise", "Expertise"],
+		["savingThrowProficiencies", "Saving throw proficiency"], ["additionalSpells", "Spellcasting"], ["toolProficiencies", "Tool proficiency"],
+		["weaponProficiencies", "Weapon proficiency"], ["repeatable", "Repeatable"],
+	];
 
 /** Values of a feat: what it asks for and what it gives. */
 export function featFilterValues (ft) {
@@ -126,10 +143,15 @@ export function featFilterValues (ft) {
 		const label = Number.isInteger(n) && n >= 1 && n <= 30 ? `Level ${n}` : null;
 		if (label && !prereqLevel.includes(label)) prereqLevel.push(label);
 	}
-	return {abilityBonus: abilityBonuses(ft), prereq: prerequisiteValues(ft), prereqLevel, benefit: BENEFITS.filter(([key]) => filled(ft?.[key])).map(([, name]) => name), guard: damages(ft, [["conditionImmune", "immunity"]])};
+	const benefit = BENEFITS.filter(([key]) => filled(ft?.[key])).map(([, name]) => name);
+	const guard = damages(ft, [["conditionImmune", "immunity"]]);
+	return {abilityBonus: abilityBonuses(ft), prereq: prerequisiteValues(ft), prereqLevel, benefit, guard};
 }
 
-const RECHARGE_NAMES = new Map([["restShort", "Short rest"], ["restLong", "Long rest"], ["dawn", "Dawn"], ["dusk", "Dusk"], ["midnight", "Midnight"], ["round", "Round"], ["special", "Special"]]);
+const RECHARGE_NAMES = new Map([
+	["restShort", "Short rest"], ["restLong", "Long rest"], ["dawn", "Dawn"], ["dusk", "Dusk"], ["midnight", "Midnight"], ["round", "Round"],
+	["special", "Special"],
+]);
 const FOCUS_KINDS = new Map([["arcane", "Arcane focus"], ["druid", "Druidic focus"], ["holy", "Holy symbol"]]);
 /** The bonuses that the filter knows: a field of the item, and what the number counts for. */
 const BONUSES = [
@@ -153,7 +175,9 @@ function itemTraits (item) {
 		magic ? "Magic" : "Mundane",
 		item.ability && "Changes an ability score",
 		(typeof item.charges === "number" || typeof item.charges === "string") && "Has charges",
-		filled(item.attachedSpells) || (item.attachedSpells && typeof item.attachedSpells === "object" && Object.keys(item.attachedSpells).length) ? "Casts spells" : null,
+		filled(item.attachedSpells) || (item.attachedSpells && typeof item.attachedSpells === "object" && Object.keys(item.attachedSpells).length)
+			? "Casts spells"
+			: null,
 		item.curse && "Cursed",
 		item.sentient && "Sentient",
 		(["P", "SC"].includes(typeCode(item)) || list(item.miscTags).includes("CNS")) && "Consumable",
@@ -169,6 +193,17 @@ function itemTraits (item) {
 	].filter(Boolean);
 }
 
+/** The weapon values of an item: its category, how it fights and "Firearm". */
+function weaponKinds (it, code) {
+	let reach = null;
+	if (code === "R") reach = "Ranged";
+	else if (code === "M") reach = "Melee";
+	let category = null;
+	if (it.weaponCategory === "simple") category = "Simple";
+	else if (it.weaponCategory === "martial") category = "Martial";
+	return unique([category, reach, it.firearm === true ? "Firearm" : null]);
+}
+
 /**
  * Values of an item for the filter groups besides type, rarity and source. `names` turns the short codes of the
  * data into names: {property(uid), mastery(uid)}.
@@ -180,7 +215,7 @@ export function itemFilterValues (item, names = {}) {
 		.map(uid => cap(String(name?.(uid) || uid.split("|")[0]).slice(0, 40))));
 	const weapon = Boolean(it.weapon || it.weaponCategory || code === "M" || code === "R");
 	return {
-		weapon: weapon ? unique([it.weaponCategory === "simple" ? "Simple" : it.weaponCategory === "martial" ? "Martial" : null, code === "R" ? "Ranged" : code === "M" ? "Melee" : null, it.firearm === true ? "Firearm" : null]) : [],
+		weapon: weapon ? weaponKinds(it, code) : [],
 		property: named(it.property, names.property),
 		mastery: named(it.mastery, names.mastery),
 		damage: words([typeof it.dmgType === "string" ? damageTypeName(it.dmgType) : null]),
@@ -209,20 +244,35 @@ export const ABILITY_ORDER = Object.values(ABILITY_NAMES);
 
 const ANY_OF = new Map([["anyartisanstool", "Any artisan's tool"], ["anygamingset", "Any gaming set"], ["anymusicalinstrument", "Any musical instrument"]]);
 /** The keys of a list such as [{"insight": true, "choose": {"from": ["history"]}}], with the ones to choose from. */
-const proficiencies = entries => unique(list(entries).filter(isObj).flatMap(p => [...Object.keys(p).filter(k => p[k] && k !== "choose"), ...list(p.choose?.from)]
-	.map(k => String(k).split("|")[0]).map(k => ANY_OF.get(k.toLowerCase()) || (/^any/i.test(k) ? null : words([k])[0]))));
+const proficiencies = entries => unique(list(entries).filter(isObj)
+	.flatMap(o => [...Object.keys(o).filter(k => o[k] && k !== "choose"), ...list(o.choose?.from)]
+		.map(k => String(k).split("|")[0])
+		.map(k => ANY_OF.get(k.toLowerCase()) || (/^any/i.test(k) ? null : words([k])[0]))));
+
+const SPECIES_PROFICIENCIES = ["armorProficiencies", "skillProficiencies", "toolProficiencies", "weaponProficiencies"];
+
+/** How fast a species walks, compared with 30 feet. */
+function walkText (walk) {
+	if (typeof walk !== "number") return null;
+	if (walk < 30) return "Walk (slow)";
+	return walk > 30 ? "Walk (fast)" : "Walk";
+}
 
 /** Values of a species for the filter groups besides the source. */
 export function speciesFilterValues (race) {
 	const r = isObj(race) ? race : {};
 	const walk = typeof r.speed === "number" ? r.speed : r.speed?.walk;
+	let darkvision = null;
+	if (r.darkvision > 60) darkvision = "Superior darkvision";
+	else if (r.darkvision) darkvision = "Darkvision";
 	return {
 		size: unique(coded(r.size, SIZES)),
-		speed: unique([typeof walk === "number" ? (walk < 30 ? "Walk (slow)" : walk > 30 ? "Walk (fast)" : "Walk") : null, ...["burrow", "climb", "fly", "swim"].map(k => (isObj(r.speed) && r.speed[k] ? cap(k) : null))]),
+		speed: unique([walkText(walk), ...["burrow", "climb", "fly", "swim"].map(k => (isObj(r.speed) && r.speed[k] ? cap(k) : null))]),
 		abilityBonus: abilityBonuses(r),
 		trait: unique([
-			r.darkvision > 60 ? "Superior darkvision" : r.darkvision ? "Darkvision" : null, r.blindsight && "Blindsight", filled(r.additionalSpells) && "Spellcasting", filled(r.feats) && "Feat",
-			...BENEFITS.filter(([key]) => ["armorProficiencies", "skillProficiencies", "toolProficiencies", "weaponProficiencies"].includes(key) && filled(r[key])).map(([, name]) => name), ...words(r.traitTags).map(x => x.replace(/^Npc\b/, "NPC")),
+			darkvision, r.blindsight && "Blindsight", filled(r.additionalSpells) && "Spellcasting", filled(r.feats) && "Feat",
+			...BENEFITS.filter(([key]) => SPECIES_PROFICIENCIES.includes(key) && filled(r[key])).map(([, name]) => name),
+			...words(r.traitTags).map(x => x.replace(/^Npc\b/, "NPC")),
 		]),
 		language: proficiencies(r.languageProficiencies),
 		creature: r.creatureTypes == null ? ["Humanoid"] : words(r.creatureTypes),

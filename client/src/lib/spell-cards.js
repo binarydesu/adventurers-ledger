@@ -52,7 +52,11 @@ export const runsText = runs => (runs || []).map(r => r.text).join("");
 
 /** The words of blocks, for the tests and as the text of a cell. */
 export function blocksText (blocks) {
-	return blocks.map(b => (b.type === "table" ? [b.head, ...b.rows].map(row => row.map(runsText).join(" ")).join(" ") : [runsText(b.title), runsText(b.runs)].filter(Boolean).join(" "))).filter(Boolean).join(" ");
+	const textOf = b => {
+		if (b.type === "table") return [b.head, ...b.rows].map(row => row.map(runsText).join(" ")).join(" ");
+		return [runsText(b.title), runsText(b.runs)].filter(Boolean).join(" ");
+	};
+	return blocks.map(textOf).filter(Boolean).join(" ");
 }
 
 function cellRuns (cell) {
@@ -116,7 +120,9 @@ function flatten (e, out, at) {
 		// More than one row of labels: the last one is the head, and the others are a line above it.
 		const labels = e.colLabels ? [e.colLabels] : e.colLabelRows || [];
 		const head = (labels.at(-1) || []).map(cellRuns);
-		for (const row of labels.slice(0, -1)) out.push({type: "heading", indent, runs: runsOf(row.map(c => runsText(cellRuns(c))).filter(Boolean).join(" · ")), boxed});
+		for (const row of labels.slice(0, -1)) {
+			out.push({type: "heading", indent, runs: runsOf(row.map(c => runsText(cellRuns(c))).filter(Boolean).join(" · ")), boxed});
+		}
 		if (rows.length || head.length) out.push({type: "table", indent, head, rows, boxed});
 		if (e.footnotes) all(e.footnotes, out, inner);
 		return undefined;
@@ -133,7 +139,10 @@ function flatten (e, out, at) {
 	const own = e.name ? titleOf(e.name) : null;
 	if (title && own) text([]);
 	all(children, out, {...inner, boxed: box, title: own || title, bullet});
-	if (e.by) out.push({type: "text", indent, title: null, runs: runsOf(`— ${[e.by].flat().join(", ")}${e.from ? `, ${e.from}` : ""}`), bullet: false, boxed: box});
+	if (e.by) {
+		const by = `— ${[e.by].flat().join(", ")}${e.from ? `, ${e.from}` : ""}`;
+		out.push({type: "text", indent, title: null, runs: runsOf(by), bullet: false, boxed: box});
+	}
 	return undefined;
 }
 
@@ -220,7 +229,10 @@ function cutBlock (block, isGood, force) {
 }
 
 /** A row that is higher than a card becomes text: each cell with the label of its column. */
-const rowAsText = (block, row) => row.map((runs, i) => ({type: "text", indent: block.indent, title: block.head[i]?.length ? titleOf(runsText(block.head[i])) : null, runs, bullet: false, boxed: block.boxed})).filter(b => b.title || b.runs.length);
+const rowAsText = (block, row) => row.map((runs, i) => {
+	const title = block.head[i]?.length ? titleOf(runsText(block.head[i])) : null;
+	return {type: "text", indent: block.indent, title, runs, bullet: false, boxed: block.boxed};
+}).filter(b => b.title || b.runs.length);
 
 /**
  * The blocks of each card. `fits(blocks, index)` says whether these blocks have room on the card with this index. A table
@@ -259,7 +271,8 @@ export function splitCards (blocks, fits) {
 			card = [];
 			todo.unshift(block);
 		} else if (block.type === "table") {
-			todo.unshift(...(block.head.length && !block.rows.length ? rowAsText({...block, head: []}, block.head) : rowAsText(block, block.rows[0])), ...(block.rows.length > 1 ? [{...block, rows: block.rows.slice(1)}] : []));
+			const first = block.head.length && !block.rows.length ? rowAsText({...block, head: []}, block.head) : rowAsText(block, block.rows[0]);
+			todo.unshift(...first, ...(block.rows.length > 1 ? [{...block, rows: block.rows.slice(1)}] : []));
 		} else {
 			// One word that is larger than a card. There is no better place for it.
 			card.push(block);

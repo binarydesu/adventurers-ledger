@@ -17,8 +17,10 @@ const capitalize = s => (s ? s[0].toUpperCase() + s.slice(1) : "");
 
 /** The filter groups of single words, in the order of the 5etools bestiary. `folded` ones start closed. */
 const TAG_GROUPS = [
-	["tag", true], ["family", true], ["place"], ["vulnerable", true], ["resist", true], ["immune", true], ["conditionImmune", true], ["trait", true], ["action", true], ["misc"], ["casting", true],
-	["size"], ["move"], ["alignment", true], ["save", true], ["skill", true], ["sense", true], ["language", true], ["damage", true], ["condition", true], ["forced", true], ["treasure", true],
+	["tag", true], ["family", true], ["place"], ["vulnerable", true], ["resist", true], ["immune", true], ["conditionImmune", true], ["trait", true],
+	["action", true], ["misc"], ["casting", true],
+	["size"], ["move"], ["alignment", true], ["save", true], ["skill", true], ["sense", true], ["language", true], ["damage", true],
+	["condition", true], ["forced", true], ["treasure", true],
 ];
 const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
 const NUMBERS = ["ac", "passive", "fastest", ...ABILITY_KEYS];
@@ -109,7 +111,8 @@ export function monsterRow (entry) {
 		entry,
 		// A monster without CR counts as CR 0, as for the limits of Wild Shape.
 		values: {
-			cr: entry.crNum, type: types, size: entry.sizes, move: Object.keys(entry.speed), source: entry.source, hp: entry.hp, ...entry.numbers, ...entry.tags,
+			cr: entry.crNum, type: types, size: entry.sizes, move: Object.keys(entry.speed), source: entry.source, hp: entry.hp,
+			...entry.numbers, ...entry.tags,
 			misc: [...(entry.tags?.misc || []), ...(entry.cr == null ? [NO_CR] : [])], place: entry.places || [], treasure: entry.treasure || [],
 		},
 		cells: {name: entry.name, cr: entry.cr ?? "—", type, size, source: entry.source},
@@ -129,6 +132,12 @@ export function monsterColumns (t) {
 	];
 }
 
+/** The i18n key of the title of a filter group of tags. */
+function tagTitle (id) {
+	if (id === "size") return "comp.col.size";
+	return id === "move" ? "comp.filter.movement" : `comp.filter.${id}`;
+}
+
 /**
  * The filter groups of the list, as on the bestiary page of 5etools. A group without a value in the rows stays out. `preset`
  * is a filter state: its values stay options, also when no row has them.
@@ -143,11 +152,15 @@ export function monsterFilterDefs (rows, t, preset = null) {
 	for (const [id, picked] of Object.entries(preset || {})) for (const [k, v] of Object.entries(picked)) seen.get(id)?.add(typeof v === "number" ? v : k);
 	const text = v => t(`abilityShort.${v}`);
 	const LABELS = {size: v => SIZES.get(v) || v, move: v => t(`comp.move.${v}`), save: text, forced: text};
-	const ORDERS = {size: SIZE_ORDER, move: [...MOVE_LETTERS.values()], save: ABILITY_KEYS, forced: ABILITY_KEYS, alignment: ["lawful", "neutral", "chaotic", "good", "evil", "unaligned", "any"]};
+	const ORDERS = {
+		size: SIZE_ORDER, move: [...MOVE_LETTERS.values()], save: ABILITY_KEYS, forced: ABILITY_KEYS,
+		alignment: ["lawful", "neutral", "chaotic", "good", "evil", "unaligned", "any"],
+	};
 	const group = (id, label, folded = false) => {
 		const rank = v => (ORDERS[id] ? ORDERS[id].indexOf(v) : 0);
 		const values = [...(id === "move" ? ORDERS.move : seen.get(id))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-		return values.length ? [{id, label, folded, options: values.map(v => ({value: v, label: LABELS[id]?.(v) ?? (id === "source" ? v : capitalize(v))}))}] : [];
+		const labelOf = v => LABELS[id]?.(v) ?? (id === "source" ? v : capitalize(v));
+		return values.length ? [{id, label, folded, options: values.map(v => ({value: v, label: labelOf(v)}))}] : [];
 	};
 	const names = new Map(rows.map(r => [r.entry.crNum, r.entry.cr]).filter(([, cr]) => cr != null));
 	const crs = [...seen.get("cr")].sort((a, b) => a - b).map(n => ({value: n, label: names.get(n) ?? CR_FRACTIONS.get(n) ?? String(n)}));
@@ -156,7 +169,7 @@ export function monsterFilterDefs (rows, t, preset = null) {
 		...(crs.length ? [{id: "cr", label: t("comp.cr"), kind: "range", options: crs, steps: crs.map(o => o.value)}] : []),
 		...group("type", t("filter.type")),
 		...["ac", "hp"].flatMap(id => number(id, t(`comp.filter.${id}`))),
-		...TAG_GROUPS.flatMap(([id, folded]) => group(id, t(id === "size" ? "comp.col.size" : id === "move" ? "comp.filter.movement" : `comp.filter.${id}`), folded)),
+		...TAG_GROUPS.flatMap(([id, folded]) => group(id, t(tagTitle(id)), folded)),
 		...["passive", "fastest"].flatMap(id => number(id, t(`comp.filter.${id}`), true)),
 		...ABILITY_KEYS.flatMap(a => number(a, t(`ability.${a}`), true)),
 		...group("source", t("filter.source")),

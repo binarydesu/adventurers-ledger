@@ -25,7 +25,8 @@ const flag = v => typeof v === "boolean";
 const id = v => typeof v === "string" && ID_RE.test(v);
 
 const FIGURE = {
-	id, kind: v => v === "pc" || v === "npc", name: text(80), init: whole(-20, 60), initBonus: number, hidden: flag, note: text(200), group: id, characterId: id,
+	id, kind: v => v === "pc" || v === "npc", name: text(80), init: whole(-20, 60), initBonus: number, hidden: flag, note: text(200), group: id,
+	characterId: id,
 	conditions: v => Array.isArray(v) && v.length <= LIMITS.conditions && v.every(text(LIMITS.key)),
 	hp: number, hpMax: number, ac: number, monsterKey: text(200), npcId: id, sidekick: flag, playersName: text(80), revealed: flag,
 	token: text(2000), arrives: whole(1, 999), told: flag,

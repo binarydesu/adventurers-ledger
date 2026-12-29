@@ -5,7 +5,10 @@ import {DMG_TYPE_CODES} from "@shared/util.js";
 export {fmtMod};
 export {spellRange, spellRangeShort, spellDuration} from "@shared/spell-text.js";
 
-const SCHOOLS = {__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy", T: "Transmutation", P: "Psionic"};
+const SCHOOLS = {
+	__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy",
+	T: "Transmutation", P: "Psionic",
+};
 const ORD = ["Cantrip", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"];
 
 export function spellLevelSchool (sp) {
@@ -19,7 +22,12 @@ export function spellLevelLabel (level) {
 }
 
 export function spellTime (sp) {
-	return (sp.time || []).map(t => `${t.number} ${t.unit === "bonus" ? "bonus action" : t.unit}${t.number > 1 && !["bonus", "reaction", "action"].includes(t.unit) ? "s" : ""}${t.condition ? `, ${stripTags(t.condition)}` : ""}`).join(" or ");
+	const textOf = t => {
+		const unit = t.unit === "bonus" ? "bonus action" : t.unit;
+		const plural = t.number > 1 && !["bonus", "reaction", "action"].includes(t.unit) ? "s" : "";
+		return `${t.number} ${unit}${plural}${t.condition ? `, ${stripTags(t.condition)}` : ""}`;
+	};
+	return (sp.time || []).map(textOf).join(" or ");
 }
 
 export function spellComponents (sp) {
@@ -45,7 +53,12 @@ export const RARITY = r => (r && r !== "none" ? r : "");
 export function itemTypeLine (item) {
 	const parts = [];
 	const t = String(item.type || "").split("|")[0];
-	const TYPES = {__proto__: null, LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield", M: "Melee weapon", R: "Ranged weapon", A: "Ammunition", AT: "Artisan's tools", INS: "Instrument", GS: "Gaming set", T: "Tool", SCF: "Spellcasting focus", G: "Adventuring gear", P: "Potion", RG: "Ring", RD: "Rod", WD: "Wand", SC: "Scroll", ST: "Staff", W: "Wondrous item", TAH: "Tack and harness", FD: "Food and drink", TG: "Trade good", MNT: "Mount", VEH: "Vehicle", SHP: "Ship", AF: "Ammunition", EXP: "Explosive", OTH: "Other"};
+	const TYPES = {
+		__proto__: null, LA: "Light armor", MA: "Medium armor", HA: "Heavy armor", S: "Shield", M: "Melee weapon", R: "Ranged weapon",
+		A: "Ammunition", AT: "Artisan's tools", INS: "Instrument", GS: "Gaming set", T: "Tool", SCF: "Spellcasting focus", G: "Adventuring gear",
+		P: "Potion", RG: "Ring", RD: "Rod", WD: "Wand", SC: "Scroll", ST: "Staff", W: "Wondrous item", TAH: "Tack and harness",
+		FD: "Food and drink", TG: "Trade good", MNT: "Mount", VEH: "Vehicle", SHP: "Ship", AF: "Ammunition", EXP: "Explosive", OTH: "Other",
+	};
 	if (item.wondrous) parts.push("Wondrous item");
 	else if (item.staff && !item.weapon) parts.push("Staff");
 	else if (TYPES[t]) parts.push(`${item.weaponCategory ? `${item.weaponCategory[0].toUpperCase()}${item.weaponCategory.slice(1)} ` : ""}${TYPES[t].toLowerCase()}`.replace(/^\w/, c => c.toUpperCase()));

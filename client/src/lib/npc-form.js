@@ -3,7 +3,8 @@
 // ones of the server, because both use the same check. A value that the app computes is in `own` only when the DM has
 // overwritten it (shared/npc/npc-values.js). `computedTexts` gives the text of the other ones.
 import {MOVES, SIZE_NAMES} from "../../../shared/monster-stat.js";
-import {DEFENSES, NPC_LISTS, armorList, checkHitDice, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf, wordList} from "../../../shared/npc/npc.js";
+import {DEFENSES, NPC_LISTS, armorList, checkHitDice, commaParts, defenseList, entriesOf, npcEntry, npcStat, parseNpc, typeOf,
+	wordList} from "../../../shared/npc/npc.js";
 import {entriesToText, textToEntries} from "../../../shared/npc/npc-text.js";
 import {canCompute, computedValue, hitDiceCount, valueKeys, valueOf} from "../../../shared/npc/npc-values.js";
 import {parseDice} from "../../../shared/dice.js";
@@ -11,7 +12,8 @@ import {ABILITIES, CONDITIONS, DAMAGE_TYPES, abilityMod, fmtMod} from "../../../
 
 export const LISTS = Object.keys(NPC_LISTS);
 /** The sizes and the challenge ratings for a list to choose from. A copy can have two sizes. */
-export const sizeChoices = now => [...new Set([...Object.keys(SIZE_NAMES), now])].filter(Boolean).map(x => [x, x.split(",").map(s => SIZE_NAMES[s]).join(" / ")]);
+export const sizeChoices = now => [...new Set([...Object.keys(SIZE_NAMES), now])].filter(Boolean)
+	.map(x => [x, x.split(",").map(s => SIZE_NAMES[s]).join(" / ")]);
 export const crChoices = now => [...new Set(["0", "1/8", "1/4", "1/2", ...Array.from({length: 30}, (_, i) => String(i + 1)), now])].filter(Boolean);
 
 const str = v => (v == null ? "" : String(v));
@@ -40,7 +42,8 @@ export function entryForm ({name, entries, attack} = {name: "", entries: []}) {
 	const stored = attack ? attack.extra : entries;
 	const {text, links} = entriesToText(stored);
 	return {id: newId(), name, text, links, was: {text, entries: stored}, attack: attack ? {
-		kind: attack.kind, toHit: fmtMod(attack.toHit), reach: str(attack.reach), range: str(attack.range), target: attack.target, damage: attack.damage.map(d => ({...d})), ability: attack.ability,
+		kind: attack.kind, toHit: fmtMod(attack.toHit), reach: str(attack.reach), range: str(attack.range), target: attack.target,
+		damage: attack.damage.map(d => ({...d})), ability: attack.ability,
 	} : null};
 }
 
@@ -51,7 +54,9 @@ const ATTACK_PARTS = {
 };
 function entryOf (e) {
 	const entries = e.text === e.was.text ? e.was.entries : textToEntries(e.text, e.links);
-	return e.attack ? {name: e.name, attack: {...Object.fromEntries(Object.entries(ATTACK_PARTS).map(([key, value]) => [key, value(e.attack)])), extra: entries}} : {name: e.name, entries};
+	if (!e.attack) return {name: e.name, entries};
+	const parts = Object.fromEntries(Object.entries(ATTACK_PARTS).map(([key, value]) => [key, value(e.attack)]));
+	return {name: e.name, attack: {...parts, extra: entries}};
 }
 
 /** The errors of an entry by the name of its field: the id of the entry, or the id with "-reach", "-dice0" and so on. */
@@ -79,7 +84,9 @@ export function toAttack (key, e, npc) {
 	const {attack} = npcEntry(key, entryOf(e));
 	if (attack) return {...entryForm({name: e.name, attack}), id: e.id};
 	const mod = abilityMod(npc.str);
-	return {...e, attack: {kind: "mw", toHit: fmtMod(mod + npc.pb), reach: "5", range: "", target: "", damage: [{dice: `1d6${mod ? ` ${mod > 0 ? "+" : "-"} ${Math.abs(mod)}` : ""}`, type: "slashing"}]}};
+	const bonus = mod ? ` ${mod > 0 ? "+" : "-"} ${Math.abs(mod)}` : "";
+	const damage = [{dice: `1d6${bonus}`, type: "slashing"}];
+	return {...e, attack: {kind: "mw", toHit: fmtMod(mod + npc.pb), reach: "5", range: "", target: "", damage}};
 }
 /** The sentence of an attack without errors as free text. It comes from the checked attack, as in the stat block. */
 export function toText (e, ruleset) {
@@ -98,11 +105,17 @@ const READ = {
 };
 
 /** The texts of all values of an NPC by their key. A save without proficiency is the plain modifier. */
-export const computedTexts = npc => Object.fromEntries(valueKeys(npc).map(key => [key, valueText(key, valueOf(npc, key) ?? (key.startsWith("save.") ? computedValue(npc, key) : null))]));
+export const computedTexts = npc => Object.fromEntries(valueKeys(npc).map(key => {
+	const value = valueOf(npc, key) ?? (key.startsWith("save.") ? computedValue(npc, key) : null);
+	return [key, valueText(key, value)];
+}));
 
 const sorted = own => Object.fromEntries(Object.entries(own).sort(([a], [b]) => (a < b ? -1 : 1)));
 /** The part of the form that changes when the DM types into a value, or takes the computed value back. */
-export const overwrite = (form, key, text) => ({own: sorted({...form.own, [key]: text}), ...(key === "hpDice" && hitDiceCount(text) ? {dice: str(hitDiceCount(text))} : {})});
+export const overwrite = (form, key, text) => ({
+	own: sorted({...form.own, [key]: text}),
+	...(key === "hpDice" && hitDiceCount(text) ? {dice: str(hitDiceCount(text))} : {}),
+});
 export const takeBack = (form, key) => ({own: Object.fromEntries(Object.entries(form.own).filter(([k]) => k !== key))});
 /** The number of overwritten values that the DM can take back. */
 export const ownCount = form => Object.keys(form.own).filter(canCompute).length;
@@ -136,7 +149,10 @@ const PARTS = [
 	{fields: ["kind", "tags"], value: f => ({type: typeOf(f.kind, commaParts(f.tags))})},
 	{fields: ["cr"], value: f => ({cr: f.cr || null})},
 	{fields: ["ac"], value: f => ({ac: armorList(f.ac)})},
-	{fields: ["walk", "fly", "swim", "climb", "burrow", "hover"], value: f => ({speed: {...Object.fromEntries(MOVES.map(k => [k, numberOrNull(f[k]) ?? 0])), canHover: f.hover}})},
+	{
+		fields: ["walk", "fly", "swim", "climb", "burrow", "hover"],
+		value: f => ({speed: {...Object.fromEntries(MOVES.map(k => [k, numberOrNull(f[k]) ?? 0])), canHover: f.hover}}),
+	},
 	...ABILITIES.map(a => ({fields: [a], value: f => ({[a]: numberOf(f[a])})})),
 	{fields: ["senses"], value: f => ({senses: wordList(f.senses)})},
 	{fields: ["languages"], value: f => ({languages: wordList(f.languages)})},
@@ -160,7 +176,12 @@ const partOf = (key, value) => {
 
 /** The proficiencies and the overwritten values of a form. A wrong one stays as it was, and has a message in `errors`. */
 function valuesOf (form, base, start, errors) {
-	const out = {prof: {save: Object.fromEntries(form.saves.map(a => [a, 1])), skill: Object.fromEntries(form.skills.map(x => [x.key, x.level])), initiative: form.initiative}, own: [], save: {}, skill: Object.fromEntries(form.skills.map(x => [x.key, "+0"])), hp: {}};
+	const prof = {
+		save: Object.fromEntries(form.saves.map(a => [a, 1])),
+		skill: Object.fromEntries(form.skills.map(x => [x.key, x.level])),
+		initiative: form.initiative,
+	};
+	const out = {prof, own: [], save: {}, skill: Object.fromEntries(form.skills.map(x => [x.key, "+0"])), hp: {}};
 	const put = (key, part) => {
 		const [kind, name] = key.split(".");
 		out.own.push(key);
