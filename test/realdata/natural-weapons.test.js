@@ -62,3 +62,12 @@ test("a trait with several weapons, and a weapon that the player picks as an opt
 	assert.deepEqual(attacks.filter(a => a.natural).map(a => [a.damage, a.damageType]), [["1d6+3", "bludgeoning"]]);
 	assert.equal(evaluate(hybrid, idx).sheet.attacks.some(a => a.natural), false, "without the option");
 });
+
+test("a trait of a minotaur or a centaur that attacks as a bonus action has the values of the attack", opts, () => {
+	for (const [key, name, trait] of [["minotaur|ggr", "Horns", "Goring Rush"], ["minotaur|mpmm", "Horns", "Goring Rush"], ["centaur|ggr", "Hooves", "Charge"], ["centaur|mpmm", "Hooves", "Charge"]]) {
+		const {attacks, actions} = sheetOf(key);
+		const row = actions.rows.find(r => r.name === trait);
+		assert.deepEqual([row?.type, row?.attack?.damage], ["bonus", attacks.find(a => a.name === name)?.damage], key);
+		assert.ok(row.attack, key);
+	}
+});

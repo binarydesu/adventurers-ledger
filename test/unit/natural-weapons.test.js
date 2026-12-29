@@ -3,7 +3,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {naturalWeapons, unarmedDice} from "../../shared/engine/natural-weapons.js";
+import {attacksWithNaturalWeapon, naturalWeapons, specialAttack, unarmedDice} from "../../shared/engine/natural-weapons.js";
 import {hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
@@ -113,4 +113,48 @@ test("a better unarmed strike changes the row of the unarmed strike, and is no w
 	const feats = new Map(idx.feats).set("fists|hb", {name: "Fists", source: "HB", category: "O", entries: [texts[1]]});
 	const {attacks: rows} = evaluate(hero("barbling", {pools: {"extra:feats": ["fists|hb"]}}), {...idx, feats}).sheet;
 	assert.deepEqual(rows.map(a => [a.name, a.damage]), [["Barbs", "1d6+3"], ["Unarmed Strike", "1d6+3"]]);
+});
+
+test("homebrew writes the same thing with other words", () => {
+	const make = "You can use your barbs to make unarmed strikes.";
+	const forms = [
+		`${make} On a hit, the strike deals {@damage 1d6} + your Strength modifier piercing damage.`,
+		`${make} When you hit with them, the attack deals {@damage 1d6} + your Strength modifier piercing damage.`,
+		`${make} When you hit with your barbs, they deal piercing damage equal to {@damage 1d6} + your Strength modifier.`,
+		`${make} If you hit with them, you deal damage equal to {@damage 1d6} + your Strength modifier as piercing damage.`,
+		"You can use your barbs to make unarmed strikes, which deal {@damage 1d6} + your Strength modifier piercing damage on a hit.",
+		"Your unarmed strikes with your barbs deal {@damage 1d6} piercing damage.",
+	];
+	for (const form of forms) assert.deepEqual(read(form), strike("1d6", "piercing"), form);
+	const [either] = read(`${make} If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength or Dexterity modifier.`);
+	assert.equal(either.dex, true);
+	for (const extra of ["you deal an extra {@damage 1d6} piercing damage.", "the damage die increases to {@dice 1d6}."]) assert.deepEqual(read(`${make} If you hit with them, ${extra}`), []);
+});
+
+test("a trait with a plain name takes the name of the weapon from its text", () => {
+	const names = text => naturalWeapons([{name: "Natural Weapons", origin: "species", entries: [text]}]).map(w => w.name);
+	const hit = "If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier.";
+	assert.deepEqual(names(`Your barbs are natural weapons, which you can use to make unarmed strikes. ${hit}`), ["Barbs"]);
+	assert.deepEqual(names(`Your barbs and tail are natural weapons, which you can use to make unarmed strikes. ${hit}`), ["Natural Weapons"]);
+});
+
+test("a time or a choice in the text above counts for what stands below it", () => {
+	const list = {type: "list", items: [OLD]};
+	assert.deepEqual(read("As a bonus action, you change your arm until you end it.", list), []);
+	assert.deepEqual(read("Choose what you grow:", list), []);
+	assert.deepEqual(read("It lasts for 1 hour.", {type: "entries", name: "Tail", entries: [OLD]}), []);
+});
+
+test("the words of an attack with a natural weapon", () => {
+	const barbs = {id: "natural:barbs", name: "Sharp Barbs", natural: true, damage: "1d6"};
+	const row = text => ({id: "r", name: "Rush", origin: {type: "species"}, entries: [text]});
+	const found = text => Boolean(specialAttack(row(text), [barbs]));
+	for (const text of [
+		"After you dash, you can make one melee attack with your barbs as a bonus action.",
+		"You can use your bonus action to make a special attack with your barbs.",
+		"You can follow that attack with a bonus action, making one attack against the target with your barbs.",
+		"As a bonus action, you can make an attack with your barbs to push a target.",
+	]) assert.equal(found(text), true, text);
+	for (const text of ["When you make an attack with your barbs, you shout.", "As a bonus action, you can make an attack with your sword."]) assert.equal(found(text), false, text);
+	assert.equal(attacksWithNaturalWeapon({origin: "class", entries: row("You can make one attack with your barbs.").entries}), false);
 });
