@@ -113,6 +113,31 @@ export async function join (page, link, playerName) {
 	await expect(page.locator(".party-head__name")).toBeVisible({timeout: 25_000}); // with a second try
 }
 
+/** The hit points of each character that a browser has stored, and what a player knows of the table: ["name version hp", ...]. */
+const storedIn = page => page.evaluate(() => new Promise(resolve => {
+	const open = indexedDB.open("adventurers-ledger");
+	open.onsuccess = () => {
+		const all = open.result.transaction("rows").objectStore("rows").getAll();
+		all.onsuccess = () => {
+			open.result.close();
+			resolve(all.result.filter(r => r.doc).flatMap(({key, doc}) => {
+				if (key.startsWith("characters/")) return [`${doc.data.name}: version ${doc.version}, hit points ${JSON.stringify(doc.data.state.hp)}`];
+				const known = Object.entries(key.startsWith("tables/") ? doc.characters : {});
+				return known.map(([id, c]) => `table for ${id}: version ${c.version}, hit points ${JSON.stringify([c.mine.state.hp, c.theirs.state.hp])}`);
+			}));
+		};
+	};
+}));
+
+/** What a page shows, what its browser has and what its connections did, for the message of a failed test. */
+const stateOf = async page => [
+	page.url(), (await page.locator("body").innerText()).slice(0, 1500), ...await storedIn(page),
+	...(await page.evaluate(() => globalThis.peerLog || [])).slice(-60),
+].join("\n");
+const failWith = async (what, dm, player) => {
+	throw new Error(`${what}\nThe player:\n${await stateOf(player)}\nThe DM:\n${await stateOf(dm)}`);
+};
+
 /** The field with the hit points on the open sheet. */
 export const hpField = page => page.locator(".hp-box").getByLabel("Current", {exact: true});
 export async function typeHp (page, text) {
@@ -213,7 +238,9 @@ export async function hurt (table, amounts) {
 	const before = await Promise.all(players.map(page => hpField(page).inputValue()));
 	await Promise.all([typeHp(dm, `-${amounts[0]}`), typeHp(players[1], `-${amounts[1]}`), typeHp(players[2], `-${amounts[2]}`)]);
 	const after = before.map((hp, i) => String(hp - amounts[i]));
-	for (const [i, page] of players.entries()) await expect(hpField(page)).toHaveValue(after[i]);
+	for (const [i, page] of players.entries()) {
+		await expect(hpField(page)).toHaveValue(after[i]).catch(e => failWith(`${names[i]} has other hit points: ${e.message}`, dm, page));
+	}
 	await openPage(dm, `/party/${id}`);
 	for (const [i, name] of names.entries()) await dmSeesHp(dm, name, after[i]);
 	return after;
@@ -345,9 +372,6 @@ export async function loadAll (browser, brew, file, options) {
 	return page;
 }
 
-/** What a page shows and what its connections did, for the message of a failed test. */
-const stateOf = async page => `${page.url()}\n${await page.locator("body").innerText()}\n${(await page.evaluate(() => globalThis.peerLog || [])).slice(-60).join("\n")}`;
-
 /** The DM saves all to a file and goes on in another browser. The players leave the old table and join the new one. */
 export async function moveDm (browser, table, file) {
 	const {dm, players, name, brew} = table;
@@ -360,15 +384,13 @@ export async function moveDm (browser, table, file) {
 	await Promise.all(players.map(async (page, i) => {
 		await page.goto(link);
 		const older = page.getByTestId("older-link").getByRole("link", {name: `Open ${name}`});
-		await older.waitFor({timeout: 60_000}).catch(async () => {
-			throw new Error(`Player ${i + 1} does not read what to do.\n${await stateOf(page)}\nThe DM:\n${await stateOf(next)}`);
-		});
+		await older.waitFor({timeout: 60_000}).catch(() => failWith(`Player ${i + 1} does not read what to do.`, next, page));
 		await older.click();
 		await page.getByRole("button", {name: "More", exact: true}).click();
 		await page.getByRole("button", {name: "Leave party"}).click();
 		await page.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
 		await expect(page.getByText("You are in no party yet.")).toBeVisible();
-		await join(page, link, `Player ${i + 1}`);
+		await join(page, link, `Player ${i + 1}`).catch(e => failWith(`Player ${i + 1} does not join: ${e.message}`, next, page));
 	}));
 	const moved = {...table, dm: next, link};
 	await allConnected(moved);
