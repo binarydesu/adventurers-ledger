@@ -13,7 +13,7 @@ import {homebrewFile, olderFile} from "./folder-files.js";
 const SAVED_AT = "ledger.savedAt";
 const UNSAVED_SINCE = "ledger.unsavedSince";
 /** The documents that a file has. A table of another DM also saves rows, and no file has them. */
-const KINDS_IN_FILE = new Set(["characters", "parties", ...DM_DOCS.map(kind => kind.key)]);
+const KINDS_IN_FILE = new Set(["homebrew", "characters", "parties", ...DM_DOCS.map(kind => kind.key)]);
 /** After a change, the app waits for the next ones. A cloud program copies the file each time, so one minute lies between two files. */
 const WAIT_MS = 5000;
 const PAUSE_MS = 60_000;
@@ -158,7 +158,6 @@ async function writeHomebrew (saved) {
 }
 
 async function write (saved) {
-	await writeHomebrew(saved);
 	await countAsSaved(async () => {
 		const data = await readFolderBackup();
 		// A browser that lost its data must not replace a good file with an empty one.
@@ -169,6 +168,8 @@ async function write (saved) {
 		return true;
 	});
 	await folderStore.put(saved);
+	// The characters come first, so a problem with the homebrew cannot stop them.
+	await writeHomebrew(saved);
 }
 
 function saveToFolder () {
@@ -199,7 +200,10 @@ export async function chooseFolder () {
 	}
 	await locked(async () => {
 		const old = await folderStore.get().catch(() => null);
-		const saved = {folder, file: old?.file || `adventurers-ledger-${crypto.randomUUID().slice(0, 4)}.json`, at: null};
+		// In the same folder, the last file of an earlier day is still there and gets its own name.
+		const isSame = old ? await folder.isSameEntry(old.folder) : false;
+		const file = old?.file || `adventurers-ledger-${crypto.randomUUID().slice(0, 4)}.json`;
+		const saved = {folder, file, at: isSame ? old.at : null};
 		await folderStore.put(saved);
 		showFolder(saved);
 	});

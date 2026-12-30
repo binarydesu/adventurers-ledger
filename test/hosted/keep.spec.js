@@ -269,3 +269,74 @@ test("the folder gets the homebrew in its own file, and the first save of a day 
 	expect(all[name.replace(".json", "-friday.json")]).toEqual(["Ada"]);
 	expect(Object.keys(all)).toHaveLength(3);
 });
+
+/** A hosted page on a Friday, with a homebrew file and one character, and a stand-in for the window that chooses a folder. */
+async function startWithFolder (page) {
+	await page.clock.install({time: new Date(2026, 11, 18, 20)});
+	await page.addInitScript(() => {
+		window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Cloud", {create: true});
+		FileSystemHandle.prototype.queryPermission = async () => "granted";
+	});
+	await start(page);
+	await page.goto(`${PAGE}#/data`);
+	await page.getByTestId("homebrew").locator("input[type=file]").first().setInputFiles(json("Kept Homebrew", BREW));
+	await expect(page.getByRole("button", {name: "Delete Kept Homebrew"})).toBeVisible();
+	await page.goto(`${PAGE}#/`);
+	await add(page, "Ada");
+}
+const mainFile = async page => Object.keys(await files(page)).sort((a, b) => a.length - b.length)[0];
+
+test("the same folder again keeps the file of the day before", async ({browserName, page}) => {
+	test.skip(browserName === "webkit", "Safari cannot show the window for a folder, and WebKit cannot store a folder.");
+	await startWithFolder(page);
+	const dialog = await openDialog(page);
+	await dialog.getByRole("button", {name: "Choose a folder"}).click();
+	await expect(page.getByTestId("keep-folder")).toContainText("Last saved:");
+	const name = await mainFile(page);
+
+	// The page offers the choice again after a failed write.
+	await page.evaluate(() => {
+		window.realWritable = FileSystemFileHandle.prototype.createWritable;
+		FileSystemFileHandle.prototype.createWritable = async () => { throw new Error("The disk is full"); };
+	});
+	await page.keyboard.press("Escape");
+	await page.clock.setSystemTime(new Date(2026, 11, 19, 9));
+	await add(page, "Ben");
+	await leave(page);
+	await expect(page.getByTestId("local-backup")).toContainText("The app cannot write to the folder.");
+	await page.evaluate(() => { FileSystemFileHandle.prototype.createWritable = window.realWritable; });
+	await openDialog(page);
+	await dialog.getByRole("button", {name: "Choose a folder"}).click();
+	await expect.poll(async () => (await files(page))[name]?.toSorted()).toEqual(["Ada", "Ben"]);
+	expect((await files(page))[name.replace(".json", "-friday.json")]).toEqual(["Ada"]);
+});
+
+test("the folder gets the characters when the file of the homebrew fails, and the app says so", async ({browserName, page}) => {
+	test.skip(browserName === "webkit", "Safari cannot show the window for a folder, and WebKit cannot store a folder.");
+	await page.addInitScript(() => {
+		const write = FileSystemFileHandle.prototype.createWritable;
+		FileSystemFileHandle.prototype.createWritable = async function (...args) {
+			if (this.name.endsWith("-homebrew.json")) throw new Error("The disk is full");
+			return write.apply(this, args);
+		};
+	});
+	await startWithFolder(page);
+	const dialog = await openDialog(page);
+	await dialog.getByRole("button", {name: "Choose a folder"}).click();
+	await expect(page.getByTestId("local-backup")).toContainText("The app cannot write to the folder.");
+	expect((await files(page))[await mainFile(page)]).toEqual(["Ada"]);
+});
+
+test("a change of the homebrew is a change that no file has", async ({page}) => {
+	await start(page);
+	await add(page, "Ada");
+	const since = () => page.evaluate(() => JSON.parse(localStorage.getItem("ledger.unsavedSince")));
+	const saved = page.waitForEvent("download");
+	await page.getByRole("button", {name: "Save all to a file"}).first().click();
+	await saved;
+	await expect.poll(since).toBe(false);
+	await page.goto(`${PAGE}#/data`);
+	await page.getByTestId("homebrew").locator("input[type=file]").first().setInputFiles(json("Kept Homebrew", BREW));
+	await expect(page.getByRole("button", {name: "Delete Kept Homebrew"})).toBeVisible();
+	await expect.poll(since).toEqual(expect.any(String));
+});

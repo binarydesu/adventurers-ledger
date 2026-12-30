@@ -85,5 +85,11 @@ export const readBrew = id => transaction(BREWS, "readonly", s => done(s.get(id)
 export const listBrews = () => transaction(BREWS, "readonly", s => done(s.getAll()));
 /** A stored homebrew file never changes, and a new one gets a new number. So the numbers say which files there are. */
 export const brewIds = () => transaction(BREWS, "readonly", s => done(s.getAllKeys()));
-export const saveBrew = brew => transaction(BREWS, "readwrite", s => done(s.add(brew)));
-export const deleteBrew = id => transaction(BREWS, "readwrite", s => done(s.delete(id)));
+/** A change of the homebrew. It sends the same event as a change of the documents (db.js), because a file has both. */
+async function changeBrews (action) {
+	const result = await transaction(BREWS, "readwrite", s => done(action(s)));
+	window.dispatchEvent(new CustomEvent("ledger:saved", {detail: {kinds: ["homebrew"]}}));
+	return result;
+}
+export const saveBrew = brew => changeBrews(s => s.add(brew));
+export const deleteBrew = id => changeBrews(s => s.delete(id));
