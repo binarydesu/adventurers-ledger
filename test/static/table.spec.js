@@ -359,7 +359,7 @@ test("a character that a player makes after the link joins the party right away"
 	await expect(page.getByText("Enter the name that the others see.")).toBeVisible();
 	await page.fill("#player-name", "Nora");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
-	await expect(page).toHaveURL(/\/build\/class$/);
+	await expect(page).toHaveURL(/\/build\/class$/, {timeout: 25_000}); // the app tries a second connection after 6 seconds
 	await expect(gm.locator(".crew-row", {hasText: "Newcomer"})).toContainText("connected");
 	// The invite waits no longer.
 	await page.goto("/ledger.html#/new");

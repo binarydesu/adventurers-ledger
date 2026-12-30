@@ -1,26 +1,23 @@
 // The parts of a party that only the static edition has: the table that the DM opens for the browsers of the
 // players, and the name that the others see.
-import {useEffect, useState} from "react";
+import {useState, useSyncExternalStore} from "react";
 import {inviteUrl} from "@backend";
 import {post, put} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {Confirm, Icon} from "../ui.jsx";
 
-/** Whether the browser has a network at all. */
-function useOnline () {
-	const [online, setOnline] = useState(navigator.onLine);
-	useEffect(() => {
-		const update = () => setOnline(navigator.onLine);
-		addEventListener("online", update);
-		addEventListener("offline", update);
-		return () => {
-			removeEventListener("online", update);
-			removeEventListener("offline", update);
-		};
-	}, []);
-	return online;
+function onNetworkChange (changed) {
+	addEventListener("online", changed);
+	addEventListener("offline", changed);
+	return () => {
+		removeEventListener("online", changed);
+		removeEventListener("offline", changed);
+	};
 }
+
+/** Whether the browser has a network at all. Each render asks again, because the event can come before the new value. */
+const useOnline = () => useSyncExternalStore(onNetworkChange, () => navigator.onLine);
 
 /** One line that says whether the table is open. The DM also opens it there, and gets the link for the players. */
 export function TableBox ({partyId, table, onTable}) {
