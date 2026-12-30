@@ -1,13 +1,16 @@
 // Compact stat blocks of monsters and of the NPCs of a DM. Monster data is untrusted (homebrew), so every value is
 // type-checked, cut to a size limit and copied into plain objects. The browser uses this file for the preview of an NPC.
 
-import {ABILITIES, abilityMod, stripTags, crToNumber, crToPb, SIZE_NAMES} from "./util.js";
+import {ABILITIES, abilityMod, stripTags, crToNumber, crToPb, lc, SIZE_NAMES} from "./util.js";
 
 export const MOVES = ["walk", "fly", "swim", "climb", "burrow"];
 const ENTRY_TYPES = new Set(["entries", "list", "table", "item", "itemSub", "inset", "insetReadaloud", "quote", "cell", "section"]);
 const ENTRY_KEYS = ["type", "name", "entries", "items", "entry", "caption", "colLabels", "rows", "style"];
 
 export const STAT_LIMITS = Object.freeze({entryChars: 20000, string: 3000, items: 60, depth: 6, sections: 30, ac: 200, defense: 400});
+
+/** How long the text of a formula for the armor class or the hit points can be. */
+export const FORMULA_LENGTH = 400;
 
 export const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 export const text = (v, max = 300) => (typeof v === "string" ? stripTags(v).replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -55,12 +58,19 @@ function typeText (type) {
 	return `${base}${tags.length ? ` (${tags.join(", ")})` : ""}`.slice(0, 100);
 }
 
+/** A number that the data has as text, as many homebrew files do for the hit points. Null for any other text. */
+export const numberInText = v => (typeof v === "string" && /^\d{1,5}$/.test(v.trim()) ? Number(v) : null);
+
+/** The hit points of a raw monster as a number, or null when the data has only a formula for them. */
+export const fixedHitPoints = hp => hp?.average ?? numberInText(hp?.special);
+
 /** Armor class: a number for the first entry, and the text of all entries. */
 export function armorClass (ac) {
 	if (!Array.isArray(ac) || !ac.length) return {value: null, text: ""};
 	let value = null;
 	const parts = [];
-	for (const a of ac.slice(0, 5)) {
+	for (const entry of ac.slice(0, 5)) {
+		const a = numberInText(entry?.special) ?? entry;
 		if (typeof a === "number") {
 			if (value == null) value = a;
 			parts.push(String(a));
@@ -69,7 +79,7 @@ export function armorClass (ac) {
 				if (value == null) value = a.ac;
 				const from = Array.isArray(a.from) ? a.from.filter(s => typeof s === "string").map(s => text(s, 60)).join(", ") : "";
 				parts.push(`${a.ac}${from ? ` (${from})` : ""}${typeof a.condition === "string" ? ` ${text(a.condition, 60)}` : ""}`);
-			} else if (typeof a.special === "string") parts.push(text(a.special, 80));
+			} else if (typeof a.special === "string") parts.push(text(a.special, FORMULA_LENGTH));
 		}
 	}
 	return {value: value == null ? null : Math.max(0, Math.min(99, value)), text: parts.join(", ")};
@@ -198,6 +208,15 @@ const pairs = obj => entriesOfObject(obj, 20).filter(([, v]) => typeof v === "st
 /** At most `max` texts in one line. */
 const oneLine = (list, max) => strings(list).slice(0, max).map(s => text(s, 200)).join(", ");
 
+/** What brings this creature: its class, such as "artificer|efa", and the lowest level of its spell. */
+function summonedBy (m) {
+	const level = num(m.summonedBySpellLevel, 1, 9);
+	return {
+		...(typeof m.summonedByClass === "string" ? {summonedByClass: lc(text(m.summonedByClass, 200))} : {}),
+		...(level ? {summonedBySpellLevel: level} : {}),
+	};
+}
+
 /**
  * Stat block of one raw 5etools monster (already resolved for _copy). Returns null for unusable input. An NPC has a check
  * of its own for the length of its texts, so it can give a higher `entryChars`.
@@ -221,10 +240,11 @@ export function buildMonsterStat (m, k, {entryChars = STAT_LIMITS.entryChars} = 
 		crNum: crToNumber(m.cr),
 		ac: ac.value,
 		acText: ac.text,
-		hp: num(hp.average, 0, 99999),
+		hp: num(fixedHitPoints(hp), 0, 99999),
 		hpFormula: typeof hp.formula === "string" ? text(hp.formula, 40) : null,
 		initiative: num(initiativeBonus(m), -20, 99) ?? abilityMod(abil[ABILITIES.indexOf("dex")]),
-		hpSpecial: typeof hp.special === "string" ? text(hp.special, 100) : null,
+		hpSpecial: typeof hp.special === "string" && numberInText(hp.special) === null ? text(hp.special, FORMULA_LENGTH) : null,
+		...summonedBy(m),
 		speed,
 		speedText: speedLine(speed),
 		abil,
@@ -272,8 +292,8 @@ export function copyStat (stat, {word = x => x, inText = word, entryChars = STAT
 	return {
 		k: null, name: line("name", 120), source: "", size: line("size", 60), type: line("type", 100),
 		cr: orNull("cr", 8), crNum: crToNumber(text(stat.cr, 8)),
-		ac: num(stat.ac, 0, 99), acText: line("acText", 200),
-		hp: num(stat.hp, 0, 99999), hpFormula: orNull("hpFormula", 40), hpSpecial: orNull("hpSpecial", 100),
+		ac: num(stat.ac, 0, 99), acText: line("acText", FORMULA_LENGTH),
+		hp: num(stat.hp, 0, 99999), hpFormula: orNull("hpFormula", 40), hpSpecial: orNull("hpSpecial", FORMULA_LENGTH),
 		initiative: num(stat.initiative, -20, 99),
 		speed: {...Object.fromEntries(MOVES.map(k => [k, moveValue(stat.speed?.[k])])), hover: stat.speed?.hover === true},
 		speedText: line("speedText", 200),

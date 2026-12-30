@@ -39,6 +39,8 @@
 
 **Fixed**
 
+- Companions: the armor class and the hit points come from the character when the stat block has a formula, such as "13 plus your Wisdom modifier" or "5 + five times your ranger level". They grow with the level. For a creature of a spell, you choose the level of the spell and the variant on its card. This works for both rules versions, for partner content and for homebrew. A formula that is not clear stays a text, and you type the value. A companion from before keeps its number, and a button takes the calculated one.
+- Stat blocks: a long text for the hit points is no longer cut. Homebrew that writes a fixed number as a text has this number in the lists too.
 - Class features: a saving throw proficiency from a feature counts, such as Slippery Mind, Diamond Soul or Iron Mind. Before, the sheet showed the save without the proficiency bonus.
 - Class features: skills, tools, armor and weapons that only the text of a feature gives count, for example of the Arcana Domain, the Way of Mercy or the War Domain. If the text lets you choose, the builder asks. A character that you made before can have such an open choice. This also works for homebrew and partner content.
 - 2024 rules: a shield adds to the armor class only if you have training with shields. A magic bonus of the shield stays.

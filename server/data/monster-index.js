@@ -2,14 +2,14 @@
 // of the monster browser (monster-stat.js).
 
 import {editionOf} from "./entries.js";
-import {initiativeBonus, speedNumbers} from "./monster-stat.js";
+import {fixedHitPoints, initiativeBonus, numberInText, speedNumbers} from "../../shared/monster-stat.js";
 import {ABILITIES, crToNumber, entKey} from "../../shared/util.js";
 
 function acNumber (ac) {
 	if (!Array.isArray(ac) || !ac.length) return null;
 	const [first] = ac;
 	if (typeof first === "number") return first;
-	return typeof first?.ac === "number" ? first.ac : null;
+	return typeof first?.ac === "number" ? first.ac : numberInText(first?.special);
 }
 
 /** The name as the picture files have it. */
@@ -43,7 +43,7 @@ export function buildMonsterIndex (monsters) {
 			size: Array.isArray(m.size) ? m.size.join("/") : m.size || null,
 			type: typeof m.type === "object" ? m.type?.type : m.type || null,
 			ac: acNumber(m.ac),
-			hp: m.hp?.average ?? null,
+			hp: fixedHitPoints(m.hp),
 			hpFormula: m.hp?.formula ?? null,
 			dex: m.dex ?? 10,
 			init: initiativeBonus(m),

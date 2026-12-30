@@ -10,7 +10,7 @@ import {ATTACK_KINDS, ATTACK_SCORES, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice,
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
 import {isLine, isText, lineWithoutMarks, textWithoutMarks} from "../text-rules.js";
 import {MAX_SIDEKICK_LEVEL, SIDEKICK_LIMITS, sidekickFeatures, spellcastingOf} from "./sidekick-data.js";
-import {MOVES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "../monster-stat.js";
+import {FORMULA_LENGTH, MOVES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "../monster-stat.js";
 
 export const NPC_LIMITS = Object.freeze({
 	npcs: 200, name: 80, note: 3000, entryName: 120, line: 400,
@@ -71,7 +71,7 @@ function parseArmor (a) {
 	const what = "The armor class";
 	if (typeof a === "number") return whole(a, 0, 99, what);
 	if (!isObj(a)) fail(`${what} is not valid`);
-	if (a.ac == null) return {special: line(a.special, 80, what, {required: true})};
+	if (a.ac == null) return {special: line(a.special, FORMULA_LENGTH, what, {required: true})};
 	const from = list(a.from, 10, what).map(x => line(x, 60, what, {required: true}));
 	const condition = line(a.condition, 60, what);
 	return {ac: whole(a.ac, 0, 99, what), ...(from.length ? {from} : {}), ...(condition ? {condition} : {})};
@@ -276,7 +276,7 @@ export function parseNpc (input) {
 	if (typeof note !== "string" || note.length > NPC_LIMITS.note || !isText(note)) fail(`The note has at most ${NPC_LIMITS.note} characters`);
 	const hp = isObj(input.hp) ? input.hp : {};
 	const formula = line(hp.formula, 40, "The hit dice");
-	const special = line(hp.special, 100, "The text of the hit points");
+	const special = line(hp.special, FORMULA_LENGTH, "The text of the hit points");
 	const size = list(input.size, 6, "The size");
 	if (!size.every(s => typeof s === "string" && Object.hasOwn(SIZE_NAMES, s))) fail("The size is not valid");
 	if (input.cr != null && (typeof input.cr !== "string" || !CR_RE.test(input.cr))) fail("The challenge rating is not valid");
