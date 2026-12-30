@@ -4,6 +4,7 @@ import {newId, isId} from "./store.js";
 import {isObj, lineReader} from "./backup-party.js";
 import {LIMITS} from "../shared/character.js";
 import {isRunning, readInit, turnWithout, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
+import {marksField} from "../shared/mastery-marks.js";
 import {IMAGE_PATH_RE} from "../shared/util.js";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Math.trunc(Number(value) || 0)));
@@ -29,8 +30,9 @@ export function readInitiative (value, {fail, isMember, isSidekick}) {
 			name: line(c.name, 80, "name", {required: true}),
 			init: readInit(c.init),
 			initBonus: clamp(c.initBonus, -20, 30),
-			// A character of the app has its conditions on the sheet only.
+			// A character of the app has its conditions and its marks on the sheet only.
 			conditions: Array.isArray(c.conditions) && c.characterId == null ? conditions(c.conditions) : [],
+			...(c.characterId == null ? marksField(c.masteryMarks) : {}),
 			hidden: c.hidden === true,
 			note: line(c.note, 200, "note"),
 		};

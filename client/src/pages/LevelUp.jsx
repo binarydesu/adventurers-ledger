@@ -9,7 +9,7 @@ import {availableOptions} from "@shared/engine/randomize.js";
 import {levelChanges, levelSwaps} from "@shared/engine/level-changes.js";
 import {displayName} from "@shared/util.js";
 import {XpLine} from "../components/party/Levels.jsx";
-import {applyLevel, classChoice, previewLevel} from "../components/builder/level-up.js";
+import {applyLevel, classChoice, previewLevel, rolledHp} from "../components/builder/level-up.js";
 import {useLevelUpResult} from "../components/builder/level-up-result.js";
 import {LevelUpDone} from "../components/builder/LevelUpDone.jsx";
 import {LevelUpClass} from "../components/builder/LevelUpClass.jsx";
@@ -56,12 +56,12 @@ export function LevelUpPage ({id}) {
 	const C = useCharacter(id);
 	const [cls, setCls] = useState(null);
 	const [hpMode, setHpMode] = useState("avg");
-	const [rolled, setRolled] = useState(null);
+	const [rolled, setRolled] = useState(""); // the text of the field: a roll of the app or of the player
 	/** Another class has another hit die, so a roll does not stay. */
 	const pickClass = key => {
 		setCls(key);
 		setHpMode("avg");
-		setRolled(null);
+		setRolled("");
 	};
 	const [usePlan, setUsePlan] = useState(true);
 	const [swaps, setSwaps] = useState({}); // {decision id: {from, to}} for the choices that the player replaces
@@ -89,12 +89,14 @@ export function LevelUpPage ({id}) {
 	if (nextLevel > C.leveling.max) return <LockedLevel id={id} level={nextLevel} leveling={C.leveling} />;
 	const choice = classChoice({char, idx, classes: opts.classes, rule, picked: cls, scores: result.sheet.scores});
 	const {chosenKey, plannedKey} = choice;
-	const preview = previewLevel({char, idx, classKey: chosenKey, hp: hpMode === "roll" && rolled ? rolled : null, policy: C.policy});
+	const faces = choice.chosen?.hd?.faces || 8;
+	const hp = hpMode === "roll" ? rolledHp(rolled, faces) : null;
+	const preview = previewLevel({char, idx, classKey: chosenKey, hp, policy: C.policy});
 	const changes = levelChanges(result, preview.res);
 	const offered = levelSwaps(result, preview.res, chosenKey);
-	// Only a replacement that is complete counts. One that is begun holds the button back.
+	// Only a replacement that is complete counts. One that is begun holds the button back, and so does a roll that the die cannot show.
 	const chosenSwaps = offered.filter(s => swaps[s.id]?.from);
-	const halfDone = chosenSwaps.some(s => !swaps[s.id].to);
+	const halfDone = chosenSwaps.some(s => !swaps[s.id].to) || (hpMode === "roll" && hp === null);
 	const confirm = () => {
 		const withPlan = Boolean(plannedKey && usePlan && chosenKey === plannedKey);
 		const applied = applyLevel({idx, result, preview, swaps: chosenSwaps, values: swaps, withPlan, policy: C.policy});
@@ -105,12 +107,13 @@ export function LevelUpPage ({id}) {
 	return <div>
 		<h2 className="section-title">{t("levelup.title", {n: nextLevel})}</h2>
 		{plannedKey ? <PlanNote choice={choice} use={usePlan} onUse={setUsePlan} /> : null}
-		<LevelUpClass choice={choice} sheet={result.sheet} onPick={pickClass} hpMode={hpMode} rolled={rolled} onMode={setHpMode} onRolled={setRolled}
-			averageOnly={Boolean(rule?.averageHp)} />
+		<LevelUpClass choice={choice} sheet={result.sheet} onPick={pickClass} faces={faces} hpMode={hpMode} rolled={rolled}
+			onMode={setHpMode} onRolled={setRolled} averageOnly={Boolean(rule?.averageHp)} />
 		<LevelUpGains changes={changes} gained={preview.gained} newChoices={preview.newChoices} />
 		{offered.length ? <LevelUpSwaps offered={offered} values={swaps} onChange={setSwaps} /> : null}
-		<div className="row">
+		<div className="action-bar">
 			<button className="btn" onClick={() => navigate(`/c/${id}/sheet`)}>{t("common.cancel")}</button>
+			<span className="action-bar__status" aria-live="polite">{halfDone ? t("levelup.unfinished") : null}</span>
 			<button className="btn btn-primary" disabled={halfDone} onClick={confirm}>{t("levelup.confirm")}</button>
 		</div>
 	</div>;

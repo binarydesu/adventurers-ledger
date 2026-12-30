@@ -261,9 +261,6 @@ function weaponsOf ({entries}) {
 	return lines.flatMap(line => [...line.matchAll(SPECIAL_ATTACK)]).map(([, weapon]) => lc(weapon));
 }
 
-/** Whether a trait or a feat, as {origin, entries}, attacks with a natural weapon in its own way. */
-export const attacksWithNaturalWeapon = feature => feature.origin !== "class" && weaponsOf(feature).length > 0;
-
 /**
  * The attack that a row of the action list makes with a natural weapon, such as a bite with a bonus action, or null. It
  * has the numbers of `attacks`, and the name and the id of the row. "Claws" also means a weapon such as "Sharp Claws".

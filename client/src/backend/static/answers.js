@@ -13,6 +13,7 @@ import {readRollResult} from "../../../../shared/dice.js";
 import {ROLL_TEXT_MAX} from "../../../../shared/roll-table.js";
 import {copyStat} from "../../../../shared/monster-stat.js";
 import {NPC_LIMITS} from "../../../../shared/npc/npc.js";
+import {marksField} from "../../../../shared/mastery-marks.js";
 import {COINS, emptyCoins, parseEntry} from "../../../../shared/treasury.js";
 
 const MARK_RE = /^[0-9a-f]{32}$/;
@@ -156,7 +157,7 @@ function readInitiative (init) {
 		round: whole(init?.round, 1, 999) ?? 1, started: init?.started === true, currentId: isId(init?.currentId) ? init.currentId : null,
 		combatants: each(init?.combatants, 60, c => (isId(c.id) ? {
 			id: c.id, kind: c.kind === "pc" ? "pc" : "npc", name: text(c.name) || "?", init: number(c.init),
-			conditions: texts(c.conditions, LIMITS.conditions, LIMITS.key), hidden: false,
+			conditions: texts(c.conditions, LIMITS.conditions, LIMITS.key), hidden: false, ...marksField(c.masteryMarks),
 			...(c.kind === "pc"
 				? {initBonus: number(c.initBonus) ?? 0, note: text(c.note, 200), ...(isId(c.characterId) ? {characterId: c.characterId} : {})}
 					: {

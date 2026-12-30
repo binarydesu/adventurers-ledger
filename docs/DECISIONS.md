@@ -12,8 +12,8 @@ repository.
 - The static edition is a prototype until one real game evening without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
-- Before 1.0, only three new parts still come: the safer way to keep the characters, weapon mastery and the check of the
-  2014 rules. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
+- Before 1.0, only four new parts still come: the safer way to keep the characters, weapon mastery, the check of the
+  2014 rules and a better builder and level-up. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
 - The game evening before 1.0 uses the static edition, as a page of a 5etools site.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
@@ -35,7 +35,8 @@ repository.
   choice gives a warning.
 - The spells of items do not count for the prerequisite of a feat. A warning tells the player what to do.
 - The player adds resistances and immunities by hand if no rule of the data gives them always.
-- The values of counters come from the text of the rules, not from the files for Foundry VTT.
+- The values of counters come from the text of the rules, not from the files for Foundry VTT. The tests
+  with real data compare the counters with these files.
 - A counter with more spent uses than its maximum has 0 uses left. The stored value stays until somebody changes the
   counter or rests.
 - The app never gives ammunition back after a fight.
@@ -52,6 +53,9 @@ repository.
   the DM have a star.
 - The name is "effect" in every text. "Buff" is not a second name for it.
 - "Ignore conditions" counts for one roll.
+- The name of a weapon mastery in the row of an attack is plain text, not a button with a frame. A click opens the rule.
+- A mark of a weapon mastery, such as Vex, is a reminder with the attacker and the end. It stands in a group "Effects", apart
+  from the conditions. Topple uses the condition Prone.
 - The pick of an armor model is a part of the play state. It is no open decision.
 - The inventory has no groups for equipped and other items, because a click on the shield would move its row away.
 
@@ -75,6 +79,7 @@ repository.
   the stranger is.
 - A value that changed here without a connection and also on the server waits. The DM selects which one counts.
 - The size of the group does not change the number of monsters by itself.
+- The DM switches weapon mastery on or off for the whole party, not for one character. The default is on.
 
 ## Pages without a server
 
@@ -85,3 +90,11 @@ repository.
 - The app has no login for a cloud service. A folder that a cloud program copies does the same in Chrome and Edge.
 - The app asks for a new file 7 days after the first change that no file has.
 - The app does not store the finished rules data when a file did not load or when broken homebrew stayed out.
+
+## Builder and level-up
+
+- The builder keeps its own way: a character is a list of decisions, and the app computes the rest.
+- 2014 rules: a fixed skill or tool from two places opens a decision for another one. The 2024 rules have no such rule, so
+  the app only shows a note.
+- The hit points of a level are the average or a roll. There is no maximum for each level and no own formula.
+- A missing requirement for a second class is a warning. It does not stop the player.

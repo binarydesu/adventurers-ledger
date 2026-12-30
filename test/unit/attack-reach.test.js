@@ -29,3 +29,12 @@ test("a longer reach counts only when it is there with each attack", () => {
 		["When you use it, your reach increases by 5 feet for that attack.", null],
 	]) assert.equal(longerReach([line]), feet, line);
 });
+
+test("the reach property stands anywhere in the list of the properties, also in a long one", () => {
+	const isReach = text => reachIn([text]) === 10;
+	for (const text of ["the reach property", "the finesse and reach properties", "the finesse, light, and reach properties", "the reach, light and two-handed properties", "the heavy reach property"]) assert.equal(isReach(`It has ${text}.`), true, text);
+	for (const text of ["the finesse property", "the reach of the light", "reach properties"]) assert.equal(isReach(`It has ${text}.`), false, text);
+	const start = performance.now();
+	assert.equal(isReach(`It has the ${"light and ".repeat(35)}reach${" and light".repeat(35)}.`), false);
+	assert.ok(performance.now() - start < 500);
+});

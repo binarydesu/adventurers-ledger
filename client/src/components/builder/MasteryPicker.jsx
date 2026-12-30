@@ -7,23 +7,16 @@ import {Entries} from "../Entries.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {FilterList} from "../FilterList.jsx";
 import {damageType} from "../../lib/format.js";
-import {parseUid, displayName, lc} from "@shared/util.js";
+import {displayName, lc} from "@shared/util.js";
+import {masteryOf} from "@shared/engine/mastery-rules.js";
 import {fitsCaps} from "@shared/engine/decisions.js";
 
 // Firearms of later ages are an option of some settings, so the list starts without them.
 const LATE_AGES = ["modern", "futuristic"];
 
-/** The mastery properties of a weapon: {name, entries}. `uid` is for example "Sap|XPHB". */
-function masteryOf (idx, uid) {
-	const text = String(uid?.uid ?? uid);
-	const {key} = parseUid(text, "XPHB");
-	const entry = idx.itemMasteries.get(key);
-	return {name: entry?.name || text.split("|")[0], entries: entry?.entries || []};
-}
-
 function weaponRow (idx, option, t) {
 	const w = idx.baseitems.get(option.value);
-	const masteries = (w?.mastery || []).map(m => masteryOf(idx, m));
+	const masteries = (w?.mastery || []).map(m => masteryOf(idx, m)).map(({name, entity}) => ({name, entries: entity?.entries || []}));
 	const names = masteries.map(m => m.name);
 	const reach = lc(w?.type).startsWith("r") ? t("pool.mastery.ranged") : t("pool.mastery.melee");
 	const category = displayName(w?.weaponCategory || "");

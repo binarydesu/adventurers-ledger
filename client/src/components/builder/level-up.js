@@ -44,13 +44,22 @@ export function classChoice ({char, idx, classes, rule, picked, scores}) {
 	return {current, plannedKey, canPlan, chosenKey, chosen, newClasses, isNew, unmet};
 }
 
+/** The features that a character got at a level, without those that only stand in the text of another one. */
+export const gainedAt = (result, level) => result.features.filter(f => f.origin?.charLevel === level && !f.hiddenInList);
+
+/** The hit points that the player typed: a whole number that the die can show, or null. */
+export function rolledHp (text, faces) {
+	const value = /^\s*\d+\s*$/.test(text) ? Number(text) : 0;
+	return value >= 1 && value <= faces ? value : null;
+}
+
 /** The character after the level-up, to show what is gained. `hp` is the rolled value, or null for the average. */
 export function previewLevel ({char, idx, classKey: chosenKey, hp, policy}) {
 	const levels = char.levels || [];
 	const level = levels.length + 1;
 	const next = {...char, levels: [...levels, {class: chosenKey, hp}]};
 	const res = evaluate(next, idx, {sourcePolicy: policy});
-	const gained = res.features.filter(f => f.origin?.charLevel === level && !f.hiddenInList);
+	const gained = gainedAt(res, level);
 	const isNewChoice = c => c.level === level || String(c.id).startsWith(`L${level}:`) || c.origin?.charLevel === level || c.id.startsWith("subclass:");
 	const newChoices = res.choices.filter(c => c.missing && isNewChoice(c));
 	return {next, res, gained, newChoices};

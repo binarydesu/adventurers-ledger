@@ -4,13 +4,21 @@
 
 **New**
 
+- Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.
+- Builder, 2014 rules: when two of your species, background and start class give the same skill or tool, you choose another one, as the Player's Handbook says. With the 2024 rules, a note names the double skill or tool.
+- Builder and level-up: each decision has the text of its rule. On a wide screen, the level-up shows it beside the decisions.
+- Level-up: you can type the hit points that you rolled. The builder has the hit points of each level too.
 - Hosted edition: "Save all to a file" also has your homebrew and the address of the rules data. In a new browser, "Load from a file" is on the first page. The login of the address is not in the file.
 - Pages without a server: the file also has your settings. In a 5etools site, the state file of the site has them too.
 - Pages without a server: the folder for the automatic file also keeps the last file of each day of the week.
 - As a page of a 5etools site, in Safari: "How to keep them safe" shows the steps for an app with its own icon, if the menu of the site has the Ledger.
+- 2024 rules: the row of an attack shows the rule of its weapon mastery. A click on the name, such as Graze, opens the rule below the row. For a mastery with a value, the row also has the damage on a miss or the saving throw with its DC. This works for homebrew masteries too, if their text is clear.
+- 2024 rules: marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow. A mark names the attacker and its end. Players set marks on their sheet with "+ Effect", and the DM sets them in the initiative with "Conditions". A mark is a reminder: it changes no numbers and does not end by itself at a turn. A rest or the end of the fight removes it.
+- 2024 rules: the DM can switch off weapon mastery for a whole party, in the settings of the party under "Variants of the rules". The sheets and the builder then show no masteries, and Nick has no effect. The choices of the players stay stored.
 
 **Changed**
 
+- Level-up: the buttons "Level up" and "Done" are always in view.
 - Pages without a server: the page "Roster" asks for a new file 7 days after the first change that no file has. Before, it asked 30 days after the last file, also without a change. The button now saves at once. A DM without a character gets it too.
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
 - The box "Actions": the small buttons for spells show "Cantrip" or the level of the spell. A click opens the text of the spell, with the button "Cast" below it. Before, it opened the dialog "Cast" at once.
@@ -27,7 +35,9 @@
 - Initiative: a change right after another one is no longer lost. When the DM ended a fight at the moment of a save, the monsters came back.
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. This also works for homebrew, with Dexterity or Constitution and with a die that grows with the level. A weapon that lasts only for a time waits behind one line that says when it is there, such as "While shifted". A character with several such times has the line "Situational".
 - A trait or a feat that gives one of several natural weapons asks for it in the builder, and only this weapon has a row.
-- The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack, and it has a counter for its uses.
+- The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack.
+- The box "Actions" and the resources: traits of a species, feats and optional features have a counter for their uses, when only their text gives the number and the rest. This also works for partner content and homebrew. Before, only class features and a few traits had one.
+- The dragonborn of Fizban's, the goliath of Volo's Guide and homebrew with traits of the same names have the uses of their own text. Before, "Breath Weapon" and "Stone's Endurance" had the uses of another book.
 - The box "Actions": an attack that takes a bonus action stands under "Bonus Action" with its to-hit value and its damage. This is also true for the attack with a second light weapon. With Nick, it stays with the Attack action.
 - The export for Foundry VTT has the natural weapons and the unarmed strike as weapons, and the special attack of a trait as an attack of its feature.
 - The box "Actions" and the printed sheets list the weapons that a subclass or another feature creates, such as psychic blades, the weapon of an armor model or the claws of a rage. The attack uses the ability that the text of the feature names. This also works for homebrew.
@@ -42,6 +52,7 @@
 - The box "Actions" uses its full width on a tablet. Before, its rows ended before the edge of the box.
 - Homebrew: a class has the features that its table takes from another class. Before, the builder asked for each of them as an optional feature, and the class was empty without an answer. Real optional features stay a question.
 - Homebrew: an entry that copies another one and has no name of its own is no longer left out. Load such a file again to get these entries.
+- Homebrew: the app keeps the weapon masteries of a homebrew file. Before, it dropped them when you loaded the file. Load such a file again to get them.
 - On a tablet, the form of an NPC shows all fields. Before, the skills lay on top of each other or were cut off.
 - On a tablet, the hit points of a sidekick no longer lie on top of its armor class.
 - On a tablet, the dice log closes when you go to another page, as on a phone. Before, it covered the buttons of the next page.

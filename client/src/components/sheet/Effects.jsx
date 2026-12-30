@@ -5,10 +5,13 @@ import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {Icon, Modal} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
+import {MarkRows} from "./MasteryMarks.jsx";
 import {displayName, fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {newItemId} from "@shared/engine/equipment.js";
+import {lastingMasteries} from "@shared/engine/mastery-rules.js";
+import {addMark} from "@shared/mastery-marks.js";
 import {EFFECT_DICE_RE, isRollTarget} from "@shared/engine/roll-mods.js";
 import {endSpellEffect, offeredSpellEffects, putSpellEffect, spellEffect} from "@shared/engine/spell-effects.js";
 
@@ -152,11 +155,19 @@ function ReadyRow ({effect, sheet, active, setState, onDone}) {
 }
 
 /** The dialog of "+ Effect": the own effects, the ready-made ones, and "New effect". */
-function EffectPicker ({char, sheet, idx, update, setState, onNew, onEdit, onClose}) {
+function EffectPicker ({char, sheet, idx, policy, update, setState, onNew, onEdit, onClose}) {
 	const t = useT();
 	const [q, setQ] = useState("");
 	const fits = e => e.name.toLowerCase().includes(q.trim().toLowerCase());
 	const offered = useMemo(() => offeredSpellEffects(idx, char.ruleset), [idx, char.ruleset]);
+	const masteries = lastingMasteries(idx, {ruleset: char.ruleset, policy}).filter(fits);
+	const marks = char.state.masteryMarks || [];
+	const putMark = mark => {
+		setState(s => {
+			s.masteryMarks = addMark(s.masteryMarks || [], mark, newItemId);
+		});
+		onClose();
+	};
 	const own = sheet.effects.filter(fits);
 	const ready = offered.filter(e => fits(e) && !ownIsOn(sheet, e.name));
 	return <Modal title={t("effects.addTitle")} onClose={onClose} footer={<>
@@ -186,11 +197,12 @@ function EffectPicker ({char, sheet, idx, update, setState, onNew, onEdit, onClo
 						if (!e.on) onClose();
 					}}>{t(e.on ? "effects.end" : "common.add")}</button>
 				</li>)}</ul></> : null}
+			<MarkRows offered={masteries} count={marks.length} onAdd={putMark} />
 			{ready.length ? <><h4 className="section-title">{t("effects.spells")}</h4>
 				<p className="small muted">{t("effects.spellsHelp")}</p>
 				<ul className="list-plain">{ready.map(e => <ReadyRow key={e.key} effect={e} sheet={sheet}
 					active={sheet.spellEffects.find(x => x.name === e.name)} setState={setState} onDone={onClose} />)}</ul></> : null}
-			{own.length || ready.length ? null : <p className="small muted">{t(q ? "effects.noMatch" : "effects.none")}</p>}
+			{own.length || ready.length || masteries.length ? null : <p className="small muted">{t(q ? "effects.noMatch" : "effects.none")}</p>}
 		</div>
 	</Modal>;
 }
@@ -209,7 +221,7 @@ export const activeEffects = (sheet, setState) => [
 ];
 
 /** The dialog of "+ Effect", and from it the form for an own effect. `update` is null in a read-only view. */
-export function EffectDialogs ({char, sheet, idx, update, setState, onClose}) {
+export function EffectDialogs ({char, sheet, idx, policy, update, setState, onClose}) {
 	const [form, setForm] = useState(null); // {effect}. Without an effect the form makes a new one.
 	const save = fields => {
 		const list = char.effects || [];
@@ -221,8 +233,8 @@ export function EffectDialogs ({char, sheet, idx, update, setState, onClose}) {
 		onClose();
 	};
 	return form ? <EffectDialog sheet={sheet} effect={form.effect} onSave={save} onClose={onClose} />
-		: <EffectPicker char={char} sheet={sheet} idx={idx} update={update} setState={setState} onNew={() => setForm({})} onEdit={effect => setForm({effect})}
-			onClose={onClose} />;
+		: <EffectPicker char={char} sheet={sheet} idx={idx} policy={policy} update={update} setState={setState} onNew={() => setForm({})}
+			onEdit={effect => setForm({effect})} onClose={onClose} />;
 }
 
 /** The button "Put it on me" after a cast. It shows only for a spell of the list that helps. */

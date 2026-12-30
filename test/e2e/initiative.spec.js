@@ -101,7 +101,9 @@ test("initiative: the DM sets conditions with the mouse and the keyboard, and a 
 		await expect(row("Wobbly Wim").getByRole("button", {name: "Conditions: Wobbly Wim"})).toHaveCount(0);
 		await row("Shadow").getByRole("button", {name: "Conditions: Shadow"}).click();
 		// The rules of the party and the homebrew, but not the conditions of the old rules.
-		await expect(dialog("Shadow").locator(".chip")).toHaveText(["Moss Dizzy", "Test Wobble"]);
+		const effects = dialog("Shadow").locator(".mark-picker");
+		await expect(dialog("Shadow").locator(".chip").and(page.locator(":not(.mark-picker .chip)"))).toHaveText(["Moss Dizzy", "Test Wobble"]);
+		await expect(effects.locator(".chip")).toHaveText(["Sap", "Slow", "Test Mark"]);
 		await dialog("Shadow").getByRole("button", {name: "Test Wobble", exact: true}).click();
 		await dialog("Shadow").getByRole("button", {name: "Moss Dizzy", exact: true}).click();
 		await dialog("Shadow").getByRole("button", {name: "Done"}).click();

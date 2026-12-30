@@ -5,6 +5,7 @@ import {classKey, getClassFeature} from "../data-index.js";
 import {boundByState, collectRefs, stateOf} from "../feature-refs.js";
 import {averageHp} from "../hit-points.js";
 import {meleeOnlyMastery} from "../items.js";
+import {areMasteriesOff} from "../mastery-rules.js";
 import {meetsRequirement, multiclassRequirement} from "../multiclass.js";
 import {ClassFeatures} from "./class-features.js";
 import {rulesOfSubclass} from "./curated-proficiencies.js";
@@ -136,7 +137,8 @@ export class ClassLevels {
 	 * a copy of the 2024 Druid) has the features of that class as its own.
 	 */
 	#addFeatures (cls, rows, idPrefix, origin) {
-		const {idx, allowsSource} = this.rules;
+		const {idx, ruleset, variants, allowsSource} = this.rules;
+		const isSwitchedOff = feat => lc(feat.name) === "weapon mastery" && areMasteriesOff(ruleset, variants);
 		const own = ownSources(cls);
 		const isOwn = feat => own.has(lc(feat.source));
 		// Optional class features (TCE variants) only apply when chosen. All others that the table names belong to the class,
@@ -157,6 +159,7 @@ export class ClassLevels {
 				this.notes.add("warn.missingFeature", {uid});
 				continue;
 			}
+			if (isSwitchedOff(feat)) continue;
 			if (isOptional(feat) && !isOwn(feat) && !allowsSource(feat.source)) continue;
 			if (!isOptional(feat) && replaced.has(lc(feat.name))) continue;
 			if (isOptional(feat) && !this.#wantsOptional(feat, idOf(feat), isOwn(feat), origin)) continue;

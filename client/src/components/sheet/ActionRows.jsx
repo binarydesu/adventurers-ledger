@@ -1,10 +1,12 @@
 // The rows of the box "Actions": a weapon, a spell and a feature. All of them have the same columns: the name, the to-hit
 // value or the save, the damage, the range, and at the end "Cast" or the uses. The rules are in @shared/engine/actions.js.
+import {useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {damageType, isConcentration, spellLevelLabel, spellRangeShort} from "../../lib/format.js";
 import {Icon, Modal} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
+import {Entries} from "../Entries.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {Counter} from "../Counter.jsx";
@@ -15,6 +17,7 @@ import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {hasNick} from "@shared/engine/actions.js";
 import {timeText} from "@shared/engine/attack-time.js";
+import {masteryOf} from "@shared/engine/mastery-rules.js";
 import {shownItem} from "@shared/engine/items.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
@@ -125,6 +128,34 @@ function Elsewhere () {
 	return <span title={t("sheet.actions.elsewhereHelp")}>{t("sheet.actions.elsewhere")}</span>;
 }
 
+/** The values of a mastery: the damage on a miss, or the saving throw of the target. */
+function masteryValues ({missDamage, save}, t) {
+	return [
+		...(missDamage == null ? [] : [t("mastery.missDamage", {n: missDamage})]),
+		...(save ? [t("mastery.save", {ability: t(`abilityShort.${save.ability}`), dc: save.dc})] : []),
+	].join(", ");
+}
+
+/** The name of a mastery as plain text. A click opens its rule below the row. */
+function MasteryName ({rule, isOpen, onToggle}) {
+	const t = useT();
+	const values = masteryValues(rule, t);
+	return <>
+		<button type="button" className="mastery-name" aria-expanded={isOpen} title={t("mastery.showRule")} onClick={onToggle}>{rule.name}</button>
+		{values ? ` ${values}` : null}
+	</>;
+}
+
+/** The text of a mastery in a row of its own, below the row of the weapon. */
+function MasteryRule ({idx, rule, columns}) {
+	const t = useT();
+	const {entity} = masteryOf(idx, rule.key);
+	return <tr className="action-cols__rule"><td colSpan={columns}>
+		<b>{rule.name}</b>
+		{entity ? <Entries entries={entity.entries} ctx={{label: rule.name}} /> : <p>{t("mastery.noText")}</p>}
+	</td></tr>;
+}
+
 /** The cells of an attack: the to-hit value, the damage and the range. */
 function attackCells (a, {sheet, attacks, t}) {
 	return {
@@ -142,17 +173,23 @@ function attackCells (a, {sheet, attacks, t}) {
 export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
+	const [openMastery, setOpenMastery] = useState(null); // the key of the mastery whose rule is open
+	const openRule = a.masteryRules.find(rule => rule.key === openMastery);
 	const details = weaponDetails(a, {sheet, features, idx, t});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
 		...(a.isFromElsewhere ? [<Elsewhere key="elsewhere" />] : []),
 		...(a.isOffhand ? [<span key="offhand" title={t("sheet.offhandHelp")}>{t("sheet.offhand")}</span>] : []),
 		...(a.when ? [timeText(a.when, t)] : a.ofFeature && a.feature !== a.name ? [a.feature] : []),
-		...(a.mastery.length ? [a.mastery.join(", ")] : []),
+		...a.masteryRules.map(rule => <MasteryName key={rule.key} rule={rule} isOpen={rule === openRule}
+			onToggle={() => setOpenMastery(rule === openRule ? null : rule.key)} />),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
-	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} sub={sub}
-		below={<AmmoField attack={a} change={change} />} {...attackCells(a, {sheet, attacks, t})} showEnd={showEnd} />;
+	return <>
+		<Row name={a.name} onShow={details ? () => setPopover(details) : null} sub={sub}
+			below={<AmmoField attack={a} change={change} />} {...attackCells(a, {sheet, attacks, t})} showEnd={showEnd} />
+		{openRule ? <MasteryRule idx={idx} rule={openRule} columns={showEnd ? 5 : 4} /> : null}
+	</>;
 }
 
 /** The dice of the classes, such as Sneak Attack. */

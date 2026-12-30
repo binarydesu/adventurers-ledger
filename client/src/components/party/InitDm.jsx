@@ -7,6 +7,7 @@ import {arrivingNow, emptyList, isRunning, joinWaiting, patchWaiting, setInits, 
 import {Confirm} from "../ui.jsx";
 import {MonsterModal} from "../MonsterStat.jsx";
 import {ConditionsDialog} from "../sheet/Conditions.jsx";
+import {InitMarks} from "./InitMarks.jsx";
 import {bonusOf, rollInit, waveName} from "./init-helpers.js";
 import {CombatantRow} from "./InitRow.jsx";
 import {Later} from "./InitLater.jsx";
@@ -87,7 +88,8 @@ export function DmTracker ({party, sidekicks, sidekickHp, init, change, undo, la
 			: null}
 		{marked
 			? <ConditionsDialog name={marked.name} value={marked.conditions || []} ruleset={party.ruleset} policy={party.sourcePolicy}
-				hidden={marked.hidden} onToggle={toggle} onClose={() => setMarking(null)} />
+				hidden={marked.hidden} onToggle={toggle}
+				effects={<InitMarks init={init} party={party} marked={marked} change={change} />} onClose={() => setMarking(null)} />
 			: null}
 		{starting
 			? <StartDialog open={open} total={list.length} onClose={() => setStarting(false)} onStart={start}

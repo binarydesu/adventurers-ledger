@@ -14,7 +14,14 @@ export const VARIANTS = {
 	rests: ["heroic", "gritty"],
 	honor: ["on"],
 	sanity: ["on"],
+	mastery: ["off"],
 };
+
+/** The kinds that only one version of the rules has. */
+const ONLY_IN = {__proto__: null, mastery: "2024"};
+
+/** The kinds that a party with this version of the rules can play. */
+export const variantKinds = ruleset => Object.keys(VARIANTS).filter(kind => !ONLY_IN[kind] || ONLY_IN[kind] === ruleset);
 
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const fits = (kind, value) => typeof value === "string" && VARIANTS[kind].includes(value);

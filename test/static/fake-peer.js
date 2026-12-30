@@ -18,7 +18,7 @@
 	class Connection extends Emitter {
 		constructor (peer, other, id, serialization) {
 			super();
-			Object.assign(this, {peer, other, id, serialization, peerConnection: new RTCPeerConnection()});
+			Object.assign(this, {peer, other, id, serialization, early: [], peerConnection: new RTCPeerConnection()});
 			this.peerConnection.onicecandidate = e => e.candidate && this.signal({candidate: e.candidate});
 		}
 
@@ -34,8 +34,11 @@
 		}
 
 		async take ({description, candidate}) {
+			// Each message is a request of its own, so a candidate can overtake the description that it belongs to.
+			if (candidate && !this.peerConnection.remoteDescription) return void this.early.push(candidate);
 			if (candidate) return this.peerConnection.addIceCandidate(candidate);
 			await this.peerConnection.setRemoteDescription(description);
+			for (const one of this.early.splice(0)) await this.peerConnection.addIceCandidate(one);
 			if (description.type !== "offer") return;
 			this.peerConnection.ondatachannel = e => this.use(e.channel);
 			await this.peerConnection.setLocalDescription();

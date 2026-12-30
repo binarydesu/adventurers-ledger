@@ -142,7 +142,12 @@ export function fixtureFiles () {
 			{name: "Test Wand", source: "TST", edition: "one", type: "SCF|TST", scfType: "arcane", rarity: "none", weight: 1, value: 1000},
 		],
 		itemProperty: [{abbreviation: "V", source: "TST", entries: [{type: "entries", name: "Versatile", entries: ["Two hands."]}]}],
-		itemMastery: [{name: "Sap", source: "TST", entries: ["Disadvantage on next attack."]}],
+		itemMastery: [
+			{name: "Sap", source: "TST", entries: ["Test mastery Sap. The target has Disadvantage on one attack before the start of your next turn."]},
+			{name: "Slow", source: "TST", entries: ["Test mastery Slow. The target is slower until the start of your next turn."]},
+			{name: "Test Mark", source: "XPHB", entries: ["Test mastery Mark. You have Advantage on one attack before the end of your next turn."]},
+			{name: "Nick", source: "TST", entries: ["Test mastery Nick. The second attack belongs to the first one."]},
+		],
 		itemType: [{abbreviation: "M", source: "TST", name: "Melee Weapon"}],
 	};
 	files["items.json"] = {itemGroup: [{name: "Arcane Focus", source: "TST", type: "SCF|TST", rarity: "none", items: ["Test Orb|TST", "Test Wand|TST"], entries: ["A test focus."]}], item: [

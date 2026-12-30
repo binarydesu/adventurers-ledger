@@ -41,12 +41,13 @@ export function ConditionLabels ({value, exhaustion = 0, who}) {
 	</span>;
 }
 
-/** Set the conditions of one figure of the initiative list. */
-export function ConditionsDialog ({name, value, ruleset, policy, hidden, onToggle, onClose}) {
+/** Set the conditions of one figure of the initiative list. `effects` is the part for its marks (MasteryMarks.jsx), or null. */
+export function ConditionsDialog ({name, value, ruleset, policy, hidden, onToggle, effects = null, onClose}) {
 	const t = useT();
 	return <Modal title={t("init.conditionsOf", {name})} onClose={onClose}
 		footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>}>
 		<ConditionChips ruleset={ruleset} policy={policy} value={value} onToggle={onToggle} />
+		{effects}
 		<p className="small muted mt">{t(hidden ? "init.conditionsHidden" : "init.conditionsHint")}</p>
 	</Modal>;
 }

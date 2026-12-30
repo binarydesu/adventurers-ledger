@@ -11,6 +11,7 @@
 // takes its name, hit points and armor class from its card for each answer, so nobody changes them in this list.
 // An NPC can have `playersName`, the name for the players. They see `name` when it also has `revealed` (npc-names.js).
 
+import {marksField, toggleMark} from "./mastery-marks.js";
 import {baseName, shownTo} from "./npc/npc-names.js";
 
 export const EMPTY_INITIATIVE = {round: 1, turn: 0, started: false, combatants: []};
@@ -67,7 +68,7 @@ const onceId = c => c.characterId || (c.sidekick ? c.npcId : null);
  * value. A sidekick has its name for the players again.
  */
 export function endFight (init) {
-	const combatants = init.combatants.filter(isFriend).map(({revealed, ...c}) => ({...c, init: null, conditions: []}));
+	const combatants = init.combatants.filter(isFriend).map(({revealed, masteryMarks, ...c}) => ({...c, init: null, conditions: []}));
 	return {
 		...init, started: false, round: 1, turn: 0, combatants,
 		...(init.waiting ? {waiting: []} : {}),
@@ -244,6 +245,12 @@ export function moveCombatant (init, id, by) {
 export function toggleCondition (init, id, key) {
 	const next = list => (list.includes(key) ? list.filter(x => x !== key) : [...list, key]);
 	return {...init, combatants: init.combatants.map(c => (c.id === id ? {...c, conditions: next(c.conditions || [])} : c))};
+}
+
+/** Set or remove the mark of a combatant for a mastery of an attacker (mastery-marks.js). */
+export function toggleMasteryMark (init, id, mark, newId) {
+	const withMark = ({masteryMarks = [], ...c}) => ({...c, ...marksField(toggleMark(masteryMarks, mark, newId))});
+	return {...init, combatants: init.combatants.map(c => (c.id === id ? withMark(c) : c))};
 }
 
 /** The monsters that wait for a later round. */

@@ -31,7 +31,7 @@ function SettingsFields ({party, change}) {
 			{t("party.playersAddItems")}
 		</label>
 		<p className="small muted">{t("party.playersAddItemsHint")}</p>
-		<VariantFields variants={party.variants} onChange={variants => change({variants})} />
+		<VariantFields variants={party.variants} ruleset={party.ruleset} onChange={variants => change({variants})} />
 		<h3 className="section-title">{t("party.sources")}</h3>
 		<SourcePicker forParty policy={party.sourcePolicy} ruleset={party.ruleset} onChange={sp => change({sourcePolicy: sp})} />
 	</>;

@@ -22,6 +22,7 @@ function fieldLabel (t, {field, lost, value}, {idx, result}) {
 		: group === "currency" ? key.toUpperCase()
 			: group === "state.slotsUsed" ? t("conflict.slotLevel", {n: Number(key) + 1})
 				: group === "state.conditions" ? idx?.conditions?.get?.(key)?.name || nameOfKey(key)
+					: group === "state.masteryMarks" ? nameOfKey(entry?.mastery)
 					: resource?.name || mode?.name || entry?.custom?.name || entry?.name || entry?.title || (entry?.ref || entry?.variant
 						? nameOfKey(entry.ref || entry.variant)
 						: null);

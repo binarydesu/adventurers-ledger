@@ -15,7 +15,9 @@ All editions have the features on this page. What only one edition has is in its
 - Four ways to start: guided steps, quick build, random character, or import of an exported character. You can discard a character in the guided steps.
 - A trash keeps a deleted character for 30 days.
 - Guided steps: class, background, species, ability scores, equipment, spells and options, details, review.
-- Any start level from 1 to 20, and characters with more than one class.
+- Any start level from 1 to 20, and characters with more than one class. The step "Class" has a level for each class.
+- 2014 rules: another skill or tool, when two of species, background and start class give the same one.
+- The text of the rule at each decision, if the data has one.
 - The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites.
 - A dice button on every decision picks a random valid option. One click fills all open decisions.
 - Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`).
@@ -38,6 +40,8 @@ All editions have the features on this page. What only one edition has is in its
 - A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
 - Switches for the action, the bonus action and the reaction that you used in this turn. In a fight of the party, they clear when your turn starts.
 - One list for the turn: weapons, spells and features by action, bonus action and reaction, with the to-hit value or the save, the damage and the range. The spell slots are above it.
+- The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
+- Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
 - Effects of well-known spells, such as Bless and Guidance, and own effects. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
 - The line "On you" shows the effects, the conditions, the exhaustion and the concentration on every tab, with what each of them does.
 - "Choose actions" says which weapons, spells, features and items have a row in the list for the turn. The others are small buttons in the same group.
@@ -108,6 +112,7 @@ All editions have the features on this page. What only one edition has is in its
   - Honor or Sanity: each character has an additional ability score with checks and saving throws, and the DM changes it during play.
   - Epic Heroism or Gritty Realism: the rests take less or more time, and the dialog of a rest follows this.
   - Proficiency dice: the sheet shows and rolls a die in the place of the proficiency bonus.
+  - No weapon mastery (2024 rules): the sheets and the builder show no masteries. The choices of the players stay stored.
 - A banner above the sheet names the parts of a character that the app does not apply.
 - The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
 - The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.

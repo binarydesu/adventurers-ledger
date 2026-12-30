@@ -56,10 +56,10 @@ test("level-up: the decisions of the new level stand apart from the older open o
 	// Level 4 brings the Ability Score Improvement. The older decisions wait in a closed part below it.
 	await expect(fresh.locator(".choice").first().locator("select").first()).toBeVisible();
 	const newCount = await fresh.locator(".choice").count();
-	await expect(older.locator("summary")).toContainText(/^Still open from before \(\d+\)$/);
+	await expect(older.locator("> summary")).toContainText(/^Still open from before \(\d+\)$/);
 	await expect(older).not.toHaveAttribute("open", /.*/);
 	await expect(older.locator(".choice").first()).toBeHidden();
-	await older.locator("summary").click();
+	await older.locator("> summary").click();
 	await expect(older.locator(".choice").first()).toBeVisible();
 	await expect(older).toContainText("Skills");
 	await expect(fresh).not.toContainText("Fighter 1");
@@ -69,7 +69,7 @@ test("level-up: the decisions of the new level stand apart from the older open o
 	await saved();
 	await page.reload();
 	await expect(fresh.locator(".choice").first()).toBeVisible();
-	await expect(older.locator("summary")).toBeVisible();
+	await expect(older.locator("> summary")).toBeVisible();
 	await page.screenshot({path: "test-results/levelup-split.png", fullPage: true});
 	await page.getByRole("button", {name: "Done"}).click();
 	await page.evaluate(async c => fetch(`/api/characters/${c}`, {method: "DELETE", headers: {"X-Requested-With": "ledger"}}), id);
@@ -279,19 +279,85 @@ test("builder: after a pick the list folds away, and open decisions are easy to 
 test("builder: the start level adds all levels at once, and their decisions open", async () => {
 	await startBuilder("High Start");
 	await pickFromList("Fighter");
-	const level = page.getByLabel("Level of the character");
+	const level = page.getByLabel("Level of Fighter");
 	await expect(level).toHaveValue("1");
 	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
 	await level.selectOption("5");
-	await expect(page.locator(".builder__levels")).toContainText("Fighter 5");
+	await expect(page.locator(".builder__levels")).toContainText("5 of 20");
 	await expect(page.locator(".choice[data-choice='L4:asi']")).toBeVisible();
-	await expect(page.getByRole("button", {name: "Remove last level"})).toHaveCount(0);
+	await expect(page.getByRole("button", {name: "Remove Fighter"})).toHaveCount(0);
 	await level.selectOption("3");
 	await expect(page.locator(".choice[data-choice='L4:asi']")).toHaveCount(0);
 	// The level is saved with the character.
 	await saved();
 	await page.reload();
-	await expect(page.getByLabel("Level of the character")).toHaveValue("3");
+	await expect(page.getByLabel("Level of Fighter")).toHaveValue("3");
+});
+
+test("builder: several classes with their own levels, and the answers move when a class goes", async () => {
+	await startBuilder("Two Paths");
+	await pickFromList("Fighter");
+	const add = page.getByLabel("Add a class (multiclass)");
+	const answers = async () => (await saved(), page.evaluate(async () => {
+		const id = /\/c\/([^/]+)/.exec(location.hash)[1];
+		return (await (await fetch(`/api/characters/${id}`)).json()).character.data;
+	}));
+	await add.selectOption("wizard|tst");
+	await expect(page.getByTestId("multiclass-warning").first()).toContainText("Multiclass requirements for");
+	await page.getByLabel("Level of Wizard").selectOption("2");
+	await page.getByLabel("Level of Fighter").selectOption("4");
+	await expect(page.locator(".builder__levels")).toContainText("6 of 20");
+	await page.locator(".choice[data-choice='L6:asi'] select").first().selectOption({label: "Tough (TST)"});
+	await page.locator(".builder__levels summary").click();
+	await page.getByLabel("Hit points of level 6").selectOption("9");
+	await page.getByRole("button", {name: "Remove Wizard"}).click();
+	await expect(page.locator(".builder__levels")).toContainText("4 of 20");
+	await expect(page.locator(".choice[data-choice='L4:asi'] select").first()).toHaveValue("tough|tst");
+	const {levels, choices} = await answers();
+	expect(levels.map(l => l.hp)).toEqual([null, null, null, 9]);
+	expect(Object.keys(choices)).not.toContain("L6:asi");
+});
+
+test("level-up: an own roll counts, and the main button is in view on a phone too", async () => {
+	await startBuilder("Dice Roller");
+	await pickFromList("Fighter");
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	await page.goto(page.url().replace(/build.*/, "levelup"));
+	const main = page.locator(".btn-primary", {hasText: "Level up"});
+	await expect(main).toBeInViewport({ratio: 1});
+	const roll = page.getByLabel("Own roll");
+	await roll.fill("11");
+	await expect(main).toBeDisabled();
+	await expect(page.getByText("The die shows 1 to 10.")).toBeVisible();
+	await roll.fill("9");
+	await expect(page.getByTestId("level-changes")).toContainText(/Hit points: \d+ → \d+/);
+	await main.click();
+	await expect(page.getByRole("button", {name: "Done"})).toBeInViewport({ratio: 1});
+	await page.setViewportSize(size);
+	await page.getByRole("button", {name: "Done"}).click();
+	await page.goto(page.url().replace(/sheet.*/, "build/class"));
+	await page.locator(".builder__levels summary").click();
+	await expect(page.getByLabel("Hit points of level 2")).toHaveValue("9");
+});
+
+test("level-up: the rule stands beside the decision on a wide screen, and folded at it on a phone", async () => {
+	await startBuilder("Rule Reader");
+	await pickFromList("Fighter");
+	await page.getByLabel("Level of Fighter").selectOption("3");
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 1280, height: 800});
+	await page.goto(page.url().replace(/build.*/, "levelup"));
+	await page.locator(".btn-primary", {hasText: "Level up"}).click();
+	const column = page.getByTestId("levelup-rules");
+	await expect(column.getByRole("heading", {name: "Rule: Ability Score Improvement"})).toBeVisible();
+	const fold = page.locator(".choice[data-choice='L4:asi'] .choice__rule");
+	await expect(fold).toBeHidden();
+	await page.setViewportSize({width: 390, height: 844});
+	await expect(column).toBeHidden();
+	await fold.locator("summary").click();
+	await expect(fold.locator(".body")).toBeVisible();
+	await page.setViewportSize(size);
 });
 
 const skillChoice = () => page.locator(".choice[data-choice='L1:class:skill:0']");

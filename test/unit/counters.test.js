@@ -53,6 +53,30 @@ test("a feature without a class counts with the proficiency bonus and the rules 
 	assert.deepEqual([breath("2014")[0].max, breath("2014")[0].recharge], [1, "short"]);
 });
 
+test("a trait of a species with uses of its own in the text does not get the uses of the core book", () => {
+	const usesOf = (name, ruleset, ...entries) => {
+		const [{id, max, recharge}] = counters({ruleset, features: [{name, origin: "species", cls: null, classKey: null, entries}], pb: 4});
+		return [id, max, recharge];
+	};
+	const often = "You can use this trait a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest.";
+	const once = "Once you use this trait, you can't use it again until you finish a short or long rest.";
+	assert.deepEqual(usesOf("Breath Weapon", "2014", often), ["res:breath-weapon:species", 4, "long"]);
+	assert.deepEqual(usesOf("Breath Weapon", "2014", once), ["res:breath-weapon:species", 1, "short"]);
+	assert.deepEqual(usesOf("Breath Weapon", "2024", "You breathe sparks."), ["res:breath-weapon:species", 4, "long"], "without a limit in the text, the rule counts");
+	assert.deepEqual(usesOf("Stone's Endurance", "2014", once), ["res:stone-s-endurance:species", 1, "short"]);
+	assert.deepEqual(usesOf("Stone's Endurance", "2024", often), ["res:stone-s-endurance:species", 4, "long"]);
+});
+
+test("a trait keeps the number of its text when another trait spends its uses", () => {
+	const trait = (name, entry) => ({name, origin: "species", cls: null, classKey: null, entries: [entry]});
+	const own = "You can use this trait a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest.";
+	const other = "You can use this trait once per long rest, but may use it again by expending a use of your Breath Weapon.";
+	for (const ruleset of ["2014", "2024"]) {
+		const features = [trait("Breath Weapon", own), trait("Fog Breath", other)];
+		assert.deepEqual(counters({ruleset, features, pb: 4}).map(c => [c.name, c.max, c.recharge]), [["Breath Weapon", 4, "long"]]);
+	}
+});
+
 test("a class has one counter of a name, and the table comes before the feature", () => {
 	const features = [feature("Channel Divinity", "cleric"), feature("Channel Divinity", "paladin"), feature("Channel Divinity", "paladin")];
 	const classes = [classRow("Cleric", 1, ["Channel Divinity"], [[2]]), {key: "paladin|tst", level: 3, cls: {name: "Paladin"}}];
