@@ -9,7 +9,7 @@ export default defineConfig({
 	outputDir: "../../test-results/static",
 	use: {
 		baseURL: `http://127.0.0.1:${port}`,
-		// PW_BROWSER=webkit or firefox. The CI runs the hosted edition and all phone walks in these too.
+		// PW_BROWSER=webkit or firefox. The CI runs this edition, the hosted edition and the phone walks of the server in these too.
 		browserName: process.env.PW_BROWSER || "chromium",
 		channel: process.env.PW_CHANNEL || undefined,
 		screenshot: "only-on-failure",

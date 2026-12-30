@@ -143,7 +143,7 @@ These rules apply from version 1.0 on. The numbers before 1.0 have no promise, b
 |---|---|---|
 | Node.js | 22, 24 and 26 | At each change, all unit and server tests |
 | Chrome and Edge | Chromium 161 | At each change, all browser tests of all editions |
-| Firefox | 162 | At each change, the hosted edition, and all pages of all editions in the sizes of a phone and a tablet |
+| Firefox | 162 | At each change, the hosted edition, the static edition, and all pages of the server edition in the sizes of a phone and a tablet |
 | Safari, and all browsers of an iPhone | WebKit 27.2 | The same tests as Firefox. WebKit on Linux is close to Safari, but it is not Safari. |
 | 5etools | 2.42.1 | A person starts the tests with real data before each release |
 | Foundry VTT | 14.371 with `dnd5e` 6.1.2 | A person imports characters when the export changes, see [FOUNDRY.md](FOUNDRY.md) |
