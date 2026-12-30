@@ -4,6 +4,8 @@
 
 **New**
 
+- Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
+- The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.
 - Builder, 2014 rules: when two of your species, background and start class give the same skill or tool, you choose another one, as the Player's Handbook says. With the 2024 rules, a note names the double skill or tool.
 - Builder and level-up: each decision has the text of its rule. On a wide screen, the level-up shows it beside the decisions.
@@ -18,6 +20,7 @@
 
 **Changed**
 
+- In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.
 - Level-up: the buttons "Level up" and "Done" are always in view.
 - Pages without a server: the page "Roster" asks for a new file 7 days after the first change that no file has. Before, it asked 30 days after the last file, also without a change. The button now saves at once. A DM without a character gets it too.
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.

@@ -57,6 +57,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # A release shows only its number in the last line of each page (scripts/build-version.mjs).
+    env:
+      LEDGER_RELEASE: "1"
     steps:
       - uses: actions/checkout@v7
         with:
