@@ -15,7 +15,7 @@ before(async () => {
 	({res, idx} = await fixtureIndex());
 });
 
-const OWNER = {pb: 3, mod: {str: 0, dex: 1, con: 2, int: 4, wis: 3, cha: -1}, level: 9, classes: [{name: "artificer", level: 6}, {name: "blood hunter", level: 3}], castingMod: 4, saveDc: 15};
+const OWNER = {pb: 3, mod: {str: 0, dex: 1, con: 2, int: 4, wis: 3, cha: -1}, level: 9, classes: [{name: "artificer", level: 6}, {name: "blood hunter", level: 3}], casting: 4, saveDc: 15, casters: []};
 const creature = (hp, ac = [12], more = {}) => buildMonsterStat({name: "Mock", source: "HB", con: 16, hp: {special: hp}, ac, ...more}, "mock|hb");
 const hpOf = (text, picked, more) => companionValues(creature(text, [12], more), OWNER, picked).hp;
 const acOf = (text, picked) => companionValues(creature("1", [{special: text}]), OWNER, picked).ac;
@@ -92,9 +92,12 @@ test("a text that is not completely clear gives no value", () => {
 
 test("with two spellcasting abilities, the app does not guess which one counts", () => {
 	const sheet = classes => ({pb: 2, mod: {int: 3, wis: 1}, totalLevel: 2, classes: [], spellcasting: {classes}});
-	assert.deepEqual([companionOwner(sheet([{ability: "int", dc: 13}, {ability: "int", dc: 13}]))].map(o => [o.castingMod, o.saveDc]), [[3, 13]]);
-	assert.equal(companionOwner(sheet([{ability: "int", dc: 13}, {ability: "wis", dc: 11}])).castingMod, null);
+	assert.deepEqual([companionOwner(sheet([{ability: "int", dc: 13}, {ability: "int", dc: 13}]))].map(o => [o.casting, o.saveDc]), [[3, 13]]);
+	assert.equal(companionOwner(sheet([{ability: "int", dc: 13}, {ability: "wis", dc: 11}])).casting, null);
 	assert.equal(companionOwner(sheet([])).saveDc, null);
+	const both = companionOwner(sheet([{name: "Wizard", ability: "int", dc: 13}, {name: "Druid", ability: "wis", dc: 11}]));
+	const dcFor = more => companionValues(creature("1", [{special: "your spell save DC"}], more), both).ac;
+	assert.deepEqual([dcFor({}), dcFor({summonedByClass: "Druid|HB"}), dcFor({summonedByClass: "Wizard|HB"})], [null, 11, 13], "a creature of a class uses that class");
 });
 
 test("the values follow the level of the character, with the 2014 and the 2024 rules", () => {

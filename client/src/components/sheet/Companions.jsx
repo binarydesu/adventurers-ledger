@@ -143,6 +143,9 @@ export function AttackColumns () {
 	return <colgroup><col className="attack-cols__name" /><col className="attack-cols__hit" /><col /><col className="attack-cols__range" /></colgroup>;
 }
 
+/** Damage of each hit: no alternative to it, and no extra under a condition. */
+const isAlways = damage => !damage.or && !damage.extra;
+
 function MonsterActions ({stat, roll, who, modeOf, own}) {
 	const t = useT();
 	const toHit = a => a.toHit + (own?.effectBonus.attack || 0);
@@ -170,12 +173,12 @@ function MonsterActions ({stat, roll, who, modeOf, own}) {
 							</button>
 					</td>
 					<td>
-						<div>{a.damage.some(d => !d.or) ? a.damage.filter(d => !d.or).map((d, j) => <span key={j}>
+						<div>{a.damage.some(isAlways) ? a.damage.filter(isAlways).map((d, j) => <span key={j}>
 							{j ? " + " : ""}
 							{damage(a, d)}
 						</span>) : "—"}</div>
-						{a.damage.filter(d => d.or).map((d, j) => <div key={j} className="mon-actions__or">
-							{t("comp.or")}{" "}
+						{a.damage.filter(d => !isAlways(d)).map((d, j) => <div key={j} className="mon-actions__or">
+							{d.or ? t("comp.or") : "+"}{" "}
 							{damage(a, d)}
 							{d.when ? <div className="small muted">{d.when}</div> : null}
 						</div>)}
