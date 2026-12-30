@@ -14,7 +14,7 @@ const OWN_REACH = [
 	`\\bunarmed strikes?(?: with it)? against targets? up to ${FEET} away\\b`,
 ].map(form => new RegExp(form, "i"));
 /** "It has the finesse and reach properties" */
-const REACH_PROPERTY = /\bthe (?:[a-z-]+,? (?:and )?)*reach(?:,? (?:and )?[a-z-]+)* propert(?:y|ies)\b/i;
+const REACH_PROPERTY = /\bthe (?:[a-z-]+,? )*reach(?:,? [a-z-]+)* propert(?:y|ies)\b/i;
 
 /** "Your reach with unarmed strikes increases to 10 feet": the whole reach */
 const STRIKE_REACH = [
