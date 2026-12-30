@@ -180,11 +180,11 @@ test("a sentence with another form gives nothing", () => {
 	]) assert.equal(usesOf(text), null, text);
 });
 
-test("a feature that spends another resource has no counter of its own", () => {
+test("a feature that spends another resource has a counter only for a limit of its own", () => {
 	const once = "Once you use this feature, you can't use it again until you finish a long rest.";
 	assert.equal(usesOf("As an action, you can expend one use of your Glimmer to shine."), null);
-	assert.equal(usesOf("As an action, you can expend one use of your Glimmer to shine.", once), null);
-	assert.equal(usesOf("You can spend 2 light points to shine.", once), null);
+	assert.equal(usesOf("As an action, you can expend one use of your Glimmer to shine.", once), "1/long");
+	assert.equal(usesOf("You can spend 2 light points to shine.", once), "1/long");
 	assert.equal(usesOf("When you expend a light die, you can shine.", once), "1/long", "this is a moment and no cost");
 	assert.equal(usesOf(once, "You can also restore your use of it by expending a level 5 spell slot (no action required)."), "1/long", "the player can pay for more");
 });
@@ -240,4 +240,26 @@ test("a rest gives the uses back", () => {
 	const state = {...newState(), resourcesUsed: {"res:glow:tester|hb": 2}};
 	const after = kind => restState({...newCharacter({}), state}, sheet, kind).resourcesUsed["res:glow:tester|hb"];
 	assert.deepEqual([after("short"), after("long")], [1, 0]);
+});
+
+test("the start of a fight, a restored use and all uses are words of a limit too", () => {
+	for (const [text, expected] of [
+		["Once you use this benefit, you can't use it again until you roll Initiative or finish a Short or Long Rest.", "1/short"],
+		["Once you use this ability, you can't use it again until you roll initiative at the start of combat or until you finish a short or long rest.", "1/short"],
+		["You can use this benefit a number of times equal to your Proficiency Bonus, and you recover all expended uses when you finish a Long Rest.", "3/long"],
+		["You can take this Bonus Action twice, and you regain all uses when you finish a Long Rest.", "2/long"],
+		["This benefit can be used twice, and all expended uses are restored when you finish a long rest.", "2/long"],
+		["Once you've used this benefit, you can't use it again until you finish a Long Rest.", "1/long"],
+		["Once you catch a shadow with this feature, you can't catch another one with it until you finish a short or long rest.", "1/short"],
+		["When you hit, you can roll a die an additional time. Once you use this ability, you can't use it again until you finish a long rest.", "1/long"],
+	]) assert.equal(usesOf(text), expected, text);
+});
+
+test("the free use of a spell that is only in the text has a counter, but not when the text names no spell or several", () => {
+	const free = "You can cast it once without a spell slot, and you regain the ability to cast it in this way when you finish a Long Rest.";
+	assert.equal(usesOf("You always have the {@spell glow|HB} spell prepared.", free), "1/long");
+	assert.equal(usesOf("You always have the {@spell glow|HB} spell prepared.",
+		"In addition, you can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."), "1/long");
+	assert.equal(usesOf("You learn a spell of your choice.", free), null);
+	assert.equal(usesOf("You learn {@spell glow|HB} and {@spell shine|HB}.", free), null);
 });

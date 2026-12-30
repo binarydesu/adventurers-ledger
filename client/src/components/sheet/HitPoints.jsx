@@ -76,7 +76,7 @@ export function DeathSaves ({st, setState, canEdit, roll, modeOf}) {
 	const {toast} = useApp();
 	const {success, fail} = st.deathSaves;
 	const rollSave = async e => {
-		const entry = await roll({expression: "1d20", label: t("sheet.deathSaves"), kind: "save", tags: ["save"], mode: modeOf(e)});
+		const entry = await roll({expression: "1d20", label: t("sheet.deathSaves"), kind: "save", tags: ["save", "deathSave"], mode: modeOf(e)});
 		if (!entry) return;
 		const {natural, total} = entry.result;
 		toast(t(`sheet.deathSave.${applyDeathSave(structuredClone(st), {natural, total})}`), "info");

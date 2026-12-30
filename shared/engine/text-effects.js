@@ -1,7 +1,7 @@
 // Bonuses that a text always gives, as rules in the form of FLAT_EFFECTS: initiative, saving throws and armor class. Features,
 // feats, traits and options use the same sentences, so all their readers ask this module. A sentence with another form
 // gives nothing: a missing bonus is better than a wrong one.
-import {ABILITIES, lc} from "../util.js";
+import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
 /** "your Charisma modifier (minimum of +1)" */
@@ -12,6 +12,14 @@ const ARMOR_CLASS = "(?:your )?(?:ac|armor class)";
 const WEARING = "(?:while|when) (?:you are |you['’]re )?wearing (?:(light|medium|heavy) |any )?armor";
 const TWO_WEAPONS = "(?:while|when) you(?: are|['’]re) wielding a separate melee weapon in each hand";
 const ONE_WEAPON = "(?:while|when) you(?: are|['’]re) (?:holding|wielding) an? ([a-z' -]{3,40}) with two hands";
+
+const BONUS_TO = "(?:you (?:gain|have) an? |an? )\\+(\\d+) bonus to ";
+const ROLLS = "(?:made |you make )?";
+const UNARMED = "(?:with|using) (?:your )?unarmed strikes?( and (?:your )?natural weapons)?";
+/** "attack and damage rolls", "the attack rolls and the damage rolls" */
+const ATTACK_AND_DAMAGE = "(?:the )?attack (?:rolls )?and (?:the )?damage rolls ";
+const SPELL_ATTACK = "(?:your )?spell attack(?: rolls?| modifier| bonus|s)?";
+const SPELL_DC = "(?:the |your )?(?:spell )?sav(?:e|ing throw) dcs?(?: of your spells)?";
 
 const abilityOf = word => ABILITIES.find(ability => word.startsWith(ability));
 
@@ -27,6 +35,16 @@ function saveRule (names, saveBonus) {
 	const saves = (names || "").match(new RegExp(ABILITY, "g"))?.map(abilityOf);
 	return {saveBonus, ...(saves ? {saves} : {})};
 }
+
+/** A bonus to the checks with a skill, or null for a word that is no skill. */
+const skillRule = (skill, bonus) => (SKILLS[skill] ? {skillBonus: Number(bonus), skills: [skill]} : null);
+const spellRule = bonus => ({spellAttack: Number(bonus), spellDc: Number(bonus)});
+
+const strikeRule = (bonus, andNatural) => ({
+	strikeAttack: bonus,
+	strikeDamage: bonus,
+	...(andNatural ? {naturalAttack: bonus, naturalDamage: bonus} : {}),
+});
 
 const form = (...parts) => new RegExp(`^${parts.join("")}$`, "i");
 /** [form of a sentence, match => rule]. The groups are in lower case. */
@@ -49,7 +67,20 @@ const FORMS = [
 		form("you (?:gain|have) an? \\+(\\d+) bonus to ", SAVES, "( (?:per|for each) magic item (?:that )?you are (?:currently )?attuned to)?"),
 		([bonus, names, ofItems]) => saveRule(names, c => Number(bonus) * (ofItems ? c.attuned : 1)),
 	],
+	[
+		form("you (?:can )?add ", AMOUNT, " to (?:your )?", SAVES),
+		([amount, minimum, names]) => saveRule(names, amountOf(amount, minimum)),
+	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS), ([bonus]) => ({ac: Number(bonus)})],
+	[
+		form("you (?:gain|have) a bonus to ", ARMOR_CLASS, " equal to ", AMOUNT),
+		([amount, minimum]) => ({acBonus: amountOf(amount, minimum)}),
+	],
+	[
+		form(BONUS_TO, ARMOR_CLASS, " and (?:to )?(?:all |your )?saving throws"),
+		([bonus]) => ({ac: Number(bonus), saveBonus: () => Number(bonus)}),
+	],
+	[form("your reach increases by (\\d+) feet"), ([feet]) => ({reach: Number(feet)})],
 	[
 		form(WEARING, ", you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS),
 		([kind, bonus]) => ({ac: Number(bonus), requiresArmor: kind || true}),
@@ -64,12 +95,46 @@ const FORMS = [
 		form(ONE_WEAPON, ", you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS),
 		([weapon, bonus]) => ({ac: Number(bonus), requiresWeapon: weapon}),
 	],
+	[
+		form(BONUS_TO, "(?:all |your )?(?:ability )?checks( and (?:all |your )?saving throws)?"),
+		([bonus, andSaves]) => ({checkBonus: Number(bonus), ...(andSaves ? {saveBonus: () => Number(bonus)} : {})}),
+	],
+	[
+		form(BONUS_TO, `(?:all )?ability checks and saving throws that use (${ABILITY})(?: (?:or|and) (${ABILITY}))?`),
+		([bonus, ...names]) => {
+			const abilities = names.filter(Boolean).map(abilityOf);
+			return {checkBonus: Number(bonus), checks: abilities, saveBonus: () => Number(bonus), saves: abilities};
+		},
+	],
+	[form(BONUS_TO, `(?:all |your )?(${ABILITY}) checks`), ([bonus, ability]) => ({checkBonus: Number(bonus), checks: [abilityOf(ability)]})],
+	[form(BONUS_TO, `(?:all |your )?${ABILITY} \\(([a-z ]{4,20})\\) checks`), ([bonus, skill]) => skillRule(skill, bonus)],
+	[form(BONUS_TO, SPELL_ATTACK, " and (?:to )?", SPELL_DC), ([bonus]) => spellRule(bonus)],
+	[form(BONUS_TO, SPELL_DC, " and (?:to )?", SPELL_ATTACK), ([bonus]) => spellRule(bonus)],
+	[form(`your ${SPELL_DC} and ${SPELL_ATTACK} (?:each |both )?increase by (\\d+)`), ([bonus]) => spellRule(bonus)],
+	[form(BONUS_TO, SPELL_ATTACK), ([bonus]) => ({spellAttack: Number(bonus)})],
+	[form(BONUS_TO, SPELL_DC), ([bonus]) => ({spellDc: Number(bonus)})],
+	[form(BONUS_TO, ATTACK_AND_DAMAGE, ROLLS, UNARMED), ([bonus, andNatural]) => strikeRule(Number(bonus), andNatural)],
+	[
+		form(BONUS_TO, "damage rolls (?:on ranged attacks )?", ROLLS, "with (?:the )?([a-z]+) and (?:the )?([a-z]+)"),
+		([bonus, ...weapons]) => ({weaponDamage: Number(bonus), weapons: weapons.map(name => name.replace(/s$/, ""))}),
+	],
+	[
+		form("(?:in addition, )?you (?:also )?count as one size larger when determining your carrying capacity(?: and [^.]*)?"),
+		() => ({carrySizes: 1}),
+	],
+	[form("your carrying capacity(?: \\([^)]*\\))? is doubled(?:, and [^.]*)?"), () => ({carryTimes: 2})],
+	[form("(?:all (?:of )?)?your speeds increase by (\\d+) feet"), ([feet]) => ({speeds: Number(feet)})],
+	[
+		form("your (?:walking )?speed becomes (\\d+) feet,? unless your (?:walking )?speed is (?:already )?higher(?:, and your speed isn't reduced\\b.*)?"),
+		([feet]) => ({walkAtLeast: Number(feet)}),
+	],
+	[form(`your (${ABILITY})(?: score)? is (\\d+)(?: unless [^.]*)?`), ([ability, score]) => ({score: Number(score), scoreOf: abilityOf(ability)})],
 ];
 
 /**
  * The rule that a sentence gives, or null. The sentence has no point at its end. `requiresArmor` is true, or the only kind
  * of armor that counts. `requiresWeapon` is "two" for a melee weapon in each hand, or the name of a weapon. `saves` are
- * the abilities of the saving throws, and without it all of them count.
+ * the abilities of the saving throws, and without it all of them count. `checks` does the same for ability checks.
  */
 export function effectOf (sentence) {
 	for (const [expr, read] of FORMS) {

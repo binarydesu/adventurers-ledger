@@ -1,0 +1,123 @@
+// What a text says about rolls: "You have Advantage on Strength checks and Strength saving throws", "you can treat a d20
+// roll of 9 or lower as a 10", "you can reroll the die". Features, states and items use the same sentences. A text that
+// names a condition for the roll ("against being frightened") gives the condition too, and then the player decides. A
+// sentence with another form gives nothing.
+import {ABILITIES, SKILLS, lc} from "../util.js";
+
+const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
+const SKILL_NAMES = Object.keys(SKILLS).join("|");
+const JOIN = "(?:, (?:and |or )?| and | or )";
+const NAMES = `${ABILITY}(?:${JOIN}${ABILITY})*(?:-based)?`;
+const IN_SKILLS = `(?:${ABILITY} )?\\((?:${SKILL_NAMES})(?:(?:, | or | and |, or |, and )(?:${SKILL_NAMES}))*\\)`;
+
+const abilityOf = word => ABILITIES.find(ability => word.startsWith(ability));
+const abilitiesIn = text => [...new Set((text.match(new RegExp(ABILITY, "g")) || []).map(abilityOf))];
+const skillsIn = text => (text.match(new RegExp(`\\b(?:${SKILL_NAMES})\\b`, "g")) || []).map(skill => `skill.${skill}`);
+
+/** [form of the thing that has advantage, match => targets]. The text is in lower case. */
+const THINGS = [
+	[new RegExp(`^(?:all |your )?(?:ability )?checks? (?:and|or) (?:all |your )?saving throws?$`), () => ["check", "save"]],
+	[/^(?:all |any |every |your )?(?:ability )?checks?$/, () => ["check"]],
+	[/^(?:all |any |every |your |a )?saving throws?$/, () => ["save"]],
+	[/^death saving throws?$/, () => ["deathSave"]],
+	[new RegExp(`^(?:all |any |your |an? )?(${NAMES}) saving throws?$`), ([, names]) => abilitiesIn(names).map(ability => `save.${ability}`)],
+	[new RegExp(`^(?:all |any |your |an? )?(${NAMES})(?: ability)? checks?$`), ([, names]) => abilitiesIn(names).map(ability => `check.${ability}`)],
+	[
+		new RegExp(`^(?:all |any |your )?(${NAMES}) (?:ability )?checks? and saving throws?$`),
+		([, names]) => abilitiesIn(names).flatMap(ability => [`check.${ability}`, `save.${ability}`]),
+	],
+	[new RegExp(`^(?:all |any |your |an? )?(${IN_SKILLS}(?:${JOIN}${IN_SKILLS})*) checks?$`), ([, names]) => skillsIn(names)],
+	[/^(?:your |all )?initiative(?: rolls?)?$/, () => ["initiative"]],
+	[/^(?:all |any |an |your )?attack rolls?$/, () => ["attack", "spellAttack"]],
+	[/^(?:a |any )?d20 tests?$/, () => ["attack", "spellAttack", "check", "save"]],
+];
+
+const targetsOf = thing => {
+	for (const [form, read] of THINGS) {
+		const match = form.exec(thing);
+		if (match) return read(match);
+	}
+	return null;
+};
+
+const GIVES = /^you(?: also| always)? (?:have|gain|make|gain the benefit of) advantage on (.{5,300})$/i;
+/** The words that start the condition of the roll. */
+const CONDITION = /,? (?=(?:against|to|that|made|when|while|if|unless|related|involving|you (?:make|are forced)|caused|imposed|from|of|on|in|provided|whenever|as long as|within)\b)/g;
+
+/** The targets of a list of things, "Strength checks and Strength saving throws", or null when one of them is unknown. */
+function readThings (text) {
+	const whole = targetsOf(text);
+	if (whole) return whole;
+	const parts = text.split(/,? (?:and|or) (?:on )?|, (?:on )?/);
+	const targets = parts.length > 1 ? parts.map(targetsOf) : [null];
+	return targets.every(Boolean) ? [...new Set(targets.flat())] : null;
+}
+
+/** Nobody plays an incapacitated character, so this is no condition. */
+const HARMLESS = / (?:unless you (?:have the incapacitated condition|are incapacitated)|(?:while|if|as long as) you (?:aren't|are not) incapacitated)$/i;
+/** "Thanks to your athleticism, you have", "your instincts are so honed that you have" */
+const OPENING = /^(?:(?:thanks to|because of|due to|by|at|starting at|beginning at|also) [^,]{3,60}, )?(?:[^,.]{3,60} (?:is|are) so [a-z]+ that )?(?=you )/i;
+const toRule = sentence => sentence.replace(/\.$/, "").replace(HARMLESS, "").replace(OPENING, "");
+/** ", and you have resistance to poison damage" is no part of the condition. */
+const NEXT_RULE = /,? and (?:you (?:have|are|gain|can|take)|take |they have|magic can't|spell attack|creatures? have|the [^,]{3,40} glow)\b.*$/i;
+
+/**
+ * What has advantage: {targets, condition}, or null. `targets` are the ones of an effect, and also "check.str" for the
+ * checks with one ability and "deathSave". `condition` has the words of the text, or null for each such roll.
+ */
+export function advantageOf (sentence) {
+	const [, text] = GIVES.exec(toRule(sentence)) || [];
+	if (!text) return null;
+	const words = lc(text);
+	const whole = readThings(words);
+	if (whole) return {targets: whole, condition: null};
+	for (const match of words.matchAll(CONDITION)) {
+		const targets = readThings(words.slice(0, match.index));
+		if (targets) return {targets, condition: text.slice(match.index).replace(/^,? /, "").replace(NEXT_RULE, "")};
+	}
+	return null;
+}
+
+// ---------- The lowest roll, and rolls that the player repeats ----------
+
+/** "When you make a Charisma (Persuasion) check, you can treat a d20 roll of 9 or lower as a 10." */
+const LOWEST = /^when(?:ever)? you (?:make|roll) (.{5,160}), (?:you can )?treat an? (?:d20 )?roll of \d+ or lower(?: on the d20)? as an? (\d+)$/i;
+/** "When you roll a 1 on the d20 for an attack roll, you can reroll the die and must use the new roll." */
+const LUCKY = /^when(?:ever)? you roll a 1 on (?:the d20 (?:for|of) )?(.{5,120}), you can reroll the (?:die|d20)\b/i;
+/** "If you fail a saving throw, you can reroll it", "whenever you make a saving throw and fail, you can spend 1 ki point to reroll it" */
+const FAILED = /^(?:additionally, )?(?:if|when(?:ever)?) you (?:fail (.{5,120}?)|make (.{5,120}?) and fail), you can (?:.{3,60} to )?reroll (?:it|the (?:die|d20|roll|check|save|saving throw))\b/i;
+/** Reliable Talent: the skills with a proficiency. */
+const WITH_PROFICIENCY = /^an ability check that (?:lets you add your proficiency bonus|uses one of your skill or tool proficiencies)$/i;
+
+/** The rolls that such a sentence is about: {targets, condition}, or null. */
+function rollsIn (text) {
+	if (WITH_PROFICIENCY.test(text)) return {targets: ["proficient"], condition: null};
+	const words = lc(text);
+	const whole = readThings(words) || readThings(words.replace(/ or an? | or |, an? /g, " and ").replace(/^an? /, ""));
+	if (whole) return {targets: whole, condition: null};
+	return advantageOf(`You have advantage on ${text}`);
+}
+
+/**
+ * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages that always
+ * count, in the form of an effect. `notes` are for the player: {targets, kind, condition, value?}. `kind` is "advantage",
+ * "lowest" (a lower roll counts as `value`), "lucky" (a 1 can be rolled again) or "failed" (a failed roll can be rolled
+ * again). The target "proficient" stands for the skills and tools with a proficiency.
+ */
+export function rollsOf (sentence) {
+	const advantage = advantageOf(sentence);
+	if (advantage) {
+		const {targets, condition} = advantage;
+		if (condition) return {changes: [], notes: [{targets, kind: "advantage", condition}]};
+		return {changes: targets.map(target => ({target, mode: "advantage"})), notes: []};
+	}
+	const line = sentence.replace(/\.$/, "");
+	const [, low, value] = LOWEST.exec(line) || [];
+	const [, one] = LUCKY.exec(line) || [];
+	const [, failed, madeAndFailed] = FAILED.exec(line) || [];
+	const about = low || one || failed || madeAndFailed;
+	const rolls = about && rollsIn(about);
+	if (!rolls) return null;
+	const kind = (low && "lowest") || (one && "lucky") || "failed";
+	return {changes: [], notes: [{...rolls, kind, ...(value ? {value: Number(value)} : {})}]};
+}

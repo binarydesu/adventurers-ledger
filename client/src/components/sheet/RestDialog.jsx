@@ -24,7 +24,7 @@ export function RestDialog ({kind, rests, char, sheet, idx, policy, roll, onTake
 	const [dice, setDice] = useState([]); // the hit dice rolled in this dialog: {id, die, total}
 	const [picks, setPicks] = useState({}); // the Modes that the player changed in this dialog: id -> value
 	const [busy, setBusy] = useState(false);
-	const modes = (sheet.modes || []).filter(m => m.rests.includes(kind));
+	const modes = [...(sheet.modes || []), ...(sheet.states || [])].filter(m => m.rests.includes(kind));
 	// A new day comes with most long rests. A standard short rest has none.
 	const newDays = newDaysOf(kind, rests);
 	const [newDay, setNewDay] = useState(Boolean(newDays?.usual));

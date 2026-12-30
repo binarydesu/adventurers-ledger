@@ -26,7 +26,7 @@ export function sheetRolls ({sheet, t, rollDice, rollMode, ignoreConditions, onR
 	const rollSkill = (e, sk) => {
 		const expression = d20Expr(sheet.skills[sk].dice ?? sheet.skills[sk].total);
 		const label = t(`skill.${sk}`, {fallback: displayName(sk)});
-		return roll({expression, label, kind: "check", tags: ["check", `skill.${sk}`], mode: modeOf(e)});
+		return roll({expression, label, kind: "check", tags: ["check", `check.${sheet.skills[sk].ability}`, `skill.${sk}`], mode: modeOf(e)});
 	};
 	return {roll, modeOf, rollSkill};
 }

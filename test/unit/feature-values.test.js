@@ -19,6 +19,8 @@ test("a feature of a class and of a subclass gives the resistance that its text 
 	assert.deepEqual(sheet({features: ["You have resistance to cold damage."], sub: ["You gain {@variantrule Resistance|XPHB} to Fire damage."]}).resist, ["cold", "fire"]);
 	assert.deepEqual(after("Your bark is thick.", "At 6th level, you gain resistance to acid damage and poison damage, and you are immune to the poisoned condition."), {}, "a later level than that of the feature");
 	assert.deepEqual(after("Starting at 1st level, you gain resistance to lightning and thunder damage, and you have advantage on saving throws against wind."), {resist: ["lightning", "thunder"]});
+	assert.deepEqual(after("You have resistance to all damage."), {resist: ["all damage"]});
+	assert.deepEqual(after("You have Resistance to all damage except Force and Radiant damage."), {resist: ["all damage except force, radiant"]});
 	assert.deepEqual(after("You also have Resistance to Bludgeoning, Piercing, and Slashing damage, and whenever a creature hits you, it takes 1 damage."), {resist: ["bludgeoning", "piercing", "slashing"]});
 });
 
@@ -37,7 +39,6 @@ test("a condition, a time, a choice or another form gives nothing", () => {
 		"If you wear no armor, you have resistance to fire damage.",
 		"As a bonus action, you gain resistance to fire damage.",
 		"You gain resistance to one of the following damage types of your choice: fire or cold.",
-		"You have resistance to all damage.",
 		"You have resistance to lies damage.",
 		"You have resistance to fire damage, and you glow while you are angry.",
 		"You and your allies have resistance to fire damage.",

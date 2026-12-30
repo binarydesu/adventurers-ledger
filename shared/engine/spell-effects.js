@@ -4,35 +4,62 @@
 // long as this concentration lasts, also when it is on another version of the spell: the names count. An effect without
 // the mark comes from another character, or needs no concentration.
 import {SPELL_EFFECTS} from "./curated.js";
+import {spellValues} from "./spell-values.js";
 import {lc} from "../util.js";
 
+/** More than a character ever has. */
+const MAX_EFFECTS = 40;
 const nameOf = key => lc(key).split("|")[0];
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
-/** The row of the list for a spell: {changes, choice?, long?, harmful?}. null for a spell that is not in the list. */
-export const spellEffect = key => (typeof key === "string" && Object.hasOwn(SPELL_EFFECTS, key) ? SPELL_EFFECTS[key] : null);
+const isListed = key => typeof key === "string" && Object.hasOwn(SPELL_EFFECTS, key);
 
-const CHOICES = {skill: /^skill\.[a-z][a-z' ]{0,40}$/};
-const fits = (row, choice) => (row.choice ? typeof choice === "string" && CHOICES[row.choice].test(choice) : choice == null);
+/**
+ * The effect of a spell: {changes, values, options, choice?, long?, harmful?}, or null. The list of curated.js counts
+ * first. The loaded data (`idx`) give the text of any other spell.
+ */
+export function spellEffect (key, idx = null) {
+	const row = isListed(key) ? SPELL_EFFECTS[key] : spellValues(idx?.spells.get(key));
+	return row && {...row, changes: row.changes || [], values: row.values || {}, options: row.options || []};
+}
 
-/** The play state of the effects after a check: only spells of the list, and an own effect only while its concentration lasts. */
+const SKILL_CHOICE = /^skill\.[a-z][a-z' ]{0,40}$/;
+const OPTION = /^[a-z0-9-]{1,130}$/;
+const isKey = key => /^[^|<>]{1,100}\|[^|<>]{1,60}$/.test(key);
+
+/** Whether a choice belongs to the effect. Without the data, an effect that is not in the list can have any option. */
+function fits (row, choice) {
+	if (!row) return choice == null || (typeof choice === "string" && OPTION.test(choice));
+	if (row.choice) return typeof choice === "string" && SKILL_CHOICE.test(choice);
+	return row.options.length ? row.options.some(({value}) => value === choice) : choice == null;
+}
+
+/** The play state of the effects after a check. An own effect is only there while its concentration lasts. */
 export function cleanSpellEffects (map, concentration) {
 	const out = {};
-	for (const [key, value] of Object.entries(isObj(map) ? map : {})) {
+	for (const [key, value] of Object.entries(isObj(map) ? map : {}).slice(0, MAX_EFFECTS)) {
 		const row = spellEffect(key);
-		if (!row || !isObj(value) || !fits(row, value.choice) || (value.own === true && nameOf(concentration) !== nameOf(key))) continue;
-		out[key] = {...(value.own === true ? {own: true} : {}), ...(row.choice ? {choice: value.choice} : {})};
+		if (!isKey(key) || !isObj(value) || !fits(row, value.choice) || (value.own === true && nameOf(concentration) !== nameOf(key))) continue;
+		out[key] = {...(value.own === true ? {own: true} : {}), ...(value.choice ? {choice: value.choice} : {})};
 	}
 	return Object.keys(out).length ? out : null;
 }
 
-/** The changes of an effect. The one that asks for a choice changes what the player chose. */
-const changesOf = (row, choice) => row.changes.map(c => (row.choice ? {...c, target: choice} : c));
+/** What an effect changes with the choice of the player: {changes, values}. `values` is a list in the form of text-states.js. */
+function given (row, choice) {
+	const option = row.options.find(({value}) => value === choice);
+	const {changes = [], ...more} = option?.values || {};
+	return {
+		changes: [...row.changes.map(c => (row.choice ? {...c, target: choice} : c)), ...(option?.changes || []), ...changes],
+		values: [row.values, more],
+		label: option?.label || null,
+	};
+}
 
 const needsConcentration = spell => (Array.isArray(spell?.duration) ? spell.duration : []).some(d => d?.concentration);
 
 /**
- * The ready-made effects that are on: [{key, name, changes, own, long, choice}]. The loaded data must have the spell. Two
+ * The ready-made effects that are on: [{key, name, changes, values, label, own, long, choice}]. The loaded data must have the spell. Two
  * versions of one spell count once. An own effect of the player with the same name counts instead, so `names` has those.
  */
 export function activeSpellEffects (state, idx, names = []) {
@@ -40,13 +67,13 @@ export function activeSpellEffects (state, idx, names = []) {
 	const out = [];
 	for (const [key, value] of Object.entries(cleanSpellEffects(state?.spellEffects, state?.concentration) || {})) {
 		const spell = idx.spells.get(key);
-		if (!spell || seen.has(lc(spell.name))) continue;
+		const row = spell && spellEffect(key, idx);
+		if (!row || !fits(row, value.choice) || seen.has(lc(spell.name))) continue;
 		seen.add(lc(spell.name));
-		const row = spellEffect(key);
 		out.push({
 			key,
 			name: spell.name,
-			changes: changesOf(row, value.choice),
+			...given(row, value.choice),
 			own: Boolean(value.own),
 			long: Boolean(row.long),
 			choice: value.choice || null,
@@ -56,21 +83,23 @@ export function activeSpellEffects (state, idx, names = []) {
 }
 
 /**
- * What "+ Effect" offers: one row for each spell of the list that the data has. The version of the ruleset comes first.
- * When the data has this version but the list does not, the older one is not offered, because it does something else.
+ * What "+ Effect" offers: one row for each spell of the data with an effect. The version of the ruleset comes first.
+ * When this version has no effect, the older one is not offered, because it does something else.
  */
 export function offeredSpellEffects (idx, ruleset) {
 	const first = ruleset === "2024" ? "xphb" : "phb";
 	const byName = new Map();
-	for (const [key, row] of Object.entries(SPELL_EFFECTS)) {
-		const spell = idx.spells.get(key);
-		if (!spell || (!key.endsWith(`|${first}`) && idx.spells.get(`${nameOf(key)}|${first}`))) continue;
+	for (const [key, spell] of idx.spells) {
+		const row = spellEffect(key, idx);
+		if (!row || (!key.endsWith(`|${first}`) && idx.spells.get(`${nameOf(key)}|${first}`))) continue;
 		byName.set(nameOf(key), {
 			key,
 			name: spell.name,
 			source: spell.source,
 			concentration: needsConcentration(spell),
 			changes: row.changes,
+			values: [row.values],
+			options: row.options.map(({value, label}) => ({value, label})),
 			choice: row.choice || null,
 			long: Boolean(row.long),
 		});
@@ -92,7 +121,7 @@ export function endSpellEffect (s, key) {
  */
 export function putSpellEffect (s, key, choice = null) {
 	const row = spellEffect(key);
-	if (!row || !fits(row, choice)) return;
+	if (!fits(row, choice)) return;
 	const old = Object.entries(s.spellEffects || {}).find(([k]) => nameOf(k) === nameOf(key))?.[1];
 	const own = nameOf(s.concentration) === nameOf(key) && !(old && !old.own && (old.choice || null) === choice);
 	endSpellEffect(s, key);
@@ -104,9 +133,9 @@ export function endOwnEffects (s) {
 	for (const [key, value] of Object.entries(s.spellEffects || {})) if (value?.own) endSpellEffect(s, key);
 }
 
-/** The effects that a rest ends. An own effect with concentration ends with the concentration. */
-export function endEffectsAtRest (s, kind) {
+/** The effects that a rest ends. An own effect with concentration ends with the concentration. `isLong(key)`: it outlasts a short rest. */
+export function endEffectsAtRest (s, kind, isLong = key => Boolean(spellEffect(key)?.long)) {
 	for (const [key, value] of Object.entries(s.spellEffects || {})) {
-		if (kind === "long" || !(value?.own || spellEffect(key)?.long)) endSpellEffect(s, key);
+		if (kind === "long" || !(value?.own || isLong(key))) endSpellEffect(s, key);
 	}
 }

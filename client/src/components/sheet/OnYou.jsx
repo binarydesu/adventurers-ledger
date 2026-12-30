@@ -9,11 +9,13 @@ import {IntField, Modal} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {ConditionChips} from "./Conditions.jsx";
 import {markName, markText, masteryPopover} from "./MasteryMarks.jsx";
-import {EffectDialogs, activeEffects, effectText} from "./Effects.jsx";
+import {EffectDialogs, activeEffects} from "./Effects.jsx";
+import {activeStates} from "./States.jsx";
 import {setConcentration} from "@shared/engine/concentration.js";
 import {conditionName, conditionTone} from "@shared/engine/conditions.js";
 import {exhaustionLoss} from "@shared/engine/curated.js";
 import {masteryTone} from "@shared/engine/mastery-rules.js";
+import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {effectTone, exhaustionName} from "@shared/engine/roll-mods.js";
 
 /** What the conditions change now: name -> text, such as "disadvantage on attack rolls, ability checks". */
@@ -150,8 +152,14 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 			onEnd: change(s => setConcentration(s, null)), endLabel: t("sheet.concentrationEnd")
 		});
 	}
-	for (const e of activeEffects(sheet, setState)) marks.push({
-		key: `effect ${e.id}`, tone: effectTone(e.changes), name: e.name, text: effectText(t, e.changes), mark: e.own ? <ConcentrationMark /> : null,
+	for (const one of activeStates(t, sheet, setState)) marks.push({
+		key: one.id, name: one.name, text: one.text,
+		onOpen: () => setPopover({kind: "feature", entity: one.feature, about: aboutFeature(one.feature, sheet)}),
+		openLabel: `${t("common.details")}: ${one.name}`,
+		onEnd: setState && one.end, endLabel: t("effects.endOf", {name: one.name})
+	});
+	for (const e of activeEffects(t, sheet, setState)) marks.push({
+		key: `effect ${e.id}`, tone: effectTone(e.changes), name: e.name, text: e.text, mark: e.own ? <ConcentrationMark /> : null,
 		onEnd: setState && e.end, endLabel: t("effects.endOf", {name: e.name})
 	});
 	for (const mark of st.masteryMarks || []) {

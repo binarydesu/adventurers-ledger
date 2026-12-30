@@ -24,7 +24,7 @@ const FACETS = {
 	spellcasting: s => s.spellcasting.classes.map(c => [c.dc, c.attack]),
 	classDice: s => s.classDice,
 	critical: s => s.criticalFrom,
-	rolls: () => null,
+	rolls: s => [(s.states || []).flatMap(({changes}) => changes), s.rollMods.filter(({source}) => source === "effect"), s.rollNotes],
 };
 /** The data has these values in fields of the species, not in the trait. */
 const FIELDS_OF_SPECIES = ["speed", "resist", "immune", "senses", "skills", "proficiencies"];
@@ -32,10 +32,18 @@ const PICKED_IN_SPECIES = ["resist", "skills", "proficiencies"];
 /** The name of the part with the Decisions and the Modes. */
 const OPEN = "open";
 
+/** The parts that the switches of the states change: each one has its values also while it is off. */
+const OF_STATES = {
+	ac: ["ac", "acAtLeast", "armorClass"], speed: ["speed", "speedTimes", "climb", "swim", "fly", "burrow"], initiative: ["initiative"], saves: ["save"],
+	skills: ["skills"], resist: ["resist"], immune: ["immune", "conditionImmune"], senses: ["sense"], attacks: ["reach", "strengthDamage", "damage"],
+};
+const inStates = (sheet, name) => (sheet.states || []).flatMap(({gives}) => gives.filter(({kind}) => OF_STATES[name]?.includes(kind)));
+
 function facetsOf ({sheet, choices, pools}) {
-	const facets = Object.entries(FACETS).map(([name, read]) => [name, JSON.stringify(read(sheet)) ?? ""]);
-	// A Decision or a Mode gives the value once the player has picked it.
-	const open = JSON.stringify([choices.map(c => c.id), pools.map(p => [p.id, p.limit]), (sheet.modes || []).map(m => m.id)]);
+	const facets = Object.entries(FACETS).map(([name, read]) => [name, JSON.stringify([read(sheet), inStates(sheet, name)])]);
+	// A Decision, a Mode or a state with options gives the value once the player has picked it.
+	const picks = [...(sheet.modes || []), ...(sheet.states || []).filter(one => one.options.length)];
+	const open = JSON.stringify([choices.map(c => c.id), pools.map(p => [p.id, p.limit]), picks.map(pick => pick.id)]);
 	return {...Object.fromEntries(facets), [OPEN]: open};
 }
 

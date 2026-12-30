@@ -1,10 +1,15 @@
 // What a character adds to a d20 without an attack: saving throws, skills, passive values and initiative.
 import {rollField} from "../proficiency.js";
-import {effectValues} from "../roll-mods.js";
+import {adjustRoll, effectValues, rollMods} from "../roll-mods.js";
 import {activeItemBonus} from "../items.js";
 import {sum} from "../numbers.js";
 
 const has = (effects, field) => effects.some(e => e.rule[field]);
+/** What the texts add to a check with an ability, and maybe with a skill. */
+const fromTexts = ({effects}, ability, skill) => sum(effects.map(({rule}) => {
+	const ofAbility = !rule.checks || rule.checks.includes(ability) ? rule.checkBonus || 0 : 0;
+	return ofAbility + (skill && rule.skills?.includes(skill) ? rule.skillBonus : 0);
+}));
 const PHYSICAL = ["str", "dex", "con"];
 
 /** Each ability with a saving throw: {[ability]: {prof, total, dice?}}. */
@@ -37,6 +42,9 @@ function skillBonus ({pb, effects}, ability, level) {
 	return has(effects, "jackOfAllTrades") ? Math.floor(pb / 2) : 0;
 }
 
+/** Both rules versions: advantage adds 5 to a passive value, and disadvantage takes 5 away. */
+const MODE_OF_PASSIVE = {normal: 0, advantage: 5, disadvantage: -5};
+
 /** The skills: {[skill]: {ability, prof, total, dice?}}. `prof` is 0, 1 or 2. */
 export function skillChecks (facts) {
 	const {mod, skills, prof, inventory, modifier, d20Penalty} = facts;
@@ -47,17 +55,19 @@ export function skillChecks (facts) {
 		const bonus = skillBonus(facts, ability, level);
 		// A modifier from before a change of the variant has another name of the skill.
 		const own = sum([skill, ...skills.was(skill)].map(name => modifier(`skill.${name}`)));
-		const total = mod[ability] + bonus + always + own;
+		const total = mod[ability] + bonus + always + own + fromTexts(facts, ability, skill);
 		return [skill, {ability, prof: level, total, ...rollField(facts, "dice", total, {bonus, times: level || 0.5})}];
 	}));
 }
 
-export function passiveValues ({effects, modifier}, skills) {
+export function passiveValues ({effects, activeEffects, conditionRules, modifier}, skills) {
 	const bonus = sum(effects.map(e => e.rule.passive || 0));
+	const mods = rollMods(activeEffects, conditionRules);
+	const ofMode = skill => MODE_OF_PASSIVE[adjustRoll({expression: "1d20", tags: ["check", `check.${skills[skill].ability}`, `skill.${skill}`]}, mods).mode];
 	return {
-		perception: 10 + skills.perception.total + bonus + modifier("passive.perception"),
-		investigation: 10 + skills.investigation.total + bonus,
-		insight: 10 + skills.insight.total,
+		perception: 10 + skills.perception.total + bonus + ofMode("perception") + modifier("passive.perception"),
+		investigation: 10 + skills.investigation.total + bonus + ofMode("investigation"),
+		insight: 10 + skills.insight.total + ofMode("insight"),
 	};
 }
 
@@ -71,7 +81,7 @@ export function initiativeRoll (facts) {
 	const features = fromFeatures(pb);
 	const half = has(effects, "remarkableAthlete") ? Math.ceil(pb / 2) : jackWithoutSkill(facts);
 	// Initiative is a Dexterity check, so an effect and an item bonus on checks count too.
-	const ofChecks = sum(effectValues(activeEffects, "check")) + activeItemBonus(inventory, "bonusAbilityCheck");
+	const ofChecks = sum(effectValues(activeEffects, "check")) + activeItemBonus(inventory, "bonusAbilityCheck") + fromTexts(facts, "dex");
 	const initiative = mod.dex + features + half + ofChecks + modifier("initiative") + d20Penalty;
 	// What the features add less without a proficiency bonus is the bonus that they give, for example with Alert.
 	const proficiency = features - fromFeatures(0);
@@ -83,6 +93,7 @@ export function initiativeRoll (facts) {
 export function castingCheck (facts, ability) {
 	const {mod, inventory, modifier, d20Penalty} = facts;
 	const half = jackWithoutSkill(facts);
-	const bonus = (mod[ability] || 0) + half + activeItemBonus(inventory, "bonusAbilityCheck") + modifier("check") + d20Penalty;
+	const ofItems = activeItemBonus(inventory, "bonusAbilityCheck") + fromTexts(facts, ability);
+	const bonus = (mod[ability] || 0) + half + ofItems + modifier("check") + d20Penalty;
 	return {bonus, ...rollField(facts, "dice", bonus, {bonus: half, times: 0.5})};
 }

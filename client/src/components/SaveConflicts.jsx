@@ -16,7 +16,7 @@ function fieldLabel (t, {field, lost, value}, {idx, result}) {
 	if (key === null || group === "choices" || group === "pools") return label;
 	const entry = value || lost;
 	const resource = group === "state.resourcesUsed" ? result?.sheet.resources.find(r => r.id === key) : null;
-	const mode = group === "state.modes" ? result?.sheet.modes?.find(m => m.id === key) : null;
+	const mode = group === "state.modes" ? [...(result?.sheet.modes || []), ...(result?.sheet.states || [])].find(m => m.id === key) : null;
 	const name = group === "details" ? t(`details.${key}`)
 		: group === "state.scoreChange" ? t(`ability.${key}`)
 		: group === "currency" ? key.toUpperCase()

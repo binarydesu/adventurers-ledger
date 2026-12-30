@@ -2,7 +2,7 @@
 // come from other places.
 import {ABILITIES, progressionAt} from "../../util.js";
 import {casterOf, pactSlotsAt, slotLevelOf, slotRowAt} from "../class-table.js";
-import {freeUseCounters} from "../counters.js";
+import {freeUseCounters, itemSpellUseId} from "../counters.js";
 import {MULTICLASS_SLOTS} from "../curated.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
 import {activeItemBonus} from "../items.js";
@@ -26,9 +26,10 @@ const isListed = grant => grant.kind === "prepared" || grant.kind === "known";
 
 /** Returns a function: the save DC and the spell attack with an ability. No numbers when the ability is not known. */
 function numbersByAbility (facts) {
-	const {mod, pb, inventory, modifier, d20Penalty} = facts;
-	const moreDc = activeItemBonus(inventory, "bonusSpellSaveDc") + modifier("spellDc");
-	const moreAttack = activeItemBonus(inventory, "bonusSpellAttack") + modifier("spellAttack") + d20Penalty;
+	const {mod, pb, inventory, effects, modifier, d20Penalty} = facts;
+	const fromTexts = field => sum(effects.map(({rule}) => rule[field] || 0));
+	const moreDc = activeItemBonus(inventory, "bonusSpellSaveDc") + fromTexts("spellDc") + modifier("spellDc");
+	const moreAttack = activeItemBonus(inventory, "bonusSpellAttack") + fromTexts("spellAttack") + modifier("spellAttack") + d20Penalty;
 	return ability => {
 		if (!ABILITIES.includes(ability)) return {ability: null, dc: null, attack: null};
 		const attack = pb + mod[ability] + moreAttack;
@@ -212,10 +213,11 @@ function spellsOfItems ({itemSpells, findSpell}, boxes, numbersOf) {
 		: {...numbersOf(own ? casterAbility : null), ...fixed});
 	const [found, missing] = [[], []];
 	for (const {item, entryId, spells, ...by} of itemSpells) {
-		for (const {uid, usage, castLevel} of spells) {
+		for (const {uid, usage, castLevel, limit} of spells) {
 			const {ent, key, name, source} = findSpell(uid);
 			const origin = {type: "item", name: item};
-			if (ent) found.push({key, name, source, usage, castLevel, origin: {...origin, entryId}, ...numbersFor(by)});
+			const counter = limit ? {counterId: itemSpellUseId(entryId, limit.group || name), limit} : {};
+			if (ent) found.push({key, name, source, usage, castLevel, origin: {...origin, entryId}, ...counter, ...numbersFor(by)});
 			else missing.push({key, name, source, origin, usage});
 		}
 	}

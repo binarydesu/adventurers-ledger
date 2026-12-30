@@ -83,7 +83,7 @@ test("homebrew writes the number and the rest in another order", () => {
 	assert.equal(usesOf("You must complete a long rest before using this trait again."), "1/long");
 	assert.equal(usesOf("You can shout in this way once, and you regain the ability to do so when you finish a short or long rest."), "1/short");
 	assert.equal(usesOf(`You can spend one Hit Point Die to shout, and you regain hit points. ${ONCE}`), "1/short", "Hit Dice are no uses of another feature");
-	assert.equal(usesOf(`You can expend a superiority die to shout. ${ONCE}`), undefined);
+	assert.equal(usesOf(`You can expend a superiority die to shout. ${ONCE}`), "1/short", "the die is a cost, and the limit counts too");
 	assert.equal(usesOf("You can use this trait once per long rest."), "1/long");
 	assert.equal(usesOf("You can use this trait twice per short or long rest."), "2/short");
 	assert.equal(usesOf("You can use this trait a number of times per Long Rest equal to half your proficiency bonus."), undefined, "an unknown number gives no counter");

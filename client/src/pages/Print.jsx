@@ -8,6 +8,7 @@ import {Entries} from "../components/Entries.jsx";
 import {PrintStats} from "../components/sheet/PrintStats.jsx";
 import {PrintSpells} from "../components/sheet/PrintSpells.jsx";
 import {sheetSpells} from "@shared/engine/spell-list.js";
+import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {downloadSheetPdf} from "../lib/pdf-part.js";
 import {OfficialSheetDialog} from "../components/sheet/lazy-parts.js";
 import {SpellCards} from "../components/sheet/SpellCards.jsx";
@@ -49,7 +50,7 @@ export function PrintPage ({id}) {
 		<div className="print-page"><div className="stats">
 			<div className="stats__name"><span>{t("sheet.features")}</span></div>
 			{result.features.filter(f => !f.hiddenInList).map((f, i) => <div key={i}>
-				<h4 className="rd__h rd__h--2">{f.name}</h4><Entries entries={f.entries} />
+				<h4 className="rd__h rd__h--2">{f.name}</h4><Entries entries={f.entries} ctx={{about: aboutFeature(f, s)}} />
 			</div>)}
 			{d.backstory ? <><h4 className="rd__h rd__h--1">{t("details.backstory")}</h4><p style={{whiteSpace: "pre-wrap"}}>{d.backstory}</p></> : null}
 		</div></div>

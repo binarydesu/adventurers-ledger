@@ -9,6 +9,7 @@ import {tagDisplayText, entKey, parseUid, stripTags} from "@shared/util.js";
 import {FIVETOOLS_PAGES, diceExpr, safeHttpUrl, siteLink, tagEntry, tokenize} from "@shared/tags.js";
 import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
 import {nextTrail} from "../lib/ref-trail.js";
+import {withNumbers} from "@shared/engine/text-numbers.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
 
 const ENTITY_TAGS = {
@@ -37,6 +38,15 @@ function RollableTag ({text, expression, ctx, kind}) {
 	}}>{text}</button>;
 }
 
+/** The number of the character for the formula before it: "= 14", or dice to roll. */
+function SheetNumber ({number, ctx}) {
+	const t = useT();
+	const isRoll = /^\d+d\d+/.test(number);
+	return <span className="rd__number" title={t("entries.sheetNumber")}>{/^[+-]/.test(number) ? "" : "= "}{isRoll
+		? <RollableTag text={number} expression={number.replace(/\s/g, "")} ctx={ctx} kind="other" />
+		: number}</span>;
+}
+
 function Tag ({tag, body, ctx}) {
 	const t = useT();
 	const {idx, setPopover, session} = useApp();
@@ -61,6 +71,8 @@ function Tag ({tag, body, ctx}) {
 			return <RollableTag text={shown} expression={Number.isFinite(n) ? `1d20${n >= 0 ? "+" : ""}${n}` : null} ctx={ctx} kind="attack" />;
 		}
 		case "dc": return <span>{t("common.dc", {dc: parts[1] || parts[0]})}</span>;
+		// A number of the character that "withNumbers" has put behind its formula.
+		case "sheetNumber": return <SheetNumber number={body} ctx={ctx} />;
 		case "chance": return <span>{parts[1] || t("entries.percent", {n: parts[0]})}</span>;
 		case "recharge": return <span>{t("entries.recharge", {dice: `${parts[0] || 6}${parts[0] && parts[0] !== "6" ? "–6" : ""}`})}</span>;
 		case "link": {
@@ -71,7 +83,8 @@ function Tag ({tag, body, ctx}) {
 		case "classFeature": case "subclassFeature": {
 			const f = tag === "classFeature" ? getClassFeature(idx, body) : getSubclassFeature(idx, body);
 			return f
-				? <button type="button" className="rd__ref" onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret})}>{text}</button>
+				? <button type="button" className="rd__ref"
+					onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret, about: ctx?.about})}>{text}</button>
 				: <span>{text}</span>;
 		}
 		default: {
@@ -175,14 +188,18 @@ function Table ({table, ctx}) {
 	</>;
 }
 
+/** The entries with the numbers of the character, when the text is about one. */
+const numbered = (entries, ctx) => (ctx?.about ? withNumbers(entries, ctx.about) : entries);
+
 /** The features around an entry that a reference has opened, from outside to inside. */
 const Trail = createContext([]);
 
 function NamedFeature ({feature, depth, ctx}) {
 	const trail = nextTrail(useContext(Trail), feature);
+	const entries = useMemo(() => numbered(feature.entries, ctx), [feature, ctx?.about]); // eslint-disable-line react-hooks/exhaustive-deps
 	if (!trail) return <p>{feature.name}</p>;
 	return <Trail.Provider value={trail}>
-		<Entry entry={{type: "entries", name: feature.name, entries: feature.entries}} depth={Math.max(1, depth)} ctx={ctx} />
+		<Entry entry={{type: "entries", name: feature.name, entries}} depth={Math.max(1, depth)} ctx={ctx} />
 	</Trail.Provider>;
 }
 
@@ -254,10 +271,12 @@ export function Entry ({entry, depth = 0, ctx}) {
 		case "abilityDc":
 			return <p className="rd__ability-formula">
 				<b>{t("entries.saveDc", {name})}</b> = {t("entries.saveDc.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}
+				{entry.value === undefined ? null : <>{" "}<SheetNumber number={String(entry.value)} /></>}
 			</p>;
 		case "abilityAttackMod":
 			return <p className="rd__ability-formula">
 				<b>{t("entries.attackMod", {name})}</b> = {t("entries.attackMod.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}
+				{entry.value === undefined ? null : <>{" "}<SheetNumber number={String(entry.value)} /></>}
 			</p>;
 		case "abilityGeneric":
 			return <p className="rd__ability-formula">{name ? <b>{name} = </b> : null}<RenderString str={entry.text || ""} ctx={ctx} /></p>;
@@ -287,11 +306,13 @@ export function Entry ({entry, depth = 0, ctx}) {
 }
 
 /**
- * `ctx` is {label, secret, own, mask}: what a roll in this text is for, whether only the DM sees it, whether it is a text of
+ * `ctx` is {label, secret, own, mask, about}: what a roll in this text is for, whether only the DM sees it, whether it is a text of
  * an NPC, and what changes the texts of its rolls. In a text of an NPC, a spell that the data does not have is a plain text,
- * and not a link to a page of 5etools without it.
+ * and not a link to a page of 5etools without it. `about` comes from `aboutFeature`: the character whose numbers the text shows.
  */
-export function Entries ({entries, ctx}) {
+export function Entries ({entries: raw, ctx}) {
+	const about = ctx?.about;
+	const entries = useMemo(() => numbered(raw, {about}), [raw, about]);
 	if (!Array.isArray(entries)) return null;
 	return <div className="rd">{entries.map((e, i) => <Entry key={i} entry={e} depth={0} ctx={ctx} />)}</div>;
 }

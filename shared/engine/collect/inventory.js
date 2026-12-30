@@ -2,8 +2,10 @@
 import {isBag} from "../bags.js";
 import {getAnyItem} from "../data-index.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
+import {itemValues} from "../item-values.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {itemSpellNumbers, parseAttachedSpells} from "../spell-list.js";
+import {lc} from "../../util.js";
 
 /** The reference to show for an entry that the data does not have. */
 function missingRef (idx, entry) {
@@ -32,9 +34,16 @@ function inventoryRows ({char, idx}, notes) {
 	return rows;
 }
 
+/** The resistances and immunities of an item, from its fields and from its text. */
 function defensesOf (item) {
 	const valuesOf = kind => (Array.isArray(item[kind]) ? item[kind] : []).filter(value => typeof value === "string");
-	return DEFENSE_KINDS.flatMap(kind => valuesOf(kind).map(value => ({kind, value})));
+	return [...DEFENSE_KINDS.flatMap(kind => valuesOf(kind).map(value => ({kind, value}))), ...itemValues(item).defenses];
+}
+
+/** An item with the score that only its text sets: "your Strength is 20". */
+function withScore (item) {
+	const rule = itemValues(item).rules.find(({score}) => score);
+	return rule ? {...item, ability: {static: {[rule.scoreOf]: rule.score}}} : item;
 }
 
 /**
@@ -49,7 +58,7 @@ export function readInventory (rules, notes) {
 	const inUse = rows.filter(row => row.active);
 	return {
 		rows,
-		active: inUse.map(row => row.item),
+		active: inUse.map(row => withScore(row.item)),
 		attunedCount: rows.filter(({entry, item}) => entry.attuned && item.reqAttune).length,
 		spells: inUse.filter(({item}) => item.attachedSpells).map(({entry, item}) => ({
 			item: itemLabel(item),
@@ -59,4 +68,29 @@ export function readInventory (rules, notes) {
 		})),
 		defenses: inUse.flatMap(({item}) => defensesOf(item)),
 	};
+}
+
+/** The damage types to which the character has a resistance from two sources, when the text of an item asks for it. */
+function twiceResisted (inUse, known) {
+	return inUse.flatMap(({item}, i) => itemValues(item).twice.filter(type => {
+		const isFromOther = inUse.some((other, n) => n !== i && defensesOf(other.item).some(({kind, value}) => kind === "resist" && lc(value) === type));
+		return isFromOther || known.has(type);
+	}));
+}
+
+/**
+ * Adds what the active items give to the collectors. The defenses of the player come after it, and the scores are not
+ * known yet.
+ */
+export function addItemValues ({values, proficiencies, grants}, inventory) {
+	const inUse = inventory.rows.filter(row => row.active);
+	const immune = twiceResisted(inUse, values.resist);
+	for (const {kind, value} of inventory.defenses) values.addDefense(kind, value);
+	for (const type of immune) values.addDefense("immune", type);
+	for (const {item} of inUse) {
+		const found = itemValues(item);
+		const known = found.knownSkills.filter(({skill}) => proficiencies.has("skill", skill));
+		values.addFromItem(item.name, {...found, rules: [...found.rules, ...known.map(({skill, bonus}) => ({skillBonus: bonus, skills: [skill]}))]});
+		grants.addFromItem(found.proficiencies, {type: "item", name: item.name});
+	}
 }

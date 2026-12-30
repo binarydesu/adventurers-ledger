@@ -181,11 +181,11 @@ test("the document keeps only well-formed rows of the player", () => {
 });
 
 test("items count while they are in use, potions always, and an item is one row for each type", () => {
-	const item = extra => ({name: "Wand Test", dataName: null, source: "TST", type: "WD", qty: 1, active: true, entries: [{type: "entries", name: "Spells", entries: ["As an action, you can wave it."]}], chargeId: "item:w", ...extra});
+	const item = extra => ({name: "Wand Test", dataName: null, source: "TST", type: "WD", qty: 1, active: true, entries: [{type: "entries", name: "Spells", entries: ["As an action, you can wave it."]}], chargeId: "item:w", counterIds: ["item:w"], ...extra});
 	const sources = actionItems([
 		item({}),
 		item({name: "Packed Test", active: false}),
-		item({name: "Tonic Test", type: "P", active: false, chargeId: null, entries: ["As a Bonus Action, you drink it."]}),
+		item({name: "Tonic Test", type: "P", active: false, chargeId: null, counterIds: [], entries: ["As a Bonus Action, you drink it."]}),
 		item({name: "Empty Tonic Test", type: "P", qty: 0}),
 		item({name: "Grandma's wand", dataName: "Old Wand Test"}),
 	]);
@@ -196,10 +196,10 @@ test("items count while they are in use, potions always, and an item is one row 
 	const counters = ["w", "v"].map(id => ({id: `item:${id}`, name: "Wand Test", origin: {type: "item"}}));
 	assert.deepEqual(rowResources(featureActions(sources)[0], counters), ["item:w"]);
 	// Two equal items are one row with the counters of both, also in a row that the player added.
-	const pair = actionItems([item({entries: ["It hums."]}), item({entries: ["It hums."], chargeId: "item:v"})]);
+	const pair = actionItems([item({entries: ["It hums."]}), item({entries: ["It hums."], counterIds: ["item:v"]})]);
 	const added = actionList(pair, {added: [{feature: featureId(pair[0]), type: "bonus"}]}).rows;
 	assert.deepEqual(added.map(r => rowResources(r, counters)), [["item:w", "item:v"]]);
-	assert.deepEqual(featureActions(actionItems([item({}), item({chargeId: "item:v"})])).map(r => rowResources(r, counters)), [["item:w", "item:v"]]);
+	assert.deepEqual(featureActions(actionItems([item({}), item({counterIds: ["item:v"]})])).map(r => rowResources(r, counters)), [["item:w", "item:v"]]);
 });
 
 test("a potion that says nothing costs what the rules of the ruleset say, and an oil does not", () => {

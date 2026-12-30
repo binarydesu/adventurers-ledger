@@ -2,6 +2,7 @@
 // way counts, and the sheet shows the others too.
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, NO_ARMOR_ITEMS, matchesRule} from "../curated.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
+import {itemValues} from "../item-values.js";
 import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
 import {sum} from "../numbers.js";
 import {lc} from "../../util.js";
@@ -90,7 +91,7 @@ function effectCheck ({inventory}, armor) {
 function armorWarnings ({armor, shield}, forbiddenBy, {prof, ruleset}) {
 	const warnings = [];
 	if (forbiddenBy) warnings.push({key: "warn.armorForbidden", params: {name: forbiddenBy.name, item: armor.item.name}});
-	if (armor && !armor.item.grantsProficiency && !prof.armor.has(ARMOR_KINDS[itemTypeCode(armor.item)])) {
+	if (armor && !armor.item.grantsProficiency && !itemValues(armor.item).canUse && !prof.armor.has(ARMOR_KINDS[itemTypeCode(armor.item)])) {
 		warnings.push({key: "warn.armorProficiency", params: {item: armor.item.name}});
 	}
 	if (shield && !prof.armor.has("shield")) warnings.push({key: ruleset === "2024" ? "warn.shieldNoTraining" : "warn.shieldProficiency", params: {}});
@@ -108,7 +109,8 @@ export function armorClass (facts) {
 
 	const always = gear.bonus + natural.bonus + modifier("ac");
 	const counts = effectCheck(facts, armor);
-	const fromEffects = inArmor => sum(effects.filter(({rule}) => rule.ac && counts(rule, inArmor)).map(e => e.rule.ac));
+	const bonusOf = ({ac = 0, acBonus}) => ac + (acBonus ? acBonus({mod, pb: facts.pb}) : 0);
+	const fromEffects = inArmor => sum(effects.filter(({rule}) => counts(rule, inArmor)).map(({rule}) => bonusOf(rule)));
 	const withBonuses = (ways, inArmor) => ways.map(({label, value}) => ({label, value: value + always + fromEffects(inArmor)}));
 
 	let ways = armor ? [{label: armor.item.name, value: wornArmorValue(armor, facts)}] : unarmoredWays(facts, shield);
@@ -117,6 +119,8 @@ export function armorClass (facts) {
 	const shells = natural.shells.filter(shell => !armor || shell.overArmor || shell.wornArmor)
 		.map(shell => ({label: shell.name, value: shell.base + (shell.ability ? mod[shell.ability] : 0)}));
 	const candidates = [...withBonuses(ways, Boolean(armor)), ...withBonuses(shells, false)];
+	const atLeast = Math.max(0, ...effects.map(({rule}) => rule.acAtLeast || 0));
+	for (const way of candidates) way.value = Math.max(way.value, atLeast);
 	candidates.sort((a, b) => b.value - a.value);
 	const [{value, label}] = candidates;
 	return {

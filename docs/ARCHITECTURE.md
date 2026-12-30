@@ -67,9 +67,15 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
   armor class, the text wins over a row of `curated.js`. `text-effects.js` has the sentences for bonuses to initiative,
   saving throws and armor class. Feats, traits and options use the same readers.
+- `item-values.js` brings the text of an item into the form of a feature, and the same readers find its values. The words
+  "While wearing this cloak" stand for an item in use, so the values count only for an active item. `addItemValues` in
+  `collect/inventory.js` adds them. A field of the data counts first. A choice in the text of an item stays text.
 - `only-text.js` finds the values that stand only in the text of a feature. It calculates the character with and without
   the feature. A value that `promises.js` finds in the text, and that changes nothing on the sheet, is only text. The tab
   "Features" does this work in small steps after it is on the screen.
+- `text-numbers.js` calculates the formulas in a text, such as "8 plus your Wisdom modifier and Proficiency Bonus". The
+  words stay, and the number stands behind them. A formula with an unknown part gets no number. The rows of the actions
+  show the save DC, the healing, the temporary hit points and the damage from the same module.
 - `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
   the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the
@@ -79,9 +85,19 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   value for each id. The options come from the data. The sheet applies only the option in use, and a Mode never opens a
   Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
   not in use, so that a rest gives their uses back.
+- `text-states.js` reads the states of a feature, such as a rage, with their values, their options and the rest that ends
+  them. `text-rolls.js` reads what a text says about rolls: advantage, the lowest roll and repeated rolls.
+  Advantage without a condition goes to `sheet.rollMods`, and the rest goes to `sheet.rollNotes` for the player. `collect/states.js` makes one switch for each state, and the
+  play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
+  with a condition that the app cannot check gives no value.
+- `spell-effects.js` has the effects of spells on a character. The table `SPELL_EFFECTS` in `curated.js` counts first.
+  `spell-values.js` reads any other spell with the reader of the states.
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
   clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
   Each of these parts has a counter with its name at the end of the id.
+- `item-uses.js` reads how often a character can use an item, such as "until the next dawn". The id of such a counter is
+  the id of the charges, then `#` and the name of the part. The spells of an item with a number of uses for each day or
+  rest have a counter too, from the field `attachedSpells`.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
   tells why these ids must stay the same. The module also says how many uses are left, and it is the only one that

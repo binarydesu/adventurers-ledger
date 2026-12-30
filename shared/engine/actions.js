@@ -223,7 +223,7 @@ export function actionItems (inventory, ruleset = "2024") {
 			whole: true,
 			entries: it.entries || [],
 			origin: {type: "item", name: it.name},
-			...(it.chargeId ? {chargeIds: [it.chargeId]} : {}),
+			...(it.counterIds?.length ? {chargeIds: it.counterIds} : {}),
 			...(it.healing ? {itemId: it.id} : {}),
 			...(isDrink ? {otherwise: ruleset === "2014" ? "action" : "bonus"} : {}),
 		};

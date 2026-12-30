@@ -1,6 +1,6 @@
 // The rows of the box "Actions": a weapon, a spell and a feature. All of them have the same columns: the name, the to-hit
 // value or the save, the damage, the range, and at the end "Cast" or the uses. The rules are in @shared/engine/actions.js.
-import {useState} from "react";
+import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {damageType, isConcentration, spellLevelLabel, spellRangeShort} from "../../lib/format.js";
@@ -20,6 +20,7 @@ import {timeText} from "@shared/engine/attack-time.js";
 import {masteryOf} from "@shared/engine/mastery-rules.js";
 import {shownItem} from "@shared/engine/items.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
+import {aboutFeature, numbersOf} from "@shared/engine/text-numbers.js";
 
 /** The heading under which the sheet lists a feature: its class, its subclass, "Species: Dwarf" and so on. */
 export function originGroup (origin, t) {
@@ -116,10 +117,10 @@ function WeaponDamage ({a, attacks}) {
 /** A weapon opens its item details. The unarmed strike is no item, so it opens how its numbers add up. */
 function weaponDetails (a, {sheet, features, idx, t}) {
 	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.item);
-	if (item) return {kind: "item", entity: item};
+	if (item) return {kind: "item", entity: item, about: aboutFeature({}, sheet)};
 	if (a.unarmed) return {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}};
 	const feature = features.find(f => f.name === (a.feature || a.name));
-	return feature ? {kind: "feature", entity: feature} : null;
+	return feature ? {kind: "feature", entity: feature, about: aboutFeature(feature, sheet)} : null;
 }
 
 /** Says that an attack comes from a spirit or an object, and not from the place of the character. */
@@ -248,7 +249,27 @@ function featureOrigin (row, t) {
 	return [row.from, kind()].filter(Boolean);
 }
 
-const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
+const featureDetails = (row, sheet) => ({
+	kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}, about: aboutFeature(row, sheet),
+});
+
+/** How many numbers of its text a row shows. The details have all of them. */
+const ROW_NUMBERS = 3;
+
+/** The save DC, the healing, the temporary hit points and the damage that the text of a feature gives, for its row. */
+function RowNumber ({number: {kind, text, ability}, name, roll}) {
+	const t = useT();
+	const words = kind === "dc" && ability
+		? t("mastery.save", {ability: t(`abilityShort.${ability}`), dc: text})
+		: t(`sheet.actions.number.${kind}`, {n: text});
+	if (!hasDice(text)) return words;
+	return <button type="button" className="rollable" title={t("entries.roll", {dice: text})}
+		onClick={() => roll({expression: text.replace(/\s/g, ""), label: name, kind: kind === "damage" ? "damage" : "other"})}>{words}</button>;
+}
+
+/** The damage of an attack has its own column. */
+const rowNumbers = (row, sheet) => numbersOf(row.entries, aboutFeature(row, sheet))
+	.filter(({kind}) => !(row.attack && kind === "damage")).slice(0, ROW_NUMBERS);
 
 /** The weapon that a row such as "Riposte" attacks with. `onPick` is null for a viewer who cannot change the character. */
 function WeaponPick ({row, onPick}) {
@@ -272,10 +293,13 @@ export function FeatureRow ({row, resources, state, setState, potion = null, she
 	const weapon = row.attack?.with && !(row.attackWith && onPick) ? [row.attack.with.name] : [];
 	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
 	const place = row.attack?.isFromElsewhere ? [<Elsewhere key="elsewhere" />] : [];
+	const numbers = useMemo(() => rowNumbers(row, sheet), [row, sheet]);
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
-	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
+	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row, sheet))}
 		below={<WeaponPick row={row} onPick={onPick} />}
-		sub={[...featureOrigin(row, t), ...weapon, ...place, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+		sub={[...featureOrigin(row, t), ...weapon, ...place, ...time,
+			...numbers.map(number => <RowNumber key={`${number.kind} ${number.text}`} number={number} name={row.name} roll={roll} />),
+			...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}
@@ -401,11 +425,11 @@ export function WeaponChips ({list, sheet, features, idx}) {
 }
 
 /** The features and items that the player took out of the main list. A click opens the text. */
-export function FeatureChips ({list, resourcesOf, state}) {
+export function FeatureChips ({list, resourcesOf, state, sheet}) {
 	const {setPopover} = useApp();
 	const t = useT();
 	return list.map(row => <button key={row.id} type="button" className="chip" aria-haspopup="dialog" title={[row.name, ...featureOrigin(row, t)].join(" · ")}
-		onClick={() => setPopover(featureDetails(row))}>
+		onClick={() => setPopover(featureDetails(row, sheet))}>
 		{row.name}{resourcesOf(row).filter(r => !r.unlimited).map(r => <span key={r.id} className="muted"> {usesLeft(state, r)}/{r.max}</span>)}
 	</button>);
 }

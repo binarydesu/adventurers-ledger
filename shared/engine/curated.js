@@ -2,16 +2,32 @@
 // Matching is by feature name (case-insensitive) plus optional class / ruleset / origin constraints.
 // Anything not covered here can still be handled on the sheet with custom modifiers.
 // A table with a name from the data as its key has `__proto__: null`, so it does not find "constructor" and the like.
+import {displayName} from "../util.js";
 
 /**
  * What well-known spells change for the character that they affect, by the key of the spell. Only spells whose change is
  * a die, a number or a roll mode are here. `choice`: the player picks the target, for example one skill. `long`: the
- * effect lasts longer than a short rest. `harmful`: the caster does not want it on itself. The data has no field for this.
+ * effect lasts longer than a short rest. `harmful`: the caster does not want it on itself. `values` are resistances, speeds
+ * and more in the form of text-states.js. `options` are what the player picks: [{value, label, changes?, values?}]. The data
+ * has no field for this. A spell that is not here can have an effect too, when spell-values.js finds it in the text.
  */
 const die = (dice, ...targets) => targets.map(target => ({target, dice}));
 const plus = (value, ...targets) => targets.map(target => ({target, value}));
 const up = (...targets) => targets.map(target => ({target, mode: "advantage"}));
 const both = (name, row) => ({[`${name}|phb`]: row, [`${name}|xphb`]: row});
+const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
+const typeOption = (type, label = displayName(type)) => ({value: type, label, values: {resist: [type]}});
+const checksWith = (ability, label) => ({value: ability, label, changes: up(`check.${ability}`)});
+const ENLARGE = {options: [
+	{value: "enlarge", label: "Enlarge", changes: [...up("check.str", "save.str"), ...die("1d4", "damage")]},
+	{value: "reduce", label: "Reduce", changes: [
+		...["check.str", "save.str"].map(target => ({target, mode: "disadvantage"})), ...die("-1d4", "damage"),
+	]},
+]};
+/** The hit points for each level of the slot. */
+const AID = {long: true, options: [2, 3, 4, 5, 6, 7, 8, 9].map(level => (
+	{value: `level-${level}`, label: `Level ${level}`, changes: plus(5 * (level - 1), "hp")}
+))};
 export const SPELL_EFFECTS = {
 	...both("bane", {changes: die("-1d4", "attack", "spellAttack", "save"), harmful: true}),
 	...both("bless", {changes: die("1d4", "attack", "spellAttack", "save")}),
@@ -27,6 +43,34 @@ export const SPELL_EFFECTS = {
 	"resistance|phb": {changes: die("1d4", "save")},
 	...both("shield", {changes: plus(5, "ac")}),
 	...both("shield of faith", {changes: plus(2, "ac")}),
+	...both("aid", AID),
+	"barkskin|phb": {values: {rules: [{acAtLeast: 16}]}},
+	"barkskin|xphb": {values: {rules: [{acAtLeast: 17}]}},
+	...both("beacon of hope", {changes: up("save.wis", "deathSave")}),
+	...both("enhance ability", {options: [
+		checksWith("str", "Strength"), checksWith("dex", "Dexterity"), checksWith("con", "Constitution"),
+		checksWith("int", "Intelligence"), checksWith("wis", "Wisdom"), checksWith("cha", "Charisma"),
+	]}),
+	...both("enlarge/reduce", ENLARGE),
+	...both("fire shield", {options: [typeOption("cold", "Warm shield"), typeOption("fire", "Chill shield")]}),
+	"freedom of movement|xphb": {values: {speeds: [{mode: "swim", feet: null}]}},
+	"guardian of nature|xge": {options: [
+		{
+			value: "primal-beast", label: "Primal Beast",
+			values: {rules: [{speed: 10}], senses: [{sense: "darkvision", feet: 120}]},
+		},
+		{value: "great-tree", label: "Great Tree", changes: up("save.con")},
+	]},
+	...both("haste", {changes: [...plus(2, "ac"), ...up("save.dex")], values: {rules: [{speedTimes: 2}]}}),
+	...both("heroism", {values: {conditionImmune: ["frightened"]}}),
+	"intellect fortress|tce": {changes: up("save.int", "save.wis", "save.cha"), values: {resist: ["psychic"]}},
+	"investiture of wind|xge": {values: {speeds: [{mode: "fly", feet: 60}]}},
+	...both("mage armor", {long: true, values: {armorClass: {base: 13, abilities: ["dex"], shield: true}}}),
+	...both("protection from energy", {options: ["acid", "cold", "fire", "lightning", "thunder"].map(type => typeOption(type))}),
+	...both("spider climb", {values: {speeds: [{mode: "climb", feet: null}]}}),
+	"stoneskin|phb": {values: {resist: [`${PHYSICAL.join(", ")} from nonmagical attacks`]}},
+	"stoneskin|xphb": {values: {resist: PHYSICAL}},
+	...both("warding bond", {changes: plus(1, "ac", "save"), values: {resist: ["all damage"]}}),
 };
 
 /**
@@ -155,6 +199,8 @@ export const FEATURE_RESOURCES = [
 	{feature: "Lay on Hands", cls: "paladin", label: "Lay on Hands (pool)", uses: l => 5 * l, recharge: "long"},
 	{feature: "Divine Sense", cls: "paladin", ruleset: "2014", uses: (l, c) => Math.max(1, 1 + c.mod.cha), recharge: "long"},
 	{feature: "Portent", cls: "wizard", uses: l => (l >= 14 ? 3 : 2), recharge: "long"},
+	// Each of the two spells once.
+	{feature: "Signature Spells", cls: "wizard", uses: () => 2, recharge: "short"},
 	{feature: "Arcane Recovery", cls: "wizard", uses: () => 1, recharge: "long"},
 	{feature: "Innate Sorcery", cls: "sorcerer", ruleset: "2024", uses: () => 2, recharge: "long"},
 	{feature: "Magical Cunning", cls: "warlock", ruleset: "2024", uses: () => 1, recharge: "long"},

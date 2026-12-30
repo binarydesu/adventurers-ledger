@@ -5,6 +5,7 @@ import {newState, validateState} from "../character.js";
 import {setConcentration} from "./concentration.js";
 import {newDayCounters, restCounters, usesLeft} from "./counters.js";
 import {displayName} from "../util.js";
+import {setMode} from "./modes.js";
 import {setPoints, spentPoints} from "./spell-points.js";
 import {endEffectsAtRest} from "./spell-effects.js";
 
@@ -64,7 +65,8 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
 	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
 	s.activeEffects = s.activeEffects.filter(id => !ends.has(id));
-	endEffectsAtRest(s, kind);
+	endEffectsAtRest(s, kind, key => Boolean((sheet.spellEffects || []).find(e => e.key === key)?.long));
+	for (const {id, ends} of sheet.states || []) if (ends && (kind === "long" || ends === "short")) setMode(s, id, null);
 	delete s.masteryMarks; // a mark lasts for a turn
 	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {
@@ -132,6 +134,7 @@ export function restChanges (before, after, sheet) {
 	if (a.concentration && !b.concentration) out.push({kind: "concentration", spell: a.concentration});
 	for (const e of sheet.effects || []) if (a.activeEffects.includes(e.id) && !b.activeEffects.includes(e.id)) out.push({kind: "effect", name: e.name});
 	for (const e of sheet.spellEffects || []) if (a.spellEffects?.[e.key] && !b.spellEffects?.[e.key]) out.push({kind: "effect", name: e.name});
+	for (const {id, name} of sheet.states || []) if (a.modes?.[id] && !b.modes?.[id]) out.push({kind: "effect", name});
 	if (!b.masteryMarks) for (const m of a.masteryMarks || []) out.push({kind: "effect", name: displayName(m.mastery.split("|")[0])});
 	if (a.wildShape && !b.wildShape) out.push({kind: "wildShape", name: a.wildShape.name || ""});
 	if ((a.deathSaves.success || a.deathSaves.fail) && !b.deathSaves.success && !b.deathSaves.fail) out.push({kind: "deathSaves"});

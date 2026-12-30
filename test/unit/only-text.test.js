@@ -21,7 +21,7 @@ const trait = text => ({type: "entries", name: "Trait", entries: [text]});
 
 test("a value that no reader applies is only text", () => {
 	for (const ruleset of RULESETS) {
-		assert.deepEqual(ofFeature("You have advantage on saving throws against poison.", {ruleset}), ["advantage"]);
+		assert.deepEqual(ofFeature("You have advantage on your next attack roll.", {ruleset}), ["advantage"]);
 		assert.deepEqual(ofFeature("While you glow, your speed increases by 10 feet and you have resistance to fire damage.", {ruleset}), ["speed", "resist"]);
 		assert.deepEqual(ofFeature("Until the end of the turn, you gain a +2 bonus to AC.", {ruleset}), ["ac"]);
 		assert.deepEqual(ofFeature("When you hit a creature, the attack deals an extra 1d6 damage.", {ruleset}), ["damage"]);
@@ -31,6 +31,7 @@ test("a value that no reader applies is only text", () => {
 test("a value that the sheet has from the feature is not only text", () => {
 	const applied = [
 		"Your speed increases by 10 feet.", "You have resistance to fire damage.", "You gain a +2 bonus to initiative.", "You have darkvision with a range of 60 feet.",
+		"You have advantage on initiative rolls.", "You have advantage on saving throws against poison.",
 		"You gain proficiency in the Stealth skill.", "You can add your Wisdom modifier to your initiative rolls.",
 	];
 	for (const ruleset of RULESETS) for (const text of applied) assert.deepEqual(ofFeature(text, {ruleset}), [], text);
@@ -78,4 +79,11 @@ test("a number belongs to the part of the sentence in which it stands", () => {
 test("a part of a feature belongs to the feature that the sheet lists before it", () => {
 	const features = [{name: "A"}, {name: "B"}, {name: "Part", hiddenInList: true}];
 	assert.deepEqual([0, 1, 2].map(i => shownFeatureOf(features, i).name), ["A", "B", "B"]);
+});
+
+test("a value that a switch of a state gives is not only text, also while the switch is off", () => {
+	const hardened = {name: "Hardened", entries: ["For 1 minute, you have resistance to cold damage."]};
+	const {char, idx} = keeperCase({features: [hardened]});
+	const feature = evaluate(char, idx).features.find(({name}) => name === "Hardened");
+	assert.deepEqual(createTextCheck(char, idx).kindsOf(feature), []);
 });

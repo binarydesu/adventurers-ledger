@@ -1,5 +1,6 @@
 // The sheet: the values of a character, from what `evaluate.js` has collected from species, class levels, feats and items.
 // Each module of this folder computes one part from the facts.
+import {stateRows} from "../state-values.js";
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
@@ -73,16 +74,18 @@ import {characterSpells} from "./spellcasting.js";
  * @property {object[]} activeEffects the effects that are on, with the ones of spells
  * @property {object[]} spellEffects the ones of spells
  *
+ * @property {object[]} states the switches for what a feature gives only for a time, see collect/states.js
+ *
  * @property {function(string): number} modifier the custom modifiers and the active effects for a target such as "ac"
  * @property {function(object): boolean} isUsableSpell whether the sources and the rules year of the character allow a spell
  * @property {function(string): object} findSpell the spell that a reference of the data means
  */
 
 /** Counters, and the Modes with the counters of the options that are not in use. */
-function countersAndModes (facts, grants) {
+function countersAndModes (facts, {grants, spellcasting: {itemSpells}}) {
 	const {char, ruleset, mod, pb, totalLevel, classes, withUses, idleParts, inventory} = facts;
 	const ofClasses = {ruleset, mod, pb, totalLevel, classes};
-	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, own: char.customResources || []});
+	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, itemSpells, own: char.customResources || []});
 	// Only a character with a Mode has the other two fields.
 	if (!facts.modes.size) return {resources};
 	const modes = [...facts.modes.values()].map(({id, name, rule, classKey, options, value, feature}) => ({
@@ -130,15 +133,28 @@ function proficiencyLists ({prof}) {
 /** The targets of an effect whose numbers a beast form needs, because it has values of its own. */
 const FORM_TARGETS = ["ac", "speed", "attack", "save", "save.con"];
 
-function effectFields ({char, activeEffects, spellEffects, conditionRules}) {
+function effectFields ({char, activeEffects, spellEffects, conditionRules, rollNotes, mod, pb, attunedCount}) {
 	const own = Array.isArray(char.effects) ? char.effects : [];
 	return {
 		effects: own.map(e => ({...e, on: activeEffects.includes(e)})),
-		spellEffects,
+		spellEffects: spellEffects.map(({values, ...one}) => ({...one, gives: stateRows(values, {mod, pb, attuned: attunedCount})})),
 		// The own values have these numbers already.
 		effectBonus: Object.fromEntries(FORM_TARGETS.map(target => [target, sum(effectValues(activeEffects, target))])),
 		rollMods: rollMods(activeEffects, conditionRules),
+		// Only a character with such a feature has the field.
+		...(rollNotes.length ? {rollNotes} : {}),
 	};
+}
+
+/** The switches for the states of the character. Only a character with one has the field. */
+function stateFields ({states, mod, pb, attunedCount}) {
+	if (!states.length) return {};
+	return {states: states.map(({values, options, ...one}) => ({
+		...one,
+		options: options.map(({value, label}) => ({value, label})),
+		gives: stateRows(values, {mod, pb, attuned: attunedCount}),
+		changes: values.flatMap(more => more.changes || []),
+	}))};
 }
 
 const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toLowerCase()]).filter(Boolean);
@@ -163,7 +179,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	const {total, dice} = skills.arcana || {total: facts.mod.int};
 	const scrolls = heldScrolls(facts, spellcasting.classes, {bonus: total, ...(dice ? {dice} : {})});
 
-	const counters = countersAndModes(facts, spells.grants);
+	const counters = countersAndModes(facts, spells);
 	const {resources} = counters;
 	const attuned = attunement(facts);
 	if (attuned.count > attuned.max) warn("warn.attunement", {...attuned});
@@ -193,6 +209,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		hitDice: hitDice(facts.hpLevelRolls),
 		...speeds(facts),
 		...effectFields(facts),
+		...stateFields(facts),
 		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named)),
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),

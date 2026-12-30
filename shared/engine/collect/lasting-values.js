@@ -100,6 +100,13 @@ export class LastingValues {
 		if (all.length || armorClass) this.textEffects.push({name: source.name, rules: all, armorClass, classKey, ...(isSpecies ? {isSpecies} : {})});
 	}
 
+	/** What an active item gives only in its text, see `itemValues`. */
+	addFromItem (name, {senses, speeds, rules, armorClass}) {
+		for (const sense of senses) this.#addTextSense(sense);
+		this.textSpeeds.push(...speeds);
+		if (rules.length || armorClass) this.textEffects.push({name, rules, armorClass});
+	}
+
 	/** Bonuses that stand only in the text of a trait of the species. The data has fields for its other values. */
 	addTraitText (trait) {
 		const rules = withoutArmorClass(fixedValues(trait).rules);

@@ -4,7 +4,8 @@ import {useT} from "../../i18n/index.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {HpLevels} from "../HpLevels.jsx";
-import {targetLabel, targetsOf} from "./Effects.jsx";
+import {targetLabel} from "./effect-text.js";
+import {targetsOf} from "./Effects.jsx";
 import {DefensesPanel} from "./DefensesPanel.jsx";
 
 function ModifiersPanel ({char, sheet, update}) {

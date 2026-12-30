@@ -100,7 +100,7 @@ test("the spells of an item: every form of the data, with uses and an optional a
 	]});
 	assert.deepEqual(of("ring of test veils|tst"), {ability: "cha", spells: [
 		{uid: "holy flicker|tst", usage: {id: "will"}, castLevel: null},
-		{uid: "veil|tst", usage: {id: "day", count: 1}, castLevel: null},
+		{uid: "veil|tst", usage: {id: "day", count: 1}, castLevel: null, limit: {count: 1, recharge: "day", group: null}},
 	]});
 	assert.deepEqual(of("lamp of test light|tst"), {ability: null, spells: [{uid: "glimmer|tst", usage: {id: "item"}, castLevel: null}]});
 	// 0 charges cost nothing, and an amount that is no number counts as 1.

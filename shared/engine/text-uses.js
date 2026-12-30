@@ -1,35 +1,43 @@
 // How often a character can use a feature, when only the text of the feature says it. This module reads a small set of
-// fixed sentences, like text-grants.js. A feature gets nothing when another sentence of its text also limits the uses,
-// or when it spends the uses of another feature: no counter is better than a wrong one.
+// fixed sentences, like text-grants.js. A feature gets nothing when another sentence of its text also limits the uses:
+// no counter is better than a wrong one. A use can also cost something, such as a Focus Point. The limit counts all the same.
 import {blocksOf, READING} from "./feature-text.js";
 import {PICKS_SOME} from "./pick-words.js";
 import {numberOf} from "./text-grants.js";
 import {lc} from "../util.js";
 
-const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest|a rest)";
+const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest or short rest|a long rest|a rest)";
 const PER_REST = "(?:per|each|every) (short or long rest|long or short rest|long rest)";
 const THING = "(?:feature|feat|exploit|ability|trait|benefit|power|energy|boon|action|bonus action|reaction|magic action)";
 const THIS = `(?:this ${THING}|the feature|the chosen benefit|these benefits)`;
 const USE_IT = `(?:use|take|do) (?:it|so|${THIS})`;
 const USE_AGAIN = `(?:you can ${USE_IT}|using (?:it|${THIS})) again`;
-const AGAIN = `(?:you can't ${USE_IT} again until you (?:finish|take) ${REST}|you must (?:finish|take) ${REST} before ${USE_AGAIN})`;
+/** Some limits also end at the start of a fight, which the player marks by hand. */
+const OR_FIGHT = "(?:roll initiative(?: at the start of combat)? or (?:until you )?)?";
+const AGAIN = `(?:you can't ${USE_IT} again until you ${OR_FIGHT}(?:finish|take) ${REST}|you must (?:finish|take) ${REST} before ${USE_AGAIN})`;
 /** One use, and the text then lets the player pay for more: "unless you expend a spell slot to use it again". */
 const PAY = "(?:, at which point [^.]{1,80}| or (?:until )?you cast an? [^.]{1,80}"
-	+ "|,? unless you (?:expend|spend|destroy) [^.]{1,120}|,? or (?:until you )?expend a spell slot[^.]{0,60})?";
+	+ "|,? though you can still cast it [^.]{1,80}|,? unless you (?:expend|spend|destroy) [^.]{1,120}|,? or (?:until you )?expend a spell slot[^.]{0,60})?";
 const MODIFIER = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier(?:,? \\((?:a )?minimum of (?:once|one|1)\\))?";
 const BONUS = `(?:proficiency bonus|${MODIFIER})`;
 const TIMES = `(once|twice|(?:two|three|four|five|six|\\d) times|a (?:total )?number of times equal to your ${BONUS})`;
 /** What the player does. A word for one of several things, or a number, says that the limit is not for the whole feature. */
 const DO = "(?:(?!\\b(?:either|one of|each|times|once|twice|level|cast an?|cast one|cast any)\\b)[^,.:;]){1,80}?";
-const ALL_EXPENDED = `(?:(?:all|any)(?: of)? )?(?:your )?expended uses(?: of (?:it|${THIS}))?`;
-const ALL_BACK = `regain ${ALL_EXPENDED}`;
+const ALL_EXPENDED = `(?:(?:(?:all|any)(?: of)? )?(?:your )?expended uses|all uses)(?: of (?:it|${THIS}))?`;
+const ALL_BACK = `(?:regain|recover) ${ALL_EXPENDED}`;
 const AT_REST = `(?:when you finish|upon finishing|after finishing) ${REST}`;
-const PER_TURN = "(?: but only once per turn)?";
+/** Words behind the number that do not change it. */
+const NOT_ALWAYS = "(?:, but (?:you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll)|a use is expended only if [^,.]{1,40}))?";
+const PER_TURN = "(?: but only once per turn| \\(but no more than once per turn\\))?";
 
 /** An event of the feature itself, such as "once this feature turns a failure into a success". */
 const ONCE_IT = "(?:once|after) (?:this (?:feature|trait)|the saving throw)(?:(?!\\b(?:either|one of|each|creature|target)\\b)[^,.:;]){1,60}";
 /** Another way to be ready again, which the player marks by hand. */
 const OR_ELSE = "(?: or (?:destroy|expend|spend) [^.]{1,120})?";
+
+/** The spell that the text has named before. */
+const ONE_SPELL = "(?:it|the spell|that spell|this spell)";
+const THIS_WAY = "(?:in )?(?:this|that) way";
 
 /** "Your ancestor gives you a special trait:" says that a creature has one of the blocks below. */
 const GIVES_ONE = /\b(?:an?|one) (?:[a-z]+ ){0,3}(?:trait|benefit|ability|power|feature):$/i;
@@ -37,8 +45,22 @@ const GIVES_ONE = /\b(?:an?|one) (?:[a-z]+ ){0,3}(?:trait|benefit|ability|power|
 const complete = list => list.map(([text, read]) => [new RegExp(`^${text}\\.$`), read]);
 /** [sentence, match => {times, rest}]. Every expression has the complete sentence. */
 const RULES = complete([
+	// "You can cast it once without a spell slot, and you regain the ability to cast it in this way when you finish a long rest."
+	[
+		`(?:in addition, )?you can (?:also )?cast ${ONE_SPELL} (?:once )?without [^.;]{0,60}\\bspell slots?\\b[^.;]{0,60}?,? (?:and|but) `
+		+ `you (?:must (?:finish|take) ${REST} before you can cast it ${THIS_WAY} again|`
+		+ `regain the ability to (?:do so|cast it ${THIS_WAY}) when you finish ${REST})`,
+		m => ({times: "once", rest: m[1] || m[2], isCast: true}),
+	],
+	[
+		`once you cast ${ONE_SPELL} with ${THIS}, you can't do so in this way again until you finish ${REST}`,
+		m => ({times: "once", rest: m[1], isCast: true}),
+	],
 	// "Once you use this feature, you can't use it again until you finish a long rest."
-	[`(?:(?:once|after|when) you ${DO}, |once you(?:'ve| have) reached th(?:is|at) limit, )?${AGAIN}${PAY}`, m => ({times: "once", rest: m[1] || m[2]})],
+	[
+		`(?:(?:once|after|when) you(?:'ve)? ${DO}, |once you(?:'ve| have) reached th(?:is|at) limit, )?${AGAIN}${PAY}`,
+		m => ({times: "once", rest: m[1] || m[2]}),
+	],
 	[`${ONCE_IT}, ${AGAIN}${PAY}`, m => ({times: "once", rest: m[1] || m[2]})],
 	// "Once you create the ward, you can't create it again until you finish a long rest."
 	[
@@ -57,13 +79,29 @@ const RULES = complete([
 		m => ({times: m[1], rest: m[2]}),
 	],
 	[`you can ${DO} once, and you regain the ability to do so when you finish ${REST}`, m => ({times: "once", rest: m[1]})],
+	// "This benefit can be used twice, and all expended uses are restored when you finish a long rest."
+	[`(?:this|the) [a-z]+ can be used ${TIMES}, and all expended uses are restored ${AT_REST}`, m => ({times: m[1], rest: m[2]})],
+	// "After you cast either spell in this way, you can't use this feature again until you finish a long rest."
+	[
+		`(?:once|after) you cast (?:either|any|one) [^,.:;]{1,60}, you can't use ${THIS} again until you (?:finish|take) ${REST}`,
+		m => ({times: "once", rest: m[1]}),
+	],
+	[`once this magic is triggered, no creature can benefit from it until you finish ${REST}`, m => ({times: "once", rest: m[1]})],
+	// "Once you capture a shadow with this feature, you can't capture another one with it until you finish a long rest."
+	[
+		`once you ([a-z]+) [^,.:;]{1,60} with ${THIS}, you can't \\1 another(?: one)? with it until you (?:finish|take) ${REST}`,
+		m => ({times: "once", rest: m[2]}),
+	],
 	// "You can use this trait a number of times per long rest equal to your proficiency bonus."
 	[`you can (?:use ${THIS}|do so) a (number of times) ${PER_REST} (equal to your ${BONUS})`, m => ({times: `${m[1]} ${m[3]}`, rest: m[2]})],
 	[`you can (?:use ${THIS}|do so) ${TIMES} ${PER_REST}`, m => ({times: m[1], rest: m[2]})],
 	[`you have (one|two|three|four) uses? of ${THIS}, and you ${ALL_BACK} when you finish ${REST}`, m => ({times: `${m[1]} times`, rest: m[2]})],
 	// The number and the rest in two sentences.
 	[`you can (?:use|take) ${THIS} ${DO}, and you can do so ${TIMES}`, m => ({times: m[1]})],
-	[`you can (?:(?:use|take) ${THIS}|do so) ${TIMES}(?:, but you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll))?`, m => ({times: m[1]})],
+	[
+		`you can (?:(?:use|take) ${THIS}|do so) ${TIMES}${NOT_ALWAYS}`,
+		m => ({times: m[1]}),
+	],
 	[`you ${ALL_BACK} when you finish ${REST}`, m => ({rest: m[1]})],
 	[`when(?:ever)? you finish ${REST}, you ${ALL_BACK}`, m => ({rest: m[1]})],
 	["you regain one expended use when you finish a short rest, and you regain all expended uses when you finish a long rest", () => ({rest: "one"})],
@@ -108,12 +146,13 @@ const SOONER = complete([
 		`you (?:now )?regain all(?: of)?(?: your)? expended uses of ${OTHER} when you finish (?:a short or long rest|a short rest)`,
 		m => ({name: m[1], recharge: "short"}),
 	],
+	[`you (?:also )?(?:now )?regain (?:your|the) use of ${OTHER} when(?:ever)? you finish a short or long rest`, m => ({name: m[1], recharge: "short"})],
 	[`you (?:now )?regain one expended use of ${OTHER} when you finish a short rest`, m => ({name: m[1], recharge: "short1"})],
 	[`when you finish a short rest, you regain one expended use of ${OTHER}`, m => ({name: m[1], recharge: "short1"})],
 ]);
 
 /** Another way to get a use back, which the player marks by hand. It changes neither the number nor the rest. */
-const EXTRA = /^(?:you can (?:also )?expend [^.]{1,80} to restore (?:your|a|one) use\b|(?:you|any time before you) (?:then )?regain the use of this feature\b|you (?:can )?(?:also )?restore (?:your|a|one) use\b|you can also regain uses by expending\b|(?:when|whenever|if) you roll initiative\b[^.]*\bregain\b|you (?:can )?regain one expended use when you use\b)/;
+const EXTRA = /^(?:you can (?:also )?expend [^.]{1,80} to restore (?:your|a|one) use\b|(?:you|any time before you) (?:then )?regain the use of this feature\b|you (?:can )?(?:also )?restore (?:your|a|one) use\b|you can also regain (?:uses by expending|(?:the )?use of this feature when)\b|(?:when|whenever|if) you roll initiative\b[^.]*\bregain\b|you (?:can )?regain one expended use when you use\b)/;
 /** A limit for one target: "a creature can't receive this benefit again until after a long rest". The feature has no limit by it. */
 const FOR_TARGET = /^(?:once|if|after|when) (?:an?|the|that) (?:creature|target)\b[^.]*(?:\bthat (?:creature|target) can't\b|\b(?:on|against) (?:it|that (?:creature|target)) again\b)/;
 /** Words before a limit that change nothing. */
@@ -130,19 +169,11 @@ const LIMIT = [
 	/\bregain\b.*\b(?:ability|uses?)\b/,
 ];
 /** Another number of uses. */
-const NUMBER = /\btwice\b(?! (?:your|the|as|its|that|their)\b)|\b(?:two|three|four|five|six|\d+) (?:uses|times)\b(?! (?:your|the|as|its|that|their)\b)|\b(?:additional|extra|more|another) (?:uses?|times?)\b/;
+const NUMBER = /(?<!\broll\b[^.]{0,80})(?:\btwice\b(?! (?:your|the|as|its|that|their)\b)|\b(?:two|three|four|five|six|\d+) (?:uses|times)\b(?! (?:your|the|as|its|that|their)\b)|\b(?:additional|extra|more|another) (?:uses?|times?)\b)/;
 /** A sentence that names another feature changes its counter when it has another number or a rest. */
 const CHANGE = [NUMBER, /\b(?:uses?|again)\b.*\b(?:finish|between|before|after|per|each) (?:an? |your |the )?(?:short|long|rests?)\b/];
-/**
- * What a use costs: "expend a use of your Wild Shape". A sentence about the moment, "when you expend a die", is no cost.
- * Hit Dice and hit points are none either, because they limit no uses.
- */
-const COST = /\b(?:expend|spend)(?:ing)?\b.*\b(?:uses?|points?|dice|die|slots?|charges?)\b/;
-const POOL_COST = /\b(?:expend|spend)(?:ing)?\b.*\b(?:uses? of|points?|slots?|charges?)\b/;
-const NO_COST = /^alternatively,.*|\bhit (?:point )?(?:dice|die|points?)\b|\bspend(?:ing)? (?:\d+|one|an?|ten) (?:minutes?|hours?)\b|^(?:while|if|when) you have no uses (?:available|left|remaining),.*|\bwithout (?:expending|spending)\b.*|,? (?:unless|or) (?:until )?(?:you )?(?:expend|spend)\b.*|^(?:when|whenever|each time|if|after|once|immediately after) you (?:expend|spend)\b[^,]*/g;
-
 /** A pool that grows in words that no rule reads: its number is not known. */
-const POOL_GROWS = /\blevel \(\d+(?:d\d+| dice)\)|\b(?:pool|number of dice)\b[^.]{0,80}\b(?:increases?|grows?)\b/;
+const POOL_GROWS = /\blevel \(\d+(?:d\d+| dice)\)|\b(?:pool|number of dice)\b[^.]{0,80}\b(?:increases?|grows?)\b|\bto add a die\b/;
 
 function firstMatch (rules, line) {
 	for (const [expr, read] of rules) {
@@ -158,17 +189,15 @@ function firstMatch (rules, line) {
  */
 function readPart (lines) {
 	const out = {};
-	let cost = false;
 	let isWhole = false;
 	const isPool = lines.some(line => firstMatch(POOL_RULES, line)?.times);
-	const [rules, costs] = isPool ? [POOL_RULES, POOL_COST] : [RULES, COST];
+	const rules = isPool ? POOL_RULES : RULES;
 	for (const line of lines.map(text => text.replace(LEAD, "").replace(/:$/, "."))) {
 		if (EXTRA.test(line) || FOR_TARGET.test(line)) continue;
 		const found = firstMatch(rules, line);
 		if (!found) {
 			const text = line.replace(DURATION, "");
 			if ((isPool && POOL_GROWS.test(text)) || NUMBER.test(text) || LIMIT.some(rx => rx.test(text))) return false;
-			cost ||= costs.test(line.replace(NO_COST, ""));
 			continue;
 		}
 		isWhole ||= /\bthis feat\b/.test(line);
@@ -178,7 +207,7 @@ function readPart (lines) {
 		}
 	}
 	if (!out.times && !out.rest) return null;
-	return out.times && out.rest && !cost ? {...out, isWhole} : false;
+	return out.times && out.rest ? {...out, isWhole} : false;
 }
 
 /** "a number of times equal to your charisma modifier (minimum of once)" as {ability: "cha", min: 1}. A pool has its numbers. */
@@ -204,6 +233,7 @@ function ownUses (parts) {
 		...numberIn(found.times),
 		recharge: rechargeOf(found.rest),
 		...(found.steps ? {steps: found.steps} : {}),
+		...(found.isCast ? {isCast: true} : {}),
 		...(found.label ? {label: `${found.label} dice`} : {}),
 		...(part && !found.isWhole ? {part} : {}),
 	});
@@ -234,9 +264,11 @@ function readUses (entries) {
 		else if (!EXTRA.test(line) && CHANGE.some(rx => rx.test(line))) changes.push(line);
 		return !found;
 	};
-	const own = ownUses(parts.map(({name, lines}) => ({name, lines: lines.filter(isAboutThis)})));
-	const spells = parts.flatMap(part => part.raw).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1])));
-	hit = {own, sooner, changes, spells: new Set(spells)};
+	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.filter(isAboutThis)})));
+	const spells = new Set(parts.flatMap(part => part.raw).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1]))));
+	// With several spells, or with one that the player picks, the text does not say which spell has the free use.
+	const own = uses?.isCast && spells.size !== 1 ? false : uses;
+	hit = {own, sooner, changes, spells};
 	cache.set(entries, hit);
 	return hit;
 }

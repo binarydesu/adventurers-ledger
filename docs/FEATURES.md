@@ -42,7 +42,9 @@ All editions have the features on this page. What only one edition has is in its
 - One list for the turn: weapons, spells and features by action, bonus action and reaction, with the to-hit value or the save, the damage and the range. The spell slots are above it.
 - The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
-- Effects of well-known spells, such as Bless and Guidance, and own effects. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
+- Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
+- Advantage that a feature or an item always gives counts in the rolls. "Notes for rolls" names advantage under a condition, the lowest roll and rolls that you can repeat.
+- Effects of spells, such as Bless, Haste, Barkskin and Mage Armor, and own effects. The app reads the effect of other spells from their text. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
 - The line "On you" shows the effects, the conditions, the exhaustion and the concentration on every tab, with what each of them does.
 - "Choose actions" says which weapons, spells, features and items have a row in the list for the turn. The others are small buttons in the same group.
 - Resources and a dice roller. Click an ability, save, skill or initiative box to roll.
@@ -53,6 +55,7 @@ All editions have the features on this page. What only one edition has is in its
 - A spellbook view lists the spells that a caster could prepare after the next long rest.
 - Inventory with bags and containers, weight, coins and attunement.
 - Own items: weapons, armor, shields, potions and magic items such as a ring or a wand, with or without an item of the data as a template. They can have bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.
+- Values and limits that stand only in the text of an item count while you use the item: senses, speeds, bonuses, proficiencies, and counters such as "until the next dawn". This works for homebrew too, if the sentence is clear.
 - Packs of the starting equipment, from "Add item" and from the treasury come as single items. A pack from the shop stays whole until the player selects "Unpack".
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag has a box of its own with its contents. It shows its load, and its weight limit if the data has one.
@@ -116,6 +119,7 @@ All editions have the features on this page. What only one edition has is in its
   - No weapon mastery (2024 rules): the sheets and the builder show no masteries. The choices of the players stay stored.
 - A banner above the sheet names the parts of a character that the app does not apply.
 - In the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a speed for a time. The open feature names these values.
+- Formulas in the texts of features and items show the number of your character, such as "8 plus your Wisdom modifier and Proficiency Bonus = 14". Dice in such a formula roll with a click. The rows of the actions show the save DC, the healing, the temporary hit points and the damage. This does not work for the texts of spells.
 - The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
 - The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.

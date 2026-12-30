@@ -10,22 +10,25 @@ import {actionSources} from "./collect/action-sources.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
-import {readInventory} from "./collect/inventory.js";
+import {addItemValues, readInventory} from "./collect/inventory.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {addReplacements} from "./collect/replacements.js";
 import {Qualification} from "./collect/qualify.js";
 import {rulesOf} from "./collect/rules.js";
 import {addSpecies} from "./collect/species.js";
+import {addStates, giveValues} from "./collect/states.js";
 import {findSpell} from "./collect/spell-search.js";
 import {exhaustionLoss} from "./curated.js";
 import {pickExpertise} from "./expertise.js";
+import {isArmor} from "./items.js";
 import {clampInt, sum} from "./numbers.js";
 import {ownDefenses} from "./own-defenses.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
+import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
 
 /** How many times the engine reads the Pools that late feats open. */
@@ -46,13 +49,13 @@ function readFeatsAndOptions ({feats, options, optionPools}) {
 }
 
 /** What the player switched on in play: the effects, with the ones of spells, and what the conditions do. */
-function readState ({char, idx, ruleset}) {
+function readState ({char, idx, ruleset}, stateEffects) {
 	const own = activeEffects(char);
 	const spellEffects = activeSpellEffects(char.state, idx, own.map(e => e.name));
 	const nameOf = key => idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]);
 	return {
 		spellEffects,
-		activeEffects: [...own, ...spellEffects],
+		activeEffects: [...own, ...spellEffects, ...stateEffects],
 		conditionRules: conditionRules(char.state, ruleset, nameOf),
 		exhaustion: clampInt(char.state?.exhaustion, 0, 10, 0),
 	};
@@ -82,6 +85,8 @@ function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, 
 	}, {addPool, warn: (key, params) => notes.add(key, params)});
 }
 
+const wearsArmor = ({rows}) => rows.some(({entry, item}) => entry.equipped && isArmor(item));
+
 /**
  * What the modules of the sheet read, see `Facts` in sheet/sheet.js. `found` has the values that the last steps gave:
  * {species, background, size, hpLevelRolls, scores, mod, named, withUses, effects, mastery}.
@@ -107,7 +112,7 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, sp
 		modes: modes.byId,
 		textEffects: values.textEffects,
 		baseSpeed: values.speed,
-		textSpeeds: values.textSpeeds,
+		textSpeeds: values.textSpeeds.filter(speed => !speed.noArmor || !wearsArmor(inventory)),
 		senses: values.senses,
 		resist: values.resist,
 		immune: values.immune,
@@ -146,8 +151,11 @@ export function evaluate (char, idx, opts = {}) {
 	readFeatsAndOptions(collectors);
 
 	const inventory = readInventory(rules, notes);
-	for (const {kind, value} of [...inventory.defenses, ...ownDefenses(rules.char)]) values.addDefense(kind, value);
-	const state = readState(rules);
+	addItemValues(collectors, inventory);
+	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
+	const states = addStates(collectors, inventory.active);
+	const state = {...readState(rules, states.effects), states: states.switches, rollNotes: states.notes};
+	for (const {name, values: given} of state.spellEffects) giveValues(values, name, given);
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));
 	spells.setUses({pb: rules.pb, mod});
@@ -157,6 +165,8 @@ export function evaluate (char, idx, opts = {}) {
 	const named = withUses.filter(n => !n.feature.state);
 	const effects = featureEffects(named, values.textEffects, classes, ruleset);
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
+
+	for (const skill of states.skills) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
 
 	const found = {
 		species, background, size, hpLevelRolls: levels.hitPoints, scores: scores.current, mod, named, withUses, effects, mastery,
@@ -168,6 +178,7 @@ export function evaluate (char, idx, opts = {}) {
 		warn: (key, params) => notes.add(key, params),
 		noteMissing: missing => spells.addMissing(missing),
 	});
+	sheet.textOwner = textOwner(sheet, {features: features.all, increases: increases.all, classes: classes.keys.map(key => classes.of(key))});
 	proficiencies.markKnown(decisions.choices);
 	levels.checkMulticlass(scores.current);
 	new Qualification(collectors, {background, sheet, scores}).check();

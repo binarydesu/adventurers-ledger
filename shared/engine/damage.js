@@ -1,13 +1,20 @@
 // Damage and death: what a resistance leaves of a hit, and what a death save or a hit at 0 hit points does. The
 // functions with `s` change the play state that they get.
+import {DAMAGE_TYPES} from "../util.js";
+
+/** The damage types of a list of resistances, also of an entry such as "all damage except psychic". */
+export function typesIn (list) {
+	const all = list.filter(entry => entry.startsWith("all damage")).map(entry => entry.slice("all damage except ".length).split(", "));
+	return DAMAGE_TYPES.filter(type => list.includes(type) || all.some(except => !except.includes(type)));
+}
 
 /**
  * What is left of `amount` damage of a type: {damage, reason}. An immunity leaves nothing, a resistance half, rounded
  * down. `reason` is "immune", "resist" or null. Damage without a type stays as it is.
  */
 export function resistedDamage (amount, type, {resist = [], immune = []} = {}) {
-	if (type && immune.includes(type)) return {damage: 0, reason: "immune"};
-	if (type && resist.includes(type)) return {damage: Math.floor(amount / 2), reason: "resist"};
+	if (type && typesIn(immune).includes(type)) return {damage: 0, reason: "immune"};
+	if (type && typesIn(resist).includes(type)) return {damage: Math.floor(amount / 2), reason: "resist"};
 	return {damage: amount, reason: null};
 }
 
