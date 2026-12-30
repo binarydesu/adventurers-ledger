@@ -15,13 +15,9 @@ import {ChoiceList} from "./Choices.jsx";
 import {ClassLevels} from "./ClassLevels.jsx";
 import {PickStep} from "./PickStep.jsx";
 
-/** The rows of the list of classes. A reskinned class (for example the World of Warcraft "Druid") says which class it is based on. */
-function classItems (classes, t) {
-	const metaOf = c => {
-		const reskin = c.reskinOf?.length ? t("builder.reskinOf", {name: String(c.reskinOf[0]).split("|")[0]}) : null;
-		return [`d${c.hd?.faces}`, reskin].filter(Boolean).join(" · ");
-	};
-	const items = classes.map(c => ({key: classKey(c), name: c.name, source: c.source, values: originValues("class", c), meta: metaOf(c)}));
+/** The rows of the list of classes, with the Hit Die in its own column. */
+function classItems (classes) {
+	const items = classes.map(c => ({key: classKey(c), name: c.name, source: c.source, values: originValues("class", c), value: `d${c.hd?.faces}`}));
 	return items.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
 }
 
@@ -50,8 +46,7 @@ export function ClassStep ({ctx}) {
 	const {idx} = useApp();
 	const {char, update, result, opts} = ctx;
 	const levels = char.levels || [];
-	// A reskinned class (for example the World of Warcraft "Druid") says which class it is based on.
-	const items = useMemo(() => classItems(opts.classes, t), [opts, t]);
+	const items = useMemo(() => classItems(opts.classes), [opts]);
 	const filters = useMemo(() => originFilterDefs("class", items, t), [items, t]);
 	const firstKey = levels[0]?.class || null;
 	const choose = key => {
@@ -76,8 +71,8 @@ export function ClassStep ({ctx}) {
 				choose(key);
 				after();
 			};
-			return <ListDetail listLabel={t("builder.step.class")} items={items} filters={filters} entityOf={entityOf} chosenKey={firstKey}
-				onMark={ctx.onMark} onKeep={after} onChoose={onChoose} renderDetail={renderDetail} />;
+			return <ListDetail listLabel={t("builder.step.class")} valueLabel={t("fact.hitDie")} items={items} filters={filters} entityOf={entityOf}
+				chosenKey={firstKey} onMark={ctx.onMark} onKeep={after} onChoose={onChoose} renderDetail={renderDetail} />;
 		}} /> : null}
 		<h3 className="section-title">{t("builder.decisions")}</h3>
 		<ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "class"} sourcePolicy={ctx.policy} />

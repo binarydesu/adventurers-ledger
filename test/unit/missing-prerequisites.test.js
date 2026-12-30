@@ -43,6 +43,11 @@ for (const {src, edition} of RULES) {
 	option("Starred", [{pact: "Unknown Star"}]);
 	option("Thirsting", [{optionalfeature: [`pact of the blade|${src}`]}]);
 	option("Armored", [{item: ["A suit of armor"], spell: ["spark#c"], patron: "The Deep"}]);
+	option("Full Name", [{pact: "Pact of the Blade"}]);
+	option("Tagged", [{feature: [`{@optfeature Pact of the Blade|${src}}`]}]);
+	// Only the other rules version has this pact, so nobody can take it here.
+	option("Branded", [{pact: edition === "one" ? "Old Brand" : "New Brand"}]);
+	option(edition === "one" ? "Pact of the New Brand" : "Pact of the Old Brand", undefined);
 	add("backgrounds", src, "Knight", {edition});
 	add("backgrounds", src, "Farmer", {edition});
 	const progression = (name, featureType, count) => ({name, featureType: [featureType], progression: {1: count}});
@@ -120,6 +125,16 @@ for (const {ruleset, src} of RULES) {
 		const tricks = [...(ruleset === "2024" ? ["Pact of the Blade"] : []), "Bladed", "Thirsting"];
 		assert.deepEqual(warned(hero({tricks: ["Bladed", "Thirsting"]})), ["Bladed", "Thirsting"]);
 		assert.deepEqual(warned(hero({tricks, ...blade})), []);
+	});
+
+	it("a pact with its full name or as a tag", () => {
+		const blade = ruleset === "2014" ? {pact: ["Pact of the Blade"], tricks: ["Full Name", "Tagged"]} : {tricks: ["Pact of the Blade", "Full Name", "Tagged"]};
+		assert.deepEqual(warned(hero({tricks: ["Full Name", "Tagged"]})), ["Full Name", "Tagged"]);
+		assert.deepEqual(warned(hero(blade)), []);
+	});
+
+	it("no warning for a pact that only the other rules version has", () => {
+		assert.deepEqual(warned(hero({tricks: ["Branded"]})), []);
 	});
 
 	it("an option that a feat gives needs the class too", () => {

@@ -38,7 +38,7 @@ export class Qualification {
 		const {origin} = decision;
 		const {idx, totalLevel} = this.rules;
 		const held = new Held({
-			idx, background: this.background, features: this.features.all, classes: classesUntil(this.rules, totalLevel),
+			rules: this.rules, background: this.background, features: this.features.all, classes: classesUntil(this.rules, totalLevel),
 			poolLevel: origin.classKey ? this.classes.levelOf(origin.classKey) : null,
 		});
 		const isMet = of => prereqMetBySheet(of?.prerequisite, this.sheet, {level: totalLevel, held});
@@ -67,10 +67,9 @@ export class Qualification {
 
 	/** What the character has when it gets a feat. What comes at the same level or at an unknown level counts too. */
 	#heldBefore (entry, level) {
-		const {idx} = this.rules;
 		const isBefore = ({origin}) => fromExtra(entry.origin) || (originLevel(origin) ?? 0) <= level;
 		return new Held({
-			idx, background: this.background, classes: classesUntil(this.rules, level),
+			rules: this.rules, background: this.background, classes: classesUntil(this.rules, level),
 			features: this.features.all.filter(feature => feature !== entry.feature && isBefore(feature)),
 		});
 	}

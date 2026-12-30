@@ -133,6 +133,8 @@ export function entityFacts (kind, e, t) {
 		if (e.toolProficiencies) meta.push([t("fact.tools"), profList(e.toolProficiencies, "tool")]);
 		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language")]);
 	} else if (kind === "class") {
+		// A reskinned class (for example the World of Warcraft "Druid") says which class it is based on.
+		if (e.reskinOf?.length) meta.push([t("fact.variantOf"), String(e.reskinOf[0]).split("|")[0]]);
 		meta.push([t("fact.hitDie"), `d${e.hd?.faces || 8}`], [t("fact.savingThrows"), (e.proficiency || []).map(x => x.toUpperCase()).join(", ")]);
 		if (e.spellcastingAbility) meta.push([t("fact.spellcasting"), e.spellcastingAbility.toUpperCase()]);
 	}

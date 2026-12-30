@@ -13,7 +13,7 @@ import {randomCharacter} from "../../shared/engine/random-character.js";
 import {entKey, parseUid} from "../../shared/util.js";
 import {seededRand} from "../helpers/helpers.mjs";
 import {readHomebrew} from "../helpers/homebrew.mjs";
-import {PREREQUISITE_KINDS, featCategoryName, prerequisiteText} from "../../shared/prerequisite.js";
+import {PREREQUISITE_KINDS, featCategoryName, pactName, prerequisiteText} from "../../shared/prerequisite.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 
@@ -55,11 +55,17 @@ test("a random character has no feat and no option that it does not qualify for"
 	assert.deepEqual(problems, []);
 });
 
+/** Whether a character of this rules version can get one of these entries at all. Some exist only for the other version. */
+const canGet = (char, pool, map, keys) => {
+	const {features} = evaluate({...char, pools: {[pool]: keys}}, idx);
+	return keys.some(key => features.some(f => f.name === map.get(key).name));
+};
+
 /** The feats and options that a prerequisite names, as the DM can give them: {feats, options}. Only what the data has. */
 function namedBy (prerequisite) {
 	const list = value => (value == null ? [] : [value].flat());
 	// A pact has a print for each rules version.
-	const pactsOf = name => [...idx.optionalfeatures.values()].filter(o => o.name.toLowerCase() === `pact of the ${name}`.toLowerCase());
+	const pactsOf = name => [...idx.optionalfeatures.values()].filter(o => o.name.toLowerCase() === pactName(name).toLowerCase());
 	const feats = list(prerequisite.feat).map(uid => parseUid(uid).key).filter(key => idx.feats.has(key));
 	const pacts = list(prerequisite.pact).flatMap(pactsOf).map(o => entKey(o.name, o.source));
 	const options = list(prerequisite.optionalfeature).map(uid => parseUid(uid).key).filter(key => idx.optionalfeatures.has(key));
@@ -80,6 +86,10 @@ test("each feat that needs another feat has a warning without it, and none with 
 		const warned = feats => prerequisiteWarnings({...char, pools: {"extra:feats": feats}}).some(w => w.feat === feat.name);
 		if (!evaluate({...char, pools: {"extra:feats": [key]}}, idx).features.some(f => f.name === feat.name)) continue;
 		checked++;
+		if (!canGet(char, "extra:feats", idx.feats, named.feats)) {
+			if (warned([key])) problems.push(`${key}: a warning, but nobody can get ${named.feats}`);
+			continue;
+		}
 		if (!warned([key])) problems.push(`${key}: no warning without ${named.feats}`);
 		if (!only.race && !only.proficiency && !only.background && typeof only.level !== "object" && warned([key, named.feats[0]])) problems.push(`${key}: a warning with ${named.feats[0]}`);
 	}
@@ -100,6 +110,10 @@ test("each option that needs a pact or another option has a warning without it, 
 			if (!named?.options.length || others.length) continue;
 			const warned = extra => prerequisiteWarnings({...char, pools: {[pool.id]: [key], "extra:options": extra}}).some(w => w.option === label);
 			checked++;
+			if (!canGet(char, "extra:options", idx.optionalfeatures, named.options)) {
+				if (warned([])) problems.push(`${ruleset} ${key}: a warning, but nobody can get ${named.options}`);
+				continue;
+			}
 			if (!warned([])) problems.push(`${ruleset} ${key}: no warning without ${named.options}`);
 			if (warned(named.options)) problems.push(`${ruleset} ${key}: a warning with ${named.options}`);
 		}

@@ -119,6 +119,24 @@ test("background: the custom background comes first", async () => {
 	await expect(page.locator(".builder > .preview")).toContainText("Monster Hunter");
 });
 
+test("builder list: a header names the columns, and the details say which class is a variant", async () => {
+	await startBuilder("Columns");
+	const head = page.locator(".ld__head");
+	await expect(head).toHaveText("NameHit DieSource");
+	const row = listRow("Brawler");
+	await expect(row).not.toContainText("variant");
+	await expect(row.locator(".ld__value")).toHaveText("d10");
+	// Each label ends where the values of its column end.
+	for (const column of [".ld__value", ".src-badge"]) {
+		const right = el => el.evaluate(node => Math.round(node.getBoundingClientRect().right));
+		expect(await right(head.locator(column))).toBe(await right(row.locator(column)));
+	}
+	await row.click();
+	await expect(page.locator(".ld__detail")).toContainText("Variant ofFighter");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await expect(head).toHaveText("NameSource");
+});
+
 test("builder list: a name stays on one line, and the note beside it is cut first", async () => {
 	// A small laptop: the list has its smallest width, 260 px.
 	const before = page.viewportSize();
