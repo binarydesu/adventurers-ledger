@@ -586,3 +586,33 @@ test("builder: a species from a list of traits, and options from the game master
 		await page.request.delete(`/api/homebrew/${id}`, {headers});
 	}
 });
+
+test("builder: a sign at the options that need something else, and a note at the one that the player takes", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	const option = (name, prerequisite) => ({name, source: "HexBook", featureType: ["HEX"], prerequisite, entries: ["A trick."]});
+	const json = JSON.stringify({
+		_meta: {sources: [{json: "HexBook", abbreviation: "HEX", full: "Hex Book"}], edition: "one", optionalFeatureTypes: {HEX: "Hex"}},
+		optionalfeature: [option("Pact of the Lantern"), option("Plain Trick"), option("Bright Trick", [{pact: "Lantern"}]), option("Late Trick", [{level: {level: 5, class: {name: "Hexer", source: "HexBook"}}}])],
+		class: [{name: "Hexer", source: "HexBook", edition: "one", hd: {number: 1, faces: 8}, proficiency: ["wis", "cha"], startingProficiencies: {}, classFeatures: [], optionalfeatureProgression: [{name: "Tricks", featureType: ["HEX"], progression: {1: 2}}]}],
+	});
+	const res = await page.request.post("/api/homebrew", {headers, data: {json, name: "Hex Book"}});
+	expect(res.status()).toBe(201);
+	const {id} = (await res.json()).homebrew;
+	try {
+		await expect.poll(async () => (await page.request.get(`/api/homebrew/${id}/findings`)).status()).toBe(200);
+		await page.goto("/#/");
+		await page.reload();
+		await importCharacter({schema: 1, name: "Hexa", ruleset: "2024", species: {key: "testling|tst"}, background: {key: "sentinel|tst"}, levels: [{class: "hexer|hexbook", hp: null}]});
+		await page.goto(page.url().replace(/\/sheet.*$/, "/build/spells"));
+		const tricks = page.locator(".choice", {hasText: "Tricks"});
+		const signed = tricks.getByRole("button", {name: /Prerequisites not met/});
+		await expect(signed).toHaveText([/Bright Trick/, /Late Trick/]);
+		await tricks.getByRole("button", {name: /^Bright Trick/}).click();
+		await expect(tricks).toContainText("You do not meet the prerequisites: Bright Trick (Pact of the Lantern).");
+		await chip(tricks, "Pact of the Lantern").click();
+		await expect(tricks).not.toContainText("You do not meet the prerequisites:");
+		await expect(signed).toHaveText([/Late Trick/]);
+	} finally {
+		await page.request.delete(`/api/homebrew/${id}`, {headers});
+	}
+});

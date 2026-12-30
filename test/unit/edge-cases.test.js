@@ -31,9 +31,11 @@ test("only heavy armor that is worn slows a weak character", () => {
 	assert.equal(walk([mail(true)], str(13)), 30, "strong enough");
 });
 
-test("an unarmed strike deals 1 + Strength, and never less than 1", () => {
-	const damage = n => evaluate(hero({abilities: str(n)}), idx).sheet.attacks.find(a => a.unarmed).damage;
-	assert.deepEqual([damage(16), damage(10), damage(6)], ["4", "1", "1"]);
+test("an unarmed strike deals 1 + Strength, so a weak character deals 0, in both rules versions", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const damage = n => evaluate({...hero({abilities: str(n)}), ruleset}, idx).sheet.attacks.find(a => a.unarmed).damage;
+		assert.deepEqual([damage(16), damage(10), damage(8), damage(6)], ["4", "1", "0", "0"], ruleset);
+	}
 });
 
 test("an attack shows the mastery of a chosen kind only, also for a magic weapon of this kind", () => {

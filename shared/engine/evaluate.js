@@ -15,6 +15,7 @@ import {readInventory} from "./collect/inventory.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {addReplacements} from "./collect/replacements.js";
+import {Qualification} from "./collect/qualify.js";
 import {rulesOf} from "./collect/rules.js";
 import {addSpecies} from "./collect/species.js";
 import {findSpell} from "./collect/spell-search.js";
@@ -133,7 +134,7 @@ export function evaluate (char, idx, opts = {}) {
 	const rules = rulesOf(char || {}, idx, opts);
 	const {ruleset} = rules;
 	const collectors = createCollectors(rules);
-	const {notes, decisions, classes, features, modes, values, proficiencies, increases, spells, feats} = collectors;
+	const {notes, decisions, classes, features, modes, values, proficiencies, increases, spells} = collectors;
 
 	const {species, size} = addSpecies(collectors);
 	values.closeSpecies();
@@ -171,7 +172,7 @@ export function evaluate (char, idx, opts = {}) {
 	});
 	proficiencies.markKnown(decisions.choices);
 	levels.checkMulticlass(scores.current);
-	feats.checkPrerequisites(sheet, scores);
+	new Qualification(collectors, {background, sheet, scores}).check();
 	return {
 		ruleset,
 		sheet,

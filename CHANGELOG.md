@@ -15,9 +15,11 @@
 - 2024 rules: the row of an attack shows the rule of its weapon mastery. A click on the name, such as Graze, opens the rule below the row. For a mastery with a value, the row also has the damage on a miss or the saving throw with its DC. This works for homebrew masteries too, if their text is clear.
 - 2024 rules: marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow. A mark names the attacker and its end. Players set marks on their sheet with "+ Effect", and the DM sets them in the initiative with "Conditions". A mark is a reminder: it changes no numbers and does not end by itself at a turn. A rest or the end of the fight removes it.
 - 2024 rules: the DM can switch off weapon mastery for a whole party, in the settings of the party under "Variants of the rules". The sheets and the builder then show no masteries, and Nick has no effect. The choices of the players stay stored.
+- Builder: a warning when a feat or an option needs something that the character does not have: another feat, a class feature, a background, a pact, another option, or a level in a class. The lists mark such entries before you choose. You can still choose them. This works for both rules versions, for partner content and for homebrew. What the app cannot check, for example a spell or a campaign, gives no warning.
 
 **Changed**
 
+- "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
 - Level-up: the buttons "Level up" and "Done" are always in view.
 - Pages without a server: the page "Roster" asks for a new file 7 days after the first change that no file has. Before, it asked 30 days after the last file, also without a change. The button now saves at once. A DM without a character gets it too.
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
@@ -32,6 +34,7 @@
 
 **Fixed**
 
+- The unarmed strike of a character with a Strength below 10 deals 1 plus the negative modifier, so 0, as both rules versions say. Before, it dealt 1.
 - Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
 - Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.
