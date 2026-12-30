@@ -7,6 +7,8 @@ import {lc, parseUid, stripTags} from "../util.js";
 
 const BOOK = "XPHB";
 const BASE_DC = 8;
+/** The text of a mastery is a few sentences. A longer one gives no values. */
+const MAX_TEXT = 1000;
 
 /** The words for the modifier of an attack roll: "the ability modifier you used to make the attack roll". */
 const MODIFIER = "(?:the|your) ability modifier (?:that )?(?:you )?used (?:to make|for) the attack(?: roll)?";
@@ -26,8 +28,12 @@ export function masteryOf (idx, uid) {
 	return {key, name: entity?.name || text.split("|")[0], entity};
 }
 
-/** The plain texts of an entry. Homebrew can have any value there. */
-const textOf = entity => (Array.isArray(entity?.entries) ? entity.entries : []).filter(e => typeof e === "string").map(stripTags).join(" ");
+/** The plain texts of an entry, or "" when they are too long. Homebrew can have any value there. */
+function textOf (entity) {
+	const entries = Array.isArray(entity?.entries) ? entity.entries : [];
+	const text = entries.filter(e => typeof e === "string").map(stripTags).join(" ");
+	return text.length > MAX_TEXT ? "" : text;
+}
 
 /** The ability of a saving throw against "DC 8 plus the ability modifier of the attack and your Proficiency Bonus", or null. */
 function saveAbility (text) {

@@ -10,7 +10,7 @@ import {newCharacter} from "../../shared/character.js";
 import {attackRows} from "../../shared/engine/actions.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {lastingMasteries} from "../../shared/engine/mastery-rules.js";
+import {lastingMasteries, masteryRules} from "../../shared/engine/mastery-rules.js";
 
 const MASTERIES = [
 	{name: "Scrape", source: "HBM", entries: ["If your attack roll with this weapon misses a creature, you can deal damage to it equal to the ability modifier you used to make the attack roll."]},
@@ -65,6 +65,15 @@ test("a text with other numbers gets no values, and a mastery without a text kee
 	assert.deepEqual(rulesOf(fighter(["Fixed Blade", "Shove Blade"]), idx), [[{key: "fixed|hbm", name: "Fixed"}], [{key: "shove|hbm", name: "Shove"}]]);
 	idx.itemMasteries.delete("shove|hbm");
 	assert.deepEqual(rulesOf(fighter(["Shove Blade"]), idx), [[{key: "shove|hbm", name: "Shove"}]]);
+});
+
+test("a very long text gives no values", () => {
+	const valuesOf = text => masteryRules({itemMasteries: new Map([["epic|hbm", {name: "Epic", source: "HBM", entries: [text]}]])}, {mastery: ["Epic|HBM"]}, {abilityMod: 3, pb: 2});
+	const [{entries: [rule]}] = MASTERIES;
+	assert.deepEqual(valuesOf(rule), [{key: "epic|hbm", name: "Epic", missDamage: 3}]);
+	const start = performance.now();
+	assert.deepEqual(valuesOf(`${rule} ${"On a miss, damage equal to nothing, ".repeat(400)}`), [{key: "epic|hbm", name: "Epic"}]);
+	assert.ok(performance.now() - start < 500);
 });
 
 test("a homebrew file keeps its masteries when somebody loads it", async () => {
