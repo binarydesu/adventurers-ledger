@@ -78,6 +78,12 @@ export function setClassLevel (char, idx, key, level, opts) {
 	return {char: next, result: run(next, idx, opts)};
 }
 
+/** The options with weapon masteries. If the party switched them off, the stored choices still must fit when they come back. */
+function withMasteries (opts) {
+	const policy = opts?.sourcePolicy;
+	return policy?.variants ? {...opts, sourcePolicy: {...policy, variants: {...policy.variants, mastery: null}}} : opts;
+}
+
 /** Cuts the lists that another class feeds too, such as the weapon masteries, to what is left. */
 function fitPools (char, result) {
 	const over = result.pools.filter(p => p.value.length > p.limit);
@@ -99,6 +105,6 @@ export function removeClass (char, idx, key, opts) {
 	const {[key]: _gone, ...subclasses} = own.subclasses || {};
 	const gone = new Set(levels.flatMap((l, i) => (l.class === key ? [i + 1] : [])));
 	const kept = dropLevels({...own, subclasses, choices: rest(own.choices), pools: rest(own.pools)}, gone);
-	const next = fitPools(kept, run(kept, idx, opts));
+	const next = fitPools(kept, run(kept, idx, withMasteries(opts)));
 	return {char: next, result: run(next, idx, opts)};
 }

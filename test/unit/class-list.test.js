@@ -97,6 +97,30 @@ test("a removed class takes its subclass, its spells and its lists along, and sh
 	assert.throws(() => removeClass(start, idx, W), RangeError);
 });
 
+test("a party without weapon masteries: a class comes and goes without them, and the stored choices fit when they are back", () => {
+	const guard = "mossguard|hbw";
+	const moreSwords = ["Mossblade", "Fernblade", "Reedblade"].map(name => [`${name.toLowerCase()}|hbw`, {...idx.baseitems.get("longsword|tst"), name, source: "HBW"}]);
+	const withGuard = {
+		...idx,
+		classes: new Map([...idx.classes, [guard, {...idx.classes.get(F), name: "Mossguard", source: "HBW"}]]),
+		baseitems: new Map([...idx.baseitems, ...moreSwords]),
+	};
+	const [on, off] = [{}, {mastery: "off"}].map(variants => ({sourcePolicy: {mode: "all", list: [], variants}}));
+	const masteries = result => result.pools.find(p => p.id === "mastery");
+	const alone = masteries(evaluate(hero([W, F]), withGuard, on)).limit;
+	const {limit, options} = masteries(evaluate(hero([W, F, guard]), withGuard, on));
+	assert.ok(limit > alone && options.length >= limit, "both classes give masteries, and there are enough weapons");
+
+	const added = addClass(hero([W, F]), withGuard, guard, off);
+	assert.equal(masteries(added.result), undefined);
+	assert.equal(added.result.features.some(f => f.name === "Weapon Mastery"), false);
+	const start = {...added.char, pools: {mastery: options.slice(0, limit).map(o => o.value)}};
+	for (const policy of [on, off]) {
+		const {char} = removeClass(start, withGuard, guard, policy);
+		assert.deepEqual(char.pools.mastery, start.pools.mastery.slice(0, alone));
+	}
+});
+
 test("the plan keeps its later levels", () => {
 	const plan = {levels: levels(F, W, F, F, F), subclasses: {}, choices: {"L5:asi": "tough|tst"}, pools: {}};
 	const {char} = removeClass(hero([F, W, F], {plan}), idx, W);
