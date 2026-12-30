@@ -23,7 +23,7 @@
 	class Connection extends Emitter {
 		constructor (peer, other, id, serialization) {
 			super();
-			Object.assign(this, {peer, other, id, serialization, early: [], peerConnection: new RTCPeerConnection()});
+			Object.assign(this, {peer, other, id, serialization, early: [], queue: Promise.resolve(), peerConnection: new RTCPeerConnection()});
 			this.label = `connection ${id.slice(0, 4)} of ${peer.id.slice(0, 12)} to ${other.slice(0, 12)}:`;
 			for (const state of ["iceGatheringState", "connectionState"]) {
 				this.peerConnection.addEventListener(`${state.toLowerCase()}change`, () => note(this.label, state, this.peerConnection[state]));
@@ -69,13 +69,13 @@
 		constructor (id = crypto.randomUUID()) {
 			super();
 			this.label = `peer ${id.slice(0, 12)}:`;
-			Object.assign(this, {id, destroyed: false, disconnected: false, connections: new Map(), queue: Promise.resolve()});
+			Object.assign(this, {id, destroyed: false, disconnected: false, connections: new Map()});
 			this.source = new EventSource(`/broker?id=${encodeURIComponent(id)}`);
 			this.source.onmessage = ({data}) => {
 				const message = JSON.parse(data);
 				if (message.type === "open") this.emit("open", id);
 				else if (message.type === "taken") this.fail("unavailable-id");
-				else this.queue = this.queue.then(() => this.take(message)).catch(console.error);
+				else this.take(message);
 			};
 		}
 
@@ -90,14 +90,15 @@
 			this.emit("error", Object.assign(new Error(type), {type}));
 		}
 
-		async take (message) {
+		take (message) {
 			let conn = this.connections.get(message.connection);
 			if (!conn) {
 				conn = new Connection(this, message.from, message.connection, message.serialization);
 				this.connections.set(conn.id, conn);
 				this.emit("connection", conn);
 			}
-			await conn.take(message);
+			// Each connection has its own queue. Firefox never answers for a closed connection, and the others must go on.
+			conn.queue = conn.queue.then(() => conn.take(message)).catch(console.error);
 		}
 
 		connect (other, {serialization}) {
