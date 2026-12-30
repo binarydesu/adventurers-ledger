@@ -72,7 +72,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   value for each id. The options come from the data. The sheet applies only the option in use, and a Mode never opens a
   Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
   not in use, so that a rest gives their uses back.
-- `text-uses.js` reads how often a character can use a class feature, when only the text says it. A text that is not
+- `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
   clear gives no counter.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003

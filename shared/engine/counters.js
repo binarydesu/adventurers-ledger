@@ -6,7 +6,6 @@ import {slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
 import {itemLabel} from "./items.js";
-import {attacksWithNaturalWeapon} from "./natural-weapons.js";
 import {textUses} from "./text-uses.js";
 
 // -------------------------------------------------------------------------------------------------
@@ -172,18 +171,29 @@ function ruleCounter (feature, rule, {classes, inventory, mod, pb, totalLevel}) 
 	};
 }
 
-/** The counter of a feature with its uses in the text (`uses`, from text-uses.js). */
-function textCounter (feature, uses, {mod, pb}) {
+/** The maximum and the recharge of the uses that the text of a feature gives (`uses`, from text-uses.js). */
+const valuesOf = (uses, {mod, pb}) => ({
+	max: uses.count || (uses.pb ? pb : Math.max(uses.min, mod[uses.ability] || 0)),
+	recharge: uses.recharge,
+});
+
+/** The counter of a feature with its uses in the text. */
+function textCounter (feature, uses, values) {
 	const {name, classKey} = feature;
 	const part = uses.part || feature.part;
 	return {
 		id: `res:${slug(name)}:${classKey || feature.origin}`,
 		name: uses.part ? `${name}: ${uses.part}` : name,
-		max: uses.count || (uses.pb ? pb : Math.max(uses.min, mod[uses.ability] || 0)),
-		recharge: uses.recharge,
+		...valuesOf(uses, values),
 		origin: {type: feature.origin, name: feature.of || name, ...(part ? {part} : {}), ...(classKey ? {classKey} : {})},
 		owner: classKey || "",
 	};
+}
+
+/** Whether a granted spell with the origin `from` can be one of the text of a feature. All traits of a species have one origin. */
+function isFrom ({classKey, origin, feature}, from) {
+	if (classKey || from?.classKey) return from?.classKey === classKey;
+	return from?.type === origin && from.name === feature?.origin.name;
 }
 
 /** The counter for the free uses of a granted spell, or of a list of spells. */
@@ -252,8 +262,7 @@ function counterList (ruleset, own) {
  * The counters of a character, in the order of the sheet: {id, name, max, recharge, origin}. A counter without a limit
  * has `unlimited` and the maximum 0. Charges can have `amount`, what a new day gives back.
  * `classes` are {key, level, cls, subclass} with the entries of the data, and `features` are {name, origin, cls,
- * classKey, entries}, as `matchesRule` reads them. A class feature without a rule can have its uses in the text of
- * `entries`, and so can a trait that attacks with a natural weapon.
+ * classKey, entries, feature}, as `matchesRule` reads them. A feature without a rule can have its uses in the text of `entries`.
  * The part of a feature for one option of a Mode has its own name, and `of` and `part` say where it stands.
  * `granted` are the spells from features, `inventory` has {entry, item}, and
  * `own` are the counters that the player added. One with a name in TAKES_OWN_COUNTER is no counter of its own: the
@@ -268,15 +277,23 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 	}
 
 	const free = freeUseGroups(granted);
-	const isFreeSpell = ({classKey}, spells) => free.some(({grants}) => grants.some(g => g.origin?.classKey === classKey && spells.has(lc(g.name))));
-	const texts = textUses(features.filter(f => (f.origin === "class" ? f.classKey : attacksWithNaturalWeapon(f))));
+	const isFreeSpell = (feature, spells) => free.some(({grants}) => grants.some(g => isFrom(feature, g.origin) && spells.has(lc(g.name))));
+	const texts = textUses(features.filter(f => f.origin !== "class" || f.classKey));
+	const values = {mod, pb, totalLevel};
 	for (const feature of features) {
 		const {name, cls, origin, classKey} = feature;
 		const rule = FEATURE_RESOURCES.find(r => matchesRule(r, {name, cls, ruleset, origin}));
 		const uses = texts.get(feature);
-		if (rule) list.add(ruleCounter(feature, rule, {classes, inventory, mod, pb, totalLevel}));
+		if (rule) {
+			const counter = ruleCounter(feature, rule, {classes, inventory, ...values});
+			// Several books have a trait with the same name and other uses. So the text of a trait wins over the rule, also
+			// when another trait changes the uses.
+			list.add(uses && origin !== "class" ? {...counter, ...valuesOf(uses, values)} : counter);
+		}
 		// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-		else if (uses && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells)) list.add(textCounter(feature, uses, {mod, pb}));
+		else if (uses && !uses.isChanged && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells)) {
+			list.add(textCounter(feature, uses, values));
+		}
 	}
 	for (const group of free) list.add(spellCounter(group));
 	list.counters.push(...chargeCounters(inventory));

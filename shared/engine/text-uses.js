@@ -6,16 +6,23 @@ import {stripTags, lc} from "../util.js";
 import {numberOf, sentences} from "./text-grants.js";
 
 const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest)";
-const THIS = "(?:this (?:feature|ability|trait|benefit|power|energy|action|bonus action|reaction|magic action)|the feature)";
+const PER_REST = "(?:per|each|every) (short or long rest|long or short rest|long rest)";
+const THING = "(?:feature|feat|exploit|ability|trait|benefit|power|energy|action|bonus action|reaction|magic action)";
+const THIS = `(?:this ${THING}|the feature)`;
 const USE_IT = `(?:use|take|do) (?:it|so|${THIS})`;
-const AGAIN = `(?:you can't ${USE_IT} again until you finish ${REST}|you must finish ${REST} before you can ${USE_IT} again)`;
+const USE_AGAIN = `(?:you can ${USE_IT}|using (?:it|${THIS})) again`;
+const AGAIN = `(?:you can't ${USE_IT} again until you (?:finish|take) ${REST}|you must (?:finish|take) ${REST} before ${USE_AGAIN})`;
 /** One use, and the text then lets the player pay for more: "unless you expend a spell slot to use it again". */
 const PAY = "(?:,? unless you (?:expend|spend|destroy) [^.]{1,120}|,? or (?:until you )?expend a spell slot[^.]{0,60})?";
 const MODIFIER = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier(?:,? \\((?:a )?minimum of (?:once|one|1)\\))?";
-const TIMES = `(once|twice|(?:two|three|four|five|six|\\d) times|a number of times equal to your (?:proficiency bonus|${MODIFIER}))`;
+const BONUS = `(?:proficiency bonus|${MODIFIER})`;
+const TIMES = `(once|twice|(?:two|three|four|five|six|\\d) times|a number of times equal to your ${BONUS})`;
 /** What the player does. A word for one of several things, or a number, says that the limit is not for the whole feature. */
 const DO = "(?:(?!\\b(?:either|one of|each|times|once|twice|level|cast an?|cast one|cast any)\\b)[^,.:;]){1,80}?";
-const ALL_BACK = `regain (?:(?:all|any)(?: of)? )?(?:your )?expended uses(?: of (?:it|${THIS}))?`;
+const ALL_EXPENDED = `(?:(?:all|any)(?: of)? )?(?:your )?expended uses(?: of (?:it|${THIS}))?`;
+const ALL_BACK = `regain ${ALL_EXPENDED}`;
+const AT_REST = `(?:when you finish|upon finishing|after finishing) ${REST}`;
+const PER_TURN = "(?: but only once per turn)?";
 
 const complete = list => list.map(([text, read]) => [new RegExp(`^${text}\\.$`), read]);
 /** [sentence, match => {times, rest}]. Every expression has the complete sentence. */
@@ -25,7 +32,15 @@ const RULES = complete([
 	// "If the attack hits, it deals its normal damage, and you can't use this trait again until you finish a long rest."
 	[`if the attack hits, [^.]{1,240},? and ${AGAIN}`, m => ({times: "once", rest: m[1] || m[2]})],
 	// "You can use this feature twice, and you regain all expended uses when you finish a long rest."
-	[`(?:you can use ${THIS} only once per turn, )?you can ${DO} ${TIMES}, and you ${ALL_BACK} when you finish ${REST}`, m => ({times: m[1], rest: m[2]})],
+	[`(?:you can use ${THIS} only once per turn, )?you can ${DO} ${TIMES}${PER_TURN},? and (?:you )?${ALL_BACK} ${AT_REST}`, m => ({times: m[1], rest: m[2]})],
+	[
+		`you can ${DO} ${TIMES}, regaining ${ALL_EXPENDED} ${AT_REST}(?:, and you can use it no more than once per turn)?`,
+		m => ({times: m[1], rest: m[2]}),
+	],
+	[`you can ${DO} once, and you regain the ability to do so when you finish ${REST}`, m => ({times: "once", rest: m[1]})],
+	// "You can use this trait a number of times per long rest equal to your proficiency bonus."
+	[`you can (?:use ${THIS}|do so) a (number of times) ${PER_REST} (equal to your ${BONUS})`, m => ({times: `${m[1]} ${m[3]}`, rest: m[2]})],
+	[`you can (?:use ${THIS}|do so) ${TIMES} ${PER_REST}`, m => ({times: m[1], rest: m[2]})],
 	[`you have (one|two|three|four) uses? of ${THIS}, and you ${ALL_BACK} when you finish ${REST}`, m => ({times: `${m[1]} times`, rest: m[2]})],
 	// The number and the rest in two sentences.
 	[`you can (?:(?:use|take) ${THIS}|do so) ${TIMES}(?:, but you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll))?`, m => ({times: m[1]})],
@@ -63,9 +78,12 @@ const LIMIT = [
 const NUMBER = /\btwice\b(?! (?:your|the|as|its|that|their)\b)|\b(?:two|three|four|five|six|\d+) (?:uses|times)\b(?! (?:your|the|as|its|that|their)\b)|\b(?:additional|extra|more|another) (?:uses?|times?)\b/;
 /** A sentence that names another feature changes its counter when it has another number or a rest. */
 const CHANGE = [NUMBER, /\b(?:uses?|again)\b.*\b(?:finish|between|before|after|per|each) (?:an? |your |the )?(?:short|long|rests?)\b/];
-/** What a use costs: "expend a use of your Wild Shape". A sentence about the moment, "when you expend a die", is no cost. */
+/**
+ * What a use costs: "expend a use of your Wild Shape". A sentence about the moment, "when you expend a die", is no cost.
+ * Hit Dice and hit points are none either, because they limit no uses.
+ */
 const COST = /\b(?:expend|spend)(?:ing)?\b.*\b(?:uses?|points?|dice|die|slots?|charges?)\b/;
-const NO_COST = /\bwithout (?:expending|spending)\b.*|,? (?:unless|or) (?:until )?(?:you )?(?:expend|spend)\b.*|^(?:when|whenever|each time|if|after|once|immediately after) you (?:expend|spend)\b[^,]*/g;
+const NO_COST = /\bhit (?:point )?(?:dice|die|points?)\b|\bwithout (?:expending|spending)\b.*|,? (?:unless|or) (?:until )?(?:you )?(?:expend|spend)\b.*|^(?:when|whenever|each time|if|after|once|immediately after) you (?:expend|spend)\b[^,]*/g;
 
 const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline"]);
 const MAX_DEPTH = 8;
@@ -101,10 +119,14 @@ function firstMatch (rules, line) {
 	return null;
 }
 
-/** What one part says: null when it has no limit, false when it has one that is not clear, or {times, rest}. */
+/**
+ * What one part says: null when it has no limit, false when it has one that is not clear, or {times, rest}. A limit for
+ * "this feat" has `isWhole`: it counts for the complete feat, also when it stands in the last named block.
+ */
 function readPart (lines) {
 	const out = {};
 	let cost = false;
+	let isWhole = false;
 	for (const line of lines) {
 		if (EXTRA.test(line)) continue;
 		const found = firstMatch(RULES, line);
@@ -114,13 +136,14 @@ function readPart (lines) {
 			cost ||= COST.test(line.replace(NO_COST, ""));
 			continue;
 		}
+		isWhole ||= /\bthis feat\b/.test(line);
 		for (const [key, value] of Object.entries(found)) {
 			if (out[key]) return false;
 			out[key] = value;
 		}
 	}
 	if (!out.times && !out.rest) return null;
-	return out.times && out.rest && !cost ? out : false;
+	return out.times && out.rest && !cost ? {...out, isWhole} : false;
 }
 
 /** "a number of times equal to your charisma modifier (minimum of once)" as {ability: "cha", min: 1}. */
@@ -143,11 +166,14 @@ function ownUses (parts) {
 	if (!limited.length) return null;
 	const [{name: part, found}] = limited;
 	if (limited.length > 1 || !found) return false;
-	return {...numberIn(found.times), recharge: rechargeOf(found.rest), ...(part ? {part} : {})};
+	return {...numberIn(found.times), recharge: rechargeOf(found.rest), ...(part && !found.isWhole ? {part} : {})};
 }
 
-/** A sentence in the form that the expressions read. */
-const plainLine = sentence => lc(sentence.slice(0, MAX_SENTENCE)).replace(/’/g, "'").replace(/\s+/g, " ");
+/** A sentence in the form that the expressions read, with one word for things that the books write in two ways. */
+function plainLine (sentence) {
+	const line = lc(sentence.slice(0, MAX_SENTENCE)).replace(/’/g, "'").replace(/\s+/g, " ");
+	return line.replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish");
+}
 
 const SPELL = /\{@spell ([^|}]{1,80})/g;
 const cache = new WeakMap();
@@ -176,10 +202,13 @@ function readUses (entries) {
 	return hit;
 }
 
+/** Whether a line of the feature `owner` names another feature. "Metallic Breath Weapon" does not name "Breath Weapon". */
+const isAbout = (line, name, owner) => (owner.includes(name) ? line.replaceAll(owner, "") : line).includes(name);
+
 /**
  * The uses of features from their texts, as a Map from the feature to {count} or {pb} or {ability, min}, with
- * `recharge`, `spells` and maybe `part`. `features` are {name, classKey, entries} in the order in which the character gets
- * them.
+ * `recharge`, `spells` and maybe `part`. `isChanged` says that another feature changes the uses in a way that no rule
+ * reads. `features` are {name, origin, classKey, entries} in the order in which the character gets them.
  */
 export function textUses (features) {
 	const out = new Map();
@@ -193,12 +222,12 @@ export function textUses (features) {
 			if (!text.own) continue;
 			// The same name again at a higher level: the last text counts.
 			const names = [name, ...(text.own.part ? [lc(text.own.part)] : [])];
-			const last = all.filter(o => o.name === name && o.text.own !== null).at(-1).text;
-			const isChanged = all.some(o => o.name !== name && o.text.changes.some(line => names.some(n => line.includes(n))));
-			if (!last.own || isChanged) continue;
+			const last = all.filter(o => o.name === name && o.f.origin === f.origin && o.text.own !== null).at(-1).text;
+			const isChanged = all.some(o => o.name !== name && o.text.changes.some(line => names.some(n => isAbout(line, n, o.name))));
+			if (!last.own) continue;
 			const sooner = all.flatMap(o => o.text.sooner).filter(s => names.includes(s.name)).map(s => s.recharge);
 			const recharge = [last.own.recharge, ...sooner].includes("short") ? "short" : sooner[0] || last.own.recharge;
-			out.set(f, {...last.own, recharge, spells: last.spells});
+			out.set(f, {...last.own, recharge, spells: last.spells, isChanged});
 		}
 	}
 	return out;
