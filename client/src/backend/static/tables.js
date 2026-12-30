@@ -529,9 +529,8 @@ export class Tables {
 		}
 		const place = this.#lines.get(partyId);
 		if (place?.state !== "online") {
-			if (method === "GET" && path === base) return this.#withOwn((await this.#table(partyId)).party);
-			const view = method === "GET" && (await this.#table(partyId)).views?.[path.slice(base.length)];
-			if (view) return view;
+			const known = method === "GET" && await this.#lastKnown(partyId, path);
+			if (known) return known;
 			// Playing goes on without the table: the dice roll here, and only this player sees them.
 			if (method === "POST" && path === `${base}/rolls`) return {roll: this.#rollHere(body)};
 			throw closed();
@@ -548,13 +547,28 @@ export class Tables {
 				return {...body, version: body.version === this.store.characters.get(characterId)?.version ? known.version : -1};
 			});
 		}
-		const raw = await this.#ask(place, method, path, sent);
+		let raw;
+		try {
+			raw = await this.#ask(place, method, path, sent);
+		} catch (e) {
+			// The browser of the DM went away in the meantime, and the page shows the same as without the table.
+			const known = method === "GET" && e.code === "table_closed" && await this.#lastKnown(partyId, path);
+			if (known) return known;
+			throw e;
+		}
 		if (method === "GET" && path === base) return this.#withOwn(await this.#keepParty(partyId, raw.party));
 		// The treasury has changed already, so a sync that fails now is no error of this request. The next one brings it.
 		if (treasury) await this.sync(partyId, characterId).catch(() => this.#plan(partyId, characterId, AGAIN_MS));
 		const answer = this.#checked(() => readAnswer(raw));
 		if (method === "GET" && VIEWS.includes(path.slice(base.length))) await this.#keepView(partyId, path.slice(base.length), answer);
 		return answer;
+	}
+
+	/** What this browser can show of a party without the table: the party or a part of it as it was last, or null. */
+	async #lastKnown (partyId, path) {
+		const table = await this.#table(partyId);
+		const part = path.slice(`/api/parties/${partyId}`.length);
+		return part ? table.views?.[part] || null : this.#withOwn(table.party);
 	}
 
 	/** The answer with a party. An own character has its newest values here, the table gets them with the next sync. */

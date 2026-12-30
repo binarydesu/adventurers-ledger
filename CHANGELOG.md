@@ -84,6 +84,7 @@
 - Server edition: a restore stops when someone takes the name of one of its new accounts in the meantime. Before, two accounts could have the same name.
 - Server edition: when you restore the same backup again, no party counts as changed.
 - Server edition: the request log also has the requests that fail at once.
+- Static and hosted edition: when the browser of the DM goes away while the page of a party loads, the page shows the last known state. Before, it showed only an error, without the button "Leave party".
 
 ## 0.11.0 (2026-12-29)
 

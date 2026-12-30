@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      older:
+        description: "Also test the update of a site from this older version: a full commit id or a tag"
+        default: ""
 
 permissions:
   contents: read
@@ -103,6 +107,15 @@ jobs:
       - run: npm run test:hosted -- --trace off
       - if: success() || failure()
         run: npm run build:static && npm run test:static -- --trace off
+      - if: (success() || failure()) && inputs.older
+        name: Test the update from an older version
+        env:
+          OLDER: ${{ inputs.older }}
+          OLDER_LEDGER: /tmp/older-ledger
+        run: |
+          git fetch --depth 1 origin "$OLDER"
+          node scripts/build-older.mjs FETCH_HEAD "$OLDER_LEDGER"
+          npm run test:static -- update --trace off
       - if: success() || failure()
         # One at a time: with three workers, WebKit once lost a click.
         run: npm run build && npm run test:e2e -- phone --workers 1 --trace off

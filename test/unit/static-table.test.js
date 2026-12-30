@@ -234,6 +234,19 @@ test("without the table the player goes on, and both copies meet again later", a
 	await until(async () => (await load(player, hero.id)).data.state.hp.current === 1, "the damage at the player");
 });
 
+test("the browser of the DM goes away while a page of the player loads: the page gets the last known state", async t => {
+	const {net, player, base} = await table(t);
+	const line = net.lines.at(-1);
+	line.send = () => {}; // nothing arrives any more, and nobody has said so yet
+	const pages = ["", "/treasury", "/initiative"].map(part => player.api("GET", base + part));
+	const claim = player.api("POST", `${base}/treasury/coins`, {delta: {gp: 1}});
+	setTimeout(() => line.close(), 20);
+	await fails(claim, 503);
+	const [{party}, {treasury}, {initiative}] = await Promise.all(pages);
+	assert.equal(party.name, "Fellowship");
+	assert.ok(treasury && initiative);
+});
+
 test("leave, removal and the end of the party free the character", async t => {
 	const {gm, player, base, invite, hero} = await table(t);
 	const inParty = async () => (await load(player, hero.id)).partyId;

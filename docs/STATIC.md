@@ -396,6 +396,8 @@ their hashes and writes it into `sw.js`.
 |---|---|
 | Start, frame, styles, night mode, homebrew, backup, two tabs | `test/static/static.spec.js` |
 | Party with two browsers | `test/static/table.spec.js` |
+| Two evenings with the DM and three players, for the 2014 and the 2024 rules: a fight, a rest, loot, a lost connection, another browser of the DM | `test/static/evening.spec.js` |
+| Update of the site between two evenings | `test/static/update.spec.js`, which needs a build of an older version |
 | All pages and dialogs on a phone, in the frame of the site | `test/static/phone.spec.js` |
 | API and store in the browser | `test/unit/static-edition.test.js` |
 | Copy for the state file of the site | `test/unit/state-copy.test.js`, `test/static/static.spec.js` |
