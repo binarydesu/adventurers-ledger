@@ -87,6 +87,8 @@ function ofRules (attacks, {adjective, property, kind, oneHand, strike}, {isSimp
 /** "A monk weapon or an unarmed strike". Of a group that the sheet does not know, only the unarmed strike is certain. */
 function ofWeaponOrStrike (attacks, {kind, group, limb}, facts) {
 	const strikes = attacks.filter(isStrike);
+	// "An unarmed strike or natural weapon" means the body only.
+	if (group === "natural") return attacks.filter(attack => isStrike(attack) || attack.natural).filter(ofKind(kind));
 	const isInGroup = attack => !group || (group === "monk" && attack.monk) || (group === "simple" && facts.isSimple(attack));
 	const weapons = attacks.filter(attack => !isStrike(attack) && isInGroup(attack));
 	const all = [...weapons, ...(limb ? ofNames(strikes, limb, facts) : strikes)];

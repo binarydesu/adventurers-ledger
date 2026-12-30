@@ -414,3 +414,25 @@ test("a later feature of a class gives the same weapon a better die, and keeps i
 	const better = of("Ash Step", "Moreover, your unarmed strikes while you are in your ash form deal {@damage 1d12} slashing damage on hit.");
 	assert.deepEqual(naturalWeapons([form, better], 11).map(w => [w.name, w.die, w.orAbility]), [["Ash Form", "1d12", "wis"]]);
 });
+
+test("an ability that stands only at the damage does not count for the attack roll", () => {
+	const [hurl] = read("You can use your barbs to make unarmed strikes. When you hit with them, the strike deals {@damage 1d6} + your Wisdom modifier cold damage.");
+	assert.deepEqual([hurl.ability, hurl.isForDamage], ["wis", true]);
+	assert.deepEqual(read("As a bonus action, for the next minute, you grow barbs. You are proficient with your unarmed strikes, which deal {@damage 1d6} plus your Wisdom modifier slashing damage on a hit, and you can use your Strength or Dexterity modifier for your attack and damage rolls with these barbs."), [], "the text contradicts itself");
+	for (const ruleset of ["2014", "2024"]) {
+		const COLD = "Your barbs are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal cold damage equal to {@damage 1d6} + your Constitution modifier.";
+		const own = {...idx, races: new Map([["coldling|hb", {name: "Coldling", source: "HB", size: ["M"], speed: 30, entries: [{type: "entries", name: "Barbs", entries: [COLD]}]}]])};
+		const row = evaluate(hero("coldling", {ruleset}), own).sheet.attacks.find(a => a.name === "Barbs");
+		assert.deepEqual([row.toHit, row.damage, row.ability, row.damageAbility], [5, "1d6+2", "str", "con"], ruleset);
+	}
+});
+
+test("a weapon under a condition of clothes, one without a die, and one that is a spell attack", () => {
+	const facts = (...entries) => read(...entries).map(w => [w.name, w.die, w.type]);
+	assert.deepEqual(facts("You can use your claws to make unarmed strikes that deal {@damage 1d6} slashing damage.", "As long as you aren't wearing boots you can use your talons to make unarmed strikes that deal {@damage 1d8} piercing damage."), [["Claws", "1d6", "slashing"], ["Talons", "1d8", "piercing"]]);
+	const both = read("Your bite and tail are natural weapons, which you can use to make unarmed strikes. On a hit, your bite deals piercing damage equal to 1 + your Strength modifier plus an extra {@damage 1d4} poison damage, and your tail deals bludgeoning damage equal to {@damage 1d6} + your Strength modifier.");
+	assert.deepEqual(both.map(w => [w.name, w.die, w.extra]), [["Bite", null, [{dice: "1d4", type: "poison"}]], ["Tail", "1d6", undefined]]);
+	assert.deepEqual(facts("You gain a bite attack. As an action, make a melee spell attack against one adjacent target. On a hit, the target takes piercing damage equal to {@damage 1d8} + your Intelligence modifier."), []);
+	const [form] = read("As a bonus action, you wrap yourself in moss for the duration.", "Your unarmed strikes deal {@damage 1d6} bludgeoning damage on hit, and you can use Constitution, in place of Strength for their attack and damage rolls. When you strike with two free hands, their d6 damage die becomes a d8.");
+	assert.deepEqual([form.die, form.orAbility, Boolean(form.when)], ["1d6", "con", true]);
+});

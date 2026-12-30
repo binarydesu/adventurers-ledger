@@ -86,3 +86,16 @@ test("a reaction with a weapon of the inventory has the weapon that the player p
 	assert.deepEqual([second.row.attack.toHit, second.row.attack.damage], [7, "1d8+5"]);
 	assert.deepEqual(second.values, ["reaction", "2", "@mod + 2", 8]);
 });
+
+test("the damage of an attack can use another ability than the attack roll, or none", () => {
+	const entries = [
+		trait("Cold Barbs", "Your barbs are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal cold damage equal to {@damage 1d6} + your Constitution modifier."),
+		trait("Lamp Ray", "Wisdom is your spellcasting ability for it. As an action, you can make a ranged spell attack against a creature within 60 feet of you. On a hit, it takes {@damage 1d8} cold damage."),
+	];
+	const own = {...idx, races: new Map(idx.races).set("barbling|hb", {name: "Barbling", source: "HB", size: ["M"], speed: 30, entries})};
+	const {items} = exportFoundryActor(hero(), evaluate(hero(), own), own);
+	assert.equal(items.find(i => i.name === "Cold Barbs" && i.type === "weapon").system.damage.base.bonus, "@abilities.con.mod");
+	const damages = items.flatMap(activitiesOf).flatMap(([, activity]) => activity.damage?.parts || []);
+	const ray = damages.find(part => part.denomination === 8);
+	assert.equal(ray?.bonus, "");
+});

@@ -218,3 +218,11 @@ test("a better strike with its ability, and with a die that grows in the next pa
 	const orWhen = [grows[0], "At 6th level, the damage die for this feature increases to a {@dice d6}, or a {@dice d8} when you aren't wielding any weapons."];
 	assert.deepEqual([1, 6].map(level => dieAt(level, orWhen)), ["1d4", "1d6"]);
 });
+
+test("a better strike: Dexterity in other words, an ability only for the damage, and a strike of an effect", () => {
+	const shown = text => strikes(text).map(s => [s.die, s.abilities, Boolean(s.isForDamage)]);
+	assert.deepEqual(shown("Your unarmed attacks deal {@damage 1d6} slashing damage, and you can use your dexterity modifier rather than your strength modifier, as if they were finesse weapons."), [["1d6", ["str", "dex"], false]]);
+	assert.deepEqual(shown("When you hit with an Unarmed Strike, you can have the strike deal {@damage 1d6} + your Constitution modifier Poison damage, instead of the Bludgeoning damage normal for an unarmed strike."), [["1d6", ["con"], true]]);
+	assert.deepEqual(shown("The damage of your unarmed strike increases to {@damage 1d10}. If you expend a 3rd-level spell slot on this effect, it increases to {@damage 1d12}."), []);
+	assert.deepEqual(shown("You can roll a {@dice d4} in place of your unarmed strike or natural weapon damage."), [["1d4", ["str"], false]]);
+});

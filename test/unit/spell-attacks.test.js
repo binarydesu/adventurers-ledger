@@ -54,6 +54,12 @@ test("the action and the place of the attack can stand in the text before it", (
 	const place = (above, ...lines) => (({action, feet, isFromElsewhere}) => [action, feet, isFromElsewhere])(readSpellAttack([...lines, "On a hit, the target takes 1d8 cold damage."], above));
 	assert.deepEqual(place(["As a bonus action, you call a vine at a point within 60 feet of you."], "When you create it, you can make a melee spell attack against a creature within 10 feet of the vine."), ["bonus", 10, true]);
 	assert.deepEqual(place([], "As an action, choose one creature within 5 feet of your spirit.", "Make a melee spell attack originating from your spirit against the target."), ["action", 5, true]);
+	assert.deepEqual(place([], "While you are within 5 feet of the wall, you can use your action to make a ranged spell attack against a creature within 50 feet of you."), ["action", 50, false]);
+	assert.deepEqual(place([], "As an action, you call a blade.", "As a bonus action, you can move the blade 20 feet.", "When the blade appears, you can make a melee spell attack against a creature within 5 feet of it."), ["action", 5, true]);
+	assert.deepEqual(place(["As a bonus action, you rest."], "You gain a ranged spell attack that you can use with the Attack action.", "When you use the attack action, you can make a ranged spell attack against a creature within 30 feet."), ["action", 30, false]);
+	assert.deepEqual(place([], "As part of the Bonus Action to start the dance, you may make a ranged spell attack against one target for each lamp, within 30 feet."), ["bonus", 30, false]);
+	const inAura = ["While the aura lasts, you can use a bonus action to let the shadows attack one creature.", "Make a melee spell attack against the target.", "On a hit, the target takes 3d10 cold damage."];
+	assert.equal(readSpellAttack(inAura), null, "nobody knows how far away the target is");
 	assert.deepEqual(place([], "You can take a Bonus Action to raise your hand.", "Make a ranged spell attack against a creature within 60 feet of yourself."), ["bonus", 60, false]);
 	assert.deepEqual(place([], "As a Bonus Action, you lift your lamp and spend one use of it to make a ranged spell attack against a creature within 60 feet of you."), ["bonus", 60, false]);
 	assert.deepEqual(place([], "As an action, you call teeth in the space of a creature within 50 feet.", "Make a melee spell attack against the target."), ["action", 50, false]);
@@ -122,5 +128,37 @@ test("one of several forms that the player picks at the table has its attack whi
 		const sheet = sheetOfOak(ruleset, start, [{name: "Lamp", entries: [lamp]}, {name: "Moon", entries: ["You heal your friends."]}]);
 		const row = sheet.actions.rows.find(({name, type}) => name === "Lamp" && type === "bonus");
 		assert.deepEqual([row?.attack?.toHit, row?.attack?.damage, row?.attack?.when], [6, "1d8+3", {feature: "Lamp"}], ruleset);
+	}
+});
+
+test("the reach of a level is no range, and a distance behind a melee attack is about another effect", () => {
+	const feet = (...lines) => readSpellAttack(["You can make a melee spell attack against a creature within 10 feet of you.", "On a hit, it takes 1d8 cold damage.", ...lines])?.feet;
+	assert.equal(feet("When you reach 10th level in this class, the damage increases to 2d8."), 10);
+	assert.equal(feet("The reach of this attack increases to 20 feet at 10th level."), undefined);
+	const bite = readSpellAttack(["As an action, make a melee spell attack.", "On a hit, the target takes 1d8 cold damage, and each creature within 15 feet of it can see it."]);
+	assert.equal(bite.feet, 5);
+});
+
+test("an option without an ability uses the one of the class with its list, or of the only class with spells", () => {
+	const option = {name: "Lamp Ray", source: "HB", featureType: ["LAMP"], entries: ["As an action, you can make a ranged spell attack against a creature within 60 feet of you. On a hit, it takes 1d8 cold damage."]};
+	const all = JSON.parse(bundle);
+	const pool = [{name: "Lamps", featureType: ["LAMP"], progression: {1: 1}}];
+	const cls = (name, more) => ({name, source: "HB", hd: {faces: 8}, proficiency: ["str"], startingProficiencies: {}, classFeatures: [], ...more});
+	all.class.push(cls("Binder", {spellcastingAbility: "cha", optionalfeatureProgression: pool}), cls("Guard", {}), cls("Seer", {spellcastingAbility: "wis"}));
+	all.optionalfeature.push(option);
+	const own = createIndex(all);
+	const hitOf = (ruleset, classes, isFree) => {
+		const id = isFree ? "extra:options" : evaluate({...newCharacter({ruleset, name: "T"}), levels: classes.map(name => ({class: `${name}|hb`, hp: null}))}, own).pools.find(p => p.types?.includes("LAMP")).id;
+		const sheet = evaluate({
+			...newCharacter({ruleset, name: "Test"}), abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 14}},
+			levels: classes.map(name => ({class: `${name}|hb`, hp: null})), pools: {[id]: ["lamp ray|hb"]},
+		}, own).sheet;
+		return sheet.actions.rows.find(({name}) => name === "Lamp Ray")?.attack?.toHit;
+	};
+	for (const ruleset of ["2014", "2024"]) {
+		assert.equal(hitOf(ruleset, ["binder", "seer"], false), 4, "the class of the list");
+		assert.equal(hitOf(ruleset, ["seer", "guard"], true), 5, "the only class with spells");
+		assert.equal(hitOf(ruleset, ["binder", "seer"], true), undefined, "nobody knows which class");
+		assert.equal(hitOf(ruleset, ["guard"], true), undefined);
 	}
 });

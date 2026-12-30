@@ -13,11 +13,13 @@ const TYPES = ["bonus", "reaction", "action"];
 
 const SPELL_ATTACK = /\bmake (?:an?|one) (?<reach>melee|ranged) spell attack\b/;
 /** "within 60 feet of you", "a target you can see within 60 feet", "with a range of 60 feet" */
-const RANGE = /\b(?:within|range of) (?<feet>\d{1,3}) feet\b/;
+const RANGE = /\b(?:within|range of) (?<feet>\d{1,3}),? feet\b/;
+/** In the sentence behind a melee attack: "It has a reach of 10 feet." Another distance there is about another effect. */
+const OWN_REACH = /\b(?:reach|range) of (?<feet>\d{1,3}) feet\b/;
 /** The attack comes from another place than the character: "within 10 feet of the vine", "originating from the spirit" */
-const FROM_ELSEWHERE = /\bwithin \d{1,3} feet of (?!you\b|yourself\b)|\boriginating from (?!you\b)|\bspell attack for the\b/;
-/** "The range increases to 120 feet": the range of a higher level is then not clear. */
-const RANGE_GROWS = /\b(?:range|reach)\b[^.]*\bincreases?\b/;
+const FROM_ELSEWHERE = /\bwithin \d{1,3},? feet of (?!you\b|yourself\b)|\boriginating from (?!you\b)|\bspell attack for the\b/;
+/** "The range increases to 120 feet": the range of a higher level is then not clear. "When you reach 10th level" is no range. */
+const RANGE_GROWS = /(?<!\byou )\b(?:range|reach)\b[^.]*\bincreases?\b/;
 
 const DIE = "(?<die>\\d{0,2}d\\d{1,3})";
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
@@ -46,17 +48,37 @@ const attackAt = lines => lines.findIndex(line => {
 	return match && isOwnAttack(line.slice(0, match.index));
 });
 
+/** "a ranged spell attack that you can use with the Attack action", "when you use the attack action, you can make" */
+const OF_ATTACK_ACTION = /\b(?:with|use|take|part of) the attack action\b/;
+/** "As part of the bonus action to start it, you may make …" */
+const PART_OF = /\bas (?:a )?part of (?:the|a|this|that|your) (?<name>bonus action|reaction|action)\b/;
+/** "Make a melee spell attack against the target": without a distance, the target can be anywhere, such as in an aura. */
+const KNOWN_TARGET = /\bspell attack against (?:the|that) (?:target|creature)\b/;
+/** "When the blade appears, you can make …" belongs to the action that calls the blade, and not to the one that moves it. */
+const APPEARS = /^when [^,]{1,60} appears?,/;
+const MOVES = /\bbonus action\b[^.]{0,40}\bmove\b/;
+
 /** How far the attack reaches: {feet, isFromElsewhere}, or null. The sentence before the attack can say it too. */
 function rangeOf (lines, at, isRanged) {
 	if (lines.some(line => RANGE_GROWS.test(line))) return null;
-	const near = [lines[at], lines[at + 1], lines[at - 1]].filter(Boolean);
-	const feet = Number(groupsIn(near, [RANGE])?.feet) || (isRanged ? 0 : MELEE_REACH);
-	const isFromElsewhere = [lines[at - 1], lines[at]].some(line => line && FROM_ELSEWHERE.test(line));
+	const [line, next = "", last = ""] = [lines[at], lines[at + 1], lines[at - 1]];
+	const {index} = SPELL_ATTACK.exec(line);
+	// "While you are within 5 feet of the wall, make a ranged spell attack against a creature within 50 feet of you"
+	const [behind, before] = [line.slice(index), line.slice(0, index)];
+	const said = RANGE.exec(behind) || (isRanged ? RANGE : OWN_REACH).exec(next) || RANGE.exec(before) || RANGE.exec(last);
+	const isUnknown = isRanged || KNOWN_TARGET.test(line);
+	const feet = Number(said?.groups.feet) || (isUnknown ? 0 : MELEE_REACH);
+	const isFromElsewhere = (RANGE.test(behind) ? [behind] : [last, line]).some(text => FROM_ELSEWHERE.test(text));
 	return feet ? {feet, isFromElsewhere} : null;
 }
 
 /** The action of the attack: the nearest sentence up to the attack that names one. Without one, it is an action. */
-function actionOf (lines) {
+function actionOf (sentences) {
+	const attack = sentences.at(-1);
+	if (OF_ATTACK_ACTION.test(attack)) return "action";
+	const part = PART_OF.exec(attack)?.groups.name;
+	if (part) return part === "bonus action" ? "bonus" : part;
+	const lines = APPEARS.test(attack) ? sentences.filter(line => !MOVES.test(line)) : sentences;
 	const [type] = [...lines].reverse().map(line => typesOfText(line).find(one => TYPES.includes(one))).filter(Boolean);
 	return type || "action";
 }

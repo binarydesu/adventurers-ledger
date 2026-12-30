@@ -168,12 +168,20 @@ function sharedAbility ({classKey, feature}, named) {
 	return parent ? readAbility(blocksOf(parent.name, parent.entries).flatMap(b => b.lines)) : null;
 }
 
+/** The class whose list has an optional feature, as {optionOf}. An option can open a list of its own. */
+function optionOf ({feature}) {
+	let origin = feature?.origin;
+	while (origin?.from && !origin.classKey) origin = origin.from;
+	return feature?.origin?.type === "optionalfeature" && origin.classKey ? {optionOf: origin.classKey} : {};
+}
+
 /**
  * The attacks that the texts of the named features give: [{feature, classKey, …}] with one of these:
  * - `item`: a weapon in the form of the data, with `own` {ability, optional} or null, `proficient`, and `known` for an
  *   entry of the data
  * - `special`: an attack that is no weapon, such as a spell attack (spell-attacks.js, with `isFromText`)
  * - `limbs`: unarmed strikes in another form
+ * An optional feature has the class of its list in `optionOf`.
  * A weapon that exists only for a time counts, and `when` says for which one (attack-time.js). `action` is there when only a
  * bonus action or a reaction makes the attack. `findItem(name, source)` gives an entry of the data. `all` are
  * all features of the character, because a later one can give an attack a better die.
@@ -197,7 +205,7 @@ export function featureWeapons (named, findItem, all = named) {
 			const when = timeOf(before, block.lines.filter(line => !before.includes(line)), feature);
 			// The row of the feature shows a spell attack, also one that takes an action.
 			const action = weapon.special?.action || attackAction([...before, ...block.lines]);
-			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {}), ...(action ? {action} : {})});
+			found.push({...weapon, name, feature, classKey: one.classKey, ...optionOf(one), ...(when ? {when} : {}), ...(action ? {action} : {})});
 		}
 	}
 	return found;

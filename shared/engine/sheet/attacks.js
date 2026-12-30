@@ -168,10 +168,18 @@ function naturalValues (facts, style, {unarmed, ability, orAbility, die}) {
 /** When a weapon of the body or of a feature exists, and the action that its attack takes. */
 const timeAndAction = ({when, action}) => ({...(when ? {when} : {}), ...(action ? {action} : {})});
 
+/** The ability of the attack roll, and `damageAbility` when the damage uses another one. */
+function abilitiesOfRoll (facts, style, {ability, isForDamage}) {
+	const forAttack = isForDamage ? strikeValues(facts, style).ability : ability;
+	return {forAttack, ofDamage: forAttack === ability ? {} : {damageAbility: ability}};
+}
+
 function naturalAttack (facts, style, weapon) {
 	const {ability, die} = naturalValues(facts, style, weapon);
+	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, {ability, isForDamage: weapon.isForDamage});
 	return {
-		...bodyAttack(facts, style, ability),
+		...bodyAttack(facts, style, forAttack),
+		...ofDamage,
 		id: `natural:${lc(weapon.name)}`,
 		name: weapon.name,
 		damage: strikeDamage(die, facts.mod[ability] + style.damage),
@@ -193,15 +201,18 @@ function bestStrike (facts, style) {
 	const withWeapon = new Set(naturalWeapons(named, facts.totalLevel).map(weapon => weapon.feature));
 	const texts = withUses.filter(n => !withWeapon.has(n.name));
 	const better = betterStrikes(texts, classes, style, facts.totalLevel)
-		.flatMap(({die, abilities, type}) => abilities.map(ability => ({ability, die, type})));
+		.flatMap(({abilities, ...strike}) => abilities.map(ability => ({...strike, ability})));
 	return [strikeValues(facts, style), ...better].reduce((best, next) => (valueOf(next) > valueOf(best) ? next : best));
 }
 
 function unarmedStrike (facts, style) {
 	const {mod} = facts;
-	const {ability, die, type} = bestStrike(facts, style);
+	const strike = bestStrike(facts, style);
+	const {ability, die, type} = strike;
+	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, strike);
 	return {
-		...bodyAttack(facts, style, ability),
+		...bodyAttack(facts, style, forAttack),
+		...ofDamage,
 		id: "unarmed",
 		name: "Unarmed Strike",
 		damage: strikeDamage(die, mod[ability] + style.damage),
@@ -213,20 +224,25 @@ function unarmedStrike (facts, style) {
 }
 
 /** The ability for the spell attacks of a class or its subclass, or undefined. */
-function castingAbility ({classes}, classKey) {
-	const {cls, subclass} = classes.find(({key}) => key === classKey) || {};
-	return subclass?.spellcastingAbility || cls?.spellcastingAbility;
+const castingAbility = ({cls, subclass} = {}) => subclass?.spellcastingAbility || cls?.spellcastingAbility;
+
+/** The ability of the only class that casts spells, for an option that no class gives. Undefined with more than one ability. */
+function onlyCastingAbility (classes) {
+	const abilities = new Set(classes.map(castingAbility).filter(Boolean));
+	return abilities.size === 1 ? [...abilities][0] : undefined;
 }
 
 /** A spell attack from the text of a feature, with its abilities. Null when nothing says which ability it uses. */
-function spellAttack (facts, style, {special, classKey}) {
+function spellAttack (facts, style, {special, classKey, optionOf}) {
 	const {mod, classes, totalLevel} = facts;
-	const ability = castingAbility(facts, classKey) || special.ability;
+	const ofClass = classes.find(({key}) => key === (classKey || optionOf));
+	const ability = castingAbility(ofClass) || special.ability || (ofClass ? undefined : onlyCastingAbility(classes));
 	if (!ability) return null;
-	const level = classes.find(({key}) => key === classKey)?.level || totalLevel;
+	const level = ofClass?.level || totalLevel;
 	const added = special.damageAbility === "spellcasting" ? ability : special.damageAbility;
 	return {
 		...attackWithoutWeapon(facts, style, {special: {...special, ability}, classKey}),
+		...(added === ability ? {} : {damageAbility: added}),
 		damage: withMod(dieAtLevel(special.later, level) || special.die, (added ? mod[added] : 0) + style.damage),
 	};
 }

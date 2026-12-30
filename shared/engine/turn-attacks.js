@@ -10,6 +10,8 @@ import {fullDie} from "./natural-weapon-forms.js";
 import {sentences} from "./text-grants.js";
 import {lc} from "../util.js";
 
+/** "While electrified, the target takes 1d4 lightning damage at the start of each of its turns": not the damage of the attack. */
+const LATER_DAMAGE = /\bat the (?:start|end) of (?:each of )?(?:its|their|your|the)\b/;
 const MAX_DEPTH = 8;
 const MAX_SENTENCE = 600;
 
@@ -110,7 +112,7 @@ function attacksFor (attack, about, row, facts) {
 	const ofBody = attack.strike && !own ? findForm(about, STRIKE_DIE) : null;
 	if (ofBody) return strikesWithDie(facts.known.filter(a => a.unarmed), ofBody.groups, typeIn(ofBody[0]));
 	if (about.some(text => NO_HIT.test(text))) return [];
-	const isUnclear = OTHER_WEAPON.test(attack.line) || (!own && about.some(text => OTHER_DAMAGE.test(text)));
+	const isUnclear = OTHER_WEAPON.test(attack.line) || (!own && about.some(text => OTHER_DAMAGE.test(text) && !LATER_DAMAGE.test(text)));
 	if (isUnclear) return [];
 	const must = findForm(about, [MUST_USE])?.groups.words;
 	const ofFeature = OWN_WEAPON.test(attack.words) ? facts.known.filter(a => a.feature === row.name) : [];

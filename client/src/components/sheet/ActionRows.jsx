@@ -66,13 +66,14 @@ function Row ({name, onShow, sub, below = null, values = true, hit, damage, rang
 function unarmedLines (a, sheet, t) {
 	const ability = t(`abilityShort.${a.ability}`);
 	const mod = fmtMod(sheet.mod[a.ability]);
+	const ofDamage = a.damageAbility || a.ability;
 	const other = a.toHit - sheet.mod[a.ability] - sheet.pb;
 	const die = /^\d+d\d+/.exec(a.damage)?.[0];
 	return [
 		t("sheet.unarmed.toHit", {
 			total: fmtMod(a.toHitDice ?? a.toHit), ability, mod, pb: sheet.pbDie || fmtMod(sheet.pb)
 		}) + (other ? ` ${t("sheet.unarmed.other", {bonus: fmtMod(other)})}` : ""),
-		t("sheet.unarmed.damage", {damage: a.damage, base: die || "1", ability, mod}),
+		t("sheet.unarmed.damage", {damage: a.damage, base: die || "1", ability: t(`abilityShort.${ofDamage}`), mod: fmtMod(sheet.mod[ofDamage])}),
 	];
 }
 

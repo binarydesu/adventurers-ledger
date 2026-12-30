@@ -13,15 +13,17 @@ const ACTIVATIONS = new Map([["action", "action"], ["bonus", "bonus"], ["reactio
 
 /**
  * The damage of an attack: the die, and "@mod", which Foundry replaces with the ability modifier of the attack. "1d6+3" is
- * the die 1d6. Foundry adds the modifier by itself only to some of these attacks, and never twice.
+ * the die 1d6. Foundry adds the modifier by itself only to some of these attacks, and never twice. `damageAbility` is there
+ * when the damage uses another ability than the attack roll, and it is null for none.
  */
-function damagePart ({damage, damageType, magic}) {
+function damagePart ({ability, damageAbility = ability, damage, damageType, magic}) {
 	const type = DMG_TYPE_CODES[damageType] || damageType;
 	const types = type ? [type] : [];
 	const die = /^(\d+)d(\d+)/.exec(damage || "");
-	const bonus = magic?.damage ? `@mod + ${magic.damage}` : "@mod";
+	const mod = damageAbility === ability ? "@mod" : damageAbility && `@abilities.${damageAbility}.mod`;
+	const bonus = [mod, magic?.damage].filter(Boolean).join(" + ");
 	if (die) return {number: Number(die[1]), denomination: Number(die[2]), bonus, types, custom: {enabled: false, formula: ""}};
-	return {number: null, denomination: null, bonus: "", types, custom: {enabled: true, formula: "1 + @mod"}};
+	return {number: null, denomination: null, bonus: "", types, custom: {enabled: true, formula: `1 + ${mod || 0}`}};
 }
 
 /** The range of an attack: {reach, value, long}, each null when it does not apply. "20/60" has a long range. */

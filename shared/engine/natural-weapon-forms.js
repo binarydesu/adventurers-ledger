@@ -10,10 +10,13 @@ const TYPE = `(?<type>${TYPES})(?:(?:, or |, | or )(?:${TYPES}))*`;
 export const ABILITY = "strength|dexterity|constitution|intelligence|wisdom|charisma";
 const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: modifier)?(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b(?! modifier\\b)`;
 /** "plus 1d6 fire damage". A second part in other words is not clear, and then the first part would be too little. */
-const SECOND_DAMAGE = `(?: (?:\\+|plus|and) (?<extraDie>\\d{1,2}d\\d{1,3}) (?<extraType>${TYPES}) damage\\b)?(?! (?:\\+|plus|and) \\d)`;
+const SECOND_DAMAGE = `(?: (?:\\+|plus|and) (?:an (?:extra|additional) )?(?<extraDie>\\d{1,2}d\\d{1,3}) (?<extraType>${TYPES}) damage\\b)?`
+	+ "(?! (?:\\+|plus|and) (?:an (?:extra|additional) )?\\d)";
 /** "Piercing damage equal to 1d6 + your Strength modifier", and the other orders of these words. */
 const DAMAGE = [
 	`${TYPE} damage equal to ${DIE} ${MODIFIER}${SECOND_DAMAGE}`,
+	// "1 + your Strength modifier": the strike keeps its own damage.
+	`${TYPE} damage equal to 1 ${MODIFIER}${SECOND_DAMAGE}`,
 	`${DIE} ${MODIFIER} (?:(?:as|in) )?${TYPE} damage\\b${SECOND_DAMAGE}`,
 	`damage equal to ${DIE} ${MODIFIER} as ${TYPE} damage\\b${SECOND_DAMAGE}`,
 	// Without a modifier the rules for attacks add Strength. Poison and the like would be more damage, and no weapon.
@@ -126,14 +129,20 @@ const OTHER_ABILITY = [
 ].map(form => new RegExp(form, "i"));
 /** The ability that the sentences allow in place of Strength, or undefined. */
 export const otherAbilityIn = lines => lines.flatMap(line => OTHER_ABILITY.map(form => form.exec(line)?.groups.other)).find(Boolean);
+/** The text says which ability the attack roll uses: "to the attack and damage rolls", "for its attack rolls" */
+const ABOUT_ATTACK_ROLL = /\battack(?: and damage)? rolls?\b/i;
+/** Whether the ability counts only for the damage. The attack roll of a strike uses Strength when the text says nothing. */
+export function isOnlyForDamage (ability, lines) {
+	return !["str", "dex"].includes(ability) && !lines.some(line => ABOUT_ATTACK_ROLL.test(line) && new RegExp(ABILITY, "i").test(line));
+}
 /** "You can use Strength or Dexterity for the attack and damage rolls." */
 const WITH_DEXTERITY = /\bstrength or (?:your )?dexterity\b|\bdexterity (?:modifier )?(?:instead of|in place of|rather than) (?:your )?strength\b|\bfinesse\b/i;
 /** A die that grows with the level: "The die becomes 1d8 at 5th level and 1d10 at 11th level." */
 const GROWS = /\b(?:increases?|becomes?|grows?|changes?)\b/i;
-/** "The d6 becomes a d8": the first die is the old one. */
-const OLD_DIE = /\b(?:the|this) \d{0,2}d\d{1,3} (?=increases?|becomes?|grows?|changes?)/gi;
-/** "If your heart is dark, the die increases to a 1d8." This is no growth with the level. */
-const HAS_CONDITION = /^if\b/i;
+/** "The d6 becomes a d8", "their d6 damage die becomes a d8": the first die is the old one. */
+const OLD_DIE = /\b(?:the|this|their|its|your) \d{0,2}d\d{1,3} (?:damage die )?(?=increases?|becomes?|grows?|changes?)/gi;
+/** "If your heart is dark, the die increases to a 1d8", "When both hands are free, …" This is no growth with the level. */
+const HAS_CONDITION = /^(?:if|when)\b/i;
 /** "The die increases to a d6, or a d8 when both hands are free": the second die has a condition. */
 const OR_WHEN = /,? or (?:an? )?\d{0,2}d\d{1,3} (?:when|if|while)\b.*/i;
 const OF_MORE_DAMAGE = /\b(?:extra|additional|bonus|poison)\b/i;

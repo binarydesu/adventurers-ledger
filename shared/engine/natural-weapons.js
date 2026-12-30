@@ -7,7 +7,8 @@ import {averageOf} from "./damage-text.js";
 import {plainAttack} from "./attack-words.js";
 import {
 	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_REACH, PLAIN_NAME, REACH_PROPERTY, STRIKES, WEAPON_DAMAGE, WORDS,
-	abilitiesOf, abilityOf, attackNameIn, dieAtLevel, fullDie, isBareStrike, laterDice, laterParagraphs, nounIn, ownAbilityIn, typeBeside, weaponName,
+	abilitiesOf, abilityOf, attackNameIn, dieAtLevel, fullDie, isBareStrike, isOnlyForDamage,
+	laterDice, laterParagraphs, nounIn, ownAbilityIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {sentences} from "./text-grants.js";
 
@@ -77,6 +78,10 @@ function nameOf ({weapon = ""}, {name, noun, attackName, isOwn, isOneOfMany, isF
 	return (PLAIN_NAME.test(name) && noun) || name;
 }
 
+const IS_SPELL_ATTACK = /\bmake (?:an?|one) (?:melee|ranged) spell attack\b/i;
+/** "You can use your Strength or Dexterity modifier for your attack and damage rolls" */
+const EITHER_ABILITY = /\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:your|the|their) attack and damage rolls\b/i;
+
 /** The reach that the sentences give the only weapon of a paragraph, or null. */
 function reachIn (lines) {
 	const feet = lines.map(line => OWN_REACH.exec(line)?.groups.reach).find(Boolean);
@@ -102,6 +107,10 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const action = attackAction(known, rest);
 	const reach = hit.reach || (isOneOfMany ? null : reachIn(lines));
 	const own = ownAbilityIn([...lines, ...before]);
+	const abilities = own && own !== "strength" ? {ability: abilityOf(own)} : abilitiesOf(hit, lines);
+	const isForDamage = isOnlyForDamage(abilities.ability, [...lines, ...before]);
+	// "1d6 + your Wisdom modifier, and you can use Strength or Dexterity for the damage rolls" contradicts itself.
+	if (!own && !isForDamage && abilities.ability !== "str" && lines.some(line => EITHER_ABILITY.test(line))) return null;
 	return {
 		name: shown,
 		noun,
@@ -110,7 +119,8 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 		die: hit.die ? fullDie(hit.die) : null,
 		type: lc(hit.type || typeBeside([...lines, ...before])),
 		unarmed,
-		...(own && own !== "strength" ? {ability: abilityOf(own)} : abilitiesOf(hit, lines)),
+		...abilities,
+		...(isForDamage ? {isForDamage} : {}),
 		...(when ? {when} : {}),
 		...(action ? {action} : {}),
 		...(reach ? {reach: Number(reach)} : {}),
@@ -125,7 +135,8 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
  * `after` are the ones that follow.
  */
 function readParagraph (named, lines, {before, after}) {
-	if (!lines.every(isShort)) return [];
+	// feature-weapons.js reads a spell attack.
+	if (!lines.every(isShort) || lines.some(line => IS_SPELL_ATTACK.test(line))) return [];
 	const above = [...before, ...lines];
 	const unarmed = above.some(isAboutStrike);
 	const strikes = unarmed ? hitsIn(lines, STRIKES) : [];
@@ -196,9 +207,10 @@ function withUpgrades (weapons) {
 
 /**
  * The natural weapons of the named features at a character level:
- * [{name, die, type, ability, unarmed, orAbility?, when?, action?, reach?, extra?, feature}].
+ * [{name, die, type, ability, unarmed, orAbility?, isForDamage?, when?, action?, reach?, extra?, feature}].
  * - `unarmed`: the character makes unarmed strikes with it.
  * - `orAbility`: it can use this one instead of `ability`.
+ * - `isForDamage`: only the damage uses `ability`, and the attack roll is the one of an unarmed strike.
  * - `when`: the time for which it exists (attack-time.js). Without it, the weapon is always there.
  * - `action`: "bonus" or "reaction" when only this action makes the attack (attack-action.js).
  * - `die`: null when it deals the damage of an unarmed strike, with `extra` on top.

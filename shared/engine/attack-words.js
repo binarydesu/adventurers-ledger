@@ -36,12 +36,17 @@ const SAME = [
 		"\\bin place of (?:the |your )?(?:normal|usual) (?:bludgeoning )?damage (?:of|for|from) (?:an |your )?unarmed strikes?\\b",
 		"in place of the normal damage of your unarmed strike",
 	],
+	// "You can roll a d4 in place of your unarmed strike or natural weapon damage"
+	["\\bin place of your unarmed strike(?: or natural weapon)? damage\\b", "in place of the normal damage of your unarmed strike"],
 	// "The damage die for your unarmed strike increases to 1d6"
 	[
 		`\\bthe damage(?: di(?:e|ce))? (?:for|of) your unarmed strikes? (?:now )?(?:becomes?|is|are|increases? to|changes? to) (?:an? )?(${DIE})`,
 		"the damage die of your unarmed strikes becomes a $1",
 	],
 ].map(([words, meaning]) => [new RegExp(words, "gi"), meaning]);
+
+/** "As long as you aren't wearing boots you can use your talons to …": the player knows what the character wears. */
+const WEARING = /^as long as you (?:aren't|are not) wearing [a-z ]{1,30}?,? (?=you can\b)/i;
 
 /** Words at the start of a sentence that change nothing: "Additionally, …", "Due to your thick skin, …", "On a hit, your bite deals …" */
 const START = /^(?:on a hit,? (?=your [a-z' ]{1,60} deals?\b)|(?:additionally|in addition|also|furthermore|moreover|as a result|finally|(?:due to|thanks to|because of) [^,.]{1,80}), )/i;
@@ -59,5 +64,5 @@ const TWO_IN_ONE = new RegExp([
 /** A sentence in the usual words, as a list, because some of them are two sentences. */
 export function plainAttack (sentence) {
 	const plain = SAME.reduce((text, [words, meaning]) => text.replace(words, meaning), sentence);
-	return plain.replace(START, "").split(TWO_IN_ONE);
+	return plain.replace(START, "").replace(WEARING, "").split(TWO_IN_ONE);
 }

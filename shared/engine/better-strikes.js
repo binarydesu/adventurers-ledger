@@ -4,7 +4,7 @@ import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
 import {averageOf} from "./damage-text.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
-import {ABILITY, abilityOf, dieAtLevel, fullDie, laterParagraphs, otherAbilityIn} from "./natural-weapon-forms.js";
+import {ABILITY, abilityOf, dieAtLevel, fullDie, isOnlyForDamage, laterParagraphs, otherAbilityIn} from "./natural-weapon-forms.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
@@ -51,7 +51,12 @@ const WITH_DEXTERITY = new RegExp([
 		+ "for the attack and damage rolls of your unarmed strikes?\\b",
 	// "You can use Strength or Dexterity for their attack and damage rolls."
 	"\\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:the|their) attack and damage rolls\\b",
+	// "You can use your Dexterity modifier rather than your Strength modifier, as if they were finesse weapons."
+	"\\bcan use (?:your )?dexterity (?:modifier )?(?:instead of|in place of|rather than) (?:your )?strength(?: modifier)?,? as if they were finesse weapons\\b",
 ].join("|"), "i");
+
+/** "If you expend a spell slot on this effect, …": the strike is better only while a spell or an effect lasts. */
+const OF_AN_EFFECT = /\bspell slot on this\b/i;
 
 /** The die of an unarmed strike in the sentences of a block, from the one with the known form on. */
 function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
@@ -67,23 +72,26 @@ function readStrike ({lines, above}, facts) {
 	const at = lines.findIndex(line => BETTER_STRIKES.some(form => form.test(line)));
 	if (at < 0) return null;
 	const before = [...above, ...lines.slice(0, at)];
-	const isOpen = before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "");
+	const isOpen = before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "") || lines.some(line => OF_AN_EFFECT.test(line));
 	const die = isOpen ? null : strikeDie(lines.slice(at), facts);
 	if (!die) return null;
 	const {column, ability, both, type} = findForm([lines[at]], BETTER_STRIKES).groups;
+	const first = abilityOf(ability || "strength");
 	const other = column ? null : otherAbilityIn(lines);
 	const canUseDexterity = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
 	return {
 		die: fullDie(die),
-		abilities: [abilityOf(ability || "strength"), ...(canUseDexterity ? ["dex"] : []), ...(other && other !== "dexterity" ? [abilityOf(other)] : [])],
+		...(isOnlyForDamage(first, lines) ? {isForDamage: true} : {}),
+		abilities: [...new Set([first, ...(canUseDexterity ? ["dex"] : []), ...(other ? [abilityOf(other)] : [])])],
 		type: type ? lc(type) : null,
 	};
 }
 
 /**
  * Better unarmed strikes: [{die, abilities, type}]. `abilities` are the ones that the player can use, and `type` is the
- * type of the damage or null. `isArmored`: the character wears armor or a shield. A feature that counts only without
- * armor gives nothing with it. `level` is the level of the character, because a die can grow with it.
+ * type of the damage or null. With `isForDamage`, the ability counts only for the damage, and not for the attack roll.
+ * `isArmored`: the character wears armor or a shield. A feature that counts only without armor gives nothing with it.
+ * `level` is the level of the character, because a die can grow with it.
  */
 export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false}, level = 1) {
 	const counts = state => !state || (state === "unarmored" && !isArmored);

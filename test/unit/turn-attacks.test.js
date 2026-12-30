@@ -211,3 +211,8 @@ test("an attack with damage of its own, or without damage, gives no values", () 
 	const [strike] = attacks("You can use your reaction to fight. When you do, make a single unarmed strike. On a hit, you can roll 1d8 in place of the normal damage of your unarmed strike.");
 	assert.deepEqual([strike.id, strike.damage], ["unarmed", "1d8+3"]);
 });
+
+test("damage of a later turn is not the damage of the attack, and a natural weapon can stand beside the strike", () => {
+	assert.deepEqual(ids("As a reaction, when an ally is hit, you can pull the enemy to a space within 5 feet of you and make a melee attack using a weapon against it. On a hit, your attack deals an extra 1d10 lightning damage. While it glows, the target takes 1d4 lightning damage at the start of each of its turns."), MELEE);
+	assert.deepEqual(ids("When you make an attack with an unarmed strike or natural weapon you can make another attack with an unarmed strike or natural weapon as a bonus action.", "bonus"), BODY);
+});
