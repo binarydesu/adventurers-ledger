@@ -34,6 +34,7 @@
 
 **Fixed**
 
+- Homebrew from a repository: "Load" also adds the files that a file names under `includes`, not only the ones under `dependencies`. A needed file that fails no longer stops the file that needs it. The page no longer reports official books as missing.
 - Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
 - Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.

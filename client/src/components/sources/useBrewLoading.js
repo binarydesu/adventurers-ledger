@@ -1,13 +1,10 @@
-// Loads files of a homebrew repository: one file, or all partner content, each with the files that it depends on.
-import {useState} from "react";
+// Loads files of a homebrew repository: one file, or all partner content, each with the files that it needs.
+import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
+import {useApp} from "../../lib/app.jsx";
+import {SOURCE_NAMES} from "@shared/source-names.js";
 import {fetchRepo} from "./brew-index.js";
-
-/** The source abbreviations that a file depends on (5etools `_meta.dependencies`). Throws for a text that is no JSON. */
-function dependenciesOf (text) {
-	const meta = JSON.parse(text)?._meta;
-	return Object.values(meta?.dependencies || {}).flat().filter(s => typeof s === "string");
-}
+import {isLimit, loadWithNeeds} from "./brew-needs.js";
 
 /**
  * The arguments are the ones of HomebrewBrowser, with `index` and `brews` of brew-index.js. `loadOne` loads one file and
@@ -21,40 +18,44 @@ export function useBrewLoading ({repo, headers, index, brews, texts, installedSo
 	const [loading, setLoading] = useState(null);
 	const [log, setLog] = useState([]);
 	const note = line => setLog(l => [...l, line]);
+	const {idx} = useApp();
+	const official = useMemo(() => new Set([...Object.keys(SOURCE_NAMES), ...(idx?.sources || []).filter(s => !s.homebrew).map(s => s.id)]
+		.map(id => id.toLowerCase())), [idx]);
 
-	// Load a file and, first, the files it depends on.
-	const load = async (brew, seen = new Set(), options = {}) => {
-		if (seen.has(brew.path)) return;
-		seen.add(brew.path);
-		const text = await fetchRepo(repo, brew.path, {as: "text", headers});
-		let deps;
+	// The files that a file needs load with it. An official source is no file of the repository.
+	const has = source => {
+		const id = source.toLowerCase();
+		return installedSources.has(id) || official.has(id);
+	};
+	const find = source => {
+		const path = index.sources?.[source];
+		return path && brews.find(b => b.path === path);
+	};
+	const read = async path => {
+		const text = await fetchRepo(repo, path, {as: "text", headers});
 		try {
-			deps = dependenciesOf(text);
+			JSON.parse(text);
 		} catch {
 			throw new Error(t("brew.notJson"));
 		}
-		for (const abbr of deps) {
-			if (installedSources.has(abbr.toLowerCase())) continue;
-			const depPath = index.sources?.[abbr];
-			const dep = depPath && brews.find(b => b.path === depPath);
-			if (!dep) {
-				note(t("brew.depMissing", {source: abbr}));
-				continue;
-			}
-			note(t("brew.depLoading", {name: dep.title}));
-			await load(dep, seen, options);
-		}
-		await upload(text, brew.title, options);
-		note(t("brew.loadedOne", {name: brew.title}));
+		return text;
 	};
+	const failedLine = (brew, e) => t("brew.loadFailed", {name: brew.title, message: e.message});
+	const load = (brew, {seen, options, onFailed}) => loadWithNeeds(brew, {
+		read, find, has, onFailed,
+		upload: (text, title) => upload(text, title, options),
+		onNeed: need => note(t("brew.depLoading", {name: need.title})),
+		onMissing: source => note(t("brew.depMissing", {source})),
+		onLoaded: loaded => note(t("brew.loadedOne", {name: loaded.title})),
+	}, seen);
 
 	const loadOne = async brew => {
 		setLoading(brew.path);
 		setLog([]);
 		try {
-			await load(brew);
+			await load(brew, {onFailed: (need, e) => note(failedLine(need, e))});
 		} catch (e) {
-			note(t("brew.loadFailed", {name: brew.title, message: e.message}));
+			note(failedLine(brew, e));
 		} finally {
 			setLoading(null);
 		}
@@ -64,7 +65,8 @@ export function useBrewLoading ({repo, headers, index, brews, texts, installedSo
 	// further upload would fail too.
 	const loadAll = async todo => {
 		const seen = new Set();
-		const failures = [];
+		const failures = new Set(); // a needed file can fail again as a file of the list
+		const fail = (brew, e) => failures.add(failedLine(brew, e));
 		let done = 0;
 		setSummary([]);
 		setLog([]);
@@ -72,12 +74,12 @@ export function useBrewLoading ({repo, headers, index, brews, texts, installedSo
 			setProgress({done: i, total: todo.length});
 			setLoading(brew.path);
 			try {
-				await load(brew, seen, {more: true});
+				await load(brew, {seen, options: {more: true}, onFailed: fail});
 				done++;
 			} catch (e) {
-				failures.push(t("brew.loadFailed", {name: brew.title, message: e.message}));
-				if (e.status === 429 || /too many homebrew/i.test(e.message)) {
-					failures.push(texts.stopped(todo.length - i - 1));
+				fail(brew, e);
+				if (isLimit(e)) {
+					failures.add(texts.stopped(todo.length - i - 1));
 					break;
 				}
 			}
