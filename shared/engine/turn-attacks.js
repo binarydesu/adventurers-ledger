@@ -10,11 +10,11 @@ const MAX_DEPTH = 8;
 const MAX_SENTENCE = 600;
 
 const ACTIONS = {bonus: /\bbonus action\b/, reaction: /\breaction\b/};
-const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|additional|extra|special|bonus|more|final))*";
+const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|second|additional|extra|special|bonus|more|final))*";
 const KIND = "(?:(?<kind>melee or ranged|ranged or melee|melee|ranged) )?";
 /** What the character does. The sentence goes on after it. */
 const FORMS = [
-	{form: `make ${COUNT} (?<strike>unarmed strikes?)\\b(?! to (?:shove|grapple))`},
+	{form: `make ${COUNT} (?<strike>unarmed (?:strikes?|attacks?))\\b(?! to (?:shove|grapple))`},
 	{form: `make ${COUNT} (?<own>bite|claws?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|tusks?|beak) attacks?\\b`},
 	{form: "make the (?<special>special attack)(?: twice)?\\b"},
 	{form: `make an (?<opportunity>opportunity attack)\\b`},
@@ -94,6 +94,12 @@ function sameProperty (before, attack) {
 	return adjective || property ? words : null;
 }
 
+/** The words for the weapon of an attack. "The weapon" is the one from before, if the text says there what it is. */
+function weaponOf (before, attack, rest) {
+	const words = weaponWords(rest);
+	return words && words !== "the weapon" ? words : sameProperty(before, attack) || words;
+}
+
 /** The first attack of a sentence that the character makes: {kind, strike, special, words}, or null. */
 function attackIn (line) {
 	for (const form of FORMS) for (const match of line.matchAll(form)) {
@@ -101,7 +107,7 @@ function attackIn (line) {
 		const way = YOU_CAN.exec(before)?.[1];
 		if (way === undefined ? !COMMAND.test(before) : OF_ANOTHER.test(way)) continue;
 		const {kind, strike, own, opportunity, special} = match.groups || {};
-		const words = own ? `your ${own}` : weaponWords(line.slice(match.index + match[0].length)) || sameProperty(before, match[0]);
+		const words = own ? `your ${own}` : weaponOf(before, match[0], line.slice(match.index + match[0].length));
 		return {kind: opportunity ? "melee" : kind || null, strike: Boolean(strike), special: Boolean(special), words};
 	}
 	return null;

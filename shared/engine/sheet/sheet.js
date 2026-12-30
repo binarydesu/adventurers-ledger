@@ -110,8 +110,8 @@ function actionRows ({char, idx, ruleset, actionSources, inventory: carried}, {i
 	const known = attackFacts(attacks, carried, idx);
 	const parts = [...rows, ...more].filter(row => row.from);
 	const partsBeside = row => new Set(parts.filter(part => part.id !== row.id && part.featureId === row.featureId).map(part => lc(part.name)));
-	/** The attacks that only this row makes, such as fangs that strike with a bonus action. */
-	const ownAttacks = row => attacks.filter(a => a.action === row.type && a.feature === row.name);
+	/** The attacks that only this row makes, such as fangs that strike with a bonus action. The row can have the name of the weapon. */
+	const ownAttacks = row => attacks.filter(a => a.action === row.type && [a.feature, a.name].some(name => lc(name) === lc(row.name)));
 	const attackOf = row => {
 		const own = ownAttacks(row);
 		const options = own.length ? own : turnAttacks(row, known, partsBeside(row));
