@@ -67,7 +67,20 @@ const FORMS = [
 		form("you (?:gain|have) an? \\+(\\d+) bonus to ", SAVES, "( (?:per|for each) magic item (?:that )?you are (?:currently )?attuned to)?"),
 		([bonus, names, ofItems]) => saveRule(names, c => Number(bonus) * (ofItems ? c.attuned : 1)),
 	],
+	[
+		form("you (?:can )?add ", AMOUNT, " to (?:your )?", SAVES),
+		([amount, minimum, names]) => saveRule(names, amountOf(amount, minimum)),
+	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS), ([bonus]) => ({ac: Number(bonus)})],
+	[
+		form("you (?:gain|have) a bonus to ", ARMOR_CLASS, " equal to ", AMOUNT),
+		([amount, minimum]) => ({acBonus: amountOf(amount, minimum)}),
+	],
+	[
+		form(BONUS_TO, ARMOR_CLASS, " and (?:to )?(?:all |your )?saving throws"),
+		([bonus]) => ({ac: Number(bonus), saveBonus: () => Number(bonus)}),
+	],
+	[form("your reach increases by (\\d+) feet"), ([feet]) => ({reach: Number(feet)})],
 	[
 		form(WEARING, ", you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS),
 		([kind, bonus]) => ({ac: Number(bonus), requiresArmor: kind || true}),
@@ -85,6 +98,13 @@ const FORMS = [
 	[
 		form(BONUS_TO, "(?:all |your )?(?:ability )?checks( and (?:all |your )?saving throws)?"),
 		([bonus, andSaves]) => ({checkBonus: Number(bonus), ...(andSaves ? {saveBonus: () => Number(bonus)} : {})}),
+	],
+	[
+		form(BONUS_TO, `(?:all )?ability checks and saving throws that use (${ABILITY})(?: (?:or|and) (${ABILITY}))?`),
+		([bonus, ...names]) => {
+			const abilities = names.filter(Boolean).map(abilityOf);
+			return {checkBonus: Number(bonus), checks: abilities, saveBonus: () => Number(bonus), saves: abilities};
+		},
 	],
 	[form(BONUS_TO, `(?:all |your )?(${ABILITY}) checks`), ([bonus, ability]) => ({checkBonus: Number(bonus), checks: [abilityOf(ability)]})],
 	[form(BONUS_TO, `(?:all |your )?${ABILITY} \\(([a-z ]{4,20})\\) checks`), ([bonus, skill]) => skillRule(skill, bonus)],

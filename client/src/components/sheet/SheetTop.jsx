@@ -9,6 +9,9 @@ import {d20Expr} from "@shared/dice.js";
 import {DieIcon, Icon, Pips} from "../ui.jsx";
 import {RollBonus, rollBonusText} from "../RollBonus.jsx";
 
+/** Initiative is a Dexterity check. */
+const INITIATIVE_TAGS = ["initiative", "check", "check.dex"];
+
 /**
  * A button that opens a list of buttons and links. A click on one of them, a click outside, Escape or a new page closes it.
  * `label` is the text of the button, and `name` its accessible name where the text alone does not say enough. `variant` is
@@ -85,10 +88,10 @@ export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 		<button type="button" className="stat stat--btn"
 		onClick={e => roll({
 			expression: d20Expr(sheet.initiativeDice ?? sheet.initiative), label: t("sheet.initiative"), kind: "initiative",
-			tags: ["initiative", "check"], mode: modeOf(e)
+			tags: INITIATIVE_TAGS, mode: modeOf(e)
 		})}>
 		<Label name="initiative" />
-			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={["initiative", "check"]} /></span>
+			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={INITIATIVE_TAGS} /></span>
 		</button>
 		<div className="stat">
 			<Label name="speed" />
@@ -187,7 +190,9 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 		const saveName = t(save.prof ? "sheet.saveProficient" : "sheet.saveOf", {ability: name});
 		return <div key={ab} className="ability-card">
 			<button type="button" className="ability-box--btn" title={t("sheet.rollCheck")}
-				onClick={e => roll({expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: ["check", "ability"], mode: modeOf(e)})}>
+				onClick={e => roll({
+					expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: ["check", "ability", `check.${ab}`], mode: modeOf(e)
+				})}>
 				<span className="abbr">
 					<span className="label__long">{name}</span>
 					<span className="label__short" aria-hidden="true">{t(`abilityShort.${ab}`)}</span>

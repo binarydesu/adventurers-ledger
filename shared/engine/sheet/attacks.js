@@ -48,6 +48,8 @@ function fightingStyle ({effects, classes, inventory, ruleset, modifier, d20Pena
 		natural: {attack: sumOf("naturalAttack"), damage: sumOf("naturalDamage")},
 		toHit: modifier("attack") + d20Penalty,
 		damage: modifier("damage"),
+		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
+		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? sumOf("strengthDamage") : 0),
 	};
 }
 
@@ -111,7 +113,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const archery = isRanged ? style.rangedBonus : 0;
 	const toHit = mod[ability] + (proficient ? pb : 0) + magic.attack + archery + style.toHit;
 	const ofTexts = sum(facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name))).map(({rule}) => rule.weaponDamage));
-	const bonus = mod[ability] + magic.damage + style.damage + ofTexts + (isThrown && isRanged ? style.thrownBonus : 0);
+	const bonus = mod[ability] + magic.damage + style.damage + style.ofStrength(ability, isRanged) + ofTexts + (isThrown && isRanged ? style.thrownBonus : 0);
 	return {
 		id: entry.id,
 		name: itemLabel(item),
@@ -200,7 +202,7 @@ function naturalAttack (facts, style, weapon) {
 		...ofDamage,
 		id: `natural:${lc(weapon.name)}`,
 		name: weapon.name,
-		damage: strikeDamage(die, facts.mod[ability] + style.damage + more.damage),
+		damage: strikeDamage(die, facts.mod[ability] + style.damage + style.ofStrength(ability) + more.damage),
 		damageType: weapon.type,
 		...(weapon.reach ? {reach: Math.max(weapon.reach, style.reach)} : {}),
 		...(weapon.extra ? {extra: weapon.extra} : {}),
@@ -235,7 +237,7 @@ function unarmedStrike (facts, style) {
 	const {mod, pb} = facts;
 	const strike = bestStrike(facts, style);
 	const {ability, die, type, reach = 0, hasProficiency} = strike;
-	const bonus = mod[ability] + style.damage + style.strike.damage + (hasProficiency ? pb : 0);
+	const bonus = mod[ability] + style.damage + style.ofStrength(ability) + style.strike.damage + (hasProficiency ? pb : 0);
 	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, strike);
 	return {
 		...bodyAttack(facts, style, forAttack, style.strike.attack),
@@ -304,7 +306,7 @@ function limbAttack (facts, style, {limbs}) {
 	const {mod} = facts;
 	const strike = bestStrike(facts, style);
 	const ability = mod[limbs.ability] > mod[strike.ability] ? limbs.ability : strike.ability;
-	const bonus = mod[ability] + style.damage + style.strike.damage;
+	const bonus = mod[ability] + style.damage + style.ofStrength(ability) + style.strike.damage;
 	return {
 		...bodyAttack(facts, style, ability, style.strike.attack),
 		damage: strikeDamage(strike.die, bonus),

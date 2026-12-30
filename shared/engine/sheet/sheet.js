@@ -1,5 +1,6 @@
 // The sheet: the values of a character, from what `evaluate.js` has collected from species, class levels, feats and items.
 // Each module of this folder computes one part from the facts.
+import {stateRows} from "../state-values.js";
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
@@ -73,6 +74,8 @@ import {characterSpells} from "./spellcasting.js";
  * @property {object[]} activeEffects the effects that are on, with the ones of spells
  * @property {object[]} spellEffects the ones of spells
  *
+ * @property {object[]} states the switches for what a feature gives only for a time, see collect/states.js
+ *
  * @property {function(string): number} modifier the custom modifiers and the active effects for a target such as "ac"
  * @property {function(object): boolean} isUsableSpell whether the sources and the rules year of the character allow a spell
  * @property {function(string): object} findSpell the spell that a reference of the data means
@@ -130,15 +133,26 @@ function proficiencyLists ({prof}) {
 /** The targets of an effect whose numbers a beast form needs, because it has values of its own. */
 const FORM_TARGETS = ["ac", "speed", "attack", "save", "save.con"];
 
-function effectFields ({char, activeEffects, spellEffects, conditionRules}) {
+function effectFields ({char, activeEffects, spellEffects, conditionRules, mod, pb, attunedCount}) {
 	const own = Array.isArray(char.effects) ? char.effects : [];
 	return {
 		effects: own.map(e => ({...e, on: activeEffects.includes(e)})),
-		spellEffects,
+		spellEffects: spellEffects.map(({values, ...one}) => ({...one, gives: stateRows(values, {mod, pb, attuned: attunedCount})})),
 		// The own values have these numbers already.
 		effectBonus: Object.fromEntries(FORM_TARGETS.map(target => [target, sum(effectValues(activeEffects, target))])),
 		rollMods: rollMods(activeEffects, conditionRules),
 	};
+}
+
+/** The switches for the states of the character. Only a character with one has the field. */
+function stateFields ({states, mod, pb, attunedCount}) {
+	if (!states.length) return {};
+	return {states: states.map(({values, options, ...one}) => ({
+		...one,
+		options: options.map(({value, label}) => ({value, label})),
+		gives: stateRows(values, {mod, pb, attuned: attunedCount}),
+		changes: values.flatMap(more => more.changes || []),
+	}))};
 }
 
 const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toLowerCase()]).filter(Boolean);
@@ -193,6 +207,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		hitDice: hitDice(facts.hpLevelRolls),
 		...speeds(facts),
 		...effectFields(facts),
+		...stateFields(facts),
 		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named)),
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),

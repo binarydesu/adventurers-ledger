@@ -3,8 +3,11 @@
 import {DICE_LIMITS, criticalDice, parseDice} from "../dice.js";
 import {CONDITION_RULES, exhaustionRule} from "./curated.js";
 
-/** The targets of an effect that can take a die: rolls. All targets are in MOD_TARGETS_RE of shared/character.js. */
-export const isRollTarget = target => /^(attack|spellAttack|damage|check|save|initiative|save\.\w+|skill\.[a-z ]+)$/.test(target);
+/**
+ * The targets of an effect that can take a die: rolls. All targets of the effects that a player makes are in MOD_TARGETS_RE of
+ * shared/character.js. A state and a spell also have "check.str" for the checks with one ability, and "deathSave".
+ */
+export const isRollTarget = target => /^(attack|spellAttack|damage|check|save|initiative|deathSave|(?:save|check)\.\w+|skill\.[a-z ]+)$/.test(target);
 /** A single die or more of one kind, with a sign: "1d4", "+1d4" or "-1d6". */
 export const EFFECT_DICE_RE = /^[+-]?\d{0,2}d(4|6|8|10|12|20)$/;
 

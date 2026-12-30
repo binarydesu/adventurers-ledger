@@ -114,7 +114,9 @@ test("the dialog offers only spells of the data, with the version of the ruleset
 test("the document keeps only well-formed effects, and an older one has no such field", () => {
 	assert.equal("spellEffects" in validateCharacter(hero()).state, false);
 	const messy = JSON.parse('{"bless|xphb":{"own":false,"x":1},"__proto__":{},"toString":{},"made up|tst":{},"shield|xphb":5,"guidance|xphb":{"choice":"ac"},"bane|phb":{"choice":"skill.arcana"}}');
-	assert.deepEqual(validateState({spellEffects: messy}).spellEffects, {"bless|xphb": {}});
+	assert.deepEqual(validateState({spellEffects: messy}).spellEffects, {"bless|xphb": {}, "made up|tst": {}});
+	// A spell of homebrew can have an effect in its text. One that the data does not have changes nothing.
+	assert.deepEqual(sheetOf({spellEffects: {"made up|tst": {}}}).spellEffects, []);
 	for (const bad of [null, 5, "x", [{}], {}]) assert.equal("spellEffects" in validateState({spellEffects: bad}), false);
 	const [a, b] = [hero(), hero({}, {spellEffects: {"shield|xphb": {}}})];
 	const changes = diffFields(a, b);
@@ -135,8 +137,10 @@ test("a value shows the die and the roll mode of the effects, and a condition ca
 
 test("every row of the list has changes that the effects can express", () => {
 	for (const [key, row] of Object.entries(SPELL_EFFECTS)) {
-		assert.match(key, /^[a-z' ]+\|[a-z]+$/);
-		for (const c of row.changes) assert.ok(Number.isInteger(c.value) || (row.choice ? c.target === row.choice : isRollTarget(c.target)), `${key}: ${c.target}`);
+		assert.match(key, /^[a-z'/ ]+\|[a-z]+$/);
+		assert.ok(row.changes || row.values || row.options, key);
+		const changes = [...(row.changes || []), ...(row.options || []).flatMap(option => option.changes || [])];
+		for (const c of changes) assert.ok(Number.isInteger(c.value) || (row.choice ? c.target === row.choice : isRollTarget(c.target)), `${key}: ${c.target}`);
 	}
 });
 

@@ -85,6 +85,12 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   value for each id. The options come from the data. The sheet applies only the option in use, and a Mode never opens a
   Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
   not in use, so that a rest gives their uses back.
+- `text-states.js` reads the states of a feature, such as a rage, with their values, their options and the rest that ends
+  them. `text-advantage.js` reads which rolls get advantage. `collect/states.js` makes one switch for each state, and the
+  play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
+  with a condition that the app cannot check gives no value.
+- `spell-effects.js` has the effects of spells on a character. The table `SPELL_EFFECTS` in `curated.js` counts first.
+  `spell-values.js` reads any other spell with the reader of the states.
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
   clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
   Each of these parts has a counter with its name at the end of the id.

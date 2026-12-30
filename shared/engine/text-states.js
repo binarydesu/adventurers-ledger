@@ -1,0 +1,354 @@
+// What a feature gives only for a time, or while something lasts: "While raging, you have resistance to bludgeoning
+// damage." The sheet cannot know when that is, so the player switches such a state on and off. This module reads the
+// states from the text, with the same sentences that text-grants.js knows for lasting values. It also finds what the
+// player picks for it, for example one damage type. A sentence with another form gives nothing.
+import {sentenceValues} from "./text-grants.js";
+import {advantageOf} from "./text-advantage.js";
+import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
+import {DAMAGE_TYPES, SKILLS, displayName, lc, slug, stripTags} from "../util.js";
+
+// ---------- The time that a sentence names ----------
+
+const COUNT = "(?:\\d+(?:d\\d+)?|one|an?|ten|two|three|eight)";
+/** It is over before the next turn of others, so nobody switches it on. */
+const THIS_TURN = new RegExp("\\b(?:until|for|before|on|during) (?:the )?(?:end of )?(?:the|that|this|your|each) (?:current |same )?"
+	+ "(?:turn|action|attack|roll|move|movement)\\b|\\brest of (?:the|that|your) turn\\b", "gi");
+const LONG_TIME = new RegExp("\\b(?:until|before) (?:you|the end of your)[^.]{0,40} long rest\\b"
+	+ `|\\bfor (?:the next )?(?:(?:8|eight|24|12|10|ten) hours|${COUNT} days?)\\b`, "i");
+const SAME_TIME = /\b(?:for|during) (?:the duration of )?(?:that|this) (?:time|duration|period)\b|\bfor the duration\b/i;
+/** "while you", "while this form is active". "While all rangers know the wilds" is no time. */
+const WHILE = "\\bwhile (?=(?:you|your|in|it|they|this|that|these|the|active|transformed|raging|shifted|within|under|using|wearing|concentrating"
+	+ "|maintaining)\\b)";
+const A_TIME = new RegExp(`\\bfor (?:the next |up to |a duration of )?${COUNT} (?:minutes?|hours?|rounds?)\\b|${WHILE}`
+	+ "|\\b(?:until|during|duration|as long as|active)\\b|\\blasts?\\b", "i");
+/** The words about the uses of the feature, and about what the character wears, are not about the time of a state. */
+const NO_STATE = [
+	/\b(?:again|regains?|can't (?:use|do)|expended)\b[^.]*\b(?:until|when|rest)\b/gi,
+	/\bonce you (?:use|have used)\b/gi,
+	/\b(?:while|as long as|if|even (?:while|when|if)) [^.,]{0,30}\b(?:wearing|wielding|isn't active|incapacitated|conscious)\b[^.,]*/gi,
+];
+const withoutLimits = line => NO_STATE.reduce((words, form) => words.replace(form, ""), line);
+const AT_REST = /\bwhen(?:ever)? you (?:finish|complete) an? ((?:short|long) (?:or (?:short|long) )?rest)\b/i;
+/** The player can pick again after such a rest. */
+const PICKS_AT_REST = /\b(?:choose|choice|gains?|chosen|pick)\b/i;
+
+// ---------- The words of a state around a value ----------
+
+const RAGING = "(?:while|when) (?:you(?:'re| are) )?raging|while (?:in|under) (?:a|your) rage|(?:while|when|as long as) your rage is active"
+	+ "|during (?:your|a) rage|(?:while|when) you rage|until (?:your|the) rage ends";
+const LASTING = "(?:is|are) (?:active|present|manifested|out|raised|in effect)|(?:lasts?|exists?|remains?(?: active)?)";
+const SOMETHING = "[A-Za-z][A-Za-z' -]{0,40}?";
+const IN_STATE = [
+	RAGING,
+	"(?:while|when|as long as) (?:you(?:'re| are) )?(?:in|within|using|under|wearing|wreathed in|surrounded by|transformed(?: by| using| with| into)?) "
+		+ `(?:this|that|the|your|these) ${SOMETHING}`,
+	"(?:while|when|as long as) (?:you(?:'re| are) )?(?:shifted|transformed|enlarged|manifested|in it|active|under this effect)",
+	`(?:while|when|as long as) (?:it|they|(?:this|the|your|these) ${SOMETHING}) ${LASTING}`,
+	"(?:while|as long as) you (?:maintain|are maintaining) (?:your )?concentration on [^,.]{3,40}",
+	"while (?:you(?:'re| are) )?(?:maintaining concentration|concentrating) on [^,.]{3,40}",
+	"when(?:ever)? you (?:finish|complete) an? (?:short|long) (?:or (?:short|long) )?rest",
+	"in (?:this|that) (?:form|shape|state)",
+	"for the duration(?: of [^,.]{3,40})?|(?:for|during) (?:the duration of )?(?:that|this) (?:time|duration|period)|during it|until then",
+	`for (?:the next |up to )?${COUNT} (?:minutes?|hours?|rounds?)`,
+	"until [^,.]{3,60}? (?:ends?|fades?|expires?|disappears?|rest|dismiss it|turn|incapacitated)(?: \\(no action required\\))?",
+].join("|");
+const STARTS_IT = "as an? (?:bonus action|magic action|action|reaction)(?: on your turn)?";
+const BEFORE = new RegExp(`^(?:${IN_STATE}|${STARTS_IT}), (?=your?\\b)`, "i");
+const BEHIND = new RegExp(`,? (?:${IN_STATE})(?=\\.?$)`, "i");
+/** "you can use your action to gain", "you can expend one use of it to give yourself" */
+const TO_GAIN = /^you can (?:use|take|expend|spend) [^.;]{3,80}? to (?:gain|give yourself|grant yourself|have) /i;
+const CAN_GAIN = /^you can (?:gain|have) /i;
+/** "This spectral cloak grants you", "granting you", "which gives you" */
+const GRANTING = /,? (?:and |which |that )?(?:grant(?:ing|s)?|giv(?:ing|es|e)) you (?=an? |the |resistance|immunity|advantage)/gi;
+const NEXT_PART = /(?:[,;] and |[,;] | and )(?=(?:you(?:'re| are| have| gain| can)?|have|gain|are immune|if|your (?:walking )?(?:speed|ac|reach|armor))\b)/i;
+/** The second part has a state of its own: "..., and while the Dragon is active, you have" */
+const OWN_STATE = /[,;] (?:and|but) (?=(?:while|until|during|for the duration)\b)/i;
+/** A part of a sentence that starts so depends on something that the player has to check for each roll. */
+const DEPENDS = /^(?:to (?:gain|use|have)|if|when|while|whenever|once|as long as|at the (?:start|end)|after|unless|until|on your)\b/i;
+const JOINED = /^(?:in addition|additionally|also|moreover|furthermore|finally|at the same time), /i;
+
+/** Other words for the character, and words that say nothing about a value. */
+const ITSELF = [
+	[/,? (?:while|as long as|if) [^.]{0,60}\b(?:aren't|are not) incapacitated$/i, ""], [/ \((?:including|no action)[^)]{1,80}\)/gi, ""],
+	[/^you grant yourself /i, "you gain "], [/^your spirit and body (?=gain|have)/i, "you "], [/^the (?:bearer|wearer) gains /i, "you gain "],
+	[/^the (?:bearer|wearer)'s /i, "your "],
+];
+
+const plain = text => text.replace(/\.$/, "").replace(JOINED, "");
+const withYou = part => (/^(?:have|gain|are)\b/i.test(part) ? `you ${part}` : part);
+
+/** A sentence without the words of its state: {text, isInState}. */
+function withoutState (sentence) {
+	let text = plain(sentence);
+	let isInState = false;
+	const cut = (form, by = "") => {
+		const next = text.replace(form, by);
+		if (next !== text) isInState = true;
+		text = next;
+	};
+	text = ITSELF.reduce((words, [form, by]) => words.replace(form, by), text);
+	cut(BEFORE);
+	cut(BEHIND);
+	cut(TO_GAIN, "you gain ");
+	text = text.replace(CAN_GAIN, "you gain ").replace(JOINED, "");
+	return {text: ITSELF.reduce((words, [form, by]) => words.replace(form, by), text), isInState};
+}
+
+// ---------- The values ----------
+
+/** What a player can pick: "resistance to one of the following damage types of your choice: acid, cold, or fire" */
+const ALL_TYPES = "(?:one|a) (?:damage type|type of damage)(?: of your choice)?";
+const TYPES = "([a-z]+(?:, [a-z]+)*,? (?:or|and) [a-z]+)";
+const PICKS = [
+	new RegExp(`^you (?:have|gain) resistance to (one|two) of the following (?:damage types|types of damage)(?: of your choice)?: ${TYPES}(?: damage)?$`, "i"),
+	new RegExp(`^you (?:have|gain) resistance to (?:either |your choice of )?${TYPES} damage \\((?:your choice|choose (?:one )?)[^)]{0,60}\\)$`, "i"),
+	new RegExp(`^you (?:have|gain) resistance to your choice of ${TYPES}(?: damage)?$`, "i"),
+	new RegExp(`^you (?:have|gain) resistance to ${ALL_TYPES}: ${TYPES}(?: damage)?$`, "i"),
+	new RegExp(`^you (?:have|gain) resistance to ${ALL_TYPES}(?:,? other than ([a-z]+))?$`, "i"),
+];
+const CHOOSES = [
+	new RegExp("\\bchoose (?:one of (?:the following|these|those) (?:damage types|types of damage)"
+		+ "|(?:one|a) (?:damage type|type of damage)(?: (?:from|among|of) the following(?: list)?)?"
+		+ `|one of the following)(?: \\([^)]*\\))?: ${TYPES}`, "i"),
+	/\bchoose (?:one|a) (?:damage type|type of damage)(?:,? other than ([a-z]+)\b)?(?! (?:from|among|of) |:)/i,
+];
+/** "you can choose one skill or tool proficiency that you lack and gain it", "you choose one skill or tool. For 10 minutes, ..." */
+const LACKS_SKILL = /^you can choose one skill(?: or tool)? proficiency that you lack and gain it\b/i;
+const HAS_SKILL = /^you (?:have|gain) proficiency (?:in|with) (?:the|that) chosen (?:skill|skill or tool)$/i;
+/** "resistance to a damage type associated with your land choice, as shown in the table" */
+const IN_TABLE = /\bresistance to (?:a|one) (?:damage type|type of damage)\b.*\b(?:shown|detailed|listed|table)\b/i;
+const SKILL_PICK = /^you (?:have|gain) (?:proficiency (?:in|with) one skill(?: or tool)?|one skill(?: or tool)? proficiency)(?: of your choice)?(?: that you (?:lack|don't have))?$/i;
+const HAS_CHOSEN = /^you (?:have|gain) resistance to (?:that|the chosen) (?:damage type|type of damage|type|damage)(?: until you choose [^.]*)?$/i;
+
+/** The damage types in a list, or null when a word is none. */
+function typesIn (text) {
+	const types = lc(text).split(/,? (?:or|and) |, /);
+	return types.every(type => DAMAGE_TYPES.includes(type)) ? types : null;
+}
+
+function typesOf (match) {
+	const words = match.slice(1).filter(Boolean);
+	const list = words.find(word => /[, ]/.test(word));
+	if (list) return typesIn(list);
+	const except = words.map(lc).filter(word => word !== "one");
+	return DAMAGE_TYPES.filter(type => !except.includes(type));
+}
+
+/** Each pair of a list, for "two of the following". */
+const pairs = list => list.flatMap((a, i) => list.slice(i + 1).map(b => [a, b]));
+
+const typeOptions = groups => groups.map(types => ({
+	value: slug(types.join(" ")), label: types.map(displayName).join(", "), values: {resist: types},
+}));
+
+/** The options of a table with a damage type in each row: "Arid" gives "Fire". */
+function tableOptions (entries) {
+	const table = findTable(entries);
+	return (table?.rows || []).flatMap(row => {
+		const cells = (Array.isArray(row) ? row : []).map(cell => (typeof cell === "string" ? stripTags(cell).trim() : ""));
+		const type = cells.map(lc).find(cell => DAMAGE_TYPES.includes(cell));
+		return type && slug(cells[0]) ? [{value: slug(cells[0]).slice(0, 60), label: `${cells[0]} (${displayName(type)})`, values: {resist: [type]}}] : [];
+	});
+}
+
+function findTable (node, depth = 0) {
+	if (!node || typeof node !== "object" || depth > MAX_DEPTH) return null;
+	if (node.type === "table") return node;
+	return (Array.isArray(node) ? node : [node.entries].flat()).map(child => findTable(child, depth + 1)).find(Boolean) || null;
+}
+
+const skillOptions = () => Object.keys(SKILLS).map(skill => ({value: slug(skill), label: displayName(skill), values: {skills: [skill]}}));
+
+/** The options of a sentence that lets the player pick damage types or a skill, or null. */
+function pickedValues (text) {
+	if (SKILL_PICK.test(text) || HAS_SKILL.test(text) || LACKS_SKILL.test(text)) return skillOptions();
+	const match = PICKS.map(form => form.exec(text)).find(Boolean);
+	const types = match && typesOf(match);
+	if (!types) return null;
+	return typeOptions(lc(match[1]) === "two" ? pairs(types) : types.map(type => [type]));
+}
+
+const TWICE_AS_FAST = /^your (?:walking )?speed (?:is doubled|doubles)$/i;
+/** The values and the changed rolls of one part of a sentence, or null. */
+function valuesOf (part) {
+	const advantage = advantageOf(part);
+	if (advantage) return advantage.condition ? null : {changes: advantage.targets.map(target => ({target, mode: "advantage"}))};
+	return TWICE_AS_FAST.test(part) ? {rules: [{speedTimes: 2}]} : sentenceValues(part);
+}
+
+const LISTS = ["skills", "resist", "immune", "conditionImmune", "senses", "speeds", "rules", "changes"];
+/** Adds the values of a sentence to the ones of a state. */
+function merge (into, more) {
+	for (const field of LISTS) if (more[field]?.length) into[field] = [...(into[field] || []), ...more[field]];
+	if (more.walk) into.rules = [...(into.rules || []), {speed: more.walk}];
+	if (more.armorClass) into.armorClass = more.armorClass;
+	return into;
+}
+
+/** "You have a Fly Speed equal to your Speed if you aren't wearing any armor." */
+const NO_ARMOR = / (?:if|while|as long as) you (?:aren't|are not) wearing (?:any )?armor$/i;
+
+/** What a sentence gives in its state: {values, options}, or null. */
+function readSentence (text) {
+	if (NO_ARMOR.test(text)) {
+		const values = valuesOf(text.replace(NO_ARMOR, ""));
+		return values?.speeds?.length ? {values: {speeds: values.speeds.map(speed => ({...speed, noArmor: true}))}, options: null} : null;
+	}
+	if (DEPENDS.test(text)) return null;
+	const options = pickedValues(text);
+	if (options) return {values: null, options};
+	const whole = valuesOf(text);
+	if (whole) return {values: whole, options: null};
+	const parts = text.replace(GRANTING, ", you gain ").split(NEXT_PART).map(part => valuesOf(withYou(part.trim()))).filter(Boolean);
+	return parts.length ? {values: parts.reduce(merge, {}), options: null} : null;
+}
+
+// ---------- The walk through a feature ----------
+
+const BLOCKS = [undefined, "entries", "section", "options", "list", "item"];
+const CHOICE = /\b(?:choose|chose|chosen|choice|one of the following|either|options?|based on|depend(?:s|ing) on|determined by)\b/i;
+/** "You can select three of the following properties:" */
+const SOME_OF = new RegExp(`\\b(?:choose|select|pick|gain|have|gives? \\w+|up to) (?:up to )?(?:${COUNT}|four) of (?:the following|these)\\b`, "i");
+const refOf = entry => [entry.classFeature, entry.subclassFeature].find(ref => typeof ref === "string") || null;
+const nameOf = entry => stripTags(String(entry.name || refOf(entry)?.split("|")[0] || "")).replace(/[.:]\s*$/, "").trim();
+
+export const BOLD_NAME = /^\{@b(?:old)? ([^{}]{2,60}?)[.:]?\}[.:]?\s+(?=\S)/;
+/** Some texts write a named option as "{@b Celestial.} You have ...", or put it alone into a block without a name. */
+function asBlock (entry, depth = 0) {
+	const [start, name] = (typeof entry === "string" && BOLD_NAME.exec(entry)) || [];
+	if (name) return {type: "entries", name, entries: [entry.slice(start.length)]};
+	const isWrapper = entry && typeof entry === "object" && !entry.name && Array.isArray(entry.entries) && entry.entries.length === 1;
+	return isWrapper && entry.entries[0] && typeof entry.entries[0] === "object" && depth < MAX_DEPTH ? asBlock(entry.entries[0], depth + 1) : entry;
+}
+
+/** How long the state of a sentence lasts: "turn", "short" or "long". null without a word about it. */
+function timeOf (line) {
+	const sentence = withoutLimits(line);
+	if (LONG_TIME.test(sentence)) return "long";
+	const rest = sentence.replace(THIS_TURN, "");
+	if (rest !== sentence && !A_TIME.test(rest)) return "turn";
+	return A_TIME.test(rest) ? "short" : null;
+}
+
+/** The words that can name the state of another feature: "while in your Starry Form", "when you assume your Form of Dread" */
+const NAMES_STATE = /\b((?:while|during|until|as long as|duration of|if you are|when(?:ever)? you (?:use|activate|enter|assume|manifest|take on|transform)|transformed using)\b[^.;]{3,90})/i;
+
+class Reader {
+	constructor ({name, entries, names, inner, isClass}) {
+		Object.assign(this, {name, entries, names, inner, isClass});
+		this.found = new Map(); // name of the state -> {name, values, options, ends, rests}
+		this.types = null; // the damage types of which the text lets the player choose one before it names the resistance
+	}
+
+	/** The state that a sentence names: the rage, or another feature of the character. null for the one of this feature. */
+	#stateIn (sentence) {
+		if (/\brag(?:e|ing)\b/i.test(sentence) && this.names.includes("Rage")) return "Rage";
+		const [, words] = NAMES_STATE.exec(withoutLimits(sentence)) || [];
+		return (words && this.names.find(name => name !== this.name && !/^wild shape$/i.test(name) && name.length > 4 && words.includes(name))) || null;
+	}
+
+	#stateOf (name) {
+		if (!this.found.has(name)) this.found.set(name, {name, values: {}, options: new Map(), ends: null, rests: null});
+		return this.found.get(name);
+	}
+
+	#add ({values, options}, at) {
+		const state = this.#stateOf(at.of || this.name);
+		if (at.time === "long" || !state.ends) state.ends = at.time;
+		if (at.rests) state.rests = at.rests;
+		const pick = ({value, label, values: more}) => {
+			const option = state.options.get(value) || {value, label, values: {}};
+			state.options.set(value, {...option, values: merge(option.values, more)});
+		};
+		if (options && at.option) {
+			for (const option of options) pick({...option, value: `${at.option.value}-${option.value}`, label: `${at.option.label}: ${option.label}`});
+		} else if (options) options.forEach(pick);
+		else if (at.option) {
+			// The player also sees the options that change nothing on the sheet.
+			for (const {value, label} of at.option.all) pick({value, label, values: {}});
+			pick({value: at.option.value, label: at.option.label, values});
+		}
+		else merge(state.values, values);
+	}
+
+	#readLine (line, at) {
+		if (line.length > MAX_SENTENCE) return;
+		const {text, isInState} = withoutState(line);
+		// "During that time" is the time that a sentence before it gave.
+		const time = SAME_TIME.test(line) && at.time !== "turn" ? at.time || timeOf(line) : timeOf(line);
+		if (/\bwild shape\b/i.test(line)) return; // the sheet has its own values for a form
+		const named = this.#stateIn(line);
+		this.#readRest(line, at);
+		const now = {...at, time: time || at.time, of: named || at.of};
+		const inTable = this.isClass && IN_TABLE.test(text) ? tableOptions(this.entries) : [];
+		if (inTable.length) {
+			this.#add({values: null, options: inTable}, {...now, time: null});
+			return;
+		}
+		const chosen = this.types && HAS_CHOSEN.test(text) ? {values: null, options: this.types} : null;
+		const found = (isInState || at.time || at.rests || (at.option && this.isClass) || chosen) && now.time !== "turn" ? chosen || readSentence(text) : null;
+		if (found) {
+			this.#add(found, {...now, time: now.time || (isInState ? "short" : null)});
+			return;
+		}
+		if (time) at.time = time;
+		if (named) at.of = named;
+		if (CHOICE.test(line)) at.isChoice = true;
+		at.isSome = SOME_OF.test(line) || /^if\b.*:$/i.test(line);
+		const chooses = CHOOSES.map(form => form.exec(line)).find(Boolean);
+		const types = chooses && typesOf(chooses);
+		if (types) this.types = typeOptions(types.map(type => [type]));
+	}
+
+	#readRest (line, at) {
+		const [, rests] = AT_REST.exec(withoutLimits(line)) || [];
+		if (rests && PICKS_AT_REST.test(line)) at.rests = ["short", "long"].filter(kind => lc(rests).includes(kind));
+	}
+
+	read (texts, at, depth = 0) {
+		if (!Array.isArray(texts) || depth > MAX_DEPTH) return;
+		const entries = texts.map(entry => asBlock(entry));
+		const isBlock = entry => entry && typeof entry === "object" && (refOf(entry) || (BLOCKS.includes(entry.type) && entry.name));
+		const all = entries.filter(isBlock).map(nameOf).filter(label => slug(label)).map(label => ({value: slug(label).slice(0, 60), label}));
+		const isList = all.length > 1;
+		for (const entry of entries) {
+			if (typeof entry === "string") {
+				for (const line of sentences(entry).flatMap(sentence => sentence.split(OWN_STATE))) this.#readLine(line, at);
+				continue;
+			}
+			if (!entry || typeof entry !== "object" || NOT_ABOUT_FEATURE.includes(entry.type)) continue;
+			const ref = refOf(entry);
+			// Nobody can name the options of a list without names, so the sheet does not mix them.
+			if (at.isSome && entry.type === "list" && (entry.items || []).every(item => typeof asBlock(item) === "string")) continue;
+			const children = ref ? this.inner(ref) : entry.entries ?? entry.items ?? (entry.entry ? [entry.entry] : null);
+			const label = nameOf(entry);
+			const isOption = isList && at.isChoice && isBlock(entry) && slug(label) && !at.option;
+			const inner = {...at, isChoice: entry.type === "options" || (at.isChoice && !isBlock(entry))};
+			this.read(children, {...inner, ...(isOption ? {option: {value: slug(label).slice(0, 60), label, all}} : {})}, depth + 1);
+		}
+	}
+}
+
+const isEmpty = values => !Object.keys(values).length;
+
+/** An option that has options of its own is only there as those. */
+const withoutParents = options => options.filter(({value}) => !options.some(option => option.value.startsWith(`${value}-`)));
+
+/**
+ * The states of a feature: [{name, values, options, ends, rests}]. `name` is this feature, or the one whose state the text
+ * names. `values` has the fields of `fixedValues` and `changes` with changed rolls. `options` are [{value, label, values}]
+ * for what the player picks. `ends` is the rest that ends the state, and `rests` are the rests at which the player picks.
+ * `names` are the names of all features of the character. `inner(ref)` gives the entries of a feature that the text
+ * names and that has no place of its own, or null. `isClass`: the feature is one of a class. Its options can change what
+ * counts at once. The player of a species or a feat chooses such options in the builder. `isActive`: all of the text is about the
+ * state, as for a spell.
+ */
+export function readStates ({name, entries}, {names = [], inner = () => null, isClass = false, isActive = false} = {}) {
+	const reader = new Reader({name, entries, names, inner, isClass});
+	reader.read(entries, {time: isActive ? "short" : null, of: null, rests: null, option: null, isChoice: false});
+	return [...reader.found.values()].map(state => ({
+		...state,
+		options: withoutParents([...state.options.values()]),
+		ends: state.rests ? null : state.ends,
+	})).filter(state => state.options.length || !isEmpty(state.values));
+}

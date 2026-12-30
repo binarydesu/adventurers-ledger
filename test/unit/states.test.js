@@ -1,0 +1,143 @@
+// The states of a feature, such as a rage: the player switches one on, and the sheet has its values. All texts are made up.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {runKeeper as run} from "../helpers/keeper.mjs";
+import {restChanges, restState} from "../../shared/engine/rest.js";
+import {setMode} from "../../shared/engine/modes.js";
+import {adjustRoll} from "../../shared/engine/roll-mods.js";
+import {newState, validateState} from "../../shared/character.js";
+
+const RULESETS = ["2014", "2024"];
+const named = (name, ...entries) => ({name, entries});
+const withPicks = modes => ({state: {...newState(), modes}});
+/** The sheet of a character with these features and picks. */
+const sheet = (features, modes = {}, more = {}) => run({features, char: withPicks(modes), ...more}).sheet;
+const switches = features => (sheet(features).states || []).map(({id, options, ends, rests}) => [id, options.map(o => o.value), ends, rests]);
+
+const FROST = named("Frost Skin", "As a bonus action, you cover yourself with ice for 1 minute. During that time, you have resistance to cold damage, and your speed increases by 10 feet.",
+	{type: "list", items: ["You gain a +2 bonus to AC.", "You have advantage on Strength checks and Strength saving throws.", "You are immune to the frightened condition."]});
+
+test("a state that is off changes nothing, and one that is on gives its values, in both rules", () => {
+	for (const ruleset of RULESETS) {
+		const [off, on] = [{}, {"state-frost-skin": "on"}].map(modes => sheet([FROST], modes, {ruleset}));
+		assert.deepEqual([off.resist, off.conditionImmune, off.rollMods, off.states[0].isOn], [[], [], [], false]);
+		assert.deepEqual([on.resist, on.conditionImmune, on.states[0].isOn], [["cold"], ["frightened"], true]);
+		assert.deepEqual([on.ac.value - off.ac.value, on.speed.walk - off.speed.walk], [2, 10]);
+		const roll = (...tags) => adjustRoll({expression: "1d20", tags}, on.rollMods).mode;
+		assert.deepEqual([roll("check", "check.str", "skill.athletics"), roll("save", "save.str"), roll("save", "save.dex")], ["advantage", "advantage", "normal"]);
+	}
+});
+
+test("the sheet names what a state gives, with the numbers of the character", () => {
+	const text = "For 1 minute, you gain a bonus to your AC equal to your Wisdom modifier (minimum of +1).";
+	const char = {abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10}}, ...withPicks({"state-calm": "on"})};
+	const {states, ac} = run({features: [named("Calm", text)], char}).sheet;
+	assert.deepEqual([states[0].gives, ac.value], [[{kind: "ac", value: 3}], 13]);
+});
+
+test("a feature that names the state of another one adds to its switch", () => {
+	const features = [named("Rage", "While raging, you have resistance to slashing damage."), named("Cold Head", "While your Rage is active, you have immunity to the charmed condition.")];
+	assert.deepEqual(switches(features), [["state-rage", [], "short", []]]);
+	const on = sheet(features, {"state-rage": "on"});
+	assert.deepEqual([on.resist, on.conditionImmune], [["slashing"], ["charmed"]]);
+});
+
+test("the player picks an option inside a state, and the pick counts only while the state is on", () => {
+	const wild = named("Wild Rage", "When you enter your rage, choose one of the following options.",
+		{type: "list", items: [{type: "item", name: "Bear", entries: ["While your Rage is active, you have resistance to cold damage."]}, {type: "item", name: "Wolf", entries: ["Your allies howl."]}]});
+	const features = [named("Rage", "While raging, you have resistance to slashing damage."), wild];
+	assert.deepEqual(switches(features).map(([id, options]) => [id, options]), [["state-rage", []], ["pick-wild-rage", ["bear", "wolf"]]]);
+	assert.deepEqual(sheet(features, {"pick-wild-rage": "bear"}).resist, []);
+	assert.deepEqual(sheet(features, {"pick-wild-rage": "bear", "state-rage": "on"}).resist, ["cold", "slashing"]);
+	assert.deepEqual(sheet(features, {"pick-wild-rage": "wolf", "state-rage": "on"}).resist, ["slashing"]);
+});
+
+test("a rage adds the number of the class table to attacks with Strength and not to a bow", () => {
+	const cls = {classTableGroups: [{colLabels: ["Rage Damage"], rows: Array.from({length: 20}, () => [{type: "bonus", value: 2}])}]};
+	const features = [named("Rage", "While raging, you have resistance to slashing damage.")];
+	const items = [
+		{type: "M", weapon: true, weaponCategory: "simple", dmg1: "1d6", dmgType: "B"},
+		{type: "R", weapon: true, weaponCategory: "simple", dmg1: "1d6", dmgType: "P", range: "80/320"},
+	];
+	const strong = {method: "manual", base: {str: 14, dex: 14, con: 10, int: 10, wis: 10, cha: 10}};
+	for (const ruleset of RULESETS) {
+		const damage = modes => Object.fromEntries(run({features, cls, items, ruleset, char: {abilities: strong, ...withPicks(modes)}}).sheet.attacks.map(a => [a.name, a.damage]));
+		assert.deepEqual(damage({}), {"Item 0": "1d6+2", "Item 1": "1d6+2", "Unarmed Strike": "3"}, ruleset);
+		assert.deepEqual(damage({"state-rage": "on"}), {"Item 0": "1d6+4", "Item 1": "1d6+2", "Unarmed Strike": "5"}, ruleset);
+	}
+});
+
+test("a choice at a rest is a switch that the rest does not end", () => {
+	const feature = named("Hardened", "Choose one damage type, other than Force, whenever you finish a Short or Long Rest. You have Resistance to that damage type until you choose a different one with this feature.");
+	const [[id, options, ends, rests]] = switches([feature]);
+	assert.deepEqual([id, options.length, options.includes("force"), ends, rests], ["state-hardened", 12, false, null, ["short", "long"]]);
+	assert.deepEqual(sheet([feature], {"state-hardened": "fire"}).resist, ["fire"]);
+	assert.deepEqual(sheet([feature], {"state-hardened": "lies"}).resist, [], "a value that is no option");
+	const listed = named("Brew", "When you finish a long rest, you gain resistance to either acid, cold, or fire damage (your choice) until you finish your next long rest.");
+	assert.deepEqual(switches([listed]), [["state-brew", ["acid", "cold", "fire"], null, ["long"]]]);
+});
+
+test("a skill of the choice of the player counts as a proficiency until the next pick", () => {
+	const feature = named("Echoes", "Whenever you finish a short or long rest, you can choose one skill or tool proficiency that you lack and gain it.");
+	const [off, on] = [{}, {"state-echoes": "arcana"}].map(modes => sheet([feature], modes));
+	assert.deepEqual([off.skills.arcana.prof, on.skills.arcana.prof, on.skills.history.prof], [0, 1, 0]);
+});
+
+test("a table gives the options with their damage types", () => {
+	const feature = named("Ward", "You have Resistance to a damage type associated with your current land choice, as shown in the table.",
+		{type: "table", colLabels: ["Land", "Resistance"], rows: [["Dry", "Fire"], ["Icy", "Cold"], ["Odd", "Lies"]]});
+	assert.deepEqual(switches([feature]).map(([, options]) => options), [["dry", "icy"]]);
+	assert.deepEqual(sheet([feature], {"state-ward": "icy"}).resist, ["cold"]);
+});
+
+test("a rest ends a state, and the preview names it", () => {
+	const {sheet: on} = run({features: [FROST], char: withPicks({"state-frost-skin": "on"})});
+	const char = {ruleset: "2024", state: {...newState(), modes: {"state-frost-skin": "on"}}};
+	const after = restState(char, on, "short");
+	assert.equal(after.modes, undefined);
+	assert.ok(restChanges(char.state, after, on).some(change => change.kind === "effect" && change.name === "Frost Skin"));
+	const long = sheet([named("Marrow", "When you finish a long rest, you glow for 24 hours. During that time, you have resistance to cold damage.")], {"state-marrow": "on"});
+	const state = {...newState(), modes: {"state-marrow": "on"}};
+	assert.deepEqual(restState({ruleset: "2024", state}, long, "short").modes, state.modes);
+});
+
+test("a fly speed that needs a body without armor goes with worn armor", () => {
+	const feature = named("Rage", "While your Rage is active, you have a Fly Speed equal to your Speed if you aren't wearing any armor.");
+	const armor = [{type: "LA", ac: 11, armor: true}];
+	const modes = {"state-rage": "on"};
+	assert.equal(sheet([feature], modes).speed.fly, 30);
+	assert.equal(sheet([feature], modes, {items: armor}).speed.fly, undefined);
+});
+
+test("what depends on more than the state, ends with the turn or is about others gives no switch", () => {
+	for (const text of [
+		"As a bonus action, you glow until the end of the current turn. You have resistance to cold damage until the end of this turn.",
+		"When you are hit, you can use your reaction to have resistance to that damage.",
+		"For 1 minute, your allies have resistance to cold damage.",
+		"For 1 minute, if you are below half your hit points, you have resistance to cold damage.",
+		"For 1 minute, you have advantage on saving throws against spells.",
+		"For 1 minute, you glow. The target has resistance to cold damage.",
+		"You have resistance to cold damage.",
+		"While you aren't wearing heavy armor, your speed increases by 10 feet.",
+		"To gain this benefit, you can't be blinded or deafened.",
+		"While in Wild Shape, you gain a +2 bonus to AC.",
+	]) assert.deepEqual(switches([named("Glow", text)]), [], text);
+});
+
+test("options that the player does not see as options never come together", () => {
+	const wrapped = ["Fire", "Ice"].map((name, i) => ({type: "entries", entries: [{type: "entries", name, entries: [`You gain resistance to ${["fire", "cold"][i]} damage.`]}]}));
+	const bold = ["{@b Fire.} You gain resistance to fire damage.", "{@b Ice.} You gain resistance to cold damage."];
+	for (const list of [wrapped, [{type: "list", items: bold}]]) {
+		assert.deepEqual(switches([named("Primal", "When you complete a long rest, choose an element to embody for the day.", ...list)]).map(([, options]) => options), [["fire", "ice"]]);
+	}
+});
+
+test("a trait of a species and a feat have states too, and the play state keeps them", () => {
+	const species = {entries: [{name: "Shifting", entries: ["As a bonus action, you shift for 1 minute. While shifted, you gain a +1 bonus to your AC."]}]};
+	for (const ruleset of RULESETS) {
+		assert.equal(sheet([], {"state-shifting": "on"}, {species, ruleset}).ac.value, sheet([], {}, {species, ruleset}).ac.value + 1, ruleset);
+	}
+	const state = newState();
+	setMode(state, "state-shifting", "on");
+	assert.deepEqual(validateState(state).modes, {"state-shifting": "on"});
+});

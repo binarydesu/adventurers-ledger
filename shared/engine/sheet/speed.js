@@ -81,7 +81,8 @@ function wholeSpeeds (facts) {
 			if (value !== null) out[kind] = value;
 		}
 	}
-	return withMore(out, facts, toAllSpeeds(effects));
+	const times = Math.max(1, ...effects.map(({rule}) => rule.speedTimes || 1));
+	return Object.fromEntries(Object.entries(withMore(out, facts, toAllSpeeds(effects))).map(([kind, feet]) => [kind, feet * times]));
 }
 
 /** What exhaustion leaves of a speed. In 2024 it takes a number of feet, and in 2014 the half or all of it. */

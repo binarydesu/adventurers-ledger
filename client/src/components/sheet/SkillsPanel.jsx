@@ -20,7 +20,9 @@ function SkillRow ({skill, value, rollMods, rollSkill}) {
 		<button type="button" className="roll-row" onClick={e => rollSkill(e, skill)}>
 			<span className={`prof-dot${dot}`} title={proficiency} />
 			<span className="grow">{name} <span className="small muted">({t(`abilityShort.${value.ability}`)})</span></span>
-			<span className="roll-value"><RollBonus value={value.dice ?? value.total} mods={rollMods} tags={["check", `skill.${skill}`]} /></span>
+			<span className="roll-value">
+				<RollBonus value={value.dice ?? value.total} mods={rollMods} tags={["check", `check.${value.ability}`, `skill.${skill}`]} />
+			</span>
 		</button>
 	</li>;
 }

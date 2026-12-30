@@ -127,7 +127,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 					<b>{r.expression}</b>
 				</button>)}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
-			{done.kind === "dice" ? null : <PutOnMe spellKey={row.key} name={spell.name} sheet={sheet} setState={setState} />}
+			{done.kind === "dice" ? null : <PutOnMe spellKey={row.key} name={spell.name} sheet={sheet} idx={idx} setState={setState} />}
 			{either ? <p className="small" data-testid="cast-either">{t("cast.either")}</p> : null}
 			{rolls.some(r => r.missingAbility) ? <p className="small">{t("cast.addAbility")}</p> : null}
 			{results.length ? <ul className="cast-results" aria-live="polite">

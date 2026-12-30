@@ -164,6 +164,8 @@ const TWO_SENSES = /^you (?:have|gain) (darkvision|blindsight|tremorsense|truesi
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+/** "You have resistance to all damage except psychic damage" */
+const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
 const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
@@ -222,8 +224,20 @@ function immunities (text) {
 	return out;
 }
 
+/** "all damage except psychic" as the sheet shows it, or null when a word is no type. */
+function allDamageBut (text) {
+	const types = text ? damageTypes(text) : [];
+	if (!types) return null;
+	return types.length ? `all damage except ${types.join(", ")}` : "all damage";
+}
+
 /** [form of a clause, (match, out, clause) => false when the clause gives nothing after all]. The first form that fits counts. */
 const VALUES = [
+	[RESISTS_ALL, (m, out) => {
+		const words = allDamageBut(m[1]);
+		if (words) out.resist.push(words);
+		return Boolean(words);
+	}],
 	[RESISTANCE, (m, out) => {
 		const types = damageTypes(m[1]);
 		if (types) out.resist.push(...types);
@@ -412,6 +426,20 @@ function chosenResistance (entries) {
 	return damageTypes(CHOOSES_TYPE.exec(lines[at])[1]);
 }
 
+/** Empty values in the form of `fixedValues`. */
+const noValues = () => ({resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null});
+
+/**
+ * The values of one sentence in the form of `fixedValues`, or null. It does not ask what the sentence depends on: the
+ * caller knows it, see text-states.js.
+ */
+export function sentenceValues (sentence) {
+	const out = {...noValues(), of: {className: "", level: 1}};
+	if (!readValue(sentence.replace(/\.$/, ""), out)) return null;
+	delete out.of;
+	return out;
+}
+
 const fixedCache = new WeakMap();
 /**
  * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?,
@@ -426,8 +454,7 @@ const fixedCache = new WeakMap();
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
 	if (hit) return hit;
-	const values = {resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null};
-	hit = {...values, bound: new Map(), picks: new Set()};
+	hit = {...noValues(), bound: new Map(), picks: new Set()};
 	// `of` is only for the forms that need the class or the level of the feature.
 	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
 	hit.resistOneOf = null;

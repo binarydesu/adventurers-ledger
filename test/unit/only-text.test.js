@@ -79,3 +79,10 @@ test("a part of a feature belongs to the feature that the sheet lists before it"
 	const features = [{name: "A"}, {name: "B"}, {name: "Part", hiddenInList: true}];
 	assert.deepEqual([0, 1, 2].map(i => shownFeatureOf(features, i).name), ["A", "B", "B"]);
 });
+
+test("a value that a switch of a state gives is not only text, also while the switch is off", () => {
+	const hardened = {name: "Hardened", entries: ["For 1 minute, you have resistance to cold damage."]};
+	const {char, idx} = keeperCase({features: [hardened]});
+	const feature = evaluate(char, idx).features.find(({name}) => name === "Hardened");
+	assert.deepEqual(createTextCheck(char, idx).kindsOf(feature), []);
+});

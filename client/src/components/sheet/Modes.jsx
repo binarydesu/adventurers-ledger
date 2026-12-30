@@ -5,11 +5,11 @@ import {useT} from "../../i18n/index.js";
 import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {setMode} from "@shared/engine/modes.js";
 
-/** One Mode as a labeled list. Without `onPick`, it is only text. With `sheet`, the name opens the text of the feature. */
-export function ModeField ({mode, value = mode.value, onPick, sheet = null}) {
+/** One Mode as a labeled list. `none` is the text for no pick. Without `onPick`, it is only text. With `sheet`, the name opens the text of the feature. */
+export function ModeField ({mode, value = mode.value, onPick, sheet = null, none: noneText}) {
 	const t = useT();
 	const {setPopover} = useApp();
-	const none = t("sheet.modeNone");
+	const none = noneText || t("sheet.modeNone");
 	return <div className="mode-field" data-testid="mode">
 		{sheet ? <button type="button" className="plain-btn attack-name" title={t("common.details")}
 			onClick={() => setPopover({kind: "feature", entity: mode.feature, about: aboutFeature(mode.feature, sheet)})}>

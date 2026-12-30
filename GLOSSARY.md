@@ -56,6 +56,10 @@ _Avoid_: resource (the heading in the app and the stored field names keep this w
 What a player picks for a feature during play and can change again, for example the model of an armor. It is a part of the play state. A **Mode** is not a **Decision**.
 _Avoid_: pick, stance, form
 
+**State**:
+What a feature does for a time, for example a rage. The player switches it on and off on the sheet, and a rest ends it. A **State** can have a pick inside it, for example the animal of a rage. It is a part of the play state.
+_Avoid_: effect (this is a spell or an own change), condition, buff
+
 **Encounter**:
 A fight that the DM prepares: monsters with their numbers, the characters that take part, and a note.
 _Avoid_: battle, combat

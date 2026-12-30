@@ -1,0 +1,49 @@
+// What a state changes, in a form that the sheet can show: "armor class +3". The rules of a state can depend on the
+// character, so this module puts its numbers in.
+import {lc} from "../util.js";
+
+const LISTS = ["resist", "immune", "conditionImmune", "skills"];
+
+/** The number of a bonus for a character. `given` is {mod, pb, attuned}. */
+const numberOf = (bonus, given) => (typeof bonus === "function" ? bonus(given) : bonus);
+
+/** One rule in the form of FLAT_EFFECTS as rows: [{kind, value, of?}]. */
+function rowsOfRule (rule, given) {
+	const rows = [];
+	const add = (kind, bonus, of = null) => {
+		const value = numberOf(bonus, given);
+		if (value) rows.push({kind, value, ...(of ? {of} : {})});
+	};
+	add("ac", rule.acBonus ? rule.acBonus(given) + (rule.ac || 0) : rule.ac);
+	add("acAtLeast", rule.acAtLeast);
+	add("speedTimes", rule.speedTimes);
+	add("speed", rule.speed || rule.speeds);
+	add("save", rule.saveBonus, rule.saves);
+	add("check", rule.checkBonus, rule.checks);
+	for (const skill of rule.skills || []) add(`skill.${skill}`, rule.skillBonus);
+	add("initiative", rule.initiative);
+	add("reach", rule.reach);
+	add("spellAttack", rule.spellAttack);
+	add("spellDc", rule.spellDc);
+	add("strengthDamage", rule.strengthDamage);
+	add("damage", rule.strikeDamage);
+	return rows;
+}
+
+/**
+ * The values of a state as rows: {kind, value} for a bonus, {kind, names} for a list such as "resist", and {kind, feet} for
+ * a speed or a sense. `feet` null is a speed equal to the walking speed. `values` is a list of values from text-states.js.
+ */
+export function stateRows (values, given) {
+	const rows = LISTS.flatMap(kind => {
+		const names = [...new Set(values.flatMap(more => more[kind] || []).map(lc))];
+		return names.length ? [{kind, names}] : [];
+	});
+	for (const {senses = [], speeds = [], rules = [], armorClass} of values) {
+		if (armorClass) rows.push({kind: "armorClass", value: armorClass.base + armorClass.abilities.reduce((all, ab) => all + (given.mod?.[ab] || 0), 0)});
+		rows.push(...senses.map(({sense, feet}) => ({kind: "sense", names: [sense], feet})));
+		rows.push(...speeds.map(({mode, feet}) => ({kind: mode, feet})));
+		rows.push(...rules.flatMap(rule => rowsOfRule(rule, given)));
+	}
+	return rows;
+}

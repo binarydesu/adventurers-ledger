@@ -109,7 +109,8 @@ export function armorClass (facts) {
 
 	const always = gear.bonus + natural.bonus + modifier("ac");
 	const counts = effectCheck(facts, armor);
-	const fromEffects = inArmor => sum(effects.filter(({rule}) => rule.ac && counts(rule, inArmor)).map(e => e.rule.ac));
+	const bonusOf = ({ac = 0, acBonus}) => ac + (acBonus ? acBonus({mod, pb: facts.pb}) : 0);
+	const fromEffects = inArmor => sum(effects.filter(({rule}) => counts(rule, inArmor)).map(({rule}) => bonusOf(rule)));
 	const withBonuses = (ways, inArmor) => ways.map(({label, value}) => ({label, value: value + always + fromEffects(inArmor)}));
 
 	let ways = armor ? [{label: armor.item.name, value: wornArmorValue(armor, facts)}] : unarmoredWays(facts, shield);
@@ -118,6 +119,8 @@ export function armorClass (facts) {
 	const shells = natural.shells.filter(shell => !armor || shell.overArmor || shell.wornArmor)
 		.map(shell => ({label: shell.name, value: shell.base + (shell.ability ? mod[shell.ability] : 0)}));
 	const candidates = [...withBonuses(ways, Boolean(armor)), ...withBonuses(shells, false)];
+	const atLeast = Math.max(0, ...effects.map(({rule}) => rule.acAtLeast || 0));
+	for (const way of candidates) way.value = Math.max(way.value, atLeast);
 	candidates.sort((a, b) => b.value - a.value);
 	const [{value, label}] = candidates;
 	return {
