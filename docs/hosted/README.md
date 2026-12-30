@@ -70,7 +70,7 @@ The characters and the parties of the DM are only in your browser. If you clear 
 
 No browser gives a guarantee. Only a file on another device is safe when you clear the data of the browser or lose the device.
 
-To move to another browser, save the file, open the page there and load the file.
+To move to another browser, save the file, open the page there and load the file. If you run a party as the DM, see [Bring back a party from a file](#bring-back-a-party-from-a-file).
 
 ## Without a connection
 
@@ -124,12 +124,16 @@ The browsers find each other through the public broker of PeerJS and then talk d
 
 ### Bring back a party from a file
 
+Use these steps also when you, as the DM, move to another browser or device.
+
 The file has the name, the allowed books, the rule for levels, the treasury, the prepared loot, the encounters, the notes, the clocks and the hit points of the sidekicks of each party. It does not have the characters of the players, their keys, the rolls and the initiative. If the party is still in the browser, the newer one stays. The file also has your roll tables, and your NPCs with their private notes.
 
 1. The DM loads the file with "Load from a file". A character of the DM joins the party again by hand.
 2. The DM opens the table and sends the new invite link to the players.
 3. Each player selects "More" and then "Leave party" on the page of the party. The character stays.
 4. Each player opens the new link and joins again.
+
+Step 3 is necessary. The new table does not have the keys of the players, so the app refuses the join before it and says what to do. The app never leaves a party by itself, because another DM must not take the place of your DM.
 
 ## What this edition cannot do
 

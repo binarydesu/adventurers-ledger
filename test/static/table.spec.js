@@ -396,3 +396,46 @@ test("a player that the DM removes gets a message", async () => {
 	await expect(player.getByText("You are no longer in the party The Testers.")).toBeVisible();
 	await expect(player.getByText("You are in no party yet.")).toBeVisible();
 });
+
+test("the DM moves to another browser: the player reads what to do, and comes back", async ({browser}, testInfo) => {
+	await player.goto(link);
+	await player.selectOption("#pj-char", {index: 1});
+	await player.getByRole("button", {name: "Join party"}).click();
+	await player.getByRole("button", {name: "Stay in the party"}).click();
+	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
+	await gm.goto("/ledger.html#/");
+	const download = gm.waitForEvent("download");
+	await gm.getByTestId("local-backup").getByRole("button", {name: "Save all to a file"}).click();
+	const file = testInfo.outputPath("all.json"); // the download goes with its context
+	await (await download).saveAs(file);
+	await gm.context().close();
+
+	const next = await (await browser.newContext()).newPage();
+	await next.goto("/ledger.html#/");
+	await next.getByTestId("local-backup").locator("input[type=file]").setInputFiles(file);
+	await next.goto("/ledger.html#/parties");
+	await next.locator(".party-cards .card__name a", {hasText: "The Testers"}).click();
+	await next.getByRole("button", {name: "Open the table"}).click();
+	await expect(next.getByTestId("table")).toContainText("The table is open");
+	await next.getByRole("button", {name: "Invite link"}).click();
+	const moved = await next.getByLabel("Invite link").inputValue();
+	expect(moved).not.toBe(link);
+
+	await player.goto(moved);
+	await player.reload(); // a new start, as after some days: no line to the old table is left
+	const notice = player.getByTestId("older-link");
+	await expect(notice).toContainText("Leave party");
+	await notice.getByRole("link", {name: "Open The Testers"}).click();
+	await player.getByRole("button", {name: "More", exact: true}).click();
+	await player.getByRole("button", {name: "Leave party"}).click();
+	await player.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
+	await expect(player.getByText("You are in no party yet.")).toBeVisible();
+	await player.goto(moved);
+	await expect(notice).toHaveCount(0);
+	await player.selectOption("#pj-char", {index: 1});
+	await player.getByRole("button", {name: "Join party"}).click();
+	await player.getByRole("button", {name: "Stay in the party"}).click();
+	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
+	await expect(next.locator(".crew-row", {hasText: "Ser Remote"})).toContainText("connected");
+	await next.context().close();
+});
