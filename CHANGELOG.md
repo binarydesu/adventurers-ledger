@@ -25,7 +25,7 @@
 - The box "Actions": the buttons for the spell levels always show when a list has spells of more than one level. Before, it needed 11 spells.
 - The box "Actions": a healing potion has the button "Use", which rolls, heals and takes one potion.
 - The box "Favorites" is gone, and the stars of attacks, skills, spells, resources and items too. The box "Actions" has the same rows, and "Choose actions" sorts them. Forms, companions and the monsters of the DM keep their star.
-- The tab "Spells": the mark R for rituals has a color. The mark M names the material when you point at it, and a click opens the spell.
+- The tab "Spells": the mark R for rituals has a color. The mark M names the material when you point at it or reach it with the keyboard, and a click opens the spell. The hints of C, R and M show at once.
 - Hosted edition: "Try the demo" on the first page has the color of a main action.
 - Hosted edition: a link to the page has a preview with a text and a picture in a chat.
 - Server edition: `docker-compose.yml` takes the finished image of the newest release, so Docker does not need the source code. If you build the image yourself, change the two lines that the file names. The data in the volume stays.
