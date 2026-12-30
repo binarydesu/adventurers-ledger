@@ -14,8 +14,14 @@ const NAME_LENGTH = 60;
 /** One form of the apostrophe and of the space. */
 const plainSigns = text => text.replace(/’/g, "'").replace(/\s+/g, " ");
 
+/** The books forget the period here: "to make unarmed strikes When you hit with it, ..." */
+const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
+/** "of your choice.Your unarmed strikes deal": there is no space behind the period. */
+const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
+const withPeriods = text => text.replace(NO_PERIOD, ". ").replace(NO_SPACE, ". ");
+
 /** The sentences of a text, without tags. */
-export const sentences = text => plainSigns(stripTags(text)).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+export const sentences = text => withPeriods(plainSigns(stripTags(text))).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 
 /** Lower case, with one form of the apostrophe and of the space. */
 export const lowerWords = text => lc(plainSigns(text));
@@ -31,15 +37,9 @@ const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|me
 /** Names of blocks that are no benefit of their own. Their texts are about the complete feature. */
 export const PLAIN_PART = /^(?:number of uses|uses?|using .+|activation|duration)$/i;
 
-/** The books forget the period here: "to make unarmed strikes When you hit with it, ..." */
-const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
-/** "of your choice.Your unarmed strikes deal": there is no space behind the period. */
-const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
-
 /**
  * How a reader takes a text:
  * - `tooLong`: what happens to a sentence over the limit: "drop", or "keep" for a reader that looks at the length itself
- * - `mend(text)`: corrects a text before it is split into sentences
  * - `wording(sentence)`: the sentence in the usual words, as a list, because one sentence can have two in it
  * - `reads(type)`: whether an entry of this type counts
  * - `blockName(name, type, around)`: the name of the block that a named entry opens, or undefined when it opens none.
@@ -47,7 +47,6 @@ const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
  */
 const AS_WRITTEN = {
 	tooLong: "drop",
-	mend: text => text,
 	wording: sentence => [sentence],
 	reads: () => true,
 	blockName: () => undefined,
@@ -68,7 +67,6 @@ const FOR_WEAPONS = {
 const FOR_NATURAL_WEAPONS = {
 	...FOR_WEAPONS,
 	tooLong: "keep",
-	mend: text => text.replace(NO_PERIOD, ". ").replace(NO_SPACE, ". "),
 };
 
 /** For the attack of a bonus action or a reaction. */
@@ -87,8 +85,8 @@ export const READING = {asWritten: AS_WRITTEN, weapons: FOR_WEAPONS, naturalWeap
 // ---------- From the entries to the sentences ----------
 
 /** The sentences of one text in the words of a reader. `reading` is one of READING. */
-export function sentencesOf (text, {mend, tooLong, wording}) {
-	return sentences(mend(String(text))).flatMap(sentence => {
+export function sentencesOf (text, {tooLong, wording}) {
+	return sentences(String(text)).flatMap(sentence => {
 		if (sentence.length <= MAX_SENTENCE) return wording(sentence);
 		return tooLong === "keep" ? [sentence] : [];
 	});
