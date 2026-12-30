@@ -16,6 +16,7 @@
 
 **Fixed**
 
+- Initiative: a change right after another one is no longer lost. When the DM ended a fight at the moment of a save, the monsters came back.
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. This also works for homebrew, with Dexterity or Constitution and with a die that grows with the level. A weapon that lasts only for a time waits behind one line that says when it is there, such as "While shifted". A character with several such times has the line "Situational".
 - A trait or a feat that gives one of several natural weapons asks for it in the builder, and only this weapon has a row.
 - The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack, and it has a counter for its uses.

@@ -34,6 +34,7 @@ export class InitSync {
 		this.late = false; // the open changes waited for the connection, or come from an earlier visit of the page
 		this.tried = []; // the lists that went out without an answer
 		this.theirs = null; // the list of the server while the DM has to choose
+		this.waiting = null; // the newest list of the server that arrived during a save
 	}
 
 	get dirty () {
@@ -42,8 +43,14 @@ export class InitSync {
 
 	/** A list from the server: the first load, a live event, or a reload after a lost connection. */
 	receive (theirs) {
-		const known = this.theirs || this.base;
+		const known = this.waiting || this.theirs || this.base;
 		if (known && (theirs.version || 0) < (known.version || 0)) return;
+		// It can be the live event of the save on its way. As the list of somebody else, it would bring back what the DM
+		// has removed since then. After the answer, the own changes start from the saved list.
+		if (this.active) {
+			this.waiting = theirs;
+			return;
+		}
 		const asked = this.theirs;
 		this.#adopt(theirs);
 		if (asked && !this.theirs && this.dirty) this.#plan(DELAY);
@@ -154,14 +161,9 @@ export class InitSync {
 			} else {
 				// The answer is `sent` in the form of the server. What changed since then is on top of it.
 				const later = this.mine === sent ? null : this.mine;
-				const newer = (this.base.version || 0) > (res.initiative.version || 0);
-				if (!newer) {
-					this.mine = later ? settle(mergeInitiative(sent, later, res.initiative), res.initiative) : res.initiative;
-					this.base = res.initiative;
-				}
+				this.mine = later ? settle(mergeInitiative(sent, later, res.initiative), res.initiative) : res.initiative;
+				this.base = res.initiative;
 				for (const step of steps) step.open = false;
-				if (this.theirs) this.onClash(null); // it was the live event of this save
-				this.theirs = null;
 				this.late = false;
 				this.tried = [];
 				this.#show();
@@ -186,6 +188,14 @@ export class InitSync {
 			this.active = false;
 		}
 		if (again != null) this.#plan(again);
+		this.#receiveWaiting();
+	}
+
+	/** The save is over: now the list counts that arrived during it, if it is newer than the answer. */
+	#receiveWaiting () {
+		const {waiting} = this;
+		this.waiting = null;
+		if (waiting) this.receive(waiting);
 	}
 
 	/** Send what is open now. Returns whether the server has all of it within `ms`. */

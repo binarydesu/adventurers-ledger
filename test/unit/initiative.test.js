@@ -128,6 +128,65 @@ test("sync: the live event of the own save does not send it again", async () => 
 	assert.deepEqual([s.sent, show(s.shown), s.states.at(-1)], [1, "a:12", "saved"]);
 });
 
+/** A sync whose save is on its way: `between()` runs after the server has the list and before the answer arrives. */
+function setupSlow (start, between) {
+	const s = setup(start);
+	const {send} = s.sync;
+	s.sync.send = async body => {
+		s.sync.send = send;
+		const res = await send(body);
+		between(s);
+		return res;
+	};
+	return s;
+}
+const liveEvent = s => s.sync.receive(structuredClone(s.list));
+
+test("sync: the end of a fight counts when its start is still on the way to the server", async () => {
+	const s = setupSlow(list({...c("anna"), kind: "pc"}), now => {
+		now.sync.change(endFight);
+		liveEvent(now);
+	});
+	s.sync.change(i => startFight(addCombatants(i, [c("brute", 5)])));
+	await s.run();
+	assert.deepEqual([show(s.list), s.list.started, show(s.shown)], ["anna:-", false, "anna:-"]);
+});
+
+test("sync: a combatant that leaves while its save is on the way does not come back", async () => {
+	const s = setupSlow(list(c("a")), now => {
+		now.sync.change(i => removeCombatant(i, "b"));
+		liveEvent(now);
+	});
+	s.sync.change(i => addCombatants(i, [c("b")]));
+	await s.run();
+	assert.deepEqual([show(s.list), show(s.shown)], ["a:-", "a:-"]);
+});
+
+test("sync: the value of a player that arrives during a save counts after it", async () => {
+	const s = setupSlow(list(c("a"), c("b")), now => {
+		liveEvent(now);
+		now.player(i => setInits(i, {b: 19}));
+		liveEvent(now);
+	});
+	s.sync.change(i => setInits(i, {a: 12}));
+	await s.run();
+	assert.deepEqual([show(s.list), show(s.shown), s.sent], ["a:12 b:19", "a:12 b:19", 1]);
+	assert.equal(s.shown.version, s.list.version);
+});
+
+test("sync: a list that arrives during a save without an answer counts too", async () => {
+	const s = setup(list(c("a"), c("b")));
+	s.sync.send = async () => {
+		s.player(i => setInits(i, {b: 19}));
+		liveEvent(s);
+		s.down = true;
+		throw Object.assign(new Error("down"), {status: 0});
+	};
+	s.sync.change(i => setInits(i, {a: 12}));
+	await s.run();
+	assert.deepEqual([show(s.shown), s.states.at(-1)], ["a:12 b:19", "offline"]);
+});
+
 test("sync: a change during a save is sent after it", async () => {
 	const s = setup(list(c("a"), c("b")));
 	s.sync.change(i => setInits(i, {a: 12}));
