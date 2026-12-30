@@ -4,6 +4,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
+import {featureWeapons} from "../../shared/engine/feature-weapons.js";
 import {naturalWeapons} from "../../shared/engine/natural-weapons.js";
 import {newCharacter} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
@@ -49,12 +50,23 @@ test("words behind the damage that are no condition change nothing", () => {
 		"They deal {@damage 1d6} slashing damage on a hit; only a fiend feels no pain.",
 		// A larger die, more to add, and targets that every hit has
 		"They deal {@damage 1d6} slashing damage, increasing to {@damage 1d8} at 5th level.",
+		"They deal {@damage 1d6} slashing damage, provided you make the attack with one of your hands.",
 		"They deal {@damage 1d6} slashing damage in addition to your Strength modifier.",
 		"They deal {@damage 1d6} slashing damage to any creature they hit.",
 		"When you hit with them, you deal {@damage 1d6} slashing damage to one creature within reach.",
 		"When you hit with them, you deal {@damage 1d6} slashing damage to a target within 5 feet of you.",
 		"When you hit with them, you deal {@damage 1d6} slashing damage to a creature of your choice that you can see.",
 	]) assert.deepEqual(read(text), ["1d6"], text);
+});
+
+test("a spirit or an ally in the text does not take the attack of the character away, with the words of both books", () => {
+	const attack = "As a bonus action, you can make a melee spell attack against a creature within 5 feet of you. On a hit, the target takes {@damage 1d8} + your Wisdom modifier radiant damage.";
+	const newAttack = "As a Bonus Action, you can make a melee spell attack against a creature within 5 feet of you. On a hit, the attack deals Radiant damage equal to {@damage 1d8} plus your Wisdom modifier.";
+	for (const text of [attack, newAttack]) {
+		for (const more of ["The spirit is within 30 feet of you.", "The ally can use the bonus once.", "The spirit is filled with fury."]) {
+			assert.equal(featureWeapons([{name: "Gift", entries: [`${text} ${more}`]}], () => null).length, 1, more);
+		}
+	}
 });
 
 test("a larger die in the sentence of the damage counts from its level on", () => {

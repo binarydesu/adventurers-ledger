@@ -1,16 +1,18 @@
 // What makes a value of an attack wrong for the character: the attack belongs to another creature, the weapon is gone, or
 // the damage counts only for some targets. The readers of attacks then give no values.
 
-const CREATURE = "(?:companion|familiar|dragon|beast|pet|construct|servant|turret|creature|homunculus|spirit|mount|steed|ally|minion|golem)";
+const CREATURE = "(?:companion|familiar|dragon|beast|pet|construct|servant|turret|creature|homunculus)";
 
 /** "Your familiar can attack", "The creature's bite deals": somebody else attacks. */
 export const OF_ANOTHER = new RegExp(`\\b(?:your|the) ${CREATURE}(?:'s)? (?:is|has|gains?|can|makes?|deals?)\\b`, "i");
 
 // ---------- Whose weapon it is ----------
 
+/** A spirit or an ally often stands beside an attack of the character, so these words count only for the owner of a weapon. */
+const OWNER = `(?:${CREATURE}|spirit|mount|steed|ally|minion|golem)`;
 const NOT_OWN = new RegExp([
 	// "Your familiar's claws are natural weapons", "Your companion has claws", "Each ally grows claws"
-	`^(?:your|the|this|each|an?) ${CREATURE}(?:'s [a-z' ]{1,40}?| (?:within [a-z0-9 ]{1,30} )?(?:has|gains?|grows?|makes?|can)\\b)`,
+	`^(?:your|the|this|each|an?) ${OWNER}(?:'s [a-z' ]{1,40}?| (?:within [a-z0-9 ]{1,30} )?(?:has|gains?|grows?|makes?|can)\\b)`,
 	// "Its hooves are natural weapons", behind "Your steed has hooves."
 	"^(?:its|their) [a-z ]{1,20} (?:is|are) (?:a )?natural weapons?\\b",
 	// "You no longer have claws", "Previously, your claws were natural weapons", "Your claws are no longer natural weapons"
@@ -36,13 +38,17 @@ const OF_EACH_HIT = "(?: (?:(?:that )?(?:you|it|they) hits?|within (?:your |its 
 const ANY_TARGET = `(?:${TARGET}${OF_EACH_HIT}|it|them)(?=[.,;:]|$| (?:and|on|instead|in|with)\\b)`;
 /** "increasing to 1d8", "in addition to your Strength modifier", "equal to the damage": these words name no target. */
 const NO_TARGET = "(?<!\\b(?:appropriate|equal|according|addition|increas(?:es|ing)|changing|rising|up))";
-/** Such a condition is true for each hit, or the player decides: "if using your bite", "if it's empty" about a hand */
-const NO_CONDITION = "(?:you|it|they|the attack|the strike) hits?\\b|you (?:choose|want|wish|like)\\b|(?:you are |you're )?using\\b|it's empty\\b";
+/**
+ * Such a condition is true for each hit, or the player decides: "if using your bite", "if it's empty" about a hand,
+ * "provided you make the attack with one of your hands".
+ */
+const NO_CONDITION = "(?:you|it|they|the attack|the strike) hits?\\b|you (?:choose|want|wish|like)\\b"
+	+ "|(?:you are |you're )?using\\b|it's empty\\b|you make the attack with\\b";
 const CONDITION = new RegExp([
 	// "to plants only", "against undead"
 	`${NO_TARGET} (?:to|against) (?!${ANY_TARGET})`,
 	// "if it is a fiend", "or 2d12 piercing damage if the target is prone", "but you can't use it unless you are a dragon"
-	` (?:if (?!${NO_CONDITION})|unless|only|provided|(?:as|so) long as)\\b`,
+	` (?:(?:if|provided that|provided(?! that)) (?!${NO_CONDITION})|(?:unless|only|(?:as|so) long as)\\b)`,
 	" (?:when|while) (?:the|that|your) (?:target|creature)\\b",
 ].join("|"), "i");
 /** "…, and if the target is a creature, it falls": the next part of the sentence has a condition of its own. */

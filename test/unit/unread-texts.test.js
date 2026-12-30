@@ -50,6 +50,7 @@ test("natural weapons, 2014: another creature, a condition, and a weapon that is
 		"The creature's bite is a natural weapon. On a hit, it deals {@damage 2d8} piercing damage.",
 		"The beast's horns are natural weapons. If it hits with them, the target takes {@damage 1d8} piercing damage.",
 		"Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage to plants only.",
+		"Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage if that creature is a plant.",
 		"Your horns are natural melee weapons. When you hit with them, the target takes {@damage 1d6} piercing damage if it is a fiend.",
 		"Your bite is a natural weapon. On a hit, it deals {@damage 1d4} piercing damage, or {@damage 2d12} piercing damage if the target is prone.",
 		"Your sting is a natural weapon. On a hit, it deals piercing damage equal to {@damage 1d4} + your Wisdom modifier + poison damage equal to half your proficiency bonus.",
