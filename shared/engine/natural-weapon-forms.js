@@ -111,7 +111,10 @@ const OLD_DIE = /\b(?:the|this) \d{0,2}d\d{1,3} (?=increases?|becomes?|grows?|ch
 /** "If your heart is dark, the die increases to a 1d8." This is no growth with the level. */
 const HAS_CONDITION = /^if\b/i;
 const OF_MORE_DAMAGE = /\b(?:extra|additional|bonus|poison)\b/i;
-const LEVELS = /\b(\d{1,2})(?:st|nd|rd|th)[ -]level\b|\blevels? (\d{1,2})\b/gi;
+/** "The damage increases by 1d6" adds the die. */
+const ADDED_DIE = /\bby (?:an? )?(?<die>\d{0,2}d\d{1,3})\b/i;
+/** "The damage increases by 1d6 for each slot level above 1st" is about a spell slot. */
+const OF_A_SLOT = /\bslots?\b|\bfor (?:each|every)\b/i;
 const DICE = /\b(\d{0,2}d\d{1,3})\b/gi;
 
 /** A trait with this name says nothing about its weapon, so the name comes from the text. */
@@ -150,23 +153,40 @@ export function attackNameIn (lines) {
 	return weaponName(weapon || natural);
 }
 
+/** The levels in a sentence: "at 5th, 11th and 17th level", "when you reach levels 5 (2d8) and 11 (3d8)" */
+function levelsIn (line) {
+	const [, behind = ""] = line.split(/\blevels?\b(.*)/i);
+	const ordinals = /\blevels?\b/i.test(line) ? [...line.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi)] : [];
+	const numbers = ordinals.length ? ordinals : [...behind.replace(DICE, "").matchAll(/\b(\d{1,2})\b(?! feet)/g)];
+	return numbers.map(([, level]) => Number(level));
+}
+
+/** "The damage increases by 1d6 at 5th and 11th level": the dice for a weapon with `base`, or null for a die of another size. */
+function addedDice (base, added, levels) {
+	const [[count, faces], [more, sameFaces]] = [base, added].map(die => die.split("d").map(Number));
+	return faces === sameFaces ? levels.map((level, i) => ({level, die: `${count + (more * (i + 1))}d${faces}`})) : null;
+}
+
+/** The dice that one sentence gives to later levels: [{level, die}], or null when its words are not clear. */
+function growthIn (line, base, isHit) {
+	if (!GROWS.test(line) || OF_MORE_DAMAGE.test(line) || OF_A_SLOT.test(line)) return [];
+	const levels = levelsIn(line);
+	const dice = [...line.replace(OLD_DIE, "").replace(ADDED_DIE, "").matchAll(DICE)].map(m => fullDie(m[1]));
+	const added = ADDED_DIE.exec(line)?.groups.die;
+	if (added && !dice.length && levels.length) return base && addedDice(base, fullDie(added), levels);
+	// "Your head becomes a natural weapon that deals 1d8 piercing damage" is the damage itself.
+	const isNoGrowth = !dice.length || (!levels.length && (HAS_CONDITION.test(line) || (isHit && dice.length === 1)));
+	if (isNoGrowth) return [];
+	return dice.length === levels.length ? dice.map((die, i) => ({die, level: levels[i]})) : null;
+}
+
 /**
- * The dice of the later levels in the sentences after the damage: [{level, die}]. Null when a die grows in words that
- * have no known form, because the die of the first level would then be wrong. The first sentence is the one with the
- * damage: "Your head becomes a natural weapon that deals 1d8 piercing damage."
+ * The dice of the later levels in the sentences from the damage on: [{level, die}]. `base` is the first die, if it is
+ * known. Null when a die grows in words that have no known form, because the die of the first level would then be wrong.
  */
-export function laterDice (lines) {
-	const out = [];
-	for (const [i, line] of lines.entries()) {
-		if (!GROWS.test(line) || OF_MORE_DAMAGE.test(line)) continue;
-		const dice = [...line.replace(OLD_DIE, "").matchAll(DICE)].map(m => fullDie(m[1]));
-		const levels = [...line.matchAll(LEVELS)].map(m => Number(m[1] || m[2]));
-		if (!dice.length || (HAS_CONDITION.test(line) && !levels.length)) continue;
-		if (i === 0 && dice.length === 1 && !levels.length) continue;
-		if (dice.length !== levels.length) return null;
-		out.push(...dice.map((die, i) => ({die, level: levels[i]})));
-	}
-	return out;
+export function laterDice (lines, base = null) {
+	const growth = lines.map((line, i) => growthIn(line, base, i === 0));
+	return growth.includes(null) ? null : growth.flat();
 }
 
 /** A sentence about the damage of the weapon in a later paragraph, and what shows that a paragraph is about another thing. */

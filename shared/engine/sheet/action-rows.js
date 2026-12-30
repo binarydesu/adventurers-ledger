@@ -11,8 +11,8 @@ function partsBeside (rows) {
 }
 
 /** Gives the attack of a row, as {attack, attackWith}, or {} for a row that does not attack. */
-function attackReader (rows, {attacks, inventory, idx, picked}) {
-	const facts = attackFacts(attacks, inventory, idx);
+function attackReader (rows, {attacks, inventory, idx, mod, picked}) {
+	const facts = attackFacts(attacks, inventory, idx, mod);
 	const othersOf = partsBeside(rows);
 	// The attacks that only this row makes, such as fangs that strike with a bonus action. The row can have the name of the weapon.
 	const isOwn = (attack, row) => attack.action === row.type && [attack.feature, attack.name].some(name => lc(name) === lc(row.name));
@@ -29,11 +29,11 @@ function attackReader (rows, {attacks, inventory, idx, picked}) {
  * The action list: features and items by their texts, spells by their casting time. Each row names its counters. A row
  * that attacks has the values of this attack, and the weapons that the player can take for it.
  */
-export function actionRows ({char, idx, ruleset, actionSources, inventory: carried}, {inventory, spellcasting, pools, resources, attacks}) {
+export function actionRows ({char, idx, mod, ruleset, actionSources, inventory: carried}, {inventory, spellcasting, pools, resources, attacks}) {
 	const {features, expand} = actionSources;
 	const spells = spellActions({sheet: {spellcasting}, pools}, idx);
 	const {rows, more} = actionList([...features, ...actionItems(inventory, ruleset)], char.actionList, expand, spells);
-	const attackOf = attackReader([...rows, ...more], {attacks, inventory: carried, idx, picked: char.actionList?.weapons});
+	const attackOf = attackReader([...rows, ...more], {attacks, inventory: carried, idx, mod, picked: char.actionList?.weapons});
 	// The attack of a feature stands among the weapons, so the feature needs no second row in the same group.
 	const isWeaponRow = row => row.type === "action" && !row.manual && attacks.some(a => a.ofFeature && a.isOption && a.feature === row.name);
 	const complete = list => list

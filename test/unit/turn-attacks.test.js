@@ -20,7 +20,7 @@ const KNOWN = [
 	weapon("unarmed", "Unarmed Strike", "4", {unarmed: true, bonus: 3}),
 ];
 const NAMES = {i1: ["longsword"], i2: ["glaive"], i3: ["quarterstaff"], i4: ["shortbow"], i5: ["dagger"]};
-const FACTS = {known: KNOWN, namesOf: a => NAMES[a.id] || [], isWeaponName: word => ["longsword", "glaive", "quarterstaff", "shortbow", "dagger", "spear", "halberd"].includes(word)};
+const FACTS = {known: KNOWN, mod: {str: 3, dex: 2}, isSimple: a => ["i3", "i5"].includes(a.id), namesOf: a => NAMES[a.id] || [], isWeaponName: word => ["longsword", "glaive", "quarterstaff", "shortbow", "dagger", "spear", "halberd"].includes(word)};
 const attacks = (text, type = "reaction", more = {}) => turnAttacks({type, entries: [text].flat(), ...more}, FACTS);
 const ids = (...args) => attacks(...args).map(a => a.id);
 const MELEE = ["i1", "i2", "i3", "i5", "feature:mind blades"];
@@ -69,7 +69,6 @@ test("a text that is not clear, or that is about somebody else, gives no values"
 		"You can use your reaction to make a ranged spell attack.",
 		"You can use your reaction to make an Unarmed Strike to shove it.",
 		"You can take a Reaction to make one attack with a different weapon.",
-		"You can use your reaction to make a melee attack. You don't add your ability modifier to the damage.",
 		"You can use your reaction to make a melee attack. The attack deals 3d6 cold damage.",
 		"You can use your reaction to make a melee attack with the piece of rubble you just caught.",
 	]) assert.deepEqual(ids(text), [], text);
@@ -142,4 +141,48 @@ test("a strike that takes a bonus action stands in one row, also when a part of 
 	const attack = sheet.attacks.find(a => a.name === "Moss maw");
 	const rows = sheet.actions.rows.filter(row => row.type === "bonus" && row.name === "Moss Maw");
 	assert.deepEqual([attack?.action, attack?.inRow, rows.map(row => row.attack?.damage)], ["bonus", true, ["1d8+3"]]);
+});
+
+test("the attack can stand behind other words, or in the next sentence", () => {
+	const isMelee = [
+		"As a reaction, when a foe leaves your reach, make one melee attack against it.",
+		"When a foe hits you, you use your reaction to step aside to make a melee attack.",
+		"You can use your reaction to move up to your speed toward it and make one melee attack against it.",
+		"You can use your reaction to parry. If you do, make one melee attack against the foe.",
+		"You can use your reaction to take half of the damage instead. If the attack misses, you can make one melee attack against it.",
+		"You can use your reaction, before the triggering attack deals damage, to make one melee attack.",
+		"You can use your reaction to make a melee attack that deals one extra die of damage.",
+		"You can use your reaction to make one melee opportunity attack.",
+	];
+	for (const text of isMelee) assert.deepEqual(ids(text), [...MELEE, ...BODY], text);
+	const isNone = [
+		"Your wolf can use its reaction to jump. If you do, make one melee attack.",
+		"You can use your reaction to parry. When you take the Attack action, you can make one more attack.",
+		"You can use your reaction to call a wolf and have it make a melee attack.",
+	];
+	for (const text of isNone) assert.deepEqual(ids(text), [], text);
+});
+
+test("the words for a weapon can name properties, a group or parts of the body", () => {
+	const bonus = words => ids(`You can make one attack with ${words} as a bonus action.`, "bonus");
+	assert.deepEqual(bonus("a one-handed weapon"), ["i1", "i3", "i4", "i5", "feature:mind blades"]);
+	assert.deepEqual(bonus("a melee weapon that isn't two-handed"), ["i1", "i3", "i5", "feature:mind blades"]);
+	assert.deepEqual(bonus("a weapon with the light or heavy property or an unarmed strike"), ["i2", "i5", ...BODY]);
+	assert.deepEqual(bonus("a simple weapon that has the thrown property"), ["i5"]);
+	assert.deepEqual(bonus("a bruiser weapon or an unarmed strike"), BODY, "the sheet does not know this group");
+	assert.deepEqual(bonus("a weapon or an unarmed strike using your horns"), ["i1", "i2", "i3", "i4", "i5", "feature:mind blades", "natural:horns"]);
+	assert.deepEqual(ids("You can make one horns or bite attack as a bonus action.", "bonus"), ["natural:horns"]);
+	assert.deepEqual(ids("You can make a single unarmed attack with your horns as a bonus action.", "bonus"), ["natural:horns"]);
+	assert.deepEqual(ids("You can make one natural weapon attack as a bonus action.", "bonus"), ["natural:horns"]);
+	assert.deepEqual(ids("You can use a bonus action to attack once with either your bite or horns.", "bonus"), ["natural:horns"]);
+	assert.deepEqual(ids("You can make one laser attack as a bonus action.", "bonus"), [], "the character has none");
+});
+
+test("damage without the ability modifier, for both rules", () => {
+	const known = KNOWN.map(a => ({...a, ability: "str"}));
+	const damageOf = text => Object.fromEntries(turnAttacks({type: "bonus", entries: [text]}, {...FACTS, known}).map(a => [a.id, a.damage]));
+	const old = damageOf("You can make one melee attack as a bonus action. You don't add your ability modifier to the damage of the bonus attack.");
+	assert.deepEqual([old.i1, old.i5, old.unarmed], ["1d8", "1d4", "1"]);
+	const next = damageOf("You can make one extra attack as a Bonus Action with a different weapon, which must be a Melee weapon that lacks the Two-Handed property. You don't add your ability modifier to the extra attack's damage.");
+	assert.deepEqual(next, {i1: "1d8", i3: "1d6", i5: "1d4", "feature:mind blades": "1d6-1"});
 });

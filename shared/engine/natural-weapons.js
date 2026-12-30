@@ -80,7 +80,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
 	const known = [...before, ...lines.slice(0, hit.at + 1)];
 	if (!isThere(known, level)) return null;
-	const later = laterDice(lines.slice(hit.at, next));
+	const later = laterDice(lines.slice(hit.at, next), hit.die ? fullDie(hit.die) : null);
 	if (!later) return null;
 	const rest = [...lines.slice(hit.at + 1), ...after];
 	const when = timeOf(known, rest, feature);

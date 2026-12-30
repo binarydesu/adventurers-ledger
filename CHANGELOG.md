@@ -33,6 +33,8 @@
 - The box "Actions" and the printed sheets list the weapons that a subclass or another feature creates, such as psychic blades, the weapon of an armor model or the claws of a rage. The attack uses the ability that the text of the feature names. This also works for homebrew.
 - The unarmed strike has the die, the ability and the damage type that a fighting style, a feat or a subclass gives it. Before, it showed 1 + Strength.
 - The box "Actions": a feature that attacks with a bonus action or a reaction, such as Flurry of Blows, Riposte or Polearm Master, shows the to-hit value and the damage. When it works with more than one of your weapons, you choose the weapon in the row. A feature with a text that is not clear shows no values.
+- The box "Actions": a feature that gives a spell attack without a spell, such as a form of a druid, shows the to-hit value, the damage and the range.
+- Homebrew and partner content: the sheet knows many more words for natural weapons, better unarmed strikes, and attacks with a bonus action or a reaction.
 - The box "Actions" lists features that take the place of an attack, such as the breath weapon of the 2024 dragonborn. It also lists features that name their action in rarer words, such as "requires your action" or "you can use the bonus action to".
 - The box "Actions" uses its full width on a tablet. Before, its rows ended before the edge of the box.
 - Homebrew: a class has the features that its table takes from another class. Before, the builder asked for each of them as an optional feature, and the class was empty without an answer. Real optional features stay a question.

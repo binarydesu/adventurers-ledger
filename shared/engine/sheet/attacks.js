@@ -8,6 +8,7 @@ import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
 import {featureWeapons} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
+import {dieAtLevel} from "../natural-weapon-forms.js";
 import {naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
@@ -211,6 +212,25 @@ function unarmedStrike (facts, style) {
 	};
 }
 
+/** The ability for the spell attacks of a class or its subclass, or undefined. */
+function castingAbility ({classes}, classKey) {
+	const {cls, subclass} = classes.find(({key}) => key === classKey) || {};
+	return subclass?.spellcastingAbility || cls?.spellcastingAbility;
+}
+
+/** A spell attack from the text of a feature, with its abilities. Null when nothing says which ability it uses. */
+function spellAttack (facts, style, {special, classKey}) {
+	const {mod, classes, totalLevel} = facts;
+	const ability = castingAbility(facts, classKey) || special.ability;
+	if (!ability) return null;
+	const level = classes.find(({key}) => key === classKey)?.level || totalLevel;
+	const added = special.damageAbility === "spellcasting" ? ability : special.damageAbility;
+	return {
+		...attackWithoutWeapon(facts, style, {special: {...special, ability}, classKey}),
+		damage: withMod(dieAtLevel(special.later, level) || special.die, (added ? mod[added] : 0) + style.damage),
+	};
+}
+
 /** An attack of a feature that is no weapon. An attack with a spell has the bonuses of spell attacks. */
 function attackWithoutWeapon (facts, style, {special, classKey}) {
 	const {mod, pb, classes, modifier, d20Penalty} = facts;
@@ -244,7 +264,7 @@ function limbAttack (facts, style, {limbs}) {
 	};
 }
 
-/** The attack with a weapon that a feature creates. `ofFeature`: the row shows where the weapon comes from. */
+/** The attack that a feature creates, or null when its text is not clear. `ofFeature`: the row shows where the weapon comes from. */
 function createdAttack (facts, style, weapon) {
 	const {item, own, proficient, known} = weapon;
 	const id = `feature:${lc(weapon.name)}`;
@@ -253,9 +273,13 @@ function createdAttack (facts, style, weapon) {
 		name: weapon.name,
 		feature: weapon.feature,
 		ofFeature: true,
-		...(weapon.special ? {isOption: true} : {}),
+		...(weapon.special && !weapon.special.isFromText ? {isOption: true} : {}),
 		...timeAndAction(weapon),
 	};
+	if (weapon.special?.isFromText) {
+		const attack = spellAttack(facts, style, weapon);
+		return attack && {...attack, ...common};
+	}
 	if (weapon.special) return {...attackWithoutWeapon(facts, style, weapon), ...common};
 	if (weapon.limbs) return {...limbAttack(facts, style, weapon), ...common};
 	const entry = {id, ref: known ? entKey(item.name, item.source) : null};
@@ -274,7 +298,7 @@ function attacksOfFeatures (facts, style) {
 	const findItem = (name, source) => getAnyItem(idx, entKey(name, source));
 	const created = featureWeapons(named, findItem).filter(weapon => !isNatural(weapon));
 	return [
-		...created.map(weapon => createdAttack(facts, style, weapon)),
+		...created.map(weapon => createdAttack(facts, style, weapon)).filter(Boolean),
 		...naturals.map(weapon => naturalAttack(facts, style, weapon)),
 	];
 }

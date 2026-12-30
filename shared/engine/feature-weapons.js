@@ -5,6 +5,7 @@ import {attackAction} from "./attack-action.js";
 import {timeOf} from "./attack-time.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
 import {abilityOf, fullDie} from "./natural-weapon-forms.js";
+import {readSpellAttack, upgradedDie} from "./spell-attacks.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const MAX_NAME = 80;
@@ -74,6 +75,7 @@ const until = ({lines, above}, exprs) => [...above, ...lines.slice(0, lines.find
 
 /** The sentences that say how the character gets the weapon of a block. */
 const wordsBefore = (block, {special, limbs}) => {
+	if (special?.isFromText) return [...block.above, ...block.lines.slice(0, special.at + 1)];
 	if (special) return until(block, [SPECIAL]);
 	return until(block, limbs ? [LIMBS] : DAMAGE);
 };
@@ -135,6 +137,14 @@ function readSpecial ({name, lines}) {
 	};
 }
 
+/** A spell attack that the text describes, or null. `named` can have a later feature with a better die. */
+function readSpell ({name, lines}, named) {
+	const attack = readSpellAttack(lines);
+	if (!attack) return null;
+	const all = named.flatMap(one => blocksOf(one.name, one.entries).flatMap(block => block.lines));
+	return {special: {name, isFromText: true, column: null, ...attack, die: upgradedDie(name, attack.die, all)}};
+}
+
 /** Unarmed strikes in another form, such as the ones with spectral arms, or null. */
 function readLimbs ({name, lines}) {
 	const limbs = findForm(lines, [LIMBS])?.groups;
@@ -161,7 +171,7 @@ function sharedAbility ({classKey, feature}, named) {
  * The attacks that the texts of the named features give: [{feature, classKey, …}] with one of these:
  * - `item`: a weapon in the form of the data, with `own` {ability, optional} or null, `proficient`, and `known` for an
  *   entry of the data
- * - `special`: an attack that is no weapon
+ * - `special`: an attack that is no weapon, such as a spell attack (spell-attacks.js, with `isFromText`)
  * - `limbs`: unarmed strikes in another form
  * A weapon that exists only for a time counts, and `when` says for which one (attack-time.js). `action` is there when only a
  * bonus action or a reaction makes the attack. `findItem(name, source)` gives an entry of the data.
@@ -175,14 +185,16 @@ export function featureWeapons (named, findItem) {
 		for (const block of blocksOf(one.name, one.entries)) {
 			const isOption = block.above.some(line => PICK.test(line)) && !block.above.some(line => PICK_AGAIN.test(line));
 			if (isOption || OF_ANOTHER.test(block.lines.join(" "))) continue;
-			const weapon = itemWeapon(block, findItem) || readSpecial(block) || readLimbs(block) || readWeapon(block, shared);
+			const weapon = itemWeapon(block, findItem) || readSpecial(block) || readLimbs(block) || readWeapon(block, shared)
+				|| readSpell(block, named);
 			const name = String((weapon?.item || weapon?.special || weapon?.limbs)?.name || "").slice(0, MAX_NAME);
 			if (!name || seen.has(lc(name)) || found.length >= MAX_WEAPONS) continue;
 			seen.add(lc(name));
 			const feature = one.of || one.name;
 			const before = wordsBefore(block, weapon);
 			const when = timeOf(before, block.lines.filter(line => !before.includes(line)), feature);
-			const action = attackAction([...before, ...block.lines]);
+			// The row of the feature shows a spell attack, also one that takes an action.
+			const action = attackAction([...before, ...block.lines]) || (weapon.special?.isFromText ? "action" : null);
 			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {}), ...(action ? {action} : {})});
 		}
 	}
