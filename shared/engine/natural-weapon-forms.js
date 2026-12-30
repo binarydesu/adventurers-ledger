@@ -129,8 +129,8 @@ const OTHER_ABILITY = [
 ].map(form => new RegExp(form, "i"));
 /** The ability that the sentences allow in place of Strength, or undefined. */
 export const otherAbilityIn = lines => lines.flatMap(line => OTHER_ABILITY.map(form => form.exec(line)?.groups.other)).find(Boolean);
-/** The text says which ability the attack roll uses: "to the attack and damage rolls", "for its attack rolls" */
-const ABOUT_ATTACK_ROLL = /\battack(?: and damage)? rolls?\b/i;
+/** The text says which ability the attack roll uses: "to the attack and damage rolls", "Charisma instead of Strength for the attack" */
+const ABOUT_ATTACK_ROLL = /\battack(?: and damage)? rolls?\b|\bfor the attack\b/i;
 /** Whether the ability counts only for the damage. The attack roll of a strike uses Strength when the text says nothing. */
 export function isOnlyForDamage (ability, lines) {
 	return !["str", "dex"].includes(ability) && !lines.some(line => ABOUT_ATTACK_ROLL.test(line) && new RegExp(ABILITY, "i").test(line));

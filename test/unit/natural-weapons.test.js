@@ -418,6 +418,8 @@ test("a later feature of a class gives the same weapon a better die, and keeps i
 test("an ability that stands only at the damage does not count for the attack roll", () => {
 	const [hurl] = read("You can use your barbs to make unarmed strikes. When you hit with them, the strike deals {@damage 1d6} + your Wisdom modifier cold damage.");
 	assert.deepEqual([hurl.ability, hurl.isForDamage], ["wis", true]);
+	const [fangs] = read("Your fangs are natural weapons, which you can use to make unarmed strikes. When you do, you can use Charisma instead of Strength for the attack. If you hit with your fangs, you deal piercing damage equal to {@damage 1d6} + your Charisma modifier.");
+	assert.deepEqual([fangs.ability, fangs.isForDamage], ["cha", undefined]);
 	assert.deepEqual(read("As a bonus action, for the next minute, you grow barbs. You are proficient with your unarmed strikes, which deal {@damage 1d6} plus your Wisdom modifier slashing damage on a hit, and you can use your Strength or Dexterity modifier for your attack and damage rolls with these barbs."), [], "the text contradicts itself");
 	for (const ruleset of ["2014", "2024"]) {
 		const COLD = "Your barbs are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal cold damage equal to {@damage 1d6} + your Constitution modifier.";

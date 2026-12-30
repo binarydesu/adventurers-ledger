@@ -53,7 +53,9 @@ const OF_ATTACK_ACTION = /\b(?:with|use|take|part of) the attack action\b/;
 /** "As part of the bonus action to start it, you may make …" */
 const PART_OF = /\bas (?:a )?part of (?:the|a|this|that|your) (?<name>bonus action|reaction|action)\b/;
 /** "Make a melee spell attack against the target": without a distance, the target can be anywhere, such as in an aura. */
-const KNOWN_TARGET = /\bspell attack against (?:the|that) (?:target|creature)\b/;
+const KNOWN_TARGET = /\bspell attack against (?:the|that|each) (?:target|creature)\b/;
+/** "When an enemy within 50 feet of you hits an ally, …": this is the distance of the trigger and not the reach of a melee attack. */
+const TRIGGER = /\b(?:when|if) [^,]*\bwithin \d{1,3} feet\b/;
 /** "When the blade appears, you can make …" belongs to the action that calls the blade, and not to the one that moves it. */
 const APPEARS = /^when [^,]{1,60} appears?,/;
 const MOVES = /\bbonus action\b[^.]{0,40}\bmove\b/;
@@ -67,6 +69,8 @@ function rangeOf (lines, at, isRanged) {
 	const [behind, before] = [line.slice(index), line.slice(0, index)];
 	const said = RANGE.exec(behind) || (isRanged ? RANGE : OWN_REACH).exec(next) || RANGE.exec(before) || RANGE.exec(last);
 	const isUnknown = isRanged || KNOWN_TARGET.test(line);
+	const isTrigger = !isRanged && !RANGE.test(behind) && TRIGGER.test(before);
+	if (isTrigger) return null;
 	const feet = Number(said?.groups.feet) || (isUnknown ? 0 : MELEE_REACH);
 	const isFromElsewhere = (RANGE.test(behind) ? [behind] : [last, line]).some(text => FROM_ELSEWHERE.test(text));
 	return feet ? {feet, isFromElsewhere} : null;
@@ -75,6 +79,9 @@ function rangeOf (lines, at, isRanged) {
 /** The action of the attack: the nearest sentence up to the attack that names one. Without one, it is an action. */
 function actionOf (sentences) {
 	const attack = sentences.at(-1);
+	// "When you use the Attack action, you can use a bonus action to make a melee spell attack" names its own action.
+	const own = typesOfText(attack).find(one => one === "bonus" || one === "reaction");
+	if (own) return own;
 	if (OF_ATTACK_ACTION.test(attack)) return "action";
 	const part = PART_OF.exec(attack)?.groups.name;
 	if (part) return part === "bonus action" ? "bonus" : part;

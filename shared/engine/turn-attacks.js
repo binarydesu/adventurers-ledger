@@ -93,7 +93,8 @@ function withDie (attack, die, type) {
 function withoutAbility (attack, mod) {
 	const [, die, bonus = 0] = /^(\d+d\d+)([+-]\d+)?$/.exec(attack.damage || "") || [];
 	if (!die) return {...attack, damage: attack.unarmed ? "1" : attack.damage};
-	const damage = withMod(die, Number(bonus) - Math.max(0, mod[attack.ability] || 0));
+	const ability = attack.damageAbility ?? attack.ability;
+	const damage = withMod(die, Number(bonus) - Math.max(0, mod[ability] || 0));
 	return {...attack, damage, versatile: null, thrownDamage: null};
 }
 

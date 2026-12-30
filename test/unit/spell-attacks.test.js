@@ -58,6 +58,8 @@ test("the action and the place of the attack can stand in the text before it", (
 	assert.deepEqual(place([], "As an action, you call a blade.", "As a bonus action, you can move the blade 20 feet.", "When the blade appears, you can make a melee spell attack against a creature within 5 feet of it."), ["action", 5, true]);
 	assert.deepEqual(place(["As a bonus action, you rest."], "You gain a ranged spell attack that you can use with the Attack action.", "When you use the attack action, you can make a ranged spell attack against a creature within 30 feet."), ["action", 30, false]);
 	assert.deepEqual(place([], "As part of the Bonus Action to start the dance, you may make a ranged spell attack against one target for each lamp, within 30 feet."), ["bonus", 30, false]);
+	assert.deepEqual(place([], "When you use the Attack action or cast a spell, you can use a bonus action on the same turn to make a melee spell attack against a creature within 5 feet of you."), ["bonus", 5, false]);
+	assert.equal(readSpellAttack(["As a reaction, when an enemy within 50 feet of the blade hits an ally, you can make a melee spell attack against it.", "On a hit, it takes 1d8 cold damage."]), null, "the 50 feet are about the trigger");
 	const inAura = ["While the aura lasts, you can use a bonus action to let the shadows attack one creature.", "Make a melee spell attack against the target.", "On a hit, the target takes 3d10 cold damage."];
 	assert.equal(readSpellAttack(inAura), null, "nobody knows how far away the target is");
 	assert.deepEqual(place([], "You can take a Bonus Action to raise your hand.", "Make a ranged spell attack against a creature within 60 feet of yourself."), ["bonus", 60, false]);

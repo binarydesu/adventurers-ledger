@@ -216,3 +216,10 @@ test("damage of a later turn is not the damage of the attack, and a natural weap
 	assert.deepEqual(ids("As a reaction, when an ally is hit, you can pull the enemy to a space within 5 feet of you and make a melee attack using a weapon against it. On a hit, your attack deals an extra 1d10 lightning damage. While it glows, the target takes 1d4 lightning damage at the start of each of its turns."), MELEE);
 	assert.deepEqual(ids("When you make an attack with an unarmed strike or natural weapon you can make another attack with an unarmed strike or natural weapon as a bonus action.", "bonus"), BODY);
 });
+
+test("an attack without the ability modifier takes off the ability of its damage", () => {
+	const claws = weapon("natural:claws", "Claws", "1d6+2", {natural: true, asStrike: true, ability: "str", damageAbility: "con"});
+	const row = {type: "bonus", entries: ["As a bonus action, you can make one attack with your claws. You don't add your ability modifier to the damage of this attack."]};
+	const [attack] = turnAttacks(row, {...FACTS, known: [claws], mod: {str: 4, con: 2}});
+	assert.equal(attack.damage, "1d6");
+});
