@@ -10,7 +10,6 @@ let link;
 test.beforeAll(async ({browser}) => {
 	const open = async () => {
 		const page = await (await browser.newContext()).newPage();
-		page.on("console", m => m.text().startsWith("[DEBUG-wk]") && console.log(m.text()));
 		page.on("pageerror", e => {
 			throw e;
 		});

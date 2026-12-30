@@ -15,8 +15,6 @@
 		}
 	}
 
-	const log = (...parts) => console.log("[DEBUG-wk]", Date.now() % 100000, ...parts);
-
 	class Connection extends Emitter {
 		constructor (peer, other, id, serialization) {
 			super();
@@ -25,24 +23,17 @@
 		}
 
 		signal (data) {
-			log("send", this.id.slice(0, 4), data.description?.type || data.candidate?.candidate);
 			return this.peer.post(this.other, {type: "signal", from: this.peer.id, connection: this.id, serialization: this.serialization, ...data});
 		}
 
 		use (channel) {
 			this.channel = channel;
-			const pc = this.peerConnection;
-			pc.onconnectionstatechange = () => log("state", this.id.slice(0, 4), pc.connectionState, pc.iceConnectionState);
-			channel.onopen = () => {
-				log("open", this.id.slice(0, 4));
-				this.emit("open");
-			};
+			channel.onopen = () => this.emit("open");
 			channel.onclose = () => this.emit("close");
 			channel.onmessage = e => this.emit("data", e.data);
 		}
 
 		async take ({description, candidate}) {
-			log("got", this.id.slice(0, 4), description?.type || candidate?.candidate, "remote:", Boolean(this.peerConnection.remoteDescription));
 			// Each message is a request of its own, so a candidate can overtake the description that it belongs to.
 			if (candidate && !this.peerConnection.remoteDescription) return void this.early.push(candidate);
 			if (candidate) return this.peerConnection.addIceCandidate(candidate);
