@@ -95,16 +95,21 @@ export class GrantedSpells {
 
 	/** One list of a block, see `spellLists`. Its entries are names, Choices, or filters for all spells that match. */
 	#addList ({kind, minLevel, spells, uses}, {idPrefix, slotLevel, countsAsKnown, withSlots, grant: shared}) {
-		const isLimited = kind === "innate" && Boolean(uses.per) && uses.per !== "resource";
+		const isLimited = Boolean(uses?.per) && uses.per !== "resource";
 		// "1e" gives one use for each spell. With "1", all spells of the list share the use.
 		const useList = isLimited && !uses.each ? `${idPrefix}:${minLevel}:${uses.per}:${uses.by || uses.count}` : null;
-		const grant = {...shared, kind, minLevel, uses, useList, slots: withSlots && isLimited};
+		// "You always have this spell prepared. You can cast it once without a spell slot": the spell counts as both. A known
+		// spell with free uses counts as known only for the class that learns it.
+		const isListedToo = Boolean(uses) && (kind === "prepared" || (kind === "known" && Boolean(shared.alwaysPreparedClass)));
+		const grant = {
+			...shared, kind: uses ? "innate" : kind, minLevel, uses, useList, slots: withSlots && isLimited, listedAs: isListedToo ? kind : null,
+		};
 		// A list without class levels: a class has a spell only when its slots reach the level of the spell.
 		const needsSlots = minLevel.startsWith("_") && ["known", "prepared"].includes(kind) && slotLevel !== null;
 		const isInReach = spell => !(needsSlots && spell?.level > slotLevel);
 		const reserve = count => {
 			const {alwaysPreparedClass: key} = grant;
-			if (countsAsKnown && key && kind === "known") this.reserved.set(key, (this.reserved.get(key) || 0) + count);
+			if (countsAsKnown && key && kind === "known" && !uses) this.reserved.set(key, (this.reserved.get(key) || 0) + count);
 		};
 		spells.forEach((entry, i) => {
 			if (typeof entry === "string") {
@@ -115,13 +120,19 @@ export class GrantedSpells {
 		});
 	}
 
+	/** Adds one spell. With `listedAs`, it is also a prepared or known spell without a limit. */
+	#push ({listedAs, ...grant}, spell) {
+		if (listedAs) this.list.push({...grant, kind: listedAs, uses: undefined, useList: null, slots: false, ...spell});
+		this.list.push({...grant, ...spell});
+	}
+
 	/** Returns whether the character gets the spell. */
 	#addNamed (ref, grant, isInReach) {
 		const {ent, key, name, source} = findSpell(this.rules, ref);
 		if (!isInReach(ent)) return false;
 		const {kind, uses, origin} = grant;
 		if (!ent && kind !== "expanded") this.#noteMissing({key, name, source, origin, usage: grantUsage({kind, uses})});
-		this.list.push({...grant, key, name, source, cantrip: ref.includes("#c")});
+		this.#push(grant, {key, name, source, cantrip: ref.includes("#c")});
 		return true;
 	}
 
@@ -143,7 +154,7 @@ export class GrantedSpells {
 		const onlyRitual = isFilter && /components & miscellaneous=[^|]*ritual/i.test(choose);
 		for (const key of picked) {
 			const {name, source} = spells.get(key);
-			this.list.push({...grant, key, name, source, ...(onlyRitual ? {uses: {ritual: true}, slots: false} : {})});
+			this.#push(grant, {key, name, source, ...(onlyRitual ? {uses: {ritual: true}, slots: false} : {})});
 		}
 		return count;
 	}
@@ -152,7 +163,7 @@ export class GrantedSpells {
 	#addAll (filter, grant, isInReach) {
 		const {slots: _, ...rest} = grant;
 		for (const {value: key, label: name, source} of spellsOfFilter(this.rules, String(filter))) {
-			if (isInReach(this.rules.idx.spells.get(key))) this.list.push({...rest, key, name, source, viaAll: true});
+			if (isInReach(this.rules.idx.spells.get(key))) this.#push(rest, {key, name, source, viaAll: true});
 		}
 	}
 

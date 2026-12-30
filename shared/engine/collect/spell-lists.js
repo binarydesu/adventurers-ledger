@@ -29,15 +29,27 @@ function innateLists (byUse, resourceName) {
 	return lists;
 }
 
-/** The lists of the other kinds for one level: [{part, spells}]. A level can have parts with a name. */
-function partsOf (list) {
+/** The keys of a level that say how often the character casts its spells without a slot. */
+const USE_KEYS = {
+	prepared: ["will", "ritual", "daily", "rest", "resource"],
+	// A cantrip that is known at will needs no note.
+	known: ["daily", "rest", "resource"],
+	expanded: [],
+};
+
+/** The lists of the other kinds for one level: [{part, spells, uses?}]. A level can have parts with a name. */
+function partsOf (kind, list, resourceName) {
 	if (Array.isArray(list)) return [{part: "_", spells: list}];
-	return Object.entries(isObj(list) ? list : {}).map(([part, spells]) => ({part, spells}));
+	return Object.entries(isObj(list) ? list : {}).flatMap(([part, spells]) => {
+		if (!USE_KEYS[kind].includes(part)) return [{part, spells}];
+		return innateLists({[part]: spells}, resourceName).map(limited => ({part, ...limited}));
+	});
 }
 
 /**
  * The lists of spells in a block that the character has, as [{kind, minLevel, spells, uses?}]. `kind` is "known",
- * "prepared", "expanded" or "innate". `minLevel` is the key of the level in the data. `isReached(minLevel, kind)` tells
+ * "prepared", "expanded" or "innate". A prepared or known list with `uses` also gives free uses. `minLevel` is the key
+ * of the level in the data. `isReached(minLevel, kind)` tells
  * whether the character has this level.
  */
 export function spellLists (block, isReached) {
@@ -45,8 +57,8 @@ export function spellLists (block, isReached) {
 	const reached = kind => Object.entries(block[kind] || {}).filter(([minLevel]) => isReached(minLevel, kind));
 	for (const kind of ["known", "prepared", "expanded"]) {
 		for (const [minLevel, list] of reached(kind)) {
-			for (const {part, spells} of partsOf(list)) {
-				lists.push({kind, minLevel: part === "_" ? minLevel : `${minLevel}-${part}`, spells});
+			for (const {part, ...rest} of partsOf(kind, list, block.resourceName)) {
+				lists.push({kind, minLevel: part === "_" ? minLevel : `${minLevel}-${part}`, ...rest});
 			}
 		}
 	}
