@@ -73,7 +73,10 @@ export function readInventory (rules, notes) {
 }
 
 /** Words that say that the item gives a vulnerability while it is in use, and not only a potion, a card or a random property. */
-const LASTING_VULNERABILITY = /\b(?:while|creature) (?:cursed|wearing|holding|carrying|wielding|attuned)\b[^.]*\bvulnerab|\byou(?:'re| are)\b[^.]*\bvulnerable\b/i;
+const LASTING_VULNERABILITY = new RegExp("\\b(?:while|creature) (?:cursed|wearing|holding|carrying|wielding|attuned)\\b[^.]*\\bvulnerab"
+	+ "|\\byou(?:'re| are)\\b[^.]*\\bvulnerable\\b"
+	+ "|\\bas long as you (?:are|remain) (?:cursed|attuned)\\b[^.]*\\bvulnerab"
+	+ "|\\bvulnerab[^.]*\\bwhile (?:(?:you're|you are) )?(?:cursed|wearing|holding|carrying|wielding|attuned)\\b", "i");
 const lastingVulnerabilities = sentenceReader(line => LASTING_VULNERABILITY.test(stripTags(line)));
 
 /** Whether a defense of an item counts while the item is in use. A vulnerability from the fields of the data needs a text for it. */

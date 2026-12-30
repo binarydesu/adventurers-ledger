@@ -2,43 +2,48 @@
 // extra damage for a critical hit with a melee attack", "when you roll 18-20 on a Death Saving Throw, you gain the benefit
 // of rolling a 20 on it". A sentence with another form gives nothing, because it can have a condition that only the player
 // knows.
-import {sentenceReader} from "./feature-text.js";
+import {sentenceReader, withoutChoices} from "./feature-text.js";
 import {damageTypeName} from "./items.js";
 import {numberOf} from "./text-grants.js";
 import {lc} from "../util.js";
 
-const AT_LEVEL = /^(?:(?:starting|beginning) )?(?:at|from) \d+(?:st|nd|rd|th) level, /i;
+const AT_LEVEL = /^(?:(?:starting|beginning) )?(?:at|from) \d+(?:st|nd|rd|th) level,? /i;
+/** "While wearing this ring, " */
+const IN_USE = /^(?:while|when) (?:(?:you are|you're) )?(?:wearing|holding|wielding|carrying|attuned to) (?:this|the|these) [a-z' -]{2,40}, /i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 const COUNT = "one|two|three|four|\\d";
 const DICE = `(${COUNT}|an) (?:additional|extra) (?:weapon )?(?:damage )?di(?:e|ce)`;
-const WITH = "with an? ((?:melee |ranged |weapon ){0,2})(?:attack|weapon)";
-const WHEN_CRITICAL = "when(?:ever)? you (?:score|roll|make|land) a critical hit";
+const ROLL = "you (?:can |may |now )?(?:roll|add) ";
+/** Its group has the words about the attack: "a melee weapon", "a weapon or an unarmed strike". */
+const WITH = "(?:with|on an attack roll made with) (an? (?:melee |ranged |weapon ){0,2}(?:attack|weapon)"
+	+ "(?: with a weapon)?(?: or (?:an )?unarmed strike)?)";
+const WHEN_CRITICAL = "when(?:ever)? you (?:(?:score|roll|make|land) a critical hit|critically hit(?: an? (?:creature|target))?)";
 const OF_THE_HIT = "(?: when (?:determining|calculating|rolling) the (?:extra |critical )?(?:[a-z]+ )?damage"
 	+ "(?: the target takes| (?:for|of) (?:a|the) critical hit)?)?";
-const ADDED = "(?: and add (?:it|them|the result) to the (?:extra )?damage(?: of the critical hit)?)?";
+const ADDED = "(?: and add (?:it|them|the result) (?:to|as) (?:the )?(?:extra |total )?damage(?: (?:of the critical hit|dealt|of the weapon's damage type))?)?";
 const form = (...parts) => new RegExp(`^${parts.join("")}$`, "i");
 
 /** [form of a sentence, match => {count, attack?, type?}]. `attack` has the words "melee", "ranged" and "weapon". */
 const EXTRA_DICE = [
 	[
-		form("you can roll ", DICE, " when determining the extra damage for a critical hit ", WITH),
+		form(ROLL, DICE, " when determining the extra damage for a critical hit ", WITH),
 		([, count, attack]) => ({count, attack}),
 	],
 	[
-		form(WHEN_CRITICAL, " ", WITH, ", you can roll one of (?:the|its) (?:weapon's )?damage dice (", COUNT, "|an) (?:additional|extra|more) times?", ADDED),
-		([, attack, count]) => ({attack: `${attack}weapon`, count}),
-	],
-	[
-		form(WHEN_CRITICAL, " ", WITH, ", you can roll ", DICE, OF_THE_HIT, ADDED),
+		form(WHEN_CRITICAL, " ", WITH, ", ", ROLL, "one of (?:the|its) (?:weapon's )?damage dic?e (", COUNT, "|an) (?:additional|extra|more) times?", ADDED),
 		([, attack, count]) => ({attack, count}),
 	],
 	[
-		form(WHEN_CRITICAL, " that deals ([a-z]+) damage(?: to a creature)?, you can roll ", DICE, OF_THE_HIT, ADDED),
+		form(WHEN_CRITICAL, " ", WITH, ", ", ROLL, DICE, OF_THE_HIT, ADDED),
+		([, attack, count]) => ({attack, count}),
+	],
+	[
+		form(WHEN_CRITICAL, " that deals ([a-z]+) damage(?: to a creature)?, ", ROLL, DICE, OF_THE_HIT, ADDED),
 		([, type, count]) => ({type: lc(type), count}),
 	],
 ];
 
-const toRule = sentence => sentence.replace(/\.$/, "").replace(AT_LEVEL, "").replace(JOINED, "");
+const toRule = sentence => sentence.replace(/\.$/, "").replace(AT_LEVEL, "").replace(JOINED, "").replace(IN_USE, "");
 
 /** The additional dice of a critical hit that a sentence gives: {count, attack, type}, or null. */
 export function criticalDiceOf (sentence) {
@@ -52,7 +57,7 @@ export function criticalDiceOf (sentence) {
 	return null;
 }
 
-const readExtras = sentenceReader(criticalDiceOf);
+const readExtras = sentenceReader(criticalDiceOf, withoutChoices);
 
 /** "Brutal Critical (2 dice)" is a later form of "Brutal Critical (1 die)", so only the higher number counts. */
 const plainName = name => String(name).replace(/ \([^)]*\)$/, "");
@@ -73,7 +78,8 @@ function countsFor ({attack, type}, row) {
 	if (type && damageTypeName(row.damageType) !== type) return false;
 	if (/\bmelee\b/.test(attack) && !row.reach) return false;
 	if (/\branged\b/.test(attack) && !row.range) return false;
-	return type || !(row.unarmed || row.asStrike || row.isSpell);
+	if (row.unarmed || row.asStrike) return Boolean(type) || /\bunarmed\b/.test(attack);
+	return Boolean(type) || !row.isSpell;
 }
 
 /** The additional dice for a critical hit with this attack: [{name, count}]. */
@@ -90,7 +96,16 @@ export function extraDice (extras = [], expression = "") {
 
 const DEATH_SAVE = /^when(?:ever)? you roll (?:an? )?(\d+)(?: ?(?:[-–—]|to|or) ?(?:20|higher))? on (?:the d20 for )?a death saving throw, you gain the (?:benefits?|effects?) of (?:rolling|having rolled) a (?:natural )?20(?: on it)?$/i;
 
-const readDeathSaves = sentenceReader(sentence => Number(DEATH_SAVE.exec(toRule(sentence))?.[1]) || null);
+/**
+ * "When you roll a death saving throw, you can treat a roll of 19 as if you rolled a 20", "a 19 or better counts as if you
+ * had rolled a natural 20"
+ */
+const LIKE_A_20 = /^when(?:ever)? you (?:roll|make) (?:a )?death saving throws?,? (?:you (?:can )?treat )?an? (?:roll of )?(\d+)(?: or (?:better|higher))? (?:counts )?as (?:if you (?:had )?rolled )?an? (?:natural )?20(?: on the (?:die|d20))?$/i;
+
+const readDeathSaves = sentenceReader(sentence => {
+	const rule = toRule(sentence);
+	return Number((DEATH_SAVE.exec(rule) || LIKE_A_20.exec(rule))?.[1]) || null;
+});
 
 /** What helps like a 20 on a death save: {from, name}. `from` is the lowest number on the d20, and `name` the feature. */
 export function deathSaveCritical (named) {

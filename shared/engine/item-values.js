@@ -28,7 +28,7 @@ const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: al
 const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|has|is|can)\b/i;
 const VERBS = {__proto__: null, gain: "gain", gains: "gain", has: "have", is: "are", can: "can"};
 /** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
-const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and )(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but )(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
 /** Words that can belong to all values of a sentence, so it stays as it is. */
 const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
 /** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */
@@ -38,9 +38,12 @@ const HARMLESS = /(?: as long as| if| unless|,? provided) (?:you|the (?:wearer|b
 /** "The shield whispers warnings, granting a +2 bonus to initiative" */
 const GRANTING = /^(?:the|this|your) [^.;:]{1,100}, granting (?:you |its (?:wearer|bearer|wielder) )?(?=an? \+\d)/i;
 
+/** "checks you make while wearing the hood", when the words about the use are gone */
+const MADE_WITH_IT = /(?<=\b(?:checks?|throws?|rolls?)) (?:you make|made)(?=\.?$)/i;
+
 /** The sentence as one of a feature, without the words that say that the item is in use. */
 function toFeature (sentence) {
-	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "");
+	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "");
 	const plain = inUse.replace(GIVES, "you gain ").replace(GRANTING, "you gain ").replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
 	return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
@@ -156,6 +159,16 @@ const NOTHING = {
 	proficiencies: [], twice: [], knownSkills: [], canUse: false, others: [], rolls: {changes: [], notes: []},
 };
 
+/** The codes of the item types with attacks: melee, ranged and two for ammunition. */
+const WITH_ATTACKS = {__proto__: null, M: "weapon", R: "weapon", A: "ammunition", AF: "ammunition"};
+
+/** A bonus of a weapon to attack rolls is only for this weapon, also when the sentence does not say it. */
+function aboutItself ({changes, notes}, item) {
+	const kind = WITH_ATTACKS[String(item.type || "").split("|")[0]];
+	const isForWeapon = note => kind && note.kind === "bonus" && note.targets.includes("attack") && !/\bwith this\b/i.test(note.condition);
+	return {changes, notes: notes.map(note => (isForWeapon(note) ? {...note, condition: `with this ${kind} ${note.condition}`} : note))};
+}
+
 const cache = new WeakMap();
 /** What the entries of an item give, without a look at its fields. */
 function readTexts (entries) {
@@ -190,6 +203,6 @@ export function itemValues (item) {
 		defenses: DEFENSE_KINDS.filter(kind => !item[kind]?.length).flatMap(kind => found[kind].map(value => ({kind, value}))),
 		speeds: item.modifySpeed ? [] : speeds,
 		rules: rules.map(rule => withoutFields(rule, item)).filter(Boolean),
-		senses, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls,
+		senses, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls: aboutItself(rolls, item),
 	};
 }

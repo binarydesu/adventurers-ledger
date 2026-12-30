@@ -124,9 +124,11 @@ export class LastingValues {
 		if (rules.length || armorClass) this.textEffects.push({name, rules, armorClass});
 	}
 
-	/** Bonuses that stand only in the text of a trait of the species. The data has fields for its other values. */
-	addTraitText (trait) {
-		const rules = withoutArmorClass(fixedValues(trait).rules);
+	/** Bonuses and vulnerabilities that stand only in the text of a trait of the species. The data has fields for its other values. */
+	addTraitText (trait, species) {
+		const {rules: all, vulnerable} = fixedValues(trait);
+		const rules = withoutArmorClass(all);
+		if (!species.vulnerable?.length) for (const type of vulnerable) this.addDefense("vulnerable", type, trait.name);
 		if (rules.length) this.textEffects.push({name: trait.name, rules, isSpecies: true});
 	}
 

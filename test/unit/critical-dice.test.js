@@ -20,7 +20,7 @@ const diceOf = (ruleset, features) => {
 };
 
 test("a sentence with another form gives no dice", () => {
-	assert.deepEqual(criticalDiceOf(SAVAGE), {count: 1, attack: "melee weapon weapon", type: null});
+	assert.deepEqual(criticalDiceOf(SAVAGE), {count: 1, attack: "a melee weapon attack", type: null});
 	assert.deepEqual(criticalDiceOf(PIERCE), {count: 1, attack: "", type: "piercing"});
 	assert.equal(criticalDiceOf("When you score a critical hit with a melee attack against an undead, you can roll one additional damage die."), null);
 	assert.equal(criticalDiceOf("Once per turn, you can roll one additional weapon damage die."), null);

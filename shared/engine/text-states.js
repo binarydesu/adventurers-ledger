@@ -19,7 +19,7 @@ const SAME_TIME = /\b(?:for|during) (?:the duration of )?(?:that|this) (?:time|d
 /** "while you", "while this form is active". "While all rangers know the wilds" is no time. */
 const WHILE = "\\bwhile (?=(?:you|your|in|it|they|this|that|these|the|active|transformed|raging|shifted|within|under|using|wearing|concentrating"
 	+ "|maintaining)\\b)";
-const A_TIME = new RegExp(`\\bfor (?:the next |up to |a duration of )?${COUNT} (?:minutes?|hours?|rounds?)\\b|${WHILE}`
+const A_TIME = new RegExp(`\\bfor (?:the next |up to |a duration of )?${COUNT} (?:minutes?|hours?|rounds?)\\b|\\bfor the next (?:minute|hour|round)\\b|${WHILE}`
 	+ "|\\b(?:until|during|duration|as long as|active)\\b|\\blasts?\\b", "i");
 /** The words about the uses of the feature, and about what the character wears, are not about the time of a state. */
 const NO_STATE = [
@@ -239,6 +239,10 @@ const NAMES_STATE = /\b((?:while|during|until|as long as|duration of|if you are|
 const LEADING = /^((?:while|when|whenever|if|as long as|once|during|in) [^,]{3,120}), (?=your?\b)/i;
 /** From such words on, the text is about something that the player starts or uses up. */
 const STARTS_USE = /\b(?:as an? (?:[a-z]+ )?(?:action|reaction)|(?:use|take|using) (?:an?|your|this) (?:[a-z]+ )?(?:action|reaction)|expend(?:ing)?|spend(?:ing)?)\b|\b(?:while|when|if|until|unless|once|choose)\b/i;
+/** Such words in front of a value say that it does not always count. */
+const REPEATS = /\b(?:for each|each time|for the next)\b/i;
+/** Behind a list, for what is in the list. */
+const EFFECT_LASTS = /^(?:this|the|these) (?:effects?|benefits?|bonus(?:es)?) lasts?\b/i;
 const ACTS = /\b(?:as an? (?:bonus |magic )?action|(?:use|take) (?:an?|your|the) (?:bonus |magic )?action to)\b/i;
 
 /** The changes and the notes of a sentence that count only under a condition: all of them are notes. */
@@ -292,7 +296,10 @@ class Reader {
 		const {text, isInState} = withoutState(line);
 		// "During that time" is the time that a sentence before it gave.
 		const time = SAME_TIME.test(line) && at.time !== "turn" ? at.time || timeOf(line) : timeOf(line);
-		if (/\bwild shape\b/i.test(line)) return; // the sheet has its own values for a form
+		if (/\bwild shape\b/i.test(line)) { // the sheet has its own values for a form
+			if (ACTS.test(line)) at.isForm = true;
+			return;
+		}
 		const named = this.#stateIn(line);
 		this.#readRest(line, at);
 		const now = {...at, time: time || at.time, of: named || at.of};
@@ -307,7 +314,7 @@ class Reader {
 			this.#add(found, {...now, time: now.time || (isInState ? "short" : null)});
 			return;
 		}
-		if (!(isInState || time || at.time || at.rests || at.option || at.acts || named)) this.#readRolls(line);
+		if (!(isInState || time || at.time || at.rests || at.option || at.acts || at.isForm || named)) this.#readRolls(line);
 		if (ACTS.test(line)) at.acts = true;
 		if (time) at.time = time;
 		if (named) at.of = named;
@@ -331,7 +338,7 @@ class Reader {
 		parts.forEach((part, i) => {
 			const before = parts.slice(0, i).join(", ");
 			// "All creatures nearby are happy and have advantage" is not about the character.
-			if (STARTS_USE.test(before) || (/^(?:have|gain|are)\b/i.test(part) && !/^your?\b/i.test(before))) return;
+			if (STARTS_USE.test(before) || REPEATS.test(before) || (/^(?:have|gain|are)\b/i.test(part) && !/^your?\b/i.test(before))) return;
 			const rolls = rollsOf(withYou(part));
 			if (rolls) merge(this.always, when ? onlyWhen(rolls, when) : rolls);
 		});
@@ -348,8 +355,10 @@ class Reader {
 		const isBlock = entry => entry && typeof entry === "object" && (refOf(entry) || (BLOCKS.includes(entry.type) && entry.name));
 		const all = entries.filter(isBlock).map(nameOf).filter(label => slug(label)).map(label => ({value: slug(label).slice(0, 60), label}));
 		const isList = all.length > 1;
+		const lasts = entries.some(entry => typeof entry === "string" && sentences(entry).some(line => EFFECT_LASTS.test(line)));
 		for (const entry of entries) {
 			if (typeof entry === "string") {
+				if (!depth) at.isForm = false;
 				at.acts = false; // a new paragraph is about something else, but a list belongs to the paragraph before it
 				for (const line of sentences(entry).flatMap(sentence => sentence.split(OWN_STATE))) this.#readLine(line, at);
 				continue;
@@ -361,7 +370,7 @@ class Reader {
 			const children = ref ? this.inner(ref) : entry.entries ?? entry.items ?? (entry.entry ? [entry.entry] : null);
 			const label = nameOf(entry);
 			const isOption = isList && at.isChoice && isBlock(entry) && slug(label) && !at.option;
-			const inner = {...at, isChoice: entry.type === "options" || (at.isChoice && !isBlock(entry))};
+			const inner = {...at, time: at.time || (lasts ? "short" : null), isChoice: entry.type === "options" || (at.isChoice && !isBlock(entry))};
 			this.read(children, {...inner, ...(isOption ? {option: {value: slug(label).slice(0, 60), label, all}} : {})}, depth + 1);
 		}
 	}

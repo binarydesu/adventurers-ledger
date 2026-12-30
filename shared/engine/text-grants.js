@@ -165,7 +165,12 @@ const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
 /** "You have vulnerability to fire damage", "you are vulnerable to cold damage" */
-const VULNERABILITY = /^you (?:(?:have|gain) vulnerability|are vulnerable|become vulnerable) to ([a-z, ]{1,120}) damage$/i;
+const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|(?:are|become) (?:also )?vulnerable) to ([a-z, ]{1,120}?) damage"
+	+ "(?:,? (?:but|and) (?:(?:are )?resistant|(?:have )?resistance) to ([a-z, ]{1,120}) damage"
+	+ "|,? (?:but|and) (?:cannot|can't|take|have disadvantage)\\b.*)?$", "i");
+/** What the player takes for a time or learns: "Side effect: You gain ...", "when you meet its prerequisites" */
+const BREWS = /^(?:side effect:|as a side effect, )/i;
+const LEARNED = /\byou can learn\b[^.]*\bmeet (?:its|their) prerequisites?\b/i;
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
@@ -247,8 +252,11 @@ const VALUES = [
 	}],
 	[VULNERABILITY, (m, out) => {
 		const types = damageTypes(m[1]);
-		if (types) out.vulnerable.push(...types);
-		return Boolean(types);
+		const resisted = m[2] ? damageTypes(m[2]) : [];
+		if (!types || !resisted) return false;
+		out.vulnerable.push(...types);
+		out.resist.push(...resisted);
+		return true;
 	}],
 	[LIMITED_RESISTANCE, (m, out) => {
 		const types = damageTypes(m[1]);
@@ -394,6 +402,8 @@ function readEntries (entries, state, out, level, depth) {
 	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
 	// A very long sentence has no known form, and it can say anything.
 	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line)))) now.time = true;
+	if (texts.flat().some(line => BREWS.test(line))) now.time = true;
+	if (texts.flat().some(line => LEARNED.test(line))) now.choice = true;
 	entries.forEach((e, i) => {
 		for (const line of texts[i]) {
 			// A named part with a price is one that the player buys.

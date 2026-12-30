@@ -152,15 +152,26 @@ export function findForm (lines, forms) {
 	return null;
 }
 
+const CHOOSES_FROM = /\bchoose (?:one|two|three|four|five|\d) [^.]*\b(?:following|below)\b/i;
+
+/** The entries without the lists and the parts of which the player takes only some: "Choose three traits from the list below." */
+export function withoutChoices (entries, depth = 0) {
+	if (!Array.isArray(entries) || depth > MAX_DEPTH) return [];
+	const isChoice = entries.some(entry => typeof entry === "string" && CHOOSES_FROM.test(stripTags(entry)));
+	return entries.filter(entry => typeof entry === "string" || (!isChoice && entry?.type !== "options"))
+		.map(entry => (Array.isArray(entry?.entries) ? {...entry, entries: withoutChoices(entry.entries, depth + 1)} : entry));
+}
+
 /**
  * A reader for one question to the sentences of an entry: `ask(sentence)` gives a value or nothing. The reader returns the
- * values as a list. It asks each text once, because the sheet is calculated after every change.
+ * values as a list. It asks each text once, because the sheet is calculated after every change. `partOf` gives the part of
+ * the entries that counts.
  */
-export function sentenceReader (ask) {
+export function sentenceReader (ask, partOf = entries => entries) {
 	const known = new WeakMap();
 	return entries => {
 		if (!Array.isArray(entries)) return [];
-		if (!known.has(entries)) known.set(entries, allTexts(entries).flatMap(sentences).map(ask).filter(Boolean));
+		if (!known.has(entries)) known.set(entries, allTexts(partOf(entries)).flatMap(sentences).map(ask).filter(Boolean));
 		return known.get(entries);
 	};
 }

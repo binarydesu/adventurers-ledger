@@ -39,9 +39,9 @@
 - Sheet: armor without training gives disadvantage on rolls with Strength and Dexterity. Loud armor gives disadvantage on Stealth. Features and items that take this away count, such as mithral armor.
 - Sheet: heavy weapons give disadvantage to small characters with the 2014 rules, and below a score of 13 with the 2024 rules.
 - Sheet: death saves show their bonuses and penalties with their names, and the roll counts them. A feature can let a lower number count as a 20.
-- Damage: vulnerabilities double the damage. The sheet, the PDF and the Foundry export name them. A message says what changed the damage, and when the damage kills at once.
+- Damage: vulnerabilities double the damage, also the ones that stand only in the text of a species, a feature or an item. The sheet, the PDF and the Foundry export name them. A message says what changed the damage, and when the damage kills at once.
 - Sheet: Petrified gives its resistance and its immunity.
-- Attacks: a critical hit adds the dice of features such as Brutal Critical.
+- Attacks: a critical hit adds the dice of features and items, such as Brutal Critical. This works for both rules versions, for partner content and for homebrew.
 
 **Changed**
 
