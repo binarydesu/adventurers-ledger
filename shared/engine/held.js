@@ -3,6 +3,7 @@
 // the app does not know it, or the player cannot get it.
 import {pactName} from "../prerequisite.js";
 import {lc, parseUid, stripTags} from "../util.js";
+import {optionRefs} from "./feature-refs.js";
 
 const wordsOf = text => ` ${lc(text).split(/[^\p{L}\p{N}'’-]+/u).filter(Boolean).join(" ")} `;
 /** Whether a name has these words: "Additional Fighting Style" has "Fighting Style", and "Half-Elf" does not have "Elf". */
@@ -28,11 +29,12 @@ export class Held {
 	 * @param {object[]} parts.features the features that the character has at this point, see FeatureList
 	 * @param {object|null} parts.background the entry of the data
 	 * @param {{cls: object, level: number}[]} parts.classes the classes with their levels at this point
+	 * @param {Set<string>} parts.poolTypes the types of optional features that the Pools of the character offer
 	 * @param {number|null} [parts.poolLevel] for an option of a class: the level in this class. A prerequisite then means
 	 *   this level, also when a homebrew class takes the options of another class.
 	 */
-	constructor ({rules, features, background, classes, poolLevel = null}) {
-		Object.assign(this, {rules, idx: rules.idx, features, background, classes, poolLevel});
+	constructor ({rules, features, background, classes, poolTypes, poolLevel = null}) {
+		Object.assign(this, {rules, idx: rules.idx, features, background, classes, poolTypes, poolLevel});
 	}
 
 	/** Whether the data has an entry with this name for the rules version of the character. `kind` as for `rules.fits`. */
@@ -58,7 +60,17 @@ export class Held {
 
 	#lacksOptionNamed (name) {
 		if (this.features.some(f => f.optionalfeature && isNamed(f.name, name))) return false;
-		return this.#knows(this.idx.optionalfeatures, "optionalfeature", name);
+		return this.#knows(this.idx.optionalfeatures, "optionalfeature", name) && !this.#isOnlyInText(name);
+	}
+
+	/**
+	 * Whether the text of a feature offers an option that no Pool has. The player then cannot tell the app that the
+	 * character has it, so it is not known to be missing.
+	 */
+	#isOnlyInText (name) {
+		const isInPool = option => (option?.featureType || []).some(type => this.poolTypes.has(type));
+		const isOffered = uid => isNamed(parseUid(uid).name, name) && !isInPool(this.idx.optionalfeatures.get(parseUid(uid).key));
+		return this.features.some(feature => optionRefs(feature.entries).some(isOffered));
 	}
 
 	/** Without a background, the player can still choose the right one. A custom background can stand for any other one. */
@@ -71,7 +83,7 @@ export class Held {
 	lacksFeature (text) {
 		const name = stripTags(text);
 		if (this.features.some(f => hasWords(f.name, name))) return false;
-		if (isOptionTag(text)) return this.#knows(this.idx.optionalfeatures, "optionalfeature", lc(name));
+		if (isOptionTag(text)) return this.#lacksOptionNamed(lc(name));
 		const isWanted = feature => isNamed(feature.name, lc(name)) && this.#fitsClassOf(feature);
 		return hasOne(this.idx.classFeatures, isWanted) || hasOne(this.idx.subclassFeatures, isWanted);
 	}

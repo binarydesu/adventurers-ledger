@@ -26,6 +26,7 @@ export class Qualification {
 	/** The collectors, the background of the character and the `AbilityScores`. */
 	constructor ({rules, notes, decisions, classes, features, feats, options}, {background, sheet, scores}) {
 		Object.assign(this, {rules, notes, decisions, classes, features, feats, options, background, sheet, scores});
+		this.poolTypes = new Set(options.pools.flatMap(({decision}) => decision.types));
 	}
 
 	check () {
@@ -39,7 +40,7 @@ export class Qualification {
 		const {idx, totalLevel} = this.rules;
 		const held = new Held({
 			rules: this.rules, background: this.background, features: this.features.all, classes: classesUntil(this.rules, totalLevel),
-			poolLevel: origin.classKey ? this.classes.levelOf(origin.classKey) : null,
+			poolTypes: this.poolTypes, poolLevel: origin.classKey ? this.classes.levelOf(origin.classKey) : null,
 		});
 		const isMet = of => prereqMetBySheet(of?.prerequisite, this.sheet, {level: totalLevel, held});
 		addUnmet(decision, option => isMet(idx.optionalfeatures.get(option.entity.key)));
@@ -70,7 +71,7 @@ export class Qualification {
 		const isBefore = ({origin}) => fromExtra(entry.origin) || (originLevel(origin) ?? 0) <= level;
 		return new Held({
 			rules: this.rules, background: this.background, classes: classesUntil(this.rules, level),
-			features: this.features.all.filter(feature => feature !== entry.feature && isBefore(feature)),
+			poolTypes: this.poolTypes, features: this.features.all.filter(feature => feature !== entry.feature && isBefore(feature)),
 		});
 	}
 }

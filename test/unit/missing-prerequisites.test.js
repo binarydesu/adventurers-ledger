@@ -48,12 +48,21 @@ for (const {src, edition} of RULES) {
 	// Only the other rules version has this pact, so nobody can take it here.
 	option("Branded", [{pact: edition === "one" ? "Old Brand" : "New Brand"}]);
 	option(edition === "one" ? "Pact of the New Brand" : "Pact of the Old Brand", undefined);
+	// The text of a feature offers these two. Only the pact is in a Pool of the class too.
+	option("Text Blade", undefined, "TXT");
+	option("Text Bladed", [{optionalfeature: [`text blade|${src}`]}]);
+	option("Text Tagged", [{feature: [`{@optfeature Text Blade|${src}}`]}]);
 	add("backgrounds", src, "Knight", {edition});
 	add("backgrounds", src, "Farmer", {edition});
 	const progression = (name, featureType, count) => ({name, featureType: [featureType], progression: {1: count}});
 	const hexer = {edition, hd: {number: 1, faces: 8}, proficiency: ["wis", "cha"], classFeatures: []};
 	add("classes", src, "Hexer", {...hexer, optionalfeatureProgression: [progression("Tricks", "INV", 3), progression("Pact", "PB", 1)]});
 	add("classes", src, "Drifter", hexer);
+	const focus = {name: "Pact Focus", source: src, className: "Focused", classSource: src, level: 1};
+	const offers = ["Text Blade", "Pact of the Blade"].map(name => ({type: "refOptionalfeature", optionalfeature: `${name}|${src}`}));
+	own.classFeatures.set(`pact focus|focused|${src}|1|${src}`.toLowerCase(), {...focus, entries: [{type: "options", count: 1, entries: offers}]});
+	const focused = [progression("Tricks", "INV", 3), progression("Pact", "PB", 1)];
+	add("classes", src, "Focused", {...hexer, classFeatures: [`Pact Focus|Focused|${src}|1`], optionalfeatureProgression: focused});
 	add("classes", src, "Duelist", {...hexer, classFeatures: [`Fighting Style|Duelist|${src}|1`]});
 	own.classFeatures.set(`fighting style|duelist|${src}|1|${src}`.toLowerCase(), {name: "Fighting Style", source: src, className: "Duelist", classSource: src, level: 1, entries: []});
 	add("classes", src, "Marker", {...hexer, featProgression: [{name: "Mark", category: ["D"], progression: {1: 2}}]});
@@ -135,6 +144,13 @@ for (const {ruleset, src} of RULES) {
 
 	it("no warning for a pact that only the other rules version has", () => {
 		assert.deepEqual(warned(hero({tricks: ["Branded"]})), []);
+	});
+
+	it("no warning for an option that the player can get only from the text of a feature", () => {
+		const focused = tricks => ({...hero({levels: [["Focused", 1]]}), pools: {[`opt:${key("Focused")}:tricks`]: tricks.map(key)}});
+		assert.deepEqual(warned(focused(["Text Bladed", "Text Tagged"])), []);
+		assert.deepEqual(warned(focused(["Bladed"])), ["Bladed"], "a Pool offers the pact, so the app knows whether it is there");
+		assert.deepEqual(warned(hero({tricks: ["Text Bladed", "Text Tagged"]})), ["Text Bladed", "Text Tagged"], "no text offers it");
 	});
 
 	it("an option that a feat gives needs the class too", () => {
