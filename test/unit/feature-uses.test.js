@@ -73,7 +73,7 @@ test("the number and the rest can stand in two sentences and in two paragraphs",
 test("two different numbers or rests give no counter", () => {
 	assert.equal(usesOf("You can use this feature twice.", "You can use this feature a number of times equal to your proficiency bonus.", LONG), null);
 	assert.equal(usesOf("You can use this feature twice.", LONG, "You regain all expended uses when you finish a short or long rest."), null);
-	assert.equal(usesOf(named("Dawn", "Once you use this benefit, you can't use it again until you finish a long rest."), named("Dusk", "Once you use this benefit, you can't use it again until you finish a short or long rest.")), null);
+	assert.equal(usesOf("Once you use this benefit, you can't use it again until you finish a long rest.", named("Dusk", "Once you use this benefit, you can't use it again until you finish a short or long rest.")), null, "a limit without a name");
 	const once = "Once you use this feature, you can't use it again until you finish a long rest.";
 	assert.equal(usesOf(once), "1/long");
 	for (const more of [
@@ -84,6 +84,78 @@ test("two different numbers or rests give no counter", () => {
 		"You can cast one of these spells once without a spell slot.",
 		"You can then use it again after 7 days.",
 	]) assert.equal(usesOf(once, more), null, more);
+});
+
+test("named parts with a limit of their own have a counter each, unless the player chooses between them", () => {
+	const parts = [named("Dawn", "Once you use this benefit, you can't use it again until you finish a long rest."), named("Dusk", "Once you use this benefit, you can't use it again until you finish a short or long rest.")];
+	for (const ruleset of ["2014", "2024"]) {
+		assert.deepEqual(counters([["Glow", "You gain the following benefits:", ...parts]], {ruleset}), ["Glow: Dawn 1/long", "Glow: Dusk 1/short"]);
+		assert.deepEqual(counters([["Glow", "Choose one of the following benefits:", ...parts]], {ruleset}), []);
+		assert.deepEqual(counters([["Glow", "Your lamp gives you a special bright trait:", ...parts]], {ruleset}), []);
+	}
+	const ids = sheetWith([["Glow", ...parts]]).resources.map(r => r.id);
+	assert.deepEqual(ids, ["res:glow:tester|hb:dawn", "res:glow:tester|hb:dusk"]);
+	assert.deepEqual(counters([["Glow", parts[0], named("Dusk", "You can use this benefit twice.")]]), [], "one part is not clear");
+});
+
+test("a limit after an event, with another verb or with another way to be ready again", () => {
+	for (const [text, uses] of [
+		["Once this feature turns a failure into a success, you can't use it again until you finish a long rest.", "1/long"],
+		["After the saving throw succeeds, you can't use this feature again until you finish a long rest.", "1/long"],
+		["Once you light the lamp, you can't light it again until you finish a long rest.", "1/long"],
+		["Once you light the lamp, you can't light it again until you finish a short or long rest, unless you expend 3 ki points to light it again.", "1/short"],
+		["Once you use this feature, you can't use it again until you finish a long rest or you cast a fire spell of 1st level or higher.", "1/long"],
+		["Once you do so, you must cast a tester spell with a spell slot or finish a long rest before you can use this feature again.", "1/long"],
+		["To use this feature again, you must finish a long rest or destroy one of your lamps.", "1/long"],
+		["You can't use the feature again until you finish a rest.", "1/short"],
+		["Regardless of the number of lamps, you can use this feature a number of times equal to your Charisma modifier (minimum of once), and you regain all expended uses of it when you finish a long rest.", "3/long"],
+		["You can use these benefits a total number of times equal to your Charisma modifier (minimum of once). You regain all expended uses when you finish a long rest.", "3/long"],
+		["You carry a light; you can use this boon a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest:", "3/long"],
+	]) assert.equal(usesOf(text), uses, text);
+	assert.equal(usesOf("Once you light the lamp, you can't burn it again until you finish a long rest."), null, "another verb says something else");
+});
+
+test("a limit for one creature does not hide the limit of the feature", () => {
+	const twice = "You can use this feature twice, and you regain all expended uses when you finish a long rest.";
+	assert.equal(usesOf("Once a creature receives this light, that creature can't receive it again until after a long rest.", twice), "2/long");
+	assert.equal(usesOf("If the creature succeeds, you can't use this feature on that creature again for 24 hours."), null);
+	assert.equal(usesOf("The light lasts until you finish a long rest. You use a strand of light that lasts until you finish a long rest.", twice), "2/long");
+	assert.equal(usesOf(twice, "While you have no uses available, you can spend 2 ki points to use this feature again."), "2/long");
+});
+
+/* Pools of dice */
+
+test("a pool of dice has the number of its text and comes back with its rest, in both rules", () => {
+	const back = "Your pool regains all expended dice when you finish a long rest.";
+	for (const ruleset of ["2014", "2024"]) {
+		const pool = (...texts) => counters([["Glow", ...texts]], {ruleset})[0] ?? null;
+		assert.equal(pool("You have a pool of d6s that you spend to fuel this light. The number of dice in the pool equals 1 + your tester level.", "The maximum number of dice you can spend at once equals your Charisma modifier (minimum of one die).", back), "Glow 6/long");
+		assert.equal(pool("You have a pool of warm light represented by a number of {@dice d6}s equal to your tester level.", "You regain all expended dice when you finish a short or long rest."), "Glow 5/short");
+		assert.equal(pool("You have a pool of d8s to fuel this light. The number of dice in the pool equals one plus your Charisma modifier (minimum of one die).", back), "Glow 4/long");
+		assert.equal(pool("You have a pool of four d12s that you can spend to heal yourself.", back), "Glow 4/long");
+	}
+});
+
+test("a pool of dice grows at the levels of its text", () => {
+	const grows = "The pool's maximum number of dice increases by one when you reach Tester levels 6 (5 dice), 12 (6 dice), and 17 (7 dice).";
+	const at = level => counters([["Glow", "You have a pool of four d12s that you can spend to heal yourself.", "Your pool regains all expended dice when you finish a long rest.", grows]], {level})[0];
+	assert.deepEqual([5, 6, 11, 12, 17].map(at), ["Glow 4/long", "Glow 5/long", "Glow 5/long", "Glow 6/long", "Glow 7/long"]);
+});
+
+test("dice with a name give the counter this name", () => {
+	const texts = ["This light is represented by your Lamp dice. You have a number of these dice equal to twice your proficiency bonus, and they fuel your lamps.", "You regain all your expended Lamp dice when you finish a long rest. In addition, as a bonus action, you can regain one expended Lamp die, but you can't do so again until you finish a short or long rest."];
+	const [counter] = sheetWith([["Glow", ...texts]], {ruleset: "2014"}).resources;
+	assert.deepEqual([counter.id, counter.name, counter.max, counter.recharge, counter.origin.name], ["res:lamp-dice:tester|hb", "Lamp Dice", 6, "long", "Glow"]);
+});
+
+test("a pool without a clear number or rest has no counter", () => {
+	const back = "Your pool regains all expended dice when you finish a long rest.";
+	for (const texts of [
+		["You have a pool of four d12s that you can spend to heal yourself."],
+		["You have a pool of d6s that you spend to fuel this light.", back],
+		["You have a pool of four d12s that you can spend to heal yourself.", back, "You can expend 2 sorcery points to add a die."],
+		["You have a pool of d6s that you spend to fuel this light. The number of dice in the pool equals 1 + your wizard level.", back],
+	]) assert.equal(usesOf(...texts), null, texts.join(" "));
 });
 
 test("a sentence with another form gives nothing", () => {

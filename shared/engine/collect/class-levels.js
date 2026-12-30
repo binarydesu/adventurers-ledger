@@ -8,7 +8,6 @@ import {meleeOnlyMastery} from "../items.js";
 import {areMasteriesOff} from "../mastery-rules.js";
 import {meetsRequirement, multiclassRequirement} from "../multiclass.js";
 import {ClassFeatures} from "./class-features.js";
-import {rulesOfSubclass} from "./curated-proficiencies.js";
 import {chooseSubclass} from "./subclass-choice.js";
 import {SubclassFeatures} from "./subclass-features.js";
 
@@ -248,18 +247,12 @@ export class ClassLevels {
 
 	/** What classes and subclasses give by the level that the class has in the end. It comes after all levels. */
 	addByFinalLevel () {
-		const {ruleset} = this.rules;
 		// Class-level spell grants (Hunter's Mark, Divine Smite, Magical Secrets, ...).
 		for (const key of this.classes.keys) {
 			const {cls, level} = this.classes.of(key);
 			const origin = {type: "class", name: cls.name, classKey: key};
 			const how = {level, classKey: key, inherited: cls.spellcastingAbility, countsAsKnown: true};
 			this.spells.add(cls.additionalSpells, `cls:${slug(key)}`, origin, how);
-		}
-		// Proficiencies that subclasses grant only in their text.
-		for (const [key, {subclass}] of this.subclasses) {
-			const rules = rulesOfSubclass({subclass, cls: this.classes.ruleName(key), level: this.classes.levelOf(key)}, ruleset);
-			for (const rule of rules) this.proficiencies.grantRule(rule);
 		}
 		for (const [key, features] of this.subclasses) {
 			features.noteEarly();

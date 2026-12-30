@@ -1,4 +1,5 @@
 // All readers of texts behind one table, for the comparison of two commits and for the check of slow patterns.
+import fs from "node:fs";
 import path from "node:path";
 
 const LEVELS = [1, 5, 11, 20];
@@ -64,6 +65,8 @@ export const READERS = {
 		const {times, ...grants} = m.textGrants(one.feature);
 		return [grants, times > 1 ? times : null, m.fixedValues(one.feature)];
 	},
+	// An older commit can lack this module.
+	"text-proficiencies": (m, one) => m.textProficiencies?.({...one.feature, className: one.classes(1)[0]?.cls.name}) ?? null,
 	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries) || null],
 	"ability-maximum": (m, one) => ABILITIES.map(ability => m.abilityMaximum(one.entries, ability, 2)).map(max => (Number.isFinite(max) ? max : null)),
 	"scrolls": (m, one) => Object.values(m.scrollNumbers(NO_BOOKS, "2014", one)),
@@ -85,11 +88,12 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting",
+	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */
 export async function loadReaders (root) {
-	const files = [...MODULES, "shared/npc/sidekick.js"];
-	return Object.assign({}, ...await Promise.all(files.map(file => import(path.join(root, file)))));
+	// An older commit can lack a module.
+	const files = [...MODULES, "shared/npc/sidekick.js"].map(file => path.join(root, file)).filter(file => fs.existsSync(file));
+	return Object.assign({}, ...await Promise.all(files.map(file => import(file))));
 }

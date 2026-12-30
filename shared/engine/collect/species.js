@@ -117,6 +117,7 @@ export function addSpecies (collectors) {
 		if (!ent?.name || NO_TRAITS.includes(lc(ent.name))) continue;
 		const ref = {prop: "raceFeature", raceName: race.name, raceSource: race.source};
 		features.add({name: ent.name, source: race.source, entries: ent.entries}, origin, {speciesTrait: true, ref});
+		values.addTraitText(ent);
 		const about = {idPrefix: "species", source: race.source, flags: {speciesTrait: true}};
 		chooseTraitOptions(ent, origin, about, {rules, decisions, features, values});
 	}

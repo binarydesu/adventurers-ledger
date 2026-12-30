@@ -146,10 +146,15 @@ export const FEATURE_RESOURCES = [
 	})),
 	{feature: "Bardic Inspiration", cls: "bard", uses: (l, c) => Math.max(1, c.mod.cha), recharge: l => (l >= 5 ? "short" : "long")},
 	{feature: "Channel Divinity", cls: "cleric", ruleset: "2014", uses: l => (l >= 18 ? 3 : l >= 6 ? 2 : 1), recharge: "short"},
+	// The seven days after a success are for the player to count.
+	{feature: "Divine Intervention", cls: "cleric", ruleset: "2014", uses: () => 1, recharge: "long"},
 	{feature: "Channel Divinity", cls: "paladin", ruleset: "2014", uses: () => 1, recharge: "short"},
 	{feature: "Wild Shape", cls: "druid", ruleset: "2014", uses: () => 2, recharge: "short"},
+	{feature: "Wild Resurgence", cls: "druid", ruleset: "2024", label: "Wild Resurgence (Spell Slot)", uses: () => 1, recharge: "long"},
+	{feature: "Archdruid", cls: "druid", ruleset: "2024", label: "Nature Magician", uses: () => 1, recharge: "long"},
 	{feature: "Lay on Hands", cls: "paladin", label: "Lay on Hands (pool)", uses: l => 5 * l, recharge: "long"},
 	{feature: "Divine Sense", cls: "paladin", ruleset: "2014", uses: (l, c) => Math.max(1, 1 + c.mod.cha), recharge: "long"},
+	{feature: "Portent", cls: "wizard", uses: l => (l >= 14 ? 3 : 2), recharge: "long"},
 	{feature: "Arcane Recovery", cls: "wizard", uses: () => 1, recharge: "long"},
 	{feature: "Innate Sorcery", cls: "sorcerer", ruleset: "2024", uses: () => 2, recharge: "long"},
 	{feature: "Magical Cunning", cls: "warlock", ruleset: "2024", uses: () => 1, recharge: "long"},
@@ -227,34 +232,6 @@ export const FLAT_EFFECTS = [
 	{feature: "Aura of Protection", origin: "class", cls: "paladin", saveBonus: c => Math.max(1, c.mod.cha)},
 	{feature: "Thaumaturge", origin: "class", cls: "cleric", ruleset: "2024", bonusCantrips: 1},
 	{feature: "Magician", origin: "class", cls: "druid", ruleset: "2024", bonusCantrips: 1},
-];
-
-/**
- * Proficiencies that class features, feature options or subclasses grant only in their text.
- * Feature rules match a feature name; subclass rules match the subclass name or short name from `level` on.
- */
-export const FEATURE_PROFICIENCIES = [
-	{feature: "Protector", cls: "cleric", ruleset: "2024", armor: ["heavy"], weapons: ["martial"]},
-	{feature: "Warden", cls: "druid", ruleset: "2024", armor: ["medium"], weapons: ["martial"]},
-	{subclass: "Life Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"]},
-	{subclass: "Nature Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"]},
-	{subclass: "Tempest Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"], weapons: ["martial"]},
-	{subclass: "War Domain", cls: "cleric", ruleset: "2014", level: 1, armor: ["heavy"], weapons: ["martial"]},
-	{subclass: "Forge Domain", cls: "cleric", level: 1, armor: ["heavy"], tools: ["smith's tools"]},
-	{subclass: "Order Domain", cls: "cleric", level: 1, armor: ["heavy"]},
-	{subclass: "Twilight Domain", cls: "cleric", level: 1, armor: ["heavy"], weapons: ["martial"]},
-	{subclass: "Death Domain", cls: "cleric", level: 1, weapons: ["martial"]},
-	{subclass: "College of Valor", cls: "bard", level: 3, armor: ["medium", "shield"], weapons: ["martial"]},
-	{subclass: "College of Swords", cls: "bard", level: 3, armor: ["medium"], weaponNames: ["scimitar"]},
-	{subclass: "The Hexblade", cls: "warlock", level: 1, armor: ["medium", "shield"], weapons: ["martial"]},
-	{subclass: "Bladesinging", cls: "wizard", level: 2, armor: ["light"], skills: ["performance"]},
-	{subclass: "Battle Smith", cls: "artificer", level: 3, weapons: ["martial"], tools: ["smith's tools"]},
-	{subclass: "Armorer", cls: "artificer", level: 3, armor: ["heavy"], tools: ["smith's tools"]},
-	{subclass: "Alchemist", cls: "artificer", level: 3, tools: ["alchemist's supplies"]},
-	{subclass: "Artillerist", cls: "artificer", level: 3, tools: ["woodcarver's tools"]},
-	{subclass: "Assassin", cls: "rogue", level: 3, tools: ["disguise kit", "poisoner's kit"]},
-	{subclass: "Scout", cls: "rogue", ruleset: "2014", level: 3, expertise: ["nature", "survival"]},
-	{subclass: "Way of the Drunken Master", cls: "monk", level: 3, skills: ["performance"], tools: ["brewer's supplies"]},
 ];
 
 /** Features that grant expertise picks. */

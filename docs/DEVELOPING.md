@@ -224,7 +224,6 @@ The other tables work in the same way:
 | `FLAT_EFFECTS` | Bonuses to armor class, hit points, speed, initiative and attacks |
 | `FEATURE_RESOURCES` | Counters with uses and a rest that gives them back |
 | `AC_FORMULAS` | Other ways to compute the armor class |
-| `FEATURE_PROFICIENCIES` | Proficiencies |
 | `FEATURE_MODES` | A choice that the player changes during play |
 | `SPELL_EFFECTS` | Effects such as Bless |
 | `CONDITION_RULES` | What a condition does to rolls |

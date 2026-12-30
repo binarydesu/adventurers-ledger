@@ -1,0 +1,129 @@
+// Proficiencies and Expertise that a feature of a class or a subclass gives, and names only in its text. All texts are
+// invented. The engine reads them from the wording, so homebrew counts as much as the official books.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {runKeeper} from "../helpers/keeper.mjs";
+
+const RULESETS = ["2014", "2024"];
+const saves = ({sheet}) => Object.entries(sheet.saves).filter(([, save]) => save.prof).map(([ability]) => ability);
+const skills = ({sheet}) => Object.entries(sheet.skills).filter(([, skill]) => skill.prof).map(([name, {prof}]) => (prof === 2 ? `${name} x2` : name));
+/** What the character has besides the strength saving throw of the class, which a feature with this text gives. */
+function gains (entries, opts = {}) {
+	const result = runKeeper({features: [[entries].flat()], ...opts});
+	const {armor, weapons, weaponNames, tools} = result.sheet.proficiencies;
+	const all = {saves: saves(result).filter(name => name !== "str"), skills: skills(result), armor, weapons, weaponNames, tools};
+	return Object.fromEntries(Object.entries(all).filter(([, names]) => names.length));
+}
+/** The open Choices of a text: [{id, count, options}]. */
+const choicesOf = (entries, opts = {}) => runKeeper({features: [[entries].flat()], ...opts}).choices
+	.filter(({id}) => id.includes(":text")).map(({id, count, options}) => ({id, count, options: options.map(({value}) => value)}));
+
+/* What a sentence names */
+
+test("a feature of a class or a subclass gives the saving throws that its text names, in both rules", () => {
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(gains("At 1st level, you gain proficiency in Wisdom saving throws.", {ruleset}), {saves: ["wis"]});
+		assert.deepEqual(gains("Your calm grants you proficiency in all saving throws.", {ruleset}), {saves: ["dex", "con", "int", "wis", "cha"]});
+		assert.deepEqual(saves(runKeeper({sub: ["You gain proficiency in Wisdom and Charisma saving throws."], ruleset})), ["str", "wis", "cha"]);
+	}
+});
+
+test("skills, tools, armor and weapons, alone and in one list", () => {
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(gains("When you choose this path at 1st level, you gain proficiency in the Arcana skill.", {ruleset}), {skills: ["arcana"]});
+		assert.deepEqual(gains("You gain proficiency with medium armor, shields, and martial weapons.", {ruleset}), {armor: ["medium", "shield"], weapons: ["martial"]});
+		assert.deepEqual(gains("You gain training with Medium and Heavy armor.", {ruleset}), {armor: ["heavy", "medium"]});
+		assert.deepEqual(gains("You have proficiency with smith's tools and in the Nature and Survival skills.", {ruleset}), {skills: ["nature", "survival"], tools: ["smith's tools"]});
+	}
+	assert.deepEqual(gains("You gain a {@item Disguise Kit|TST} and a {@item Poisoner's Kit|TST}, and you have proficiency with them."), {tools: ["disguise kit", "poisoner's kit"]});
+	assert.deepEqual(gains("When the keeper chooses this path at 1st level, he or she gains proficiency with heavy armor."), {armor: ["heavy"]}, "a text that names the class");
+});
+
+test("the name of a weapon counts only when the data has this weapon", () => {
+	assert.deepEqual(gains("You gain proficiency with light armor and the longsword.").armor, ["light"]);
+	assert.match(String(gains("You gain proficiency with light armor and the longsword.").weaponNames), /longsword/i);
+	assert.deepEqual(gains("You gain proficiency with light armor and old habits."), {armor: ["light"]});
+	const [name] = gains("You gain proficiency with martial weapons that have the Finesse property.").weaponNames;
+	assert.match(name, /martial/i, "a group of weapons");
+});
+
+test("a level below the one of the feature has nothing", () => {
+	const at = level => saves(runKeeper({features: [{name: "Mind", level: 5, entries: ["You gain proficiency in Charisma saving throws."]}], level}));
+	assert.deepEqual([4, 5].map(at), [["str"], ["str", "cha"]]);
+});
+
+/* Choices */
+
+test("a choice in the text opens a Choice, and the answer counts", () => {
+	for (const ruleset of RULESETS) {
+		const text = "You gain proficiency in two of the following skills of your choice: Arcana, History, Nature, or Religion.";
+		const id = "L1:gain:feature-0:text0:skill:0";
+		assert.deepEqual(choicesOf(text, {ruleset}), [{id, count: 2, options: ["arcana", "history", "nature", "religion"]}]);
+		assert.deepEqual(gains(text, {ruleset, char: {choices: {[id]: ["arcana", "nature"]}}}), {skills: ["arcana", "nature"]});
+	}
+});
+
+test("the forms of a choice", () => {
+	const counts = text => choicesOf(text).map(({count, options}) => [count, options.length]);
+	assert.deepEqual(counts("You gain proficiency with three skills of your choice."), [[3, 18]]);
+	assert.deepEqual(counts("You gain proficiency in the Insight or Persuasion skill (your choice)."), [[1, 2]]);
+	assert.deepEqual(counts("You gain proficiency with one gaming set of your choice."), [[1, 2]]);
+	assert.deepEqual(counts("You gain proficiency in one saving throw of your choice."), [[1, 5]], "without the one of the class");
+	assert.deepEqual(counts("You gain proficiency in Dexterity or Wisdom saving throws (your choice)."), [[1, 2]]);
+});
+
+test("the skills of a class are those of the data", () => {
+	const text = "You gain proficiency in one skill of your choice from the list of skills available to priests at 1st level.";
+	assert.deepEqual(choicesOf(text).map(({options}) => options), [["history", "insight", "medicine", "religion"]]);
+});
+
+/* What the character has already */
+
+test("another gain counts only for a proficiency that the character has already", () => {
+	const text = "You gain proficiency in Wisdom saving throws. If you already have this proficiency, you instead gain proficiency in Intelligence or Charisma saving throws (your choice).";
+	assert.deepEqual([gains(text), choicesOf(text)], [{saves: ["wis"]}, []]);
+	const cls = {proficiency: ["str", "wis"]};
+	assert.deepEqual(choicesOf(text, {cls}).map(({options}) => options), [["int", "cha"]]);
+	assert.deepEqual(choicesOf(text, {cls: {proficiency: ["int", "wis"]}}).map(({options}) => options), [["cha"]]);
+});
+
+test("a field of the data counts before the text", () => {
+	const both = {name: "Both", skillProficiencies: [{stealth: true}], entries: ["You gain proficiency in the Arcana skill and with light armor."]};
+	assert.deepEqual(gains([], {features: [both]}), {skills: ["stealth"], armor: ["light"]});
+});
+
+/* Expertise */
+
+test("Expertise in the text, for named skills and for those of the sentence before", () => {
+	const double = "Your proficiency bonus is doubled for any ability check you make that uses either of those proficiencies.";
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(gains(["You gain proficiency in the Nature and Survival skills.", double], {ruleset}), {skills: ["nature x2", "survival x2"]});
+		assert.deepEqual(gains("You gain proficiency in Stealth. You have Expertise in Stealth.", {ruleset}), {skills: ["stealth x2"]});
+	}
+});
+
+/* What gives nothing */
+
+test("a condition, a time, another creature or an unclear text gives nothing", () => {
+	for (const text of [
+		"While you wear no armor, you have proficiency in Wisdom saving throws.",
+		"You have proficiency in Wisdom saving throws while you rage.",
+		"You gain proficiency in the Arcana skill for 1 hour.",
+		"You gain proficiency in the Arcana skill until you finish a long rest.",
+		"As a bonus action, you change. You gain proficiency in the Arcana skill.",
+		"Whenever you finish a long rest, you gain proficiency in one skill of your choice.",
+		"You gain proficiency in the Arcana skill. This benefit lasts for 1 hour.",
+		"The creature gains proficiency in the Arcana skill.",
+		"Your companion has proficiency in Wisdom saving throws.",
+		"You gain proficiency with it.",
+		"You gain proficiency in the Whistling skill.",
+		"If you are tall, you gain proficiency with heavy armor.",
+	]) {
+		assert.deepEqual([gains(text), choicesOf(text)], [{}, []], text);
+	}
+});
+
+test("a feature that the player has only in a state or as an open option gives nothing", () => {
+	const options = {type: "options", entries: [{type: "entries", name: "Scholar", entries: ["You gain proficiency in the Arcana skill."]}]};
+	assert.deepEqual(gains(["Choose one of these gifts.", options]), {});
+});

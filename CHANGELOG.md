@@ -34,6 +34,13 @@
 
 **Fixed**
 
+- Class features: a saving throw proficiency from a feature counts, such as Slippery Mind, Diamond Soul or Iron Mind. Before, the sheet showed the save without the proficiency bonus.
+- Class features: skills, tools, armor and weapons that only the text of a feature gives count, for example of the Arcana Domain, the Way of Mercy or the War Domain. If the text lets you choose, the builder asks. A character that you made before can have such an open choice. This also works for homebrew and partner content.
+- 2024 rules: a shield adds to the armor class only if you have training with shields. A magic bonus of the shield stays.
+- Armor class and hit points: a class feature with a formula in its text works with both rules and for homebrew, such as the Draconic Resilience of 2014 in a 2024 character. With several features named "Unarmored Defense", only the first one counts.
+- Hit points: a trait that adds hit points at each level counts, if its text says it in other words than the core book.
+- Resources: many features have a counter that had none, such as Portent, Arcane Ward, Tides of Chaos, Healing Light, Unwavering Mark and Divine Intervention. Pools of dice work too, and a feature with several parts has one counter for each part. The counter of Arcane Ward counts how often you make the ward, not its hit points.
+- 2014 rules: the Psi Warrior and the Soulknife have a counter for the Psionic Energy Dice.
 - Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
 - Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.
