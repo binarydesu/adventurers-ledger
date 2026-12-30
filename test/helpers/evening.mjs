@@ -296,6 +296,8 @@ export async function loseNetwork (page) {
 			line.dispatchEvent(new Event("connectionstatechange"));
 		}
 	});
+	// The browser itself must know it. Else the test waits for a message that the app cannot show.
+	await expect.poll(() => page.evaluate(() => navigator.onLine), "navigator.onLine without a network").toBe(false);
 	return () => page.context().setOffline(false);
 }
 
