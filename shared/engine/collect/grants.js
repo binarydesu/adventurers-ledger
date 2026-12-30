@@ -99,6 +99,14 @@ export class Grants {
 		if (anyExpertise && !isInTable) this.proficiencies.expertise.push({count: anyExpertise, origin});
 	}
 
+	/** The proficiencies from the text of an item. A choice stays text: the character can put the item away. */
+	addFromItem (grants, origin) {
+		for (const {kind, grant} of grants.filter(one => !one.grant.choose && !one.grant.ofClass)) {
+			if (kind === "weaponName") this.#addWeaponNames(grant, origin);
+			else this.addProficiencies(kind, [this.#usualGrant(kind, grant)], "item", origin);
+		}
+	}
+
 	/** A resistance to one damage type that the text lets the player choose for good. A field of the data counts first. */
 	addResistanceFromText (ent, idPrefix, origin) {
 		const from = fixedValues(ent).resistOneOf;

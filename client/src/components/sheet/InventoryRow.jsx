@@ -14,12 +14,18 @@ function SymbolToggle ({icon, on, disabled, label, onToggle}) {
 	</button>;
 }
 
-/** The charges of a wand and the like. They are play state, like the other resources. `onSet` is null for a viewer. */
-export function ChargeLine ({resource, state, name, onSet}) {
+/**
+ * The charges of a wand, or with `isUse` a limit that stands in the text of the item. They are play state, like the other
+ * resources. `onSet` is null for a viewer.
+ */
+export function ChargeLine ({resource, isUse, state, name, onSet}) {
 	const t = useT();
+	const values = {left: usesLeft(state, resource), max: resource.max, part: resource.origin.part};
+	const textKey = resource.origin.part ? "sheet.partUsesLeft" : "sheet.usesLeft";
 	return <div className="small inv-item__info inv-charges">
-		<span className="muted">{t("sheet.chargesLeft", {left: usesLeft(state, resource), max: resource.max})}</span>
-		{onSet ? <Counter max={resource.max} used={spentUses(state, resource)} label={t("sheet.chargesOf", {name})} onSet={onSet} /> : null}
+		<span className="muted">{t(isUse ? textKey : "sheet.chargesLeft", values)}</span>
+		{onSet ? <Counter max={resource.max} used={spentUses(state, resource)}
+			label={isUse ? t("sheet.usesOf", {name: resource.name}) : t("sheet.chargesOf", {name})} onSet={onSet} /> : null}
 	</div>;
 }
 

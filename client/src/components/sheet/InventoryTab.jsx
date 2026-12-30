@@ -94,14 +94,13 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 		if (next) update(next);
 		else toast(t("sheet.unpackFull"), "error");
 	};
-	const chargeLine = (it, name) => {
-		const r = sheet.resources.find(x => x.id === it.chargeId);
-		if (!r) return null;
+	const counterLine = (r, it, name) => {
 		const setUsed = n => setState(s => {
 			setSpent(s, r, n);
 		});
-		return <ChargeLine resource={r} state={char.state} name={name} onSet={canEditState ? setUsed : null} />;
+		return <ChargeLine key={r.id} resource={r} isUse={r.id !== it.chargeId} state={char.state} name={name} onSet={canEditState ? setUsed : null} />;
 	};
+	const counterLines = (it, name) => sheet.resources.filter(r => it.counterIds.includes(r.id)).map(r => counterLine(r, it, name));
 	const rowOf = it => {
 		const name = bagNames.get(it.id) || it.name;
 		let rowClass;
@@ -110,7 +109,7 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 		const open = it.bag && !closedBags.has(it.id);
 		return <InventoryRow key={it.id} item={it} name={name} rowClass={rowClass} handle={canDrag && !it.bag} open={open}
 			foundInBag={Boolean(found && it.container)} bagName={bagNames.get(it.container)} bagCount={contentsOf(it.id).length}
-			max={mostOf(it)} readOnly={readOnly} sheet={sheet} roll={roll} change={change} charges={it.chargeId ? chargeLine(it, name) : null}
+			max={mostOf(it)} readOnly={readOnly} sheet={sheet} roll={roll} change={change} charges={counterLines(it, name)}
 			onToggle={field => changeEntry(it.id, x => ({[field]: !x[field]}))}
 			onQty={n => changeEntry(it.id, () => ({qty: n}))}
 			onFold={() => setBagOpen(it.id, !open)}

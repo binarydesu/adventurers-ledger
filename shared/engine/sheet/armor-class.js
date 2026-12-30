@@ -2,6 +2,7 @@
 // way counts, and the sheet shows the others too.
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, NO_ARMOR_ITEMS, matchesRule} from "../curated.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
+import {itemValues} from "../item-values.js";
 import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
 import {sum} from "../numbers.js";
 import {lc} from "../../util.js";
@@ -90,7 +91,7 @@ function effectCheck ({inventory}, armor) {
 function armorWarnings ({armor, shield}, forbiddenBy, {prof, ruleset}) {
 	const warnings = [];
 	if (forbiddenBy) warnings.push({key: "warn.armorForbidden", params: {name: forbiddenBy.name, item: armor.item.name}});
-	if (armor && !armor.item.grantsProficiency && !prof.armor.has(ARMOR_KINDS[itemTypeCode(armor.item)])) {
+	if (armor && !armor.item.grantsProficiency && !itemValues(armor.item).canUse && !prof.armor.has(ARMOR_KINDS[itemTypeCode(armor.item)])) {
 		warnings.push({key: "warn.armorProficiency", params: {item: armor.item.name}});
 	}
 	if (shield && !prof.armor.has("shield")) warnings.push({key: ruleset === "2024" ? "warn.shieldNoTraining" : "warn.shieldProficiency", params: {}});

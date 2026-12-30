@@ -158,10 +158,11 @@ export {LIMITS};
 /** What makes a second clause a condition of the first one. */
 const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
 
-const RANGE = "(darkvision|blindsight|tremorsense|truesight) (?:with a range of|out to(?: a range of)?|to a range of|of|within) (\\d+) feet";
+const RANGE = "(darkvision|blindsight|tremorsense|truesight) (?:with a range of|out to(?: a range of)?|to a range of|of|within(?: a range of)?) (\\d+) feet";
 const SENSES = new RegExp(`^you (?:have|gain) ${RANGE}(?: and ${RANGE})?$`, "i");
+const TWO_SENSES = /^you (?:have|gain) (darkvision|blindsight|tremorsense|truesight) and (darkvision|blindsight|tremorsense|truesight), both with a range of (\d+) feet$/i;
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
-const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, its range increases by (\d+) feet$/i;
+const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
 const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
@@ -184,8 +185,10 @@ const HIT_POINTS = new RegExp(`^your hit points? maximum (?:also )?increases by 
 /** "Your hit point maximum increases by 1 per mystic level" */
 const HIT_POINTS_PER_LEVEL = /^your hit points? maximum increases by (\d+) (?:per|for (?:each|every)) (?:([a-z' -]{2,30}) )?level$/i;
 const HIT_POINTS_OF_LEVEL = /^your hit points? maximum increases by an amount equal to (twice )?your (?:([a-z' -]{2,30}) )?level$/i;
+/** "increases by an amount equal to 10 + your level", "increases by 1 for each level you have attained" */
+const HIT_POINTS_OF_ITEM = /^your hit points? maximum increases by (?:an amount equal to (\d+) (?:\+|plus) your level|(\d+) for each level you have attained)$/i;
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
-const NO_ARMOR = "(?:(?:while|when) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
+const NO_ARMOR = "(?:(?:while|when|if) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
 const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:wielding|using) a|wield no) shield)?";
 /** "While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers" */
 const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes) (\\d+) (?:\\+|plus) `
@@ -210,7 +213,7 @@ function damageTypes (text) {
 function immunities (text) {
 	const out = {immune: [], conditionImmune: []};
 	for (const part of lc(text).split(/,\s*(?:(?:and|or) )?|\s+(?:and|or)\s+/)) {
-		const word = part.replace(/^(?:the|being) /, "").replace(/ (?:damage|conditions?)$/, "").trim();
+		const word = part.replace(/^(?:the|being) /, "").replace(/^knocked (?=prone$)/, "").replace(/ (?:damage|conditions?)$/, "").trim();
 		if (DAMAGE.has(word)) out.immune.push(word);
 		else if (IMMUNITIES.has(word)) out.conditionImmune.push(word);
 		else return null;
@@ -238,6 +241,10 @@ const VALUES = [
 	[IMMUNITY, readImmunity],
 	[CANNOT_BE, readImmunity],
 	[SENSES, readSenses],
+	[TWO_SENSES, (m, out) => {
+		for (const sense of [m[1], m[2]]) out.senses.push({sense: lc(sense), feet: Number(m[3])});
+		return true;
+	}],
 	[GRANTED_SENSE, readSenses],
 	[WIDER_SENSE, (m, out) => {
 		const same = out.senses.find(s => s.sense === lc(m[1]));
@@ -260,6 +267,10 @@ const VALUES = [
 	}],
 	[HIT_POINTS_PER_LEVEL, (m, out) => addHitPoints(out, {more: Number(m[1]), className: m[2]})],
 	[HIT_POINTS_OF_LEVEL, (m, out) => addHitPoints(out, {more: m[1] ? 2 : 1, className: m[2]})],
+	[HIT_POINTS_OF_ITEM, (m, out) => {
+		out.rules.push(m[1] ? {hpPerLevel: 1, hpFlat: Number(m[1])} : {hpPerLevel: Number(m[2])});
+		return true;
+	}],
 	[ARMOR_CLASS, (m, out) => {
 		const [, noShield, base, ...abilities] = m;
 		out.armorClass = {base: Number(base), abilities: abilities.filter(Boolean).map(name => lc(name).slice(0, 3)), shield: !noShield};

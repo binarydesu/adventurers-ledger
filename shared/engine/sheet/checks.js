@@ -5,6 +5,11 @@ import {activeItemBonus} from "../items.js";
 import {sum} from "../numbers.js";
 
 const has = (effects, field) => effects.some(e => e.rule[field]);
+/** What the texts add to a check with an ability, and maybe with a skill. */
+const fromTexts = ({effects}, ability, skill) => sum(effects.map(({rule}) => {
+	const ofAbility = !rule.checks || rule.checks.includes(ability) ? rule.checkBonus || 0 : 0;
+	return ofAbility + (skill && rule.skills?.includes(skill) ? rule.skillBonus : 0);
+}));
 const PHYSICAL = ["str", "dex", "con"];
 
 /** Each ability with a saving throw: {[ability]: {prof, total, dice?}}. */
@@ -47,7 +52,7 @@ export function skillChecks (facts) {
 		const bonus = skillBonus(facts, ability, level);
 		// A modifier from before a change of the variant has another name of the skill.
 		const own = sum([skill, ...skills.was(skill)].map(name => modifier(`skill.${name}`)));
-		const total = mod[ability] + bonus + always + own;
+		const total = mod[ability] + bonus + always + own + fromTexts(facts, ability, skill);
 		return [skill, {ability, prof: level, total, ...rollField(facts, "dice", total, {bonus, times: level || 0.5})}];
 	}));
 }
@@ -71,7 +76,7 @@ export function initiativeRoll (facts) {
 	const features = fromFeatures(pb);
 	const half = has(effects, "remarkableAthlete") ? Math.ceil(pb / 2) : jackWithoutSkill(facts);
 	// Initiative is a Dexterity check, so an effect and an item bonus on checks count too.
-	const ofChecks = sum(effectValues(activeEffects, "check")) + activeItemBonus(inventory, "bonusAbilityCheck");
+	const ofChecks = sum(effectValues(activeEffects, "check")) + activeItemBonus(inventory, "bonusAbilityCheck") + fromTexts(facts, "dex");
 	const initiative = mod.dex + features + half + ofChecks + modifier("initiative") + d20Penalty;
 	// What the features add less without a proficiency bonus is the bonus that they give, for example with Alert.
 	const proficiency = features - fromFeatures(0);
@@ -83,6 +88,7 @@ export function initiativeRoll (facts) {
 export function castingCheck (facts, ability) {
 	const {mod, inventory, modifier, d20Penalty} = facts;
 	const half = jackWithoutSkill(facts);
-	const bonus = (mod[ability] || 0) + half + activeItemBonus(inventory, "bonusAbilityCheck") + modifier("check") + d20Penalty;
+	const ofItems = activeItemBonus(inventory, "bonusAbilityCheck") + fromTexts(facts, ability);
+	const bonus = (mod[ability] || 0) + half + ofItems + modifier("check") + d20Penalty;
 	return {bonus, ...rollField(facts, "dice", bonus, {bonus: half, times: 0.5})};
 }

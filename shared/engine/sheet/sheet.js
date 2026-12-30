@@ -79,10 +79,10 @@ import {characterSpells} from "./spellcasting.js";
  */
 
 /** Counters, and the Modes with the counters of the options that are not in use. */
-function countersAndModes (facts, grants) {
+function countersAndModes (facts, {grants, spellcasting: {itemSpells}}) {
 	const {char, ruleset, mod, pb, totalLevel, classes, withUses, idleParts, inventory} = facts;
 	const ofClasses = {ruleset, mod, pb, totalLevel, classes};
-	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, own: char.customResources || []});
+	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, itemSpells, own: char.customResources || []});
 	// Only a character with a Mode has the other two fields.
 	if (!facts.modes.size) return {resources};
 	const modes = [...facts.modes.values()].map(({id, name, rule, classKey, options, value, feature}) => ({
@@ -163,7 +163,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	const {total, dice} = skills.arcana || {total: facts.mod.int};
 	const scrolls = heldScrolls(facts, spellcasting.classes, {bonus: total, ...(dice ? {dice} : {})});
 
-	const counters = countersAndModes(facts, spells.grants);
+	const counters = countersAndModes(facts, spells);
 	const {resources} = counters;
 	const attuned = attunement(facts);
 	if (attuned.count > attuned.max) warn("warn.attunement", {...attuned});

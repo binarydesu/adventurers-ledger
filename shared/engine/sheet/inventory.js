@@ -44,9 +44,9 @@ function bagFields ({entry, item}, inventory) {
 
 /** The rows of the inventory. `counters` are the ones of the sheet, and `scrolls` come from `heldScrolls`. */
 export function inventoryRows ({idx, inventory, prof}, {counters, scrolls}) {
-	const counterIds = new Set(counters.map(c => c.id));
 	return inventory.map(({entry, item, active, bag, container}) => {
 		const charges = chargeId(entry.id);
+		const ownCounters = counters.filter(c => c.origin?.entryId === entry.id).map(c => c.id);
 		return {
 			id: entry.id,
 			name: itemLabel(item),
@@ -65,7 +65,8 @@ export function inventoryRows ({idx, inventory, prof}, {counters, scrolls}) {
 			custom: Boolean(item.custom),
 			bag,
 			container,
-			chargeId: counterIds.has(charges) ? charges : null,
+			chargeId: ownCounters.includes(charges) ? charges : null,
+			counterIds: ownCounters,
 			healing: healingDice(item),
 			...(isWeapon(item) ? {proficient: isProficientWeapon(prof, item)} : {}),
 			...(bag ? bagFields({entry, item}, inventory) : {}),

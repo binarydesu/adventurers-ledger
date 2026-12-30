@@ -24,6 +24,9 @@ function itemSpeeds (inventory) {
 	};
 }
 
+/** "All your speeds increase by 10 feet" in the text of an item. */
+const toAllSpeeds = effects => sum(effects.map(e => e.rule.speeds || 0));
+
 function walkingSpeed ({baseSpeed, ruleset, species, classes, scores, effects, inventory, modifier}, items) {
 	const equipped = inventory.filter(i => i.entry.equipped).map(i => i.item);
 	const heavy = equipped.find(item => itemTypeCode(item) === "HA");
@@ -33,6 +36,8 @@ function walkingSpeed ({baseSpeed, ruleset, species, classes, scores, effects, i
 	walk += sum(effects.filter(e => e.rule.speed && !(heavy && e.rule.noHeavyArmor)).map(e => e.rule.speed));
 	if (isUnarmored) walk += sum(classes.map(({cls, level}) => unarmoredMovement(cls, level)));
 	walk += items.plus("*") + items.plus("walk");
+	walk = Math.max(walk, ...effects.map(e => e.rule.walkAtLeast || 0));
+	walk += toAllSpeeds(effects);
 	// A dwarf of the 2014 rules is never too weak for armor.
 	const isExempt = ruleset === "2014" && lc(species?.name).includes("dwarf");
 	if (heavy && Number(heavy.strength) > (scores.str || 0) && !isExempt) walk -= TOO_HEAVY;
@@ -52,9 +57,17 @@ function speedWithItems (kind, {baseSpeed, textSpeeds}, items, walk) {
 	return Math.max(0, best + items.plus(kind));
 }
 
+/** Adds feet to the other speeds. `walk` has them already, and so has a speed that is as fast as walking. */
+function withMore (speeds, {baseSpeed, textSpeeds}, more) {
+	if (!more) return speeds;
+	const isAsWalk = kind => baseSpeed[kind] === "walk" || textSpeeds.some(s => s.mode === kind && s.feet === null);
+	const add = ([kind, feet]) => [kind, kind === "walk" || (isAsWalk(kind) && feet === speeds.walk) ? feet : feet + more];
+	return Object.fromEntries(Object.entries(speeds).map(add));
+}
+
 /** The speeds without exhaustion and without a condition: {walk, climb?, fly?, ...}. */
 function wholeSpeeds (facts) {
-	const {baseSpeed, textSpeeds, inventory} = facts;
+	const {baseSpeed, textSpeeds, inventory, effects} = facts;
 	const items = itemSpeeds(inventory);
 	const walk = walkingSpeed(facts, items);
 	const out = {};
@@ -62,12 +75,13 @@ function wholeSpeeds (facts) {
 	out.walk = walk;
 	// The text of a class feature: the higher speed counts.
 	for (const {mode, feet} of textSpeeds) out[mode] = Math.max(dataNumber(out[mode]), feet ?? walk);
-	if (!items.any) return out;
-	for (const kind of OTHER_KINDS) {
-		const value = speedWithItems(kind, facts, items, walk);
-		if (value !== null) out[kind] = value;
+	if (items.any) {
+		for (const kind of OTHER_KINDS) {
+			const value = speedWithItems(kind, facts, items, walk);
+			if (value !== null) out[kind] = value;
+		}
 	}
-	return out;
+	return withMore(out, facts, toAllSpeeds(effects));
 }
 
 /** What exhaustion leaves of a speed. In 2024 it takes a number of feet, and in 2014 the half or all of it. */

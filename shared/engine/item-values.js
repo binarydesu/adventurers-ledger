@@ -1,0 +1,176 @@
+// What an item gives only in its text while it is in use: "While wearing these goggles, you have darkvision out to a range
+// of 60 feet." The books often leave the fields of the data empty, and homebrew does it even more. The module brings the
+// sentences of an item into the form of a feature, and the readers of features then find the values. A value that has a
+// field in the data does not count again.
+import {lc} from "../util.js";
+import {allTexts, sentences} from "./feature-text.js";
+import {DEFENSE_KINDS} from "./own-defenses.js";
+import {fixedValues, LIMITS} from "./text-grants.js";
+import {textProficiencies} from "./text-proficiencies.js";
+
+// ---------- From the words of an item to the words of a feature ----------
+
+const USING = "(?:wear(?:ing)?|hold(?:ing)?|carry(?:ing)?|wield(?:ing)?|grasp(?:ing)?|attuned to|bonded (?:to|with))";
+/** The item itself: "this armor", "it", "Snicker-Snack". Any other word can be a condition: "while wearing no armor". */
+const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted)\\b";
+const ITSELF = `(?:this|these|the|it|them|either|both|your|[A-Z])(?:(?!${OTHER_STATE})[^,.:;]){0,70}?`;
+const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}`
+	+ "|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
+const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urthermore|[Mm]oreover), )?";
+/** "While you wear this cloak, " */
+const BEFORE = new RegExp(`^${JOINED}${IN_USE}(?:, | (?=you (?:have|gain|add|can)\\b))`);
+const ADDED = new RegExp(`^${JOINED}`);
+/** " while you wear this cloak" */
+const BEHIND = new RegExp(`,? ${IN_USE}(?=[.:]?$)`);
+/** "The cloak grants you", "it grants a +2 bonus": the item gives it. */
+const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner)) )?(?=an? |resistance|immunity|darkvision|proficiency|advantage|the following)/i;
+const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|has|is|can)\b/i;
+const VERBS = {__proto__: null, gain: "gain", gains: "gain", has: "have", is: "are", can: "can"};
+/** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and )(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
+/** Words that can belong to all values of a sentence, so it stays as it is. */
+const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
+/** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */
+const SUCH_WEAPONS = /\bproficiency with (?:the )?([a-z -]{3,60}), and\b(.*) made with such weapons\b/i;
+/** What says nothing about a value: nobody plays an incapacitated character, and the weight is not on the sheet. */
+const HARMLESS = /(?: as long as| if| unless|,? provided) (?:you|the (?:wearer|bearer|wielder)) (?:aren't|isn't|are not|is not|are|is) incapacitated(?=\.?$)|, and your (?:walking )?speed isn't reduced\b[^.]*/gi;
+/** "The shield whispers warnings, granting a +2 bonus to initiative" */
+const GRANTING = /^(?:the|this|your) [^.;:]{1,100}, granting (?:you |its (?:wearer|bearer|wielder) )?(?=an? \+\d)/i;
+
+/** The sentence as one of a feature, without the words that say that the item is in use. */
+function toFeature (sentence) {
+	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "");
+	const plain = inUse.replace(GIVES, "you gain ").replace(GRANTING, "you gain ").replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
+	return plain.charAt(0).toUpperCase() + plain.slice(1);
+}
+
+/** The parts of a sentence that each give a value to the character. */
+function partsOf (line) {
+	if (CONDITION.test(line) || !/^your?\b/i.test(line)) return [line];
+	const parts = line.replace(/\.$/, "").split(NEXT_VALUE);
+	return parts.map(part => `${toFeature(/^(?:have|gain|are|add)\b/i.test(part) ? `you ${part}` : part)}.`);
+}
+
+/** The sentences of one text: {text, isOwn}. `isOwn` says that the sentence names the use of the item as its condition. */
+function linesOf (text) {
+	return sentences(text).flatMap(sentence => {
+		const isOwn = BEFORE.test(sentence) || BEHIND.test(sentence);
+		const line = toFeature(sentence).replace(SUCH_WEAPONS, (_, names, middle) => `proficiency with ${names}, and${middle} made with ${names}`);
+		return partsOf(line).map(part => ({text: part, isOwn}));
+	});
+}
+
+/** The entries in the words of a feature. A sentence with its own condition does not depend on the ones before it. */
+function asFeature (entries, onlyOwn, depth = 0) {
+	if (!Array.isArray(entries) || depth > 6) return [];
+	const own = [];
+	const rest = entries.map(entry => {
+		if (typeof entry === "string") {
+			const lines = linesOf(entry);
+			own.push(...lines.filter(line => line.isOwn && !LIMITS.test(line.text)).map(line => line.text));
+			if (onlyOwn) return "";
+			return lines.filter(line => !line.isOwn || LIMITS.test(line.text)).map(line => line.text).join(" ");
+		}
+		if (!entry || typeof entry !== "object") return entry;
+		const inner = {...entry};
+		if (Array.isArray(entry.entries)) inner.entries = asFeature(entry.entries, onlyOwn, depth + 1);
+		if (Array.isArray(entry.items)) inner.items = asFeature(entry.items, onlyOwn, depth + 1);
+		if (typeof entry.entry === "string") [inner.entry] = asFeature([entry.entry], onlyOwn, depth + 1).filter(text => typeof text === "string");
+		return inner;
+	});
+	return [...own, ...rest].filter(entry => entry !== "");
+}
+
+// ---------- Forms that only items have ----------
+
+const TYPE = "([a-z]+)";
+/** "If you already have resistance to fire damage from another source, you instead have immunity to fire damage." */
+const RESISTS_TWICE = new RegExp(`^if you already have (?:damage )?resistance to ${TYPE}(?: damage)?(?: from another source)?, `
+	+ `you (?:instead )?(?:have|gain) immunity to \\1(?: damage)?(?: instead)?\\.$`, "i");
+/** "You gain proficiency in the History skill, or a +1 bonus to checks with that skill if already proficient." */
+const SKILL_OR_BONUS = /^(you (?:gain|have) proficiency (?:in|with) the ([a-z ]+) skill), or a \+(\d+) bonus to checks with that skill if (?:you are |you're )?already proficient\.$/i;
+/** "You are considered proficient with this armor even if you lack ..." */
+const CAN_USE_IT = /^you (?:are (?:considered )?(?:proficient|trained)|(?:have|gain) proficiency) (?:with|in) (?:it|(?:this|the)(?: [a-z]+){1,3}?)(?: even if\b.*| once attuned to it)?\.$/i;
+
+/** Takes the sentences of these forms out of the texts: {texts, twice, knownSkills, canUse}. */
+function ownForms (entries) {
+	const found = {twice: [], knownSkills: [], canUse: false};
+	const read = line => {
+		const [, type] = RESISTS_TWICE.exec(line) || [];
+		if (type) {
+			found.twice.push(lc(type));
+			return "";
+		}
+		const [, gains, skill, bonus] = SKILL_OR_BONUS.exec(line) || [];
+		if (skill) {
+			found.knownSkills.push({skill: lc(skill), bonus: Number(bonus)});
+			return `${gains}.`;
+		}
+		found.canUse ||= CAN_USE_IT.test(line);
+		return line;
+	};
+	const walk = node => {
+		if (typeof node === "string") return sentences(node).map(read).filter(Boolean).join(" ");
+		if (Array.isArray(node)) return node.map(walk).filter(entry => entry !== "");
+		if (!node || typeof node !== "object") return node;
+		return {...node, ...(node.entries ? {entries: walk(node.entries)} : {}), ...(node.items ? {items: walk(node.items)} : {})};
+	};
+	const texts = walk(entries);
+	return {...found, texts};
+}
+
+// ---------- The values ----------
+
+/** The fields of an item that have a value of a rule already. */
+const FIELD_OF_RULE = {
+	ac: "bonusAc", saveBonus: "bonusSavingThrow", checkBonus: "bonusAbilityCheck", spellAttack: "bonusSpellAttack", spellDc: "bonusSpellSaveDc",
+	score: "ability", speed: "modifySpeed", speeds: "modifySpeed", walkAtLeast: "modifySpeed",
+};
+
+/** A rule without the values that have a field, or null when nothing is left. */
+function withoutFields (rule, item) {
+	const left = Object.entries(rule).filter(([key]) => !item[FIELD_OF_RULE[key]]);
+	const isValue = ([key]) => !["saves", "checks", "skills", "weapons", "scoreOf", "requiresArmor", "requiresWeapon"].includes(key);
+	return left.some(isValue) ? Object.fromEntries(left) : null;
+}
+
+/** What a card does, it does once. Only a sentence about the deck itself counts. */
+const DRAWS_CARD = /\bdraw(?:s|n|ing)? (?:a|an|the|any|one|this|cards?)\b.*\bcards?\b|\bdraw this card\b/i;
+const NOTHING = {
+	resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], rules: [], armorClass: null,
+	proficiencies: [], twice: [], knownSkills: [], canUse: false,
+};
+
+const cache = new WeakMap();
+/** What the entries of an item give, without a look at its fields. */
+function readTexts (entries) {
+	if (!Array.isArray(entries)) return NOTHING;
+	let hit = cache.get(entries);
+	if (hit) return hit;
+	const isDeck = allTexts(entries).some(text => DRAWS_CARD.test(text));
+	const {texts, ...forms} = ownForms(asFeature(entries, isDeck));
+	const ent = {entries: texts};
+	const {walk, rules, ...values} = fixedValues(ent);
+	hit = {...values, ...forms, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants};
+	cache.set(entries, hit);
+	return hit;
+}
+
+/**
+ * What the text of an item gives while the item is in use. What a field of the data has is not in it.
+ * - `defenses`: [{kind, value}]
+ * - `senses`, `speeds`, `rules`, `armorClass`: see `fixedValues`
+ * - `proficiencies`: [{kind, grant}], see `textProficiencies`
+ * - `twice`: the damage types that become an immunity for a character who has the resistance from elsewhere
+ * - `knownSkills`: [{skill, bonus}], a bonus for a character who has the proficiency already
+ * - `canUse`: the character is proficient with the item itself
+ */
+export function itemValues (item) {
+	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, ...found} = readTexts(item.entries);
+	return {
+		defenses: DEFENSE_KINDS.filter(kind => !item[kind]?.length).flatMap(kind => found[kind].map(value => ({kind, value}))),
+		speeds: item.modifySpeed ? [] : speeds,
+		rules: rules.map(rule => withoutFields(rule, item)).filter(Boolean),
+		senses, armorClass, proficiencies, twice, knownSkills, canUse,
+	};
+}

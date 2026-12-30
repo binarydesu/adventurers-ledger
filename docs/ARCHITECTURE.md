@@ -67,6 +67,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
   armor class, the text wins over a row of `curated.js`. `text-effects.js` has the sentences for bonuses to initiative,
   saving throws and armor class. Feats, traits and options use the same readers.
+- `item-values.js` brings the text of an item into the form of a feature, and the same readers find its values. The words
+  "While wearing this cloak" stand for an item in use, so the values count only for an active item. `addItemValues` in
+  `collect/inventory.js` adds them. A field of the data counts first. A choice in the text of an item stays text.
 - `only-text.js` finds the values that stand only in the text of a feature. It calculates the character with and without
   the feature. A value that `promises.js` finds in the text, and that changes nothing on the sheet, is only text. The tab
   "Features" does this work in small steps after it is on the screen.
@@ -82,6 +85,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
   clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
   Each of these parts has a counter with its name at the end of the id.
+- `item-uses.js` reads how often a character can use an item, such as "until the next dawn". The id of such a counter is
+  the id of the charges, then `#` and the name of the part. The spells of an item with a number of uses for each day or
+  rest have a counter too, from the field `attachedSpells`.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
   tells why these ids must stay the same. The module also says how many uses are left, and it is the only one that

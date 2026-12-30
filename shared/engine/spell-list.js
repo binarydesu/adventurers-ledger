@@ -61,21 +61,24 @@ export function grantUsage ({kind, uses}) {
 
 const ITEM_USES = new Map([["will", "will"], ["daily", "day"], ["rest", "shortRest"], ["charges", "charge"], ["limited", "uses"], ["ritual", "ritual"]]);
 const COUNTED = new Set(["day", "shortRest", "charge", "uses"]);
+/** The recharge of a counter for the uses that the item itself does not count as charges. */
+const RECHARGE_OF_USES = {__proto__: null, day: "day", shortRest: "short"};
 const MAX_ITEM_SPELLS = 100;
 
 /**
  * `attachedSpells` of an item. It is a list, or an object with the uses as its keys ("will", "daily", "charges",
  * ...). `ability` is the ability that the item names. Most items name none: they have a number of their own, or
- * their text says which ability counts. `castLevel` comes from the mark behind a name ("fireball#5").
+ * their text says which ability counts. `castLevel` comes from the mark behind a name ("fireball#5"). A spell with a
+ * number of uses for each day or rest has `limit` {count, recharge, group}. The spells of a `group` share their uses.
  */
 export function parseAttachedSpells (attached) {
 	const spells = [];
-	const add = (list, usage) => {
+	const add = (list, usage, limit = null) => {
 		for (const raw of list) {
 			if (spells.length >= MAX_ITEM_SPELLS) return;
 			if (typeof raw !== "string" || !raw || raw.length > 200) continue;
 			const level = /#([1-9])(?=$|\|)/.exec(raw);
-			spells.push({uid: raw.replace(/#[^|]*/g, ""), usage, castLevel: level ? Number(level[1]) : null});
+			spells.push({uid: raw.replace(/#[^|]*/g, ""), usage, castLevel: level ? Number(level[1]) : null, ...(limit ? {limit} : {})});
 		}
 	};
 	if (Array.isArray(attached)) add(attached, {id: "item"});
@@ -91,7 +94,11 @@ export function parseAttachedSpells (attached) {
 			if (!Array.isArray(list)) continue;
 			const count = parseInt(amount, 10);
 			// "0 charges" costs nothing. An amount that is no number counts as 1.
-			if (COUNTED.has(id)) add(list, count === 0 ? {id: "will"} : {id, count: count > 0 ? count : 1});
+			const uses = count > 0 ? count : 1;
+			const recharge = RECHARGE_OF_USES[id];
+			// "1e" is one use for each spell, and "1" is one use for all of them.
+			const limit = recharge && count !== 0 ? {count: uses, recharge, group: /e$/i.test(amount) ? null : `${id}-${uses}`} : null;
+			if (COUNTED.has(id)) add(list, count === 0 ? {id: "will"} : {id, count: uses}, limit);
 			else add(list, {id});
 		}
 	}

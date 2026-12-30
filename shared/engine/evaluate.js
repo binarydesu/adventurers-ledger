@@ -10,7 +10,7 @@ import {actionSources} from "./collect/action-sources.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
-import {readInventory} from "./collect/inventory.js";
+import {addItemValues, readInventory} from "./collect/inventory.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {addReplacements} from "./collect/replacements.js";
@@ -146,7 +146,8 @@ export function evaluate (char, idx, opts = {}) {
 	readFeatsAndOptions(collectors);
 
 	const inventory = readInventory(rules, notes);
-	for (const {kind, value} of [...inventory.defenses, ...ownDefenses(rules.char)]) values.addDefense(kind, value);
+	addItemValues(collectors, inventory);
+	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
 	const state = readState(rules);
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));

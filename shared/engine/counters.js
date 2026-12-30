@@ -5,6 +5,7 @@
 import {displayName, slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
+import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
 import {textUses} from "./text-uses.js";
 
@@ -16,13 +17,18 @@ const OWN = "custom:";
 
 /** The id of the charges of an inventory entry. The spent ones stay with the item when it moves into a bag. */
 export const chargeId = entryId => `${ITEM}${entryId}`;
+/** Stands before the name of a limit that only the text of an item has. An id of an entry never has this sign. */
+const PART = "#";
+const MAX_PART = 60;
+/** The id of such a limit. `part` is the name of the block with it, or null. */
+const itemUseId = (entryId, part) => `${chargeId(entryId)}${PART}${slug(part || "use").slice(0, MAX_PART)}`;
 
 /**
  * What the counter with this id belongs to: {type: "item", id} for an inventory entry, {type: "custom", id} for an own
  * counter of the player, or null for a counter of the rules.
  */
 export function counterOwner (counterId) {
-	if (counterId.startsWith(ITEM)) return {type: "item", id: counterId.slice(ITEM.length)};
+	if (counterId.startsWith(ITEM)) return {type: "item", id: counterId.slice(ITEM.length).split(PART)[0]};
 	if (counterId.startsWith(OWN)) return {type: "custom", id: counterId.slice(OWN.length)};
 	return null;
 }
@@ -219,6 +225,43 @@ function spellCounter ({id, name, grants: [{uses, origin, key}]}) {
 	};
 }
 
+/** The id of the uses of a spell, or of a group of spells, that an item gives. */
+export const itemSpellUseId = (entryId, name) => itemUseId(entryId, `spell ${name}`);
+
+/** The counters for the spells of items with a number of uses for each day or rest. Spells of one group share a counter. */
+function itemSpellCounters (itemSpells) {
+	const groups = new Map();
+	for (const spell of itemSpells.filter(({limit}) => limit)) groups.set(spell.counterId, [...(groups.get(spell.counterId) || []), spell]);
+	return [...groups].map(([id, spells]) => {
+		const [{limit, origin}] = spells;
+		const part = [...new Set(spells.map(spell => spell.name))].slice(0, LIST_NAMES).join(" / ");
+		return {id, name: `${origin.name}: ${part}`, max: limit.count, recharge: limit.recharge, origin: {...origin, part}};
+	});
+}
+
+/** The limits that stand only in the text of an item, for the same items that have their charges. */
+function itemTextUses (entry, item, itemSpells) {
+	if ((item.reqAttune && !entry.attuned) || !(Number(entry.qty ?? 1) > 0)) return [];
+	// The text and the field of the data say the same about a spell.
+	const counted = new Set(itemSpells.filter(({origin, limit}) => limit && origin.entryId === entry.id).map(({name}) => lc(name)));
+	return itemUses(item.entries, counted);
+}
+
+/** The counters of these limits. An item with charges can have some too. */
+function itemUseCounters (inventory, itemSpells) {
+	const all = inventory.map(({entry, item}) => ({id: entry.id, label: itemLabel(item), uses: itemTextUses(entry, item, itemSpells)}));
+	const limited = all.filter(({uses}) => uses.length);
+	return limited.flatMap(one => {
+		const {id, label, uses} = one;
+		const same = limited.filter(other => other.label === label);
+		const name = same.length > 1 ? `${label} (${same.indexOf(one) + 1})` : label;
+		return uses.map(({part, count, recharge}) => ({
+			id: itemUseId(id, part), name: part && !lc(label).includes(lc(part)) ? `${name}: ${part}` : name, max: count, recharge,
+			origin: {type: "item", name: label, entryId: id, ...(part ? {part} : {})},
+		}));
+	});
+}
+
 /** The charges of items. Two items of one name get a number, like two bags. */
 function chargeCounters (inventory) {
 	const charged = inventory.map(({entry, item}) => ({id: entry.id, label: itemLabel(item), charges: itemCharges(entry, item)})).filter(i => i.charges);
@@ -275,11 +318,11 @@ function counterList (ruleset, own) {
  * `classes` are {key, level, cls, subclass} with the entries of the data, and `features` are {name, origin, cls,
  * classKey, entries, feature}, as `matchesRule` reads them. A feature without a rule can have its uses in the text of `entries`.
  * The part of a feature for one option of a Mode has its own name, and `of` and `part` say where it stands.
- * `granted` are the spells from features, `inventory` has {entry, item}, and
+ * `granted` are the spells from features, `itemSpells` the ones of active items, `inventory` has {entry, item}, and
  * `own` are the counters that the player added. One with a name in TAKES_OWN_COUNTER is no counter of its own: the
  * counter of the rules has its id.
  */
-export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], own = [], mod, pb, totalLevel}) {
+export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], itemSpells = [], own = [], mod, pb, totalLevel}) {
 	const mine = own.filter(r => r && r.id && r.name);
 	const list = counterList(ruleset, mine);
 	for (const counter of tableCounters({ruleset, classes})) {
@@ -307,7 +350,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		}
 	}
 	for (const group of free) list.add(spellCounter(group));
-	list.counters.push(...chargeCounters(inventory));
+	list.counters.push(...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells), ...itemSpellCounters(itemSpells));
 	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
 	return list.counters;
 }
@@ -405,7 +448,10 @@ export const withCharges = (state, entryId, spent) => ({...state, resourcesUsed:
 /** The play state without the spent charges of these inventory entries. The input stays as it is. */
 export function withoutCharges (state, entryIds) {
 	if (!state?.resourcesUsed) return state;
-	const resourcesUsed = {...state.resourcesUsed};
-	for (const id of entryIds) delete resourcesUsed[chargeId(id)];
-	return {...state, resourcesUsed};
+	const removed = new Set(entryIds);
+	const isOther = ([id]) => {
+		const owner = counterOwner(id);
+		return owner?.type !== "item" || !removed.has(owner.id);
+	};
+	return {...state, resourcesUsed: Object.fromEntries(Object.entries(state.resourcesUsed).filter(isOther))};
 }

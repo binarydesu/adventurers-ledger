@@ -20,6 +20,8 @@
 - Builder: a warning when a feat or an option needs something that the character does not have: another feat, a class feature, a background, a pact, another option, or a level in a class. The lists mark such entries before you choose. You can still choose them. This works for both rules versions, for partner content and for homebrew. What the app cannot check, for example a spell or a campaign, gives no warning.
 - Sheet: in the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a speed that counts only for a time. The open feature names these values. This works for both rules versions, for partner content and for homebrew.
 - Sheet: more values from the text of features, feats, traits and options count: bonuses to initiative, saving throws and armor class, resistances and immunities of auras, languages, speeds, hit points for each level, and one skill or Expertise of your choice. A character that you made before can have a new open choice, for example for Thieves' Cant (2024) or Primal Lore.
+- Sheet: values that stand only in the text of an item count while you use the item, such as darkvision, a speed, a bonus to a skill or to unarmed strikes, an armor class without armor, and proficiencies. This works for both rules versions, for partner content and for homebrew.
+- Sheet: an item with a limit in its text, such as "until the next dawn", has a counter in the inventory, in the box "Resources" and in the box "Actions". A spell of an item with a number of uses for each day has a counter too, and "Cast" pays with it.
 - Sheet: the number of attacks with a pact weapon stands beside the number of attacks.
 
 **Changed**
