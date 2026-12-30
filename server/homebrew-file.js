@@ -55,6 +55,16 @@ function readMeta (meta, sources) {
 	};
 }
 
+/**
+ * An entry that copies another one can leave out its name, because 5etools takes it from the other one. A subclass can
+ * leave out its short name too. The build finds an entry by these names, so they are filled in here.
+ */
+function withCopiedName (e) {
+	if (!e || typeof e !== "object" || e.name !== undefined || typeof e._copy?.name !== "string") return e;
+	const {name, shortName} = e._copy;
+	return {...e, name, ...(e.shortName === undefined && typeof shortName === "string" ? {shortName} : {})};
+}
+
 const hasName = e => typeof e.name === "string" && e.name.length <= 200;
 
 /**
@@ -79,11 +89,12 @@ export function readHomebrewFile (text, {maxBytes, isOfficial}) {
 	for (const prop of BREW_PROPS) {
 		if (!Array.isArray(json[prop])) continue;
 		const isUsable = e => e && typeof e === "object" && !Array.isArray(e) && hasName(e) && isOwn(sourceOf(prop, e));
-		const list = json[prop].filter(isUsable);
+		const all = json[prop].map(withCopiedName);
+		const list = all.filter(isUsable);
 		if (list.length) data[prop] = list.slice(0, MAX_ENTRIES);
 		count += list.length;
-		leftOut.n += json[prop].length - list.length;
-		for (const e of json[prop]) {
+		leftOut.n += all.length - list.length;
+		for (const e of all) {
 			if (leftOut.names.length >= NAMES_SHOWN) break;
 			if (typeof e?.name === "string" && !list.includes(e)) leftOut.names.push(e.name.slice(0, 120));
 		}

@@ -22,12 +22,19 @@ const idx = createIndex({
 			],
 			itemMasteriesProgression: [2, 2, 2, 3],
 		},
+		{
+			name: "Reworked Guard", source: "HB", hd: {faces: 10}, proficiency: ["str"], startingProficiencies: {},
+			classFeatures: ["Watch|Old Guard|OLD|1", "New Watch|Old Guard|OLD|1|EXTRA", "Own Watch|Reworked Guard|HB|1"],
+		},
 		{name: "Guard", source: "HB", hd: {faces: 10}, proficiency: ["str"], startingProficiencies: {armor: ["heavy"]}, multiclassing: {requirements: {str: 13}}},
 	],
 	classFeature: [
 		feature("Old Trick", 1),
 		feature("New Trick", 1, {isClassFeatureVariant: true, entries: ["This feature replaces the Old Trick feature."]}),
 		feature("Path Feature", 2), feature("More Path", 4),
+		feature("Watch", 1, {source: "OLD", className: "Old Guard", classSource: "OLD"}),
+		feature("New Watch", 1, {source: "EXTRA", className: "Old Guard", classSource: "OLD", isClassFeatureVariant: true}),
+		feature("Own Watch", 1, {className: "Reworked Guard"}),
 	],
 	subclass: [
 		{
@@ -76,6 +83,17 @@ test("an optional feature counts when the player uses it, and it takes the place
 	const decision = without.decisions.choices.find(c => c.id === "L1:ocf:new-trick");
 	assert.deepEqual([decision.optional, decision.help.replaces], [true, ["Old Trick"]]);
 	assert.ok(without.notes.list.some(n => n.key === "warn.missingFeature" && n.params.uid === "Lost|Tinker|HB|1"));
+});
+
+test("a class has the features that its table takes from another class, and asks only for the optional ones", () => {
+	const REWORKED = "reworked guard|hb";
+	const without = collected([[REWORKED]]);
+	assert.deepEqual(namesOf(without), ["Watch", "Own Watch"]);
+	assert.deepEqual(without.decisions.choices.filter(c => c.optional).map(c => c.id), ["L1:ocf:new-watch"]);
+	assert.deepEqual(namesOf(collected([[REWORKED]], {choices: {"L1:ocf:new-watch": 1}})), ["Watch", "New Watch", "Own Watch"]);
+	// The filter for sources takes out the optional feature, but no part of the class.
+	const own = collected([[REWORKED]], {sourcePolicy: {mode: "whitelist", list: ["HB"]}});
+	assert.deepEqual([namesOf(own), own.decisions.choices.filter(c => c.optional)], [["Watch", "Own Watch"], []]);
 });
 
 test("there is one Decision for the subclass, with the print of the rules year or the stored one", () => {

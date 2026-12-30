@@ -26,6 +26,8 @@
 - The box "Actions": a feature that attacks with a bonus action or a reaction, such as Flurry of Blows, Riposte or Polearm Master, shows the to-hit value and the damage. When it works with more than one of your weapons, you choose the weapon in the row. A feature with a text that is not clear shows no values.
 - The box "Actions" lists features that take the place of an attack, such as the breath weapon of the 2024 dragonborn. It also lists features that name their action in rarer words, such as "requires your action" or "you can use the bonus action to".
 - The box "Actions" uses its full width on a tablet. Before, its rows ended before the edge of the box.
+- Homebrew: a class has the features that its table takes from another class. Before, the builder asked for each of them as an optional feature, and the class was empty without an answer. Real optional features stay a question.
+- Homebrew: an entry that copies another one and has no name of its own is no longer left out. Load such a file again to get these entries.
 - The box "Actions": a long name leaves no mark alone on a line of its own.
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
 - A random name fits the gender. Before, a male character of most species got a female name.
