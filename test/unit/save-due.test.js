@@ -15,6 +15,14 @@ test("a file is due without any file, or when a change is not in a file for seve
 	assert.equal(due("2026-11-01", "2026-12-13T12:00:00Z"), true);
 });
 
+test("where the browser can delete the data of an unused page, a file is due after one day", () => {
+	const soon = (savedAt, unsavedSince) => saveIsDue({savedAt, unsavedSince, mayDelete: true}, NOW);
+	assert.equal(soon("2026-12-19", "2026-12-19T13:00:00Z"), false);
+	assert.equal(soon("2026-12-19", "2026-12-19T12:00:00Z"), true);
+	assert.equal(soon("2020-01-02", false), false, "the file has everything");
+	assert.equal(soon(null, null), true);
+});
+
 test("an old file is enough while nothing changes", () => {
 	assert.equal(due("2020-01-02", false), false);
 });

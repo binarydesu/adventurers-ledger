@@ -29,7 +29,7 @@ These rules make the questions clear:
 
 ## Why the project stays at 0.x for now
 
-A 0 at the start says: "This can change, and it is not proven yet." This is true until a group has played with the app.
+A 0 at the start says: "This can change, and it is not proven yet." This is true until a group has played with the app, on more than one evening.
 Version 1.0 is not a reward for many functions. It starts the promises. The conditions are [below](#100-the-promises-start).
 
 There is no version 0.99 and no "beta" name. After 0.11 comes 0.12, and 1.0 comes when its conditions are true.
@@ -108,9 +108,10 @@ After these parts, there is no new function until 1.0. There are only correction
 These two issues need people and real devices. They come after the safer way to keep the characters, because they test it:
 
 - [#9](https://github.com/binarydesu/adventurers-ledger/issues/9): test the ways to keep the data on an iPhone, an Android phone and a computer
-- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play a game evening in the static edition, as a page of a 5etools site.
+- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play two game evenings in the static edition, as a page of a 5etools site.
+  At least one week is between them, with an update of the page. Once, the DM also practices the change of the browser.
 
-The corrections from these tests become patch versions. After the evening, the owner decides about the functions far
+The corrections from these tests become patch versions. After the evenings, the owner decides about the functions far
 from the core ([#13](https://github.com/binarydesu/adventurers-ledger/issues/13)).
 
 ### 1.0.0: the promises start
@@ -118,6 +119,8 @@ from the core ([#13](https://github.com/binarydesu/adventurers-ledger/issues/13)
 Conditions:
 
 - The issues [#9](https://github.com/binarydesu/adventurers-ledger/issues/9) and [#10](https://github.com/binarydesu/adventurers-ledger/issues/10) are done, and there is no open fault that loses data.
+- The group played two game evenings with at least one week between them, and the page got an update between the two.
+- The DM practiced the change of the browser once: save all to a file, load it in a second browser and open the table again.
 - No version of the last two weeks had to correct lost data.
 - The owner has read the promises in `docs/FEATURES.md` again.
 - All tests are green with the newest 5etools version.

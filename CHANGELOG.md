@@ -4,6 +4,8 @@
 
 **New**
 
+- Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
+- The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.
 - Builder, 2014 rules: when two of your species, background and start class give the same skill or tool, you choose another one, as the Player's Handbook says. With the 2024 rules, a note names the double skill or tool.
 - Builder and level-up: each decision has the text of its rule. On a wide screen, the level-up shows it beside the decisions.
@@ -20,6 +22,7 @@
 **Changed**
 
 - "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
+- In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.
 - Filters: the books have the same short names as in the lists, such as PHB'24. The full name shows when you point at a book.
 - Builder lists: a line at the top names the columns and stays in view. In the list of classes, "variant of" is gone from the rows and stands in the facts of the class.
 - Level-up: the buttons "Level up" and "Done" are always in view.

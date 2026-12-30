@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
 import {demoFiles} from "./demo/start.mjs";
+import {buildVersion} from "../scripts/build-version.mjs";
 import {writeServiceWorker} from "../scripts/hosted-sw.mjs";
 import {legalPage} from "../scripts/legal-page.mjs";
 
@@ -94,7 +95,7 @@ export default defineConfig(({mode}) => {
 		base: isStatic ? "./" : "/",
 		publicDir: inSite ? "public-static" : hosted ? "public-hosted" : "public",
 		plugins: [react(), ...(hosted ? [hostedFiles] : [])],
-		define: {"import.meta.env.APP_VERSION": JSON.stringify(JSON.parse(fs.readFileSync(here("../package.json"), "utf8")).version), "import.meta.env.LEGAL_PAGE": JSON.stringify(hosted && LEGAL_PAGE ? "legal.html" : ""), "import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
+		define: {"import.meta.env.APP_VERSION": JSON.stringify(buildVersion(JSON.parse(fs.readFileSync(here("../package.json"), "utf8")).version)), "import.meta.env.LEGAL_PAGE": JSON.stringify(hosted && LEGAL_PAGE ? "legal.html" : ""), "import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
 		css: inSite ? {postcss: {plugins: [scopedStyles]}} : {},
 		resolve: {alias: [
 			{find: "@shared", replacement: here("../shared")},

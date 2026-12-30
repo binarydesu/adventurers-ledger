@@ -94,6 +94,8 @@ export async function askToKeep () {
 
 /** All browsers of an iPhone or iPad, and Safari on a Mac. They delete the data of a page that nobody uses. */
 export const isWebKit = () => typeof window.GestureEvent === "function";
+/** An app with its own icon keeps its data. A page in Safari does not. */
+export const mayDelete = installed => isWebKit() && !installed;
 export const isTouch = () => navigator.maxTouchPoints > 0;
 
 export async function install () {

@@ -568,3 +568,32 @@ test("a backup of the DM with a newer character brings its picture and its level
 	assert.deepEqual([name, level, look.picture, look.crest.figure], ["Guide II", 2, "crest", "owl"]);
 	assert.equal((await player.api("GET", base)).party.members.find(m => m.characterId === npc.id).level, 2);
 });
+
+/** The DM saves all to a file, loads it in another browser and opens the table there, which has a new address. */
+async function moveDm ({gm, open, party}) {
+	const file = await gm.api("GET", "/api/local/backup");
+	gm.close();
+	const next = open();
+	await next.api("PUT", "/api/local/name", {name: "Gandalf"});
+	await next.api("POST", "/api/local/restore", file);
+	const {invite} = await next.api("POST", `/api/local/table/${party.id}`, {open: true});
+	await until(async () => (await next.api("GET", `/api/local/table/${party.id}`)).state === "open", "the new table");
+	return {gm: next, invite};
+}
+
+test("the DM moved to another browser: the player hears what to do, and the new table gets no member", async t => {
+	const world = await table(t);
+	const {player, party, base, hero} = world;
+	const {gm, invite} = await moveDm(world);
+	const {id} = await create(player, "Sam");
+	for (const characterId of [hero.id, id]) {
+		await assert.rejects(player.api("POST", "/api/parties/join", {code: invite, characterId}), e => e.status === 400 && /Leave party/.test(e.message), characterId);
+	}
+	assert.deepEqual((await gm.api("GET", base)).party.members, []);
+	assert.deepEqual(await player.api("POST", "/api/local/invite", {code: invite}), {partyId: null, olderLink: {id: party.id, name: "Fellowship"}});
+
+	// What the message says, works.
+	await player.api("POST", `${base}/leave`, {characterId: hero.id});
+	await player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id});
+	assert.deepEqual((await gm.api("GET", base)).party.members.map(m => m.characterId), [hero.id]);
+});

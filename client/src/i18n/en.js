@@ -564,6 +564,8 @@ export default {
 	"table.closed": "The table is closed. Your players cannot reach this party.",
 	"table.openHint": "The table stays open as long as the Ledger is open in this browser.",
 	"table.address": "Your browsers then talk to each other directly, so they learn the internet address of each other.",
+	"table.olderLink": "You are in the party {party} already, from an older link. If your DM moved to another browser or loaded the party from a file: open the party, select \"More\" and then \"Leave party\". Then open the new link again. Your character stays. Do this only when the link comes from your DM.",
+	"table.olderLink.open": "Open {party}",
 	"table.open": "Open the table",
 	"table.close": "Close the table",
 	"table.renew": "New link",

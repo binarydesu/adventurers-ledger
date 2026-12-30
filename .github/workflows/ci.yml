@@ -102,7 +102,7 @@ jobs:
       - run: npm run build:hosted
       - run: npm run test:hosted -- --trace off
       - if: success() || failure()
-        run: npm run build:static && npm run test:static -- phone --trace off
+        run: npm run build:static && npm run test:static -- --trace off
       - if: success() || failure()
         # One at a time: with three workers, WebKit once lost a click.
         run: npm run build && npm run test:e2e -- phone --workers 1 --trace off

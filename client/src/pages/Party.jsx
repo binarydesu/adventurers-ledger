@@ -1,11 +1,10 @@
 // Parties: list/create/join, live dashboard (DM view), settings with source white/blacklists.
 import {useCallback, useEffect, useRef, useState} from "react";
-import {get, post} from "../lib/api.js";
+import {get} from "../lib/api.js";
 import {DEMO, STATIC} from "../lib/edition.js";
 import {useApp} from "../lib/app.jsx";
 import {usePageLoad} from "../lib/page-load.js";
 import {useT} from "../i18n/index.js";
-import {navigate} from "../lib/router.js";
 import {savePartyFiles} from "../lib/character-file.js";
 import {ErrorBoundary} from "../components/ErrorBoundary.jsx";
 import {Initiative} from "./Initiative.jsx";
@@ -21,6 +20,7 @@ import {LevelsDialog} from "../components/party/Levels.jsx";
 import {PartyCards} from "../components/party/PartyCards.jsx";
 import {CreatePartyForm} from "../components/party/CreatePartyForm.jsx";
 import {JoinPartyForm} from "../components/party/JoinPartyForm.jsx";
+import {OlderLinkNotice, useOlderLink} from "../components/party/older-link.jsx";
 import {BlockedJoinDialog} from "../components/party/BlockedJoinDialog.jsx";
 import {usePartyData} from "../components/party/party-data.js";
 import {PartyHead} from "../components/party/PartyHead.jsx";
@@ -39,10 +39,8 @@ export function PartiesPage ({invite = ""}) {
 	const [join, setJoin] = useState({code: invite || waitingInvite.get(), characterId: ""});
 	const [restored, setRestored] = useState(null); // the name of a party that came back from the trash
 	const [joined, setJoined] = useState(null); // {party, parts}: joined, but the party does not allow some parts
-	// A player of the party opens the link again, or the party has a new address.
-	useEffect(() => {
-		if (invite) post("/api/local/invite", {code: invite}).then(r => r.partyId && navigate(`/party/${r.partyId}`), () => {});
-	}, [invite]);
+	// A player of the party opens the link again, the party has a new address, or the DM moved to another browser.
+	const older = useOlderLink(join.code, invite);
 	const {load, error} = usePageLoad(useCallback(async () => {
 		const [p, c] = await Promise.all([get("/api/parties"), get("/api/characters")]);
 		setParties(p.parties);
@@ -67,6 +65,7 @@ export function PartiesPage ({invite = ""}) {
 	return <div>
 		<h2 className="section-title">{t("party.title")}</h2>
 		{STATIC ? <PlayerName player={player} /> : null}
+		{older ? <OlderLinkNotice party={older} /> : null}
 		{first ? <p className="muted">{t(STATIC ? "table.none" : "party.none")}</p> : <PartyCards parties={parties} />}
 		<div className="party-forms">
 			<CreatePartyForm player={player} open={first && !hasInvite} />
