@@ -89,6 +89,12 @@ const FAILED = /^(?:additionally, )?(?:if|when(?:ever)?) you (?:fail (.{5,120}?)
 /** Reliable Talent: the skills with a proficiency. */
 const WITH_PROFICIENCY = /^an ability check that (?:lets you add your proficiency bonus|uses one of your skill or tool proficiencies)$/i;
 
+/** "You gain a +5 bonus to Strength (Athletics) checks made to climb or swim." Without a condition, the number is in the value. */
+const BONUS = /^you(?: also)? (?:have|gain) an? \+(\d{1,2}) bonus (?:to|on) (.{5,200})$/i;
+
+/** What the roll is for. The kind of weapon and the use of an item are no such condition: text-effects.js counts them. */
+const PURPOSE = /^(?:(?:you )?(?:make|made) (?!with\b|using\b)|that |to |against |related |involving )/i;
+
 /** The rolls that such a sentence is about: {targets, condition}, or null. */
 function rollsIn (text) {
 	if (WITH_PROFICIENCY.test(text)) return {targets: ["proficient"], condition: null};
@@ -98,11 +104,18 @@ function rollsIn (text) {
 	return advantageOf(`You have advantage on ${text}`);
 }
 
+/** The note for a bonus that counts only for some rolls of a kind, in the form of `rollsOf`, or null. */
+function bonusOf (line) {
+	const [, value, about] = BONUS.exec(line) || [];
+	const rolls = about && advantageOf(`You have advantage on ${about}`);
+	return PURPOSE.test(rolls?.condition || "") ? {changes: [], notes: [{...rolls, kind: "bonus", value: Number(value)}]} : null;
+}
+
 /**
  * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages that always
  * count, in the form of an effect. `notes` are for the player: {targets, kind, condition, value?}. `kind` is "advantage",
  * "lowest" (a lower roll counts as `value`), "lucky" (a 1 can be rolled again) or "failed" (a failed roll can be rolled
- * again). The target "proficient" stands for the skills and tools with a proficiency.
+ * again) or "bonus" (`value` is added). The target "proficient" stands for the skills and tools with a proficiency.
  */
 export function rollsOf (sentence) {
 	const advantage = advantageOf(sentence);
@@ -117,7 +130,7 @@ export function rollsOf (sentence) {
 	const [, failed, madeAndFailed] = FAILED.exec(line) || [];
 	const about = low || one || failed || madeAndFailed;
 	const rolls = about && rollsIn(about);
-	if (!rolls) return null;
+	if (!rolls) return bonusOf(line);
 	const kind = (low && "lowest") || (one && "lucky") || "failed";
 	return {changes: [], notes: [{...rolls, kind, ...(value ? {value: Number(value)} : {})}]};
 }

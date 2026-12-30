@@ -1,8 +1,8 @@
-// The resistances and immunities that the player adds by hand, for what the app cannot know. The kinds have the
-// names of the three lists of the sheet.
+// The resistances, immunities and vulnerabilities that the player adds by hand, for what the app cannot know. The kinds have the
+// names of the lists of the sheet.
 import {DAMAGE_TYPES, uniq} from "../util.js";
 
-export const DEFENSE_KINDS = ["resist", "immune", "conditionImmune"];
+export const DEFENSE_KINDS = ["resist", "immune", "vulnerable", "conditionImmune"];
 /** The name of a condition in lower case. Homebrew has own conditions, and the server does not know the data. */
 const CONDITION_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} '\u2019().,:+&/-]{0,59}$/u;
 

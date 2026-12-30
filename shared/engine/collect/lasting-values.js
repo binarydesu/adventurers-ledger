@@ -14,7 +14,9 @@ export class LastingValues {
 		this.modes = modes;
 		this.resist = new Set();
 		this.immune = new Set();
+		this.vulnerable = new Set();
 		this.conditionImmune = new Set();
+		this.defenseNames = new Map(); // "resist:fire" -> the names of what gives it
 		this.senses = new Map(); // name -> feet
 		this.speciesSenses = new Set(); // the names of the senses that the species gives
 		this.speed = {walk: 30}; // of the species: feet, or "walk" for one as fast as walking
@@ -23,9 +25,24 @@ export class LastingValues {
 		this.readTexts = new Set(); // the entries whose text has given its values
 	}
 
-	/** `kind` is "resist", "immune" or "conditionImmune". */
-	addDefense (kind, value) {
+	/** `kind` is one of DEFENSE_KINDS. `from` is the name of what gives it. One from the player by hand has none. */
+	addDefense (kind, value, from) {
 		this[kind].add(lc(value));
+		const key = `${kind}:${lc(value)}`;
+		const names = this.defenseNames.get(key) || new Set();
+		if (from) names.add(from);
+		this.defenseNames.set(key, names);
+	}
+
+	/** The names of what gives a defense, without the ones that the player added by hand. */
+	sourcesOf (kind, value) {
+		return [...(this.defenseNames.get(`${kind}:${lc(value)}`) || [])];
+	}
+
+	/** The sources of all defenses: {[kind]: {[value]: names}}. */
+	allSources () {
+		const ofKind = kind => Object.fromEntries([...this[kind]].map(value => [value, this.sourcesOf(kind, value)]));
+		return Object.fromEntries(DEFENSE_KINDS.map(kind => [kind, ofKind(kind)]));
 	}
 
 	/** A sense that comes several times has its widest range. */
@@ -90,7 +107,7 @@ export class LastingValues {
 
 		const {senses, speeds, walk, rules, armorClass, ...defenses} = fixedValues(source);
 		for (const kind of DEFENSE_KINDS.filter(field => !source[field]?.length)) {
-			for (const value of defenses[kind]) this[kind].add(value);
+			for (const value of defenses[kind]) this.addDefense(kind, value, source.name || ent.name);
 		}
 		if (!source.senses?.length && !source.bonusSenses?.length) {
 			for (const sense of senses.filter(s => !source[s.sense])) this.#addTextSense(sense);

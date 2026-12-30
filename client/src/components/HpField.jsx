@@ -3,7 +3,7 @@
 // hit points). Enter or leaving the field applies the entry, Escape drops it.
 // The "−" and the "+" button beside the field change the value at once: by the number that is typed in the field, or by 1.
 import {useRef, useState} from "react";
-import {resistedDamage, typesIn} from "@shared/engine/damage.js";
+import {resistedDamage, specialTypes} from "@shared/engine/damage.js";
 import {displayName} from "@shared/util.js";
 import {useT} from "../i18n/index.js";
 import {parseHpText} from "../lib/hp-input.js";
@@ -11,8 +11,8 @@ import {parseHpText} from "../lib/hp-input.js";
 /**
  * `who` names the companion in the labels of the buttons. `onApply(op)` gets {kind: "damage"|"heal"|"set"|"temp", n},
  * with `step: true` for a click without a typed number. It returns false for a kind that it does not take.
- * `defense` has the lists {resist, immune}. While a number stands in the field, one button for each of these damage types
- * takes that number as damage of the type.
+ * `defense` has the lists {resist, immune, vulnerable}. While a number stands in the field, one button for each type that
+ * they change takes that number as damage of the type.
  */
 export function HpField ({value, label, title, disabled, onApply, who = "", defense = null}) {
 	const t = useT();
@@ -53,7 +53,7 @@ export function HpField ({value, label, title, disabled, onApply, who = "", defe
 		aria-label={who ? `${name}: ${who}` : name} title={name}
 		onPointerDown={e => e.preventDefault()} onMouseDown={e => e.preventDefault()} onClick={() => sign(s)}>{shown}</button>;
 	const typed = editing ? Number(/^[-−–—]?\s*(\d{1,4})$/.exec(text.trim())?.[1] || 0) : 0;
-	const types = typed ? typesIn([...(defense?.immune || []), ...(defense?.resist || [])]).sort() : [];
+	const types = typed ? specialTypes(defense || {}) : [];
 	const hit = type => {
 		setText("");
 		setInvalid(false);

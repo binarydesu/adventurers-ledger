@@ -178,7 +178,7 @@ function valuesOf (part) {
 	return TWICE_AS_FAST.test(part) ? {rules: [{speedTimes: 2}]} : sentenceValues(part);
 }
 
-const LISTS = ["skills", "resist", "immune", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
+const LISTS = ["skills", "resist", "immune", "vulnerable", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
 /** Adds the values of a sentence to the ones of a state. */
 function merge (into, more) {
 	for (const field of LISTS) if (more[field]?.length) into[field] = [...(into[field] || []), ...more[field]];

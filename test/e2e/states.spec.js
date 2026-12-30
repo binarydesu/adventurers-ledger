@@ -46,7 +46,7 @@ for (const ruleset of ["2014", "2024"]) {
 		await saved();
 		await page.reload();
 		await page.getByRole("tab", {name: "Skills"}).click();
-		await expect(page.locator(".skills-panel")).toContainText("Resistances: Cold, Fire");
+		await expect(page.locator(".skills-panel")).toContainText("Resistances: Cold (Frost Skin), Fire (Moss Ward)");
 		await expect(page.getByTestId("roll-notes")).toContainText("Cold Heart: advantage on saves against being charmed");
 		await noSideScrollNow();
 		await onYou().getByRole("button", {name: "End Frost Skin"}).click();

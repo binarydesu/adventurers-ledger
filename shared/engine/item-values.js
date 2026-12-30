@@ -2,7 +2,7 @@
 // of 60 feet." The books often leave the fields of the data empty, and homebrew does it even more. The module brings the
 // sentences of an item into the form of a feature, and the readers of features then find the values. A value that has a
 // field in the data does not count again.
-import {lc} from "../util.js";
+import {lc, stripTags} from "../util.js";
 import {allTexts, sentences} from "./feature-text.js";
 import {DEFENSE_KINDS} from "./own-defenses.js";
 import {fixedValues, LIMITS} from "./text-grants.js";
@@ -93,6 +93,20 @@ const SKILL_OR_BONUS = /^(you (?:gain|have) proficiency (?:in|with) the ([a-z ]+
 /** "You are considered proficient with this armor even if you lack ..." */
 const CAN_USE_IT = /^you (?:are (?:considered )?(?:proficient|trained)|(?:have|gain) proficiency) (?:with|in) (?:it|(?:this|the)(?: [a-z]+){1,3}?)(?: even if\b.*| once attuned to it)?\.$/i;
 
+/** "If you aren't a dwarf, you gain the following additional benefits while wearing the belt:" */
+const FOR_OTHER_SPECIES = /^if you (?:aren't|are not) an? ([a-z-]{3,30})(?: or (?:an? )?([a-z-]{3,30}))?, you (?:also )?(?:gain|have) the following (?:additional )?benefits?\b/i;
+
+/** The lists for characters who are not of a species: [{species: names, entries}]. */
+function forOtherSpecies (entries, depth = 0) {
+	if (!Array.isArray(entries) || depth > 6) return [];
+	return entries.flatMap((entry, i) => {
+		if (typeof entry !== "string") return [...forOtherSpecies(entry?.entries, depth + 1), ...forOtherSpecies(entry?.items, depth + 1)];
+		const [, ...species] = FOR_OTHER_SPECIES.exec(stripTags(entry)) || [];
+		const list = entries[i + 1];
+		return species.length && list?.type === "list" ? [{species: species.filter(Boolean).map(lc), entries: list.items}] : [];
+	});
+}
+
 /** Takes the sentences of these forms out of the texts: {texts, twice, knownSkills, canUse}. */
 function ownForms (entries) {
 	const found = {twice: [], knownSkills: [], canUse: false};
@@ -138,8 +152,8 @@ function withoutFields (rule, item) {
 /** What a card does, it does once. Only a sentence about the deck itself counts. */
 const DRAWS_CARD = /\bdraw(?:s|n|ing)? (?:a|an|the|any|one|this|cards?)\b.*\bcards?\b|\bdraw this card\b/i;
 const NOTHING = {
-	resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], rules: [], armorClass: null,
-	proficiencies: [], twice: [], knownSkills: [], canUse: false, rolls: {changes: [], notes: []},
+	resist: [], immune: [], vulnerable: [], conditionImmune: [], senses: [], speeds: [], rules: [], armorClass: null,
+	proficiencies: [], twice: [], knownSkills: [], canUse: false, others: [], rolls: {changes: [], notes: []},
 };
 
 const cache = new WeakMap();
@@ -152,7 +166,8 @@ function readTexts (entries) {
 	const {texts, ...forms} = ownForms(asFeature(entries, isDeck));
 	const ent = {entries: texts};
 	const {walk, rules, ...values} = fixedValues(ent);
-	hit = {...values, ...forms, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants,
+	const others = forOtherSpecies(entries).map(({species, entries: list}) => ({species, senses: fixedValues({entries: list}).senses}));
+	hit = {...values, ...forms, others, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants,
 		rolls: readLasting(ent).always};
 	cache.set(entries, hit);
 	return hit;
@@ -166,14 +181,15 @@ function readTexts (entries) {
  * - `twice`: the damage types that become an immunity for a character who has the resistance from elsewhere
  * - `knownSkills`: [{skill, bonus}], a bonus for a character who has the proficiency already
  * - `canUse`: the character is proficient with the item itself
+ * - `others`: [{species, senses}], the senses for a character of another species than the named ones
  * - `rolls`: {changes, notes}, see `rollsOf` in text-rolls.js
  */
 export function itemValues (item) {
-	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, rolls, ...found} = readTexts(item.entries);
+	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls, ...found} = readTexts(item.entries);
 	return {
 		defenses: DEFENSE_KINDS.filter(kind => !item[kind]?.length).flatMap(kind => found[kind].map(value => ({kind, value}))),
 		speeds: item.modifySpeed ? [] : speeds,
 		rules: rules.map(rule => withoutFields(rule, item)).filter(Boolean),
-		senses, armorClass, proficiencies, twice, knownSkills, canUse, rolls,
+		senses, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls,
 	};
 }

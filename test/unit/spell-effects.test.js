@@ -127,11 +127,11 @@ test("the document keeps only well-formed effects, and an older one has no such 
 
 test("a value shows the die and the roll mode of the effects, and a condition can cancel the mode", () => {
 	const sheet = sheetOf({spellEffects: {"bless|xphb": {}, "foresight|xphb": {}}});
-	assert.deepEqual(shownEffects(sheet.rollMods, ["attack"]), {dice: "+1d4", mode: "advantage", names: ["Bless", "Foresight"]});
-	assert.deepEqual(shownEffects(sheet.rollMods, ["damage"]), {dice: "", mode: null, names: []});
+	assert.deepEqual(shownEffects(sheet.rollMods, ["attack"]), {dice: "+1d4", mode: "advantage", fails: false, names: ["Bless", "Foresight"]});
+	assert.deepEqual(shownEffects(sheet.rollMods, ["damage"]), {dice: "", mode: null, fails: false, names: []});
 	const poisoned = sheetOf({spellEffects: {"foresight|xphb": {}}, conditions: ["poisoned|tst"]});
 	assert.equal(shownEffects(poisoned.rollMods, ["attack"]).mode, null);
-	assert.deepEqual(shownEffects(sheetOf({conditions: ["poisoned|tst"]}).rollMods, ["attack"]), {dice: "", mode: null, names: []});
+	assert.deepEqual(shownEffects(sheetOf({conditions: ["poisoned|tst"]}).rollMods, ["attack"]), {dice: "", mode: "disadvantage", fails: false, names: ["Poisoned"]});
 	assert.equal(shownEffects(sheetOf({spellEffects: {"bane|phb": {}}}).rollMods, ["save"]).dice, "-1d4");
 });
 

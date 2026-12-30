@@ -44,6 +44,11 @@ All editions have the features on this page. What only one edition has is in its
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
 - Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
 - Advantage that a feature or an item always gives counts in the rolls. "Notes for rolls" names advantage under a condition, the lowest roll and rolls that you can repeat.
+- Each advantage and each disadvantage has its reason in the row of the skill or the attack, such as "Disadvantage: Plate Armor (no training)". If both cancel each other, the row says so.
+- "Why?" shows where each number comes from: the parts of the armor class, the speed, the attacks, the saving throws, the skills and the death saves, with the name of each part. It also names what has no effect, such as a condition that an immunity stops.
+- Armor without training, loud armor and heavy weapons give disadvantage by themselves, as the rules version says.
+- Damage with a type, such as "-8 fire", counts resistance, immunity and vulnerability, and a message names the source. A message says when the damage kills at once.
+- Death saves count bonuses, penalties and features that let a lower number count as a 20.
 - Effects of spells, such as Bless, Haste, Barkskin and Mage Armor, and own effects. The app reads the effect of other spells from their text. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
 - The line "On you" shows the effects, the conditions, the exhaustion and the concentration on every tab, with what each of them does.
 - "Choose actions" says which weapons, spells, features and items have a row in the list for the turn. The others are small buttons in the same group.

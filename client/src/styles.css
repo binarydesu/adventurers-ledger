@@ -1667,6 +1667,10 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .mastery-name:hover { color: var(--c-link); }
 .action-cols .action-cols__rule td { padding: 4px 10px 10px 14px; font-size: 13px; }
 .action-cols .action-cols__rule:not(:has(+ .action-cols__row)) td { border-bottom: 0; }
+/* Why the attack has advantage or disadvantage, below its row. */
+.action-cols .action-cols__why td { padding-top: 0; }
+.action-cols .action-cols__row:has(+ .action-cols__why) td { padding-bottom: 2px; }
+.action-cols .action-cols__why:not(:has(+ .action-cols__row)) td { border-bottom: 0; }
 .action-cols__rule p { margin: 2px 0 0; }
 .action-cols__damage, .action-cols__hit { font-size: 14px; }
 .action-cols__save { color: var(--c-text); }
@@ -1716,6 +1720,19 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .put-on-me { flex-wrap: wrap; align-items: center; margin: 10px 0; }
 /* Advantage or disadvantage that an effect gives, beside the value that rolls. */
 .roll-mark { margin-left: 3px; font-size: 9px; vertical-align: 2px; }
+/* Why a roll has its mode: a line of its own below the name. */
+.roll-reasons { display: block; }
+.roll-reason { display: block; overflow-wrap: anywhere; }
+.roll-reason .roll-mark { margin-left: 0; }
+/* Where the numbers come from: the names, the values and the parts are columns over all groups. On a phone, the parts stand below. */
+.number-list .number-row { display: grid; grid-template-columns: 13em 3em minmax(0, 1fr); gap: 0 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
+.number-row__name { overflow-wrap: anywhere; }
+.number-row__total { text-align: right; }
+.number-row__why { overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+	.number-list .number-row { grid-template-columns: minmax(0, 1fr) auto; }
+	.number-row__why { grid-column: 1 / -1; }
+}
 /* The spell slots above the groups. */
 .slot-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 12px; }
 .slot-line__one { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }

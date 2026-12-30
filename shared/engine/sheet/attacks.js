@@ -4,14 +4,17 @@ import {betterStrikes, limitedStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
+import {criticalExtras, criticalExtrasOf} from "../critical-rolls.js";
 import {STRIKE_COLUMNS} from "../curated.js";
 import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
 import {classKeyOf, featureWeapons, limitedCreations} from "../feature-weapons.js";
+import {heavyMods} from "../gear-rules.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {dieAtLevel} from "../level-dice.js";
 import {limitedWeapons, naturalWeapons} from "../natural-weapons.js";
-import {clampInt, sum} from "../numbers.js";
+import {clampInt} from "../numbers.js";
+import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {rollField} from "../proficiency.js";
 import {itemValues} from "../item-values.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
@@ -28,10 +31,10 @@ function strikeColumnDie (classes, equipped) {
 }
 
 /** What the character has for all attacks: the features, and the numbers that add to each roll. */
-function fightingStyle ({effects, classes, inventory, ruleset, modifier, d20Penalty}) {
+function fightingStyle ({effects, classes, inventory, ruleset, modifierParts, d20Parts}) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const isArmored = equipped.some(({item}) => isArmor(item) || isShield(item));
-	const sumOf = field => sum(effects.map(({rule}) => rule[field] || 0));
+	const partsOf = field => shownParts(effects.map(({rule, named: {name}}) => part(name, rule[field] || 0)));
 	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleset === "2024" || itemTypeCode(item) === "M");
 	return {
 		isArmored,
@@ -39,19 +42,21 @@ function fightingStyle ({effects, classes, inventory, ruleset, modifier, d20Pena
 		martialArts: isArmored ? null : classes.map(({cls, level}) => martialArtsDie(cls, level)).find(Boolean) || null,
 		strikeColumn: strikeColumnDie(classes, equipped),
 		lightWeapons: equipped.filter(({item}) => isLight(item)).map(i => i.entry),
-		rangedBonus: sumOf("rangedAttack"),
+		ranged: partsOf("rangedAttack"),
 		hasDueling: effects.some(e => e.rule.note === "dueling"),
 		hasTwoWeaponFighting: effects.some(e => e.rule.offhandAbility),
-		thrownBonus: sumOf("thrownDamage"),
-		reach: MELEE_REACH + sumOf("reach"),
-		strike: {attack: sumOf("strikeAttack"), damage: sumOf("strikeDamage")},
-		natural: {attack: sumOf("naturalAttack"), damage: sumOf("naturalDamage")},
-		toHit: modifier("attack") + d20Penalty,
-		damage: modifier("damage"),
+		thrown: partsOf("thrownDamage"),
+		reach: MELEE_REACH + totalOf(partsOf("reach")),
+		strike: {attack: partsOf("strikeAttack"), damage: partsOf("strikeDamage")},
+		natural: {attack: partsOf("naturalAttack"), damage: partsOf("naturalDamage")},
+		toHit: [...modifierParts("attack"), ...d20Parts],
+		damage: modifierParts("damage"),
 		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
-		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? sumOf("strengthDamage") : 0),
+		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
 	};
 }
+
+const abilityPart = ({mod}, ability) => labeled(`ability.${ability}`, mod[ability]);
 
 function isMonkWeapon (item, properties, ruleset) {
 	if (itemTypeCode(item) !== "M") return false;
@@ -74,7 +79,7 @@ function weaponDamage ({entry, item}, {bonus, abilityBonus, monkDie, isRanged, i
 		damage: die ? withMod(die, bonus) : null,
 		versatile: twoHanded ? withMod(twoHanded, bonus) : null,
 		// A melee weapon with the Thrown property gets Thrown Weapon Fighting only when thrown.
-		thrownDamage: die && isThrown && !isRanged && style.thrownBonus ? withMod(die, bonus + style.thrownBonus) : null,
+		thrownDamage: die && isThrown && !isRanged && style.thrown.length ? withMod(die, bonus + totalOf(style.thrown)) : null,
 		// A second light weapon in the other hand: its damage gets no ability bonus without the fighting style.
 		offhand: die && isInOffhand ? withMod(die, bonus - (style.hasTwoWeaponFighting ? 0 : Math.max(0, abilityBonus))) : null,
 	};
@@ -94,6 +99,16 @@ function hasChosenMastery (item, {idx, mastery}) {
 	return Boolean((!item.custom && mastery.has(item)) || (base && mastery.has(base)));
 }
 
+/** The ammunition for the row of its weapon. */
+function ammoOfRow (ammo) {
+	if (!ammo) return null;
+	const {item: _item, ...row} = ammo;
+	return row;
+}
+
+/** What a weapon or its ammunition adds to the attack roll or the damage by its magic. */
+const weaponBonus = (item, prop) => itemBonus(item, "bonusWeapon") + itemBonus(item, prop);
+
 /** `own` {ability, optional} is an ability that the weapon uses instead, or that it can use (`optional`). */
 function weaponAttack (facts, style, {entry, item, active, own = null, isKnown = false}) {
 	const {mod, pb, prof, ruleset, inventory} = facts;
@@ -108,18 +123,33 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	if (own && (!own.optional || mod[own.ability] > mod[ability])) ({ability} = own);
 
 	const proficient = isKnown || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
-	const bonusOf = prop => (active ? itemBonus(item, "bonusWeapon") + itemBonus(item, prop) : 0);
-	const magic = {attack: bonusOf("bonusWeaponAttack"), damage: bonusOf("bonusWeaponDamage")};
-	const archery = isRanged ? style.rangedBonus : 0;
-	const toHit = mod[ability] + (proficient ? pb : 0) + magic.attack + archery + style.toHit;
-	const ofTexts = sum(facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name))).map(({rule}) => rule.weaponDamage));
-	const bonus = mod[ability] + magic.damage + style.damage + style.ofStrength(ability, isRanged) + ofTexts + (isThrown && isRanged ? style.thrownBonus : 0);
+	const ammo = weaponAmmo(entry, item, inventory);
+	const magicParts = prop => [
+		part(itemLabel(item), active ? weaponBonus(item, prop) : 0), ...(ammo?.item ? [part(itemLabel(ammo.item), weaponBonus(ammo.item, prop))] : []),
+	];
+	const [magicAttack, magicDamage] = [magicParts("bonusWeaponAttack"), magicParts("bonusWeaponDamage")];
+	const magic = {attack: totalOf(magicAttack), damage: totalOf(magicDamage)};
+	const toHitParts = [
+		abilityPart(facts, ability), proficiencyPart(proficient ? pb : 0), ...magicAttack, ...(isRanged ? style.ranged : []), ...style.toHit,
+	];
+	const toHit = totalOf(toHitParts);
+	const ofTexts = facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name)))
+		.map(({rule, named: {name}}) => part(name, rule.weaponDamage));
+	const damageParts = [
+		abilityPart(facts, ability), ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts,
+		...(isThrown && isRanged ? style.thrown : []),
+	];
+	const bonus = totalOf(damageParts);
+	const mods = heavyMods(facts, item);
 	return {
 		id: entry.id,
 		name: itemLabel(item),
 		ability,
 		proficient,
 		toHit,
+		toHitParts: shownParts(toHitParts),
+		damageParts: shownParts(damageParts),
+		...(mods.length ? {mods} : {}),
 		...rollField(facts, "toHitDice", toHit, {bonus: proficient ? pb : 0, times: 1}),
 		...weaponDamage({entry, item}, {bonus, abilityBonus: mod[ability], monkDie, isRanged, isThrown}, style),
 		damageType: item.dmgType || null,
@@ -135,7 +165,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 		ref: entry.ref || null,
 		// An own item and a magic form have no key, so the item itself.
 		...(entry.ref ? {} : {item}),
-		ammo: weaponAmmo(entry, item, inventory),
+		ammo: ammoOfRow(ammo),
 	};
 }
 
@@ -152,15 +182,17 @@ function strikeValues ({mod, textEffects}, style, ownDice = []) {
 
 /**
  * What the rows of the unarmed strike and of a natural weapon have in common. The character is always proficient.
- * `more` is what texts add to the attack roll.
+ * `more` are the parts that texts add to the attack roll.
  */
-function bodyAttack (facts, style, ability, more = 0) {
-	const {mod, pb} = facts;
-	const toHit = mod[ability] + pb + style.toHit + more;
+function bodyAttack (facts, style, ability, more = []) {
+	const {pb} = facts;
+	const parts = [abilityPart(facts, ability), proficiencyPart(pb), ...style.toHit, ...more];
+	const toHit = totalOf(parts);
 	return {
 		ability,
 		proficient: true,
 		toHit,
+		toHitParts: shownParts(parts),
 		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
 		reach: style.reach,
 		properties: [],
@@ -197,12 +229,14 @@ function naturalAttack (facts, style, weapon) {
 	const {ability, die} = naturalValues(facts, style, weapon);
 	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, {ability, isForDamage: weapon.isForDamage});
 	const more = weapon.unarmed ? style.strike : style.natural;
+	const damageParts = [abilityPart(facts, ability), ...style.damage, ...style.ofStrength(ability), ...more.damage];
 	return {
 		...bodyAttack(facts, style, forAttack, more.attack),
 		...ofDamage,
 		id: `natural:${lc(weapon.name)}`,
 		name: weapon.name,
-		damage: strikeDamage(die, facts.mod[ability] + style.damage + style.ofStrength(ability) + more.damage),
+		damage: strikeDamage(die, totalOf(damageParts)),
+		damageParts: shownParts(damageParts),
 		damageType: weapon.type,
 		...(weapon.reach ? {reach: Math.max(weapon.reach, style.reach)} : {}),
 		...(weapon.extra ? {extra: weapon.extra} : {}),
@@ -234,10 +268,12 @@ function bestStrike (facts, style) {
 }
 
 function unarmedStrike (facts, style) {
-	const {mod, pb} = facts;
 	const strike = bestStrike(facts, style);
 	const {ability, die, type, reach = 0, hasProficiency} = strike;
-	const bonus = mod[ability] + style.damage + style.ofStrength(ability) + style.strike.damage + (hasProficiency ? pb : 0);
+	const damageParts = [
+		abilityPart(facts, ability), ...style.damage, ...style.ofStrength(ability), ...style.strike.damage, proficiencyPart(hasProficiency ? facts.pb : 0),
+	];
+	const bonus = totalOf(damageParts);
 	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, strike);
 	return {
 		...bodyAttack(facts, style, forAttack, style.strike.attack),
@@ -245,6 +281,7 @@ function unarmedStrike (facts, style) {
 		id: "unarmed",
 		name: "Unarmed Strike",
 		damage: strikeDamage(die, bonus),
+		damageParts: shownParts(damageParts),
 		reach: Math.max(reach, style.reach),
 		damageType: type && type !== "bludgeoning" ? type : "B",
 		// What the damage adds to a die, for a feature that gives this strike another die.
@@ -268,31 +305,37 @@ const classOf = ({classes}, {classKey, optionOf}) => classes.find(({key}) => key
 /** A spell attack from the text of a feature, with its abilities. Null when nothing says which ability it uses. */
 function spellAttack (facts, style, weapon) {
 	const {special, classKey} = weapon;
-	const {mod, classes, totalLevel} = facts;
+	const {classes, totalLevel} = facts;
 	const ofClass = classOf(facts, weapon);
 	const ability = castingAbility(ofClass) || special.ability || (ofClass ? undefined : onlyCastingAbility(classes));
 	if (!ability) return null;
 	const level = ofClass?.level || totalLevel;
 	const added = special.damageAbility === "spellcasting" ? ability : special.damageAbility;
+	const damageParts = [...(added ? [abilityPart(facts, added)] : []), ...style.damage];
 	return {
 		...attackWithoutWeapon(facts, style, {special: {...special, ability}, classKey}),
 		...(added === ability ? {} : {damageAbility: added}),
-		damage: withMod(dieAtLevel(special.later, level) || special.die, (added ? mod[added] : 0) + style.damage),
+		damage: withMod(dieAtLevel(special.later, level) || special.die, totalOf(damageParts)),
+		damageParts: shownParts(damageParts),
 	};
 }
 
 /** An attack of a feature that is no weapon. An attack with a spell has the bonuses of spell attacks. */
 function attackWithoutWeapon (facts, style, {special, classKey}) {
-	const {mod, pb, classes, modifier, d20Penalty} = facts;
+	const {pb, classes, modifierParts, d20Parts} = facts;
 	const {ability, isSpell, isRanged, feet, isFromElsewhere} = special;
-	const toHit = isSpell ? mod[ability] + pb + modifier("spellAttack") + d20Penalty : mod[ability] + pb + style.toHit;
+	const toHitParts = [abilityPart(facts, ability), proficiencyPart(pb), ...(isSpell ? [...modifierParts("spellAttack"), ...d20Parts] : style.toHit)];
+	const toHit = totalOf(toHitParts);
+	const damageParts = [abilityPart(facts, ability), ...style.damage];
 	const column = special.column && columnDie(classes.filter(c => c.key === classKey), special.column);
 	const grown = dieAtLevel(special.later || [], classOf(facts, {classKey})?.level || facts.totalLevel);
 	return {
 		...bodyAttack(facts, style, ability),
 		toHit,
+		toHitParts: shownParts(toHitParts),
 		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
-		damage: withMod(column || grown || special.die, mod[ability] + style.damage),
+		damage: withMod(column || grown || special.die, totalOf(damageParts)),
+		damageParts: shownParts(damageParts),
 		damageType: special.type,
 		...(isSpell ? {isSpell} : {}),
 		...(isFromElsewhere ? {isFromElsewhere} : {}),
@@ -306,10 +349,11 @@ function limbAttack (facts, style, {limbs}) {
 	const {mod} = facts;
 	const strike = bestStrike(facts, style);
 	const ability = mod[limbs.ability] > mod[strike.ability] ? limbs.ability : strike.ability;
-	const bonus = mod[ability] + style.damage + style.ofStrength(ability) + style.strike.damage;
+	const damageParts = [abilityPart(facts, ability), ...style.damage, ...style.ofStrength(ability), ...style.strike.damage];
 	return {
 		...bodyAttack(facts, style, ability, style.strike.attack),
-		damage: strikeDamage(strike.die, bonus),
+		damage: strikeDamage(strike.die, totalOf(damageParts)),
+		damageParts: shownParts(damageParts),
 		damageType: limbs.type,
 		reach: style.reach + limbs.reach,
 		asStrike: true,
@@ -383,5 +427,10 @@ export function attackRows (facts) {
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const ofItems = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
 	const ofFeatures = attacksOfFeatures(facts, style);
-	return [...ofItems, ...ofFeatures.filter(a => !a.when), unarmedStrike(facts, style), ...ofFeatures.filter(a => a.when)];
+	const extras = criticalExtras(facts.named);
+	const withExtras = row => {
+		const criticalDice = criticalExtrasOf(extras, row);
+		return criticalDice.length ? {...row, criticalDice} : row;
+	};
+	return [...ofItems, ...ofFeatures.filter(a => !a.when), unarmedStrike(facts, style), ...ofFeatures.filter(a => a.when)].map(withExtras);
 }

@@ -1,0 +1,82 @@
+// More dice for a critical hit, and a death save that counts as a 20. The texts have the form of the books with other names.
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {criticalDiceOf, extraDice} from "../../shared/engine/critical-rolls.js";
+import {adjustRoll} from "../../shared/engine/roll-mods.js";
+import {applyDeathSave} from "../../shared/engine/damage.js";
+import {runKeeper} from "../helpers/keeper.mjs";
+
+const both = (name, check) => {
+	for (const ruleset of ["2014", "2024"]) test(`${name} (${ruleset})`, () => check(ruleset));
+};
+const AXE = {name: "Long Axe", type: "M", weapon: true, weaponCategory: "martial", property: ["2H"], dmg1: "1d12", dmgType: "S"};
+const BOW = {name: "Long Bow", type: "R", weapon: true, weaponCategory: "martial", property: ["2H"], dmg1: "1d8", dmgType: "P", range: "150/600"};
+const brutal = (n, words) => ({name: `Hard Hit (${n})`, level: 1, entries: [`Beginning at 9th level, you can roll ${words} additional weapon damage di${n === 1 ? "e" : "ce"} when determining the extra damage for a critical hit with a melee attack.`]});
+const SAVAGE = "When you score a critical hit with a melee weapon attack, you can roll one of the weapon's damage dice one additional time and add it to the extra damage of the critical hit.";
+const PIERCE = "When you score a critical hit that deals piercing damage to a creature, you can roll one additional damage die when determining the extra piercing damage the target takes.";
+const diceOf = (ruleset, features) => {
+	const {attacks} = runKeeper({ruleset, features, items: [AXE, BOW]}).sheet;
+	return Object.fromEntries(attacks.map(a => [a.name, a.criticalDice]));
+};
+
+test("a sentence with another form gives no dice", () => {
+	assert.deepEqual(criticalDiceOf(SAVAGE), {count: 1, attack: "melee weapon weapon", type: null});
+	assert.deepEqual(criticalDiceOf(PIERCE), {count: 1, attack: "", type: "piercing"});
+	assert.equal(criticalDiceOf("When you score a critical hit with a melee attack against an undead, you can roll one additional damage die."), null);
+	assert.equal(criticalDiceOf("Once per turn, you can roll one additional weapon damage die."), null);
+	assert.equal(criticalDiceOf(`When ${"you ".repeat(5000)}`), null);
+});
+
+both("the higher level of a feature counts, only for melee weapons and with its name", ruleset => {
+	const dice = diceOf(ruleset, [brutal(1, "one"), brutal(2, "two")]);
+	assert.deepEqual(dice["Long Axe"], [{name: "Hard Hit", count: 2}]);
+	assert.equal(dice["Long Bow"], undefined);
+	assert.equal(dice["Unarmed Strike"], undefined);
+});
+
+both("two features add up", ruleset => {
+	assert.deepEqual(diceOf(ruleset, [brutal(1, "one"), {name: "Wild Blows", entries: [SAVAGE]}])["Long Axe"], [{name: "Hard Hit", count: 1}, {name: "Wild Blows", count: 1}]);
+});
+
+both("a die for one damage type", ruleset => {
+	const dice = diceOf(ruleset, [{name: "Needle", entries: [PIERCE]}]);
+	assert.deepEqual([dice["Long Axe"], dice["Long Bow"]], [undefined, [{name: "Needle", count: 1}]]);
+});
+
+test("the roll has the dice of the weapon twice and the additional dice once", () => {
+	const more = extraDice([{name: "A", count: 2}, {name: "B", count: 1}], "1d12+4");
+	assert.equal(more, "+3d12");
+	assert.equal(adjustRoll({expression: "1d12+4", tags: ["damage"], critical: true, more}, []).expression, "2d12+4+3d12");
+	assert.equal(adjustRoll({expression: "1d12+4", tags: ["damage"], more}, []).expression, "1d12+4");
+	assert.equal(extraDice(undefined, "1d12"), "");
+});
+
+const SURVIVE = {name: "Not Today", entries: ["You have advantage on Death Saving Throws. Moreover, when you roll 18–20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."]};
+
+both("a death save has the bonuses for all saving throws, and the names of what gives them", ruleset => {
+	const {deathSave} = runKeeper({ruleset, items: [{name: "Lucky Ring", bonusSavingThrow: "+1"}]}).sheet;
+	assert.deepEqual([deathSave.total, deathSave.parts, deathSave.critical], [1, [{name: "Lucky Ring", value: 1}], {from: 20, name: null}]);
+});
+
+test("exhaustion lowers a death save only in the 2024 rules", () => {
+	const save = ruleset => runKeeper({ruleset, char: {state: {exhaustion: 2}}}).sheet.deathSave;
+	assert.deepEqual([save("2024").total, save("2024").parts], [-4, [{name: "Exhaustion 2", value: -4}]]);
+	assert.equal(save("2014").total, 0);
+});
+
+both("what needs a conscious character does not count for a death save", ruleset => {
+	const aura = conscious => ({name: "Glow", entries: [`You gain a +2 bonus to saving throws.${conscious ? " You must be conscious to grant this bonus." : ""}`]});
+	const saves = [false, true].map(one => runKeeper({ruleset, features: [aura(one)]}).sheet);
+	assert.deepEqual(saves.map(sheet => sheet.deathSave.total), [2, 0]);
+	assert.equal(saves[0].saves.con.total, saves[1].saves.con.total);
+});
+
+both("a feature lets a lower number count as a 20", ruleset => {
+	const {deathSave} = runKeeper({ruleset, features: [SURVIVE]}).sheet;
+	assert.deepEqual(deathSave.critical, {from: 18, name: "Not Today"});
+	const roll = (natural, critical) => {
+		const state = {hp: {current: 0}, deathSaves: {success: 1, fail: 2}};
+		return [applyDeathSave(state, {natural, total: natural, critical}), state.hp.current];
+	};
+	assert.deepEqual([roll(18, 18), roll(17, 18), roll(18, 20), roll(18, undefined)], [["up", 1], ["success", 0], ["success", 0], ["success", 0]]);
+});

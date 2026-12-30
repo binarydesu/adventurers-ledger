@@ -5,8 +5,9 @@ import {casterOf, pactSlotsAt, slotLevelOf, slotRowAt} from "../class-table.js";
 import {freeUseCounters, itemSpellUseId} from "../counters.js";
 import {MULTICLASS_SLOTS} from "../curated.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
-import {activeItemBonus} from "../items.js";
+import {itemParts} from "../items.js";
 import {sum} from "../numbers.js";
+import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {evalPreparedFormula} from "../prepared-formula.js";
 import {rollField} from "../proficiency.js";
 import {prepareRule, ritualRule} from "../spell-list.js";
@@ -24,16 +25,21 @@ function uniqueBy (list, keyOf) {
 
 const isListed = grant => grant.kind === "prepared" || grant.kind === "known";
 
-/** Returns a function: the save DC and the spell attack with an ability. No numbers when the ability is not known. */
+/** Returns a function: the save DC and the spell attack with an ability, and their parts. No numbers when the ability is not known. */
 function numbersByAbility (facts) {
-	const {mod, pb, inventory, effects, modifier, d20Penalty} = facts;
-	const fromTexts = field => sum(effects.map(({rule}) => rule[field] || 0));
-	const moreDc = activeItemBonus(inventory, "bonusSpellSaveDc") + fromTexts("spellDc") + modifier("spellDc");
-	const moreAttack = activeItemBonus(inventory, "bonusSpellAttack") + fromTexts("spellAttack") + modifier("spellAttack") + d20Penalty;
+	const {mod, pb, inventory, effects, modifierParts, d20Parts} = facts;
+	const fromTexts = field => effects.map(({rule, named: {name}}) => part(name, rule[field] || 0));
+	const moreDc = shownParts([...itemParts(inventory, "bonusSpellSaveDc"), ...fromTexts("spellDc"), ...modifierParts("spellDc")]);
+	const moreAttack = shownParts([
+		...itemParts(inventory, "bonusSpellAttack"), ...fromTexts("spellAttack"), ...modifierParts("spellAttack"), ...d20Parts,
+	]);
 	return ability => {
 		if (!ABILITIES.includes(ability)) return {ability: null, dc: null, attack: null};
-		const attack = pb + mod[ability] + moreAttack;
-		return {ability, dc: 8 + pb + mod[ability] + moreDc, attack, ...rollField(facts, "attackDice", attack, {bonus: pb, times: 1})};
+		const own = [labeled(`ability.${ability}`, mod[ability]), proficiencyPart(pb)];
+		const attackParts = shownParts([...own, ...moreAttack]);
+		const dcParts = shownParts([labeled("base", 8), ...own, ...moreDc]);
+		const attack = totalOf(attackParts);
+		return {ability, dc: totalOf(dcParts), attack, attackParts, dcParts, ...rollField(facts, "attackDice", attack, {bonus: pb, times: 1})};
 	};
 }
 

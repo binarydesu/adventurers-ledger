@@ -225,7 +225,8 @@ function linesAboveTraits (s, t) {
 		const score = `${numberText(s.scores[ability])} (${signed(s.mod?.[ability])})`;
 		return `${t(`ability.${ability}`)}: ${score}, ${t("pdf.save")} ${total(s.saves?.[ability])}`;
 	});
-	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", [...list(s.immune), ...list(s.conditionImmune)]]]
+	const immune = [...list(s.immune), ...list(s.conditionImmune)];
+	const defenses = [["sheet.resistances", s.resist], ["sheet.immunities", immune], ["sheet.vulnerabilities", s.vulnerable]]
 		.map(([label, kinds]) => [t(label), joinNames(kinds)])
 		.filter(([, kinds]) => kinds)
 		.map(([label, kinds]) => `${label}: ${kinds}`);

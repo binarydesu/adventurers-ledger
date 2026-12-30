@@ -38,7 +38,8 @@ export function drinkPotion (char, entryId, amount, hpMax) {
 }
 
 /**
- * The ammunition of a weapon: {name, options: [{id, name, qty}], id, qty, off}. null for a weapon that uses none.
+ * The ammunition of a weapon: {name, options: [{id, name, qty}], id, qty, off, item}. `item` is the entry of the data that
+ * the weapon shoots with, or null. The result is null for a weapon that uses none.
  * `items` are the inventory rows of `evaluate`: {entry, item}. The player's choice is in the entry of the weapon.
  * Without one, the first ammunition that is left counts. A closed bundle is no ammunition until it is unpacked.
  */
@@ -56,7 +57,8 @@ export function weaponAmmo (entry, weapon, items) {
 	const options = items.filter(fits).map(({entry: e, item}) => ({id: e.id, name: itemLabel(item), qty: Number.isInteger(e.qty) ? e.qty : 1}));
 	const off = entry.ammo === NO_AMMO_COUNT;
 	const chosen = off ? null : options.find(o => o.id === entry.ammo) || options.find(o => o.qty > 0) || options[0] || null;
-	return {name, options, id: chosen?.id ?? null, qty: chosen?.qty ?? 0, off};
+	const item = items.find(({entry: e}) => e.id === chosen?.id)?.item || null;
+	return {name, options, id: chosen?.id ?? null, qty: chosen?.qty ?? 0, off, item};
 }
 
 /** The character after a shot. The entry stays at 0, so that the player can count up again. */

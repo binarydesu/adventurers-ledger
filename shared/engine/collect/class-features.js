@@ -9,7 +9,7 @@ const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\
 /** Whether a sentence in the text gives a resistance or an immunity without an end. */
 function hasLastingDefense ({entries}) {
 	const sentences = stripTags(JSON.stringify(entries || [])).split(/(?<=[.!])\s|","|"\]/);
-	return sentences.some(s => /\b(resist|immun)/i.test(s) && /\byou\b/i.test(s) && !FOR_A_TIME.test(s));
+	return sentences.some(s => /\b(resist|immun|vulnerab)/i.test(s) && /\byou\b/i.test(s) && !FOR_A_TIME.test(s));
 }
 
 export class ClassFeatures {
@@ -41,7 +41,7 @@ export class ClassFeatures {
 		const given = DEFENSE_KINDS.filter(kind => ent[kind]?.length);
 		if (!given.length || hasLastingDefense(ent)) return ent;
 		for (const kind of given) this.notes.addData(ent.name, "time", kind);
-		return {...ent, resist: null, immune: null, conditionImmune: null};
+		return {...ent, ...Object.fromEntries(DEFENSE_KINDS.map(kind => [kind, null]))};
 	}
 
 	/**

@@ -1,4 +1,5 @@
 // The changes of an effect or of a state in words, for the sheet and its dialogs.
+import {DEFENSE_KINDS} from "@shared/engine/own-defenses.js";
 import {displayName, fmtMod} from "@shared/util.js";
 
 /** The name of such a value for the player. */
@@ -39,7 +40,7 @@ export function effectText (t, changes) {
 	}).join(" · ");
 }
 
-const LISTS = ["resist", "immune", "conditionImmune", "skills"];
+const LISTS = [...DEFENSE_KINDS, "skills"];
 const SPEEDS = ["climb", "swim", "fly", "burrow"];
 
 /** One row of the values of a state in words. */

@@ -151,3 +151,16 @@ export function findForm (lines, forms) {
 	}
 	return null;
 }
+
+/**
+ * A reader for one question to the sentences of an entry: `ask(sentence)` gives a value or nothing. The reader returns the
+ * values as a list. It asks each text once, because the sheet is calculated after every change.
+ */
+export function sentenceReader (ask) {
+	const known = new WeakMap();
+	return entries => {
+		if (!Array.isArray(entries)) return [];
+		if (!known.has(entries)) known.set(entries, allTexts(entries).flatMap(sentences).map(ask).filter(Boolean));
+		return known.get(entries);
+	};
+}

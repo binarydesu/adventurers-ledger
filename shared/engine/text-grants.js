@@ -164,6 +164,8 @@ const TWO_SENSES = /^you (?:have|gain) (darkvision|blindsight|tremorsense|truesi
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+/** "You have vulnerability to fire damage", "you are vulnerable to cold damage" */
+const VULNERABILITY = /^you (?:(?:have|gain) vulnerability|are vulnerable|become vulnerable) to ([a-z, ]{1,120}) damage$/i;
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
@@ -241,6 +243,11 @@ const VALUES = [
 	[RESISTANCE, (m, out) => {
 		const types = damageTypes(m[1]);
 		if (types) out.resist.push(...types);
+		return Boolean(types);
+	}],
+	[VULNERABILITY, (m, out) => {
+		const types = damageTypes(m[1]);
+		if (types) out.vulnerable.push(...types);
 		return Boolean(types);
 	}],
 	[LIMITED_RESISTANCE, (m, out) => {
@@ -427,7 +434,7 @@ function chosenResistance (entries) {
 }
 
 /** Empty values in the form of `fixedValues`. */
-const noValues = () => ({resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null});
+const noValues = () => ({resist: [], immune: [], vulnerable: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null});
 
 /**
  * The values of one sentence in the form of `fixedValues`, or null. It does not ask what the sentence depends on: the
@@ -442,7 +449,7 @@ export function sentenceValues (sentence) {
 
 const fixedCache = new WeakMap();
 /**
- * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?,
+ * What a feature of a class or a subclass always gives: {resist, immune, vulnerable, conditionImmune, senses: [{sense, feet, more?,
  * ofSpecies?}], speeds: [{mode, feet}], walk, rules, armorClass, bound, picks}. `rules` are hit points and the bonuses of
  * text-effects.js in the form of FLAT_EFFECTS, and `armorClass` is {base, abilities, shield} for a character without
  * armor. `more` counts instead of `feet` for a character that has the sense already. `feet` null is a speed equal to the

@@ -520,7 +520,8 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await fixDice(20);
 	const row = page.locator(".actions-panel tr", {hasText: "Dagger"}).first();
 	await expect(page.locator(".actions-panel .action-cols__type--bonus tr", {hasText: "Dagger"}).first()).toContainText("Off-hand");
-	await expect(row.locator(".action-cols__hit")).toHaveText("+5+1d4");
+	await expect(row.locator(".action-cols__hit")).toHaveText("+5+1d4▼");
+	await expect(page.locator(".action-cols__why").first()).toContainText("Disadvantage: Poisoned");
 	await row.locator(".rollable").first().click();
 	await expect(lastRoll).toContainText("+1d4");
 	await expect(lastRoll).toContainText("Blessed, Poisoned");
@@ -709,9 +710,9 @@ test("custom resistances: added on the Modifiers tab, they change the damage, st
 	});
 	const sheet = page.url();
 	await page.getByRole("tab", {name: "Modifiers"}).click();
-	const panel = page.locator(".panel", {hasText: "Custom resistances and immunities"});
+	const panel = page.locator(".panel", {hasText: "Custom resistances, immunities and vulnerabilities"});
 	const add = async (kind, value, note) => {
-		await panel.getByLabel("Resistance or immunity").selectOption(kind);
+		await panel.getByLabel("Resistance, immunity or vulnerability").selectOption(kind);
 		await panel.getByLabel("Damage type or condition").selectOption(value);
 		await panel.getByLabel("Reason").fill(note);
 		await panel.getByRole("button", {name: "Add"}).click();
@@ -720,7 +721,7 @@ test("custom resistances: added on the Modifiers tab, they change the damage, st
 	await add("Immunity to damage", "Acid", "");
 	await add("Immunity to a condition", "Poisoned", "");
 	await expect(panel.getByRole("listitem")).toHaveText([/^Resistance: Cold \(From the land\)/, /^Immunity to damage: Acid/, /^Immunity to a condition: Poisoned/]);
-	await panel.getByLabel("Resistance or immunity").selectOption("Resistance");
+	await panel.getByLabel("Resistance, immunity or vulnerability").selectOption("Resistance");
 	await expect(panel.getByLabel("Damage type or condition").getByRole("option", {name: "Cold"})).toHaveCount(0);
 
 	const hp = page.getByLabel("Current", {exact: true});
@@ -738,5 +739,5 @@ test("custom resistances: added on the Modifiers tab, they change the damage, st
 	await panel.getByRole("button", {name: "Remove: Resistance: Cold"}).click();
 	await expect(panel.getByRole("listitem")).toHaveCount(2);
 	await expect(page.locator(".skills-panel")).not.toContainText("Resistances:");
-	await expect(page.locator(".skills-panel")).toContainText("Immunities: Acid, Poisoned");
+	await expect(page.locator(".skills-panel")).toContainText("Immunities: Acid (added by hand), Poisoned (added by hand)");
 });

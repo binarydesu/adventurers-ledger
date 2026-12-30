@@ -17,7 +17,8 @@ import {ABILITIES, DAMAGE_TYPES, abilityMod, displayName} from "@shared/util.js"
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
-import {resistedDamage} from "@shared/engine/damage.js";
+import {diesAtOnce, markDead} from "@shared/engine/damage.js";
+import {hitOf, hitText} from "./HitPoints.jsx";
 import {countersNamed, spendUses, usesLeft} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
 import {defenseList} from "@shared/npc/npc.js";
@@ -525,9 +526,23 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 /** The damage types of a defense line that count always. "cold; piercing, slashing from ..." has one: the note counts for its whole group. */
 const plainTypes = text => defenseList(text || "", DAMAGE_TYPES).filter(x => typeof x === "string");
 
+const FORM_DEFENSES = ["resist", "immune", "vulnerable"];
+
+/** The defenses of the character and of its form, each with its source. `form` is a stat block or null. */
+function withForm (sheet, form) {
+	const given = FORM_DEFENSES.map(kind => [kind, plainTypes(form?.[kind])]);
+	const sourcesOf = (kind, types) => {
+		const own = sheet.defenseSources[kind];
+		return {...own, ...Object.fromEntries(types.map(type => [type, [...(own[type] || []), form.name]]))};
+	};
+	return {
+		...Object.fromEntries(given.map(([kind, types]) => [kind, [...sheet[kind], ...types]])),
+		defenseSources: Object.fromEntries(given.map(([kind, types]) => [kind, sourcesOf(kind, types)])),
+	};
+}
+
 /** `form` is the stat block of the form, or null. Its resistances count beside those of the character. */
 export function FormHpBox ({char, sheet, form = null, setState, t}) {
-	const [resist, immune] = [plainTypes(form?.resist), plainTypes(form?.immune)];
 	const {toast} = useApp();
 	const st = char.state;
 	const ws = st.wildShape;
@@ -537,20 +552,24 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 		const r = damageWildShape(st, n, ownMax);
 		setState(s => {
 			const before = hpSnapshot(s);
+			const isDead = isHit && diesAtOnce(s, n, ownMax);
 			Object.assign(s, damageWildShape(s, n, ownMax).state);
+			if (isDead) markDead(s);
 			if (isHit) noteHit(s, {id: newItemId(), damage: n, before, step});
 		});
 		if (r.ended) toast(t("comp.ws.ended", {carried: r.carried}), "info");
+		if (isHit && diesAtOnce(st, n, ownMax)) toast(t("sheet.damage.dead", {max: ownMax}), "error");
 	};
 	const heal = n => setState(s => {
 		Object.assign(s, healWildShape(s, n));
 	});
-	const defense = {resist: [...sheet.resist, ...resist], immune: [...sheet.immune, ...immune]};
+	const defense = withForm(sheet, form);
 	// The same typed field as for the own hit points. A form has no temporary hit points of its own.
 	const apply = op => {
 		if (op.kind === "damage") {
-			const hit = resistedDamage(op.n, op.type, defense);
-			if (hit.reason) toast(t(`sheet.damage.${hit.reason}`, {n: op.n, type: displayName(op.type), damage: hit.damage}), "info");
+			const hit = hitOf(op, defense);
+			const text = hitText(t, op, hit, defense);
+			if (text) toast(text, "info");
 			damage(hit.damage, true, op.step);
 		}
 		else if (op.kind === "heal") heal(op.n);

@@ -5,6 +5,7 @@
 import {displayName, slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
+import {sentenceReader} from "./feature-text.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
 import {textUses} from "./text-uses.js";
@@ -204,6 +205,16 @@ function textCounter (feature, uses, {classes, ...values}, isOneOf) {
 	};
 }
 
+/** "You can use your Wild Shape an unlimited number of times." A sentence about casting is about a spell. */
+const UNLIMITED = /^(?:(?:starting |beginning )?at \d+th level, )?you can use (?:your|the) ([a-z' -]{3,40}?)(?: feature)? an unlimited number of times$/i;
+const unlimitedUses = sentenceReader(line => UNLIMITED.exec(stripTags(line).replace(/\.$/, ""))?.[1]);
+
+/** Takes the limit from the counters whose feature has no limit any more. */
+function withoutLimits (counters, features) {
+	const names = new Set(features.flatMap(({entries}) => unlimitedUses(entries)).map(lc));
+	return counters.map(counter => (names.has(lc(counter.name)) && counter.origin?.type !== "item" ? {...counter, max: 0, unlimited: true} : counter));
+}
+
 /** Whether the blocks of a feature are the options of a Mode. Without a pick, the character has none of them. */
 const isOfMode = ({name}) => FEATURE_MODES.some(({feature, also = []}) => [feature, ...also].some(one => lc(one) === lc(name)));
 
@@ -350,9 +361,10 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		}
 	}
 	for (const group of free) list.add(spellCounter(group));
-	list.counters.push(...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells), ...itemSpellCounters(itemSpells));
+	const ofItems = [...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells), ...itemSpellCounters(itemSpells)];
+	list.counters.push(...ofItems);
 	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
-	return list.counters;
+	return withoutLimits(list.counters, features);
 }
 
 // -------------------------------------------------------------------------------------------------

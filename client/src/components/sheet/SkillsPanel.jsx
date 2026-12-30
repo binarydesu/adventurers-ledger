@@ -1,7 +1,10 @@
 // Skills, passive values, senses and proficiencies: under the ability cards, or in an own tab on a phone.
 import {useT} from "../../i18n/index.js";
 import {displayName} from "@shared/util.js";
+import {d20Tags} from "@shared/engine/roll-mods.js";
 import {RollBonus} from "../RollBonus.jsx";
+import {RollReasons} from "./RollReasons.jsx";
+import {defenseText} from "./reason-text.js";
 import {rollNoteText} from "./effect-text.js";
 
 function SkillRow ({skill, value, rollMods, rollSkill}) {
@@ -17,12 +20,16 @@ function SkillRow ({skill, value, rollMods, rollSkill}) {
 		dot = " on";
 		proficiency = t("sheet.proficient");
 	}
+	const tags = d20Tags.skill(skill, value.ability);
 	return <li>
 		<button type="button" className="roll-row" onClick={e => rollSkill(e, skill)}>
 			<span className={`prof-dot${dot}`} title={proficiency} />
-			<span className="grow">{name} <span className="small muted">({t(`abilityShort.${value.ability}`)})</span></span>
+			<span className="grow">
+				{name} <span className="small muted">({t(`abilityShort.${value.ability}`)})</span>
+				<RollReasons mods={rollMods} tags={tags} />
+			</span>
 			<span className="roll-value">
-				<RollBonus value={value.dice ?? value.total} mods={rollMods} tags={["check", `check.${value.ability}`, `skill.${skill}`]} />
+				<RollBonus value={value.dice ?? value.total} mods={rollMods} tags={tags} />
 			</span>
 		</button>
 	</li>;
@@ -43,7 +50,9 @@ export function SkillsPanel ({sheet, rollSkill, children = null}) {
 	const t = useT();
 	const {proficiencies} = sheet;
 	const passives = ["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${sheet.passives[p]}`);
-	const immune = [...sheet.immune, ...sheet.conditionImmune];
+	const defenses = [["sheet.resistances", ["resist"]], ["sheet.immunities", ["immune", "conditionImmune"]], ["sheet.vulnerabilities", ["vulnerable"]]]
+		.map(([key, kinds]) => [key, kinds.map(kind => defenseText(t, sheet, kind)).filter(Boolean).join(", ")])
+		.filter(([, text]) => text);
 	return <div className="panel skills-panel"><div className="panel__body">
 		{children}
 		<h4 className="section-title">{t("sheet.skills")}</h4>
@@ -57,8 +66,7 @@ export function SkillsPanel ({sheet, rollSkill, children = null}) {
 		{Object.keys(sheet.senses).length
 			? <p className="small"><b>{t("sheet.senses")}:</b> {Object.entries(sheet.senses).map(([k, v]) => `${displayName(k)} ${v} ft.`).join(", ")}</p>
 			: null}
-		{sheet.resist.length ? <p className="small"><b>{t("sheet.resistances")}:</b> {names(sheet.resist)}</p> : null}
-		{immune.length ? <p className="small"><b>{t("sheet.immunities")}:</b> {names(immune)}</p> : null}
+		{defenses.map(([key, text]) => <p key={key} className="small"><b>{t(key)}:</b> {text}</p>)}
 		<h4 className="section-title">{t("sheet.proficiencies")}</h4>
 		<p className="small"><b>{t("sheet.armor")}:</b> {names(proficiencies.armor) || "—"}<br />
 			<b>{t("sheet.weapons")}:</b> {names([...proficiencies.weapons, ...proficiencies.weaponNames]) || "—"}<br />
