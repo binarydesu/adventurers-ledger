@@ -148,7 +148,7 @@ export function stripTags (str) {
 	// Repeat to handle nesting.
 	for (let i = 0; i < 6 && out.includes("{@"); ++i) {
 		// Some tags have no text of their own, for example {@h} for "Hit: ".
-		out = out.replace(/\{@(\w+)(?:\s+([^{}]*?))?\}/g, (m, tag, body = "") => tagDisplayText(tag, body));
+		out = out.replace(/\{@(\w+)(?:\s([^{}]*))?\}/g, (m, tag, body = "") => tagDisplayText(tag, body.trimStart()));
 	}
 	return out;
 }

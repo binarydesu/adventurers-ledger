@@ -1,9 +1,9 @@
 // How often a character can use a feature, when only the text of the feature says it. This module reads a small set of
 // fixed sentences, like text-grants.js. A feature gets nothing when another sentence of its text also limits the uses,
-// or when it spends the uses of another feature: no counter is better than a wrong one. The data is untrusted, so the
-// walk and the length of a sentence have limits.
-import {stripTags, lc} from "../util.js";
-import {numberOf, sentences} from "./text-grants.js";
+// or when it spends the uses of another feature: no counter is better than a wrong one.
+import {blocksOf, READING} from "./feature-text.js";
+import {numberOf} from "./text-grants.js";
+import {lc} from "../util.js";
 
 const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest)";
 const PER_REST = "(?:per|each|every) (short or long rest|long or short rest|long rest)";
@@ -85,32 +85,6 @@ const CHANGE = [NUMBER, /\b(?:uses?|again)\b.*\b(?:finish|between|before|after|p
 const COST = /\b(?:expend|spend)(?:ing)?\b.*\b(?:uses?|points?|dice|die|slots?|charges?)\b/;
 const NO_COST = /\bhit (?:point )?(?:dice|die|points?)\b|\bwithout (?:expending|spending)\b.*|,? (?:unless|or) (?:until )?(?:you )?(?:expend|spend)\b.*|^(?:when|whenever|each time|if|after|once|immediately after) you (?:expend|spend)\b[^,]*/g;
 
-const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline"]);
-const MAX_DEPTH = 8;
-const MAX_PARTS = 60;
-const MAX_SENTENCE = 600;
-
-/** Names of blocks that are no benefit of their own. Their texts are about the complete feature. */
-export const PLAIN_PART = /^(?:number of uses|uses?|using .+|activation|duration)$/i;
-
-/** The texts of a feature: its own, and those of each named block inside it, as {name, texts}. */
-function partsOf (entries) {
-	const parts = [{name: null, texts: []}];
-	const walk = (node, part, depth) => {
-		if (typeof node === "string") return void part.texts.push(node);
-		if (!node || typeof node !== "object" || depth > MAX_DEPTH) return;
-		if (Array.isArray(node)) return node.forEach(child => walk(child, part, depth + 1));
-		if (SKIPPED.has(node.type) || parts.length >= MAX_PARTS) return;
-		if (typeof node.name === "string" && node.name) {
-			const name = stripTags(node.name).replace(/[.:]\s*$/, "").trim().slice(0, 60);
-			parts.push(part = {name: PLAIN_PART.test(name) ? null : name, texts: []});
-		}
-		walk(node.entries ?? node.items ?? node.entry, part, depth + 1);
-	};
-	walk(entries, parts[0], 0);
-	return parts;
-}
-
 function firstMatch (rules, line) {
 	for (const [expr, read] of rules) {
 		const m = expr.exec(line);
@@ -169,12 +143,6 @@ function ownUses (parts) {
 	return {...numberIn(found.times), recharge: rechargeOf(found.rest), ...(part && !found.isWhole ? {part} : {})};
 }
 
-/** A sentence in the form that the expressions read, with one word for things that the books write in two ways. */
-function plainLine (sentence) {
-	const line = lc(sentence.slice(0, MAX_SENTENCE)).replace(/’/g, "'").replace(/\s+/g, " ");
-	return line.replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish");
-}
-
 const SPELL = /\{@spell ([^|}]{1,80})/g;
 const cache = new WeakMap();
 /**
@@ -188,15 +156,15 @@ function readUses (entries) {
 	if (hit) return hit;
 	const sooner = [];
 	const changes = [];
-	const parts = partsOf(entries);
+	const parts = blocksOf(null, entries, READING.uses);
 	const isAboutThis = line => {
 		const found = firstMatch(SOONER, line);
 		if (found) sooner.push(found);
 		else if (!EXTRA.test(line) && CHANGE.some(rx => rx.test(line))) changes.push(line);
 		return !found;
 	};
-	const own = ownUses(parts.map(({name, texts}) => ({name, lines: texts.flatMap(sentences).map(plainLine).filter(isAboutThis)})));
-	const spells = parts.flatMap(p => p.texts).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1])));
+	const own = ownUses(parts.map(({name, lines}) => ({name, lines: lines.filter(isAboutThis)})));
+	const spells = parts.flatMap(part => part.raw).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1])));
 	hit = {own, sooner, changes, spells: new Set(spells)};
 	cache.set(entries, hit);
 	return hit;

@@ -4,12 +4,13 @@ import {betterStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
+import {STRIKE_COLUMNS} from "../curated.js";
 import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
-import {classKeyOf, featureWeapons} from "../feature-weapons.js";
+import {classKeyOf, featureWeapons, limitedCreations} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {dieAtLevel} from "../level-dice.js";
-import {naturalWeapons} from "../natural-weapons.js";
+import {limitedWeapons, naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
@@ -17,32 +18,31 @@ import {masteryNames} from "../weapon-mastery.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
 import {entKey, lc} from "../../util.js";
 
-const ARCHERY_BONUS = 2;
-const LONG_LIMBS = 5;
+const MELEE_REACH = 5;
 
-/** The die of the class column "Fisticuffs" of partner content. It counts in light armor too, and it does not allow Dexterity. */
-function fisticuffsDie (classes, equipped) {
+/** The die of a class column for the unarmed strike. */
+function strikeColumnDie (classes, equipped) {
 	const isHindered = equipped.some(({item}) => isShield(item) || (isArmor(item) && itemTypeCode(item) !== "LA"));
-	return isHindered ? null : columnDie(classes, "fisticuffs");
+	return isHindered ? null : STRIKE_COLUMNS.map(name => columnDie(classes, name)).find(Boolean) || null;
 }
 
 /** What the character has for all attacks: the features, and the numbers that add to each roll. */
-function fightingStyle ({named, effects, classes, inventory, ruleset, modifier, d20Penalty}) {
+function fightingStyle ({effects, classes, inventory, ruleset, modifier, d20Penalty}) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const isArmored = equipped.some(({item}) => isArmor(item) || isShield(item));
-	const knows = name => named.some(n => lc(n.name) === name);
+	const sumOf = field => effects.reduce((sum, {rule}) => sum + (rule[field] || 0), 0);
 	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleset === "2024" || itemTypeCode(item) === "M");
 	return {
 		isArmored,
 		hasEmptyHands: !equipped.some(({item}) => isWeapon(item) || isShield(item)),
 		martialArts: isArmored ? null : classes.map(({cls, level}) => martialArtsDie(cls, level)).find(Boolean) || null,
-		fisticuffs: fisticuffsDie(classes, equipped),
+		strikeColumn: strikeColumnDie(classes, equipped),
 		lightWeapons: equipped.filter(({item}) => isLight(item)).map(i => i.entry),
-		hasArchery: effects.some(e => e.rule.rangedAttack),
+		rangedBonus: sumOf("rangedAttack"),
 		hasDueling: effects.some(e => e.rule.note === "dueling"),
-		hasTwoWeaponFighting: knows("two-weapon fighting"),
-		thrownBonus: effects.reduce((n, e) => n + (e.rule.thrownDamage || 0), 0),
-		reach: 5 + (knows("long-limbed") ? LONG_LIMBS : 0),
+		hasTwoWeaponFighting: effects.some(e => e.rule.offhandAbility),
+		thrownBonus: sumOf("thrownDamage"),
+		reach: MELEE_REACH + sumOf("reach"),
 		toHit: modifier("attack") + d20Penalty,
 		damage: modifier("damage"),
 	};
@@ -105,7 +105,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const proficient = isKnown || isProficientWeapon(prof, item);
 	const bonusOf = prop => (active ? itemBonus(item, "bonusWeapon") + itemBonus(item, prop) : 0);
 	const magic = {attack: bonusOf("bonusWeaponAttack"), damage: bonusOf("bonusWeaponDamage")};
-	const archery = style.hasArchery && isRanged ? ARCHERY_BONUS : 0;
+	const archery = isRanged ? style.rangedBonus : 0;
 	const toHit = mod[ability] + (proficient ? pb : 0) + magic.attack + archery + style.toHit;
 	const bonus = mod[ability] + magic.damage + style.damage + (isThrown && isRanged ? style.thrownBonus : 0);
 	return {
@@ -140,7 +140,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 function strikeValues ({mod, textEffects}, style, ownDice = []) {
 	const fromText = textEffects.find(e => e.unarmed)?.unarmed || null;
 	const ability = (style.martialArts || fromText?.dex) && mod.dex > mod.str ? "dex" : "str";
-	const [die] = [...ownDice, style.martialArts, style.fisticuffs, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
+	const [die] = [...ownDice, style.martialArts, style.strikeColumn, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
 	return {ability, die};
 }
 
@@ -355,6 +355,12 @@ function attacksOfFeatures (facts, style) {
 		...created.map(weapon => createdAttack(facts, style, weapon)).filter(Boolean),
 		...naturals.map(weapon => naturalAttack(facts, style, weapon)),
 	];
+}
+
+/** The names of the features whose attack has no row, because its damage counts only under a condition. */
+export function attacksWithLimit (facts) {
+	const named = withLevels(facts, facts.named);
+	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named)])];
 }
 
 /**

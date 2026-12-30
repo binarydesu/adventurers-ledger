@@ -4,29 +4,22 @@
 // The commit is `HEAD` without an argument. The rules data is the synthetic data of the tests, or the 5etools copy of
 // FIVETOOLS_DIR. The synthetic data has few classes, so it finds only a part of the errors. The script stores nothing. It
 // ends with an error when a result is different.
-import {execFileSync} from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import {parseArgs} from "node:util";
 import {writeFixtures} from "../test/fixtures/make-fixtures.mjs";
 import {makeFieldsPdf} from "../test/fixtures/make-form-pdf.mjs";
 import {seededRand} from "../test/helpers/helpers.mjs";
 import {madeCharacters} from "../test/helpers/made-characters.mjs";
+import {checkOut, differences, here, shortLivedDir} from "../test/helpers/old-commit.mjs";
 
 const {values: args, positionals: [commit = "HEAD"]} = parseArgs({
 	allowPositionals: true,
 	options: {count: {type: "string", default: "200"}, from: {type: "string", default: "0"}, only: {type: "string"}},
 });
 const SHOWN = 12;
-const here = path.resolve(import.meta.dirname, "..");
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-compare-"));
-process.on("exit", () => fs.rmSync(temp, {recursive: true, force: true}));
-
-const PARTS = ["shared", "server", "client/src/i18n/en.js", "package.json"];
-const old = path.join(temp, "old");
-fs.mkdirSync(old);
-execFileSync("tar", ["-x", "-C", old], {input: execFileSync("git", ["archive", commit, ...PARTS], {cwd: here, maxBuffer: 1 << 28})});
+const temp = shortLivedDir("ledger-compare-");
+const old = checkOut(commit, ["shared", "server", "client/src/i18n/en.js", "package.json"], temp);
 
 // The same moment and the same random numbers for both, because the ids of new items use them.
 let random = seededRand(1);
@@ -64,15 +57,6 @@ function plain (v, ids = new Map()) {
 	return typeof v === "function" ? "(function)" : v;
 }
 
-/** The places where two plain values differ: [path, old, new]. */
-function differences (a, b, at = "", out = []) {
-	if (Object.is(a, b) || out.length >= SHOWN) return out;
-	const both = [a, b].every(v => v && typeof v === "object") && Array.isArray(a) === Array.isArray(b);
-	if (!both) out.push([at, a, b]);
-	else for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differences(a[k], b[k], `${at}/${k}`, out);
-	return out;
-}
-
 /** What a call gives, or the message of its error. Each call starts with the same random numbers. */
 async function run (fn) {
 	random = seededRand(7);
@@ -87,7 +71,7 @@ const counts = new Map(); // subject -> {all, bad, failed}
 let shown = 0;
 async function compare (subject, name, first, second) {
 	const [before, after] = [await run(first), await run(second)];
-	const found = differences(plain(before), plain(after));
+	const found = differences(plain(before), plain(after), {max: SHOWN});
 	const row = counts.get(subject) || {all: 0, bad: 0, failed: 0};
 	counts.set(subject, {all: row.all + 1, bad: row.bad + (found.length ? 1 : 0), failed: row.failed + (before.error ? 1 : 0)});
 	const short = v => String(JSON.stringify(v)).slice(0, 160);

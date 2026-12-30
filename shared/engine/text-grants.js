@@ -2,7 +2,9 @@
 // leaves them empty and writes "You have proficiency in the Stealth skill", and the books do the same in the features of
 // classes. This module reads a small set of fixed sentences. A sentence with another form gives nothing: a missing bonus
 // is better than a wrong one. `textGrants` reads optional features, `fixedValues` the features of classes and subclasses.
-import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, stripTags, lc} from "../util.js";
+import {allTexts, MAX_SENTENCE, sentences} from "./feature-text.js";
+import {PICKS_SOME} from "./pick-words.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, lc} from "../util.js";
 
 const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const NUMBERS = new Map(NUMBER_WORDS.map((w, i) => [w, i + 1]));
@@ -14,8 +16,6 @@ export const numberOf = word => NUMBERS.get(lc(word)) || (/^\d+$/.test(word || "
 
 /** "If you take this trait twice, ..." stands before the effect of a second pick. */
 const AGAIN = /^if you (?:take|choose|select|gain) this (?:trait|feature|option|boon) (twice|again|a second time|multiple times|more than once), /i;
-
-export const sentences = text => stripTags(text).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 
 const TOOL = "((?:[a-z][a-z']*s?['’]?s? )(?:tools|supplies|utensils|kit))";
 /** [sentence, (match, out) => void]. Every expression starts at the start of a sentence. */
@@ -137,14 +137,11 @@ const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
-/** The player takes only some of the features that come after it. */
-const PICK = /\b(?:choose|chooses|chosen|choice|select|selected|one of (?:the following|these))\b/i;
 /** The only condition is that the character wears no armor. */
 const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wielding)\b[^,.]*, you (?:gain|have) the following benefits?:?$/i;
 const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
 const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
-const MAX_SENTENCE = 600;
 /** What makes a second clause a condition of the first one. */
 const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
 
@@ -238,7 +235,7 @@ function bodyOf (line, isOnlyEntry) {
 /** What a sentence without a value starts. It changes `state`, which counts for all that comes after it. */
 function readState (line, body, state) {
 	const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
-	if (PICK.test(rest)) state.pick = true;
+	if (PICKS_SOME.test(rest)) state.pick = true;
 	if (UNARMORED.test(body)) {
 		state.unarmored = true;
 		return;
@@ -320,10 +317,6 @@ export function abilityMaximum (entries, ability, amount) {
 		const [, name, bonus, maximum] = ABILITY_BONUS.exec(line) || [];
 		if (name && ABILITIES.find(ab => lc(name).startsWith(ab)) === ability && numberOf(bonus) === amount) found.push(Number(maximum));
 	};
-	const walk = (node, depth) => {
-		if (typeof node === "string") sentences(node).forEach(readLine);
-		else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);
-	};
-	walk(entries, 0);
+	allTexts(entries).flatMap(sentences).forEach(readLine);
 	return found.length ? Math.max(...found) : Infinity;
 }

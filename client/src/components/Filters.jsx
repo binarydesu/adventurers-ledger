@@ -8,6 +8,7 @@ import {portalRoot} from "../lib/page.js";
 import {useT} from "../i18n/index.js";
 import {Modal} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
+import {withBookNames} from "../lib/source-text.js";
 import {
 	cycleValue, pickedAs, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState,
 	handlesOf, moveHandle, nearestHandle, rangeLabel, MODES_IN, MODES_OUT
@@ -20,7 +21,9 @@ import {
  *            number shows. `inline`: the list shows this range above its rows, not only in the dialog}]
  * preset:  the state at the start.
  */
-export function useFilters (filters, preset = null) {
+export function useFilters (groupsOfValues, preset = null) {
+	const {idx} = useApp();
+	const filters = useMemo(() => withBookNames(groupsOfValues, idx), [groupsOfValues, idx]);
 	const [state, setState] = useState(() => preset || {}); // filterId -> {value: "in" | "out"}, or {from, to} for a range
 	const [modes, setModes] = useState({}); // filterId -> {in: "or" | "and" | "xor", out: "or" | "and"}
 	const [combine, setCombine] = useState("and"); // how the groups combine
@@ -156,7 +159,9 @@ function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, 
 		else n.add(id);
 		return n;
 	});
-	const groups = filters.filter(f => !lc || f.label.toLowerCase().includes(lc) || f.options.some(o => String(o.label).toLowerCase().includes(lc)));
+	// A book is also found by its full name and its id.
+	const fits = o => [o.label, o.title, o.value].some(text => String(text || "").toLowerCase().includes(lc));
+	const groups = filters.filter(f => !lc || f.label.toLowerCase().includes(lc) || f.options.some(fits));
 	return <Modal title={t("filter.filters")} wide onClose={onClose}
 		footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("filter.done", {n: shown})}</button>}>
 		<div className="fdlg__top">
@@ -181,7 +186,7 @@ function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, 
 			const picked = state[f.id] || {};
 			const range = f.kind === "range";
 			const count = Object.keys(picked).length;
-			const options = lc && !f.label.toLowerCase().includes(lc) ? f.options.filter(o => String(o.label).toLowerCase().includes(lc)) : f.options;
+			const options = lc && !f.label.toLowerCase().includes(lc) ? f.options.filter(fits) : f.options;
 			return <div key={f.id} className="flist__group" data-group={f.id}>
 				<div className="fgroup__head">
 					<span className="flist__group-label">{f.label}</span>
@@ -219,7 +224,8 @@ function FilterDialog ({f: {filters, state, setState, modes, setModes, combine, 
 				{collapsed ? null : range ? <RangeFilter filter={f} state={state} setState={setState} /> : <div className="flist__chips">{options.map(o => {
 					const st = pickedAs(picked, o.value);
 					const {cls, pressed, title} = CHIP_STATES[st] || CHIP_STATES.off;
-					return <button key={o.value} type="button" className={`fchip${cls}`} aria-pressed={pressed} title={title ? t(title) : ""}
+					const hint = [o.title, title ? t(title) : null].filter(Boolean).join(". ");
+					return <button key={o.value} type="button" className={`fchip${cls}`} aria-pressed={pressed} title={hint}
 						onClick={() => setState(s => cycleValue(s, f.id, o.value))}>{st === "out" ? "− " : ""}{o.label}</button>;
 				})}</div>}
 			</div>;

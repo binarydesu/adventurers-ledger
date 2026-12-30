@@ -2,7 +2,8 @@
 // character can read it, what the text of the scroll states (DCs and attack bonus), what the copy into a spellbook
 // costs, and how reading or copying changes the character. All functions return new values and never change what
 // they get. The data and the character are untrusted.
-import {stripTags, lc} from "../util.js";
+import {plainTexts} from "./feature-text.js";
+import {lc} from "../util.js";
 import {newState} from "../character.js";
 import {itemTypeCode} from "./items.js";
 import {makeSourceFilter, spellFitsRuleset} from "./sources.js";
@@ -18,15 +19,6 @@ export function scrollLevel (item) {
 
 // -------------------------------------------------------------------------------------------------
 // The numbers of the text
-
-const MAX_DEPTH = 8;
-
-/** All texts of the entries, without tags. */
-function texts (node, out = [], depth = 0) {
-	if (typeof node === "string") out.push(stripTags(node));
-	else if (node && typeof node === "object" && depth < MAX_DEPTH) for (const child of Object.values(node)) texts(child, out, depth + 1);
-	return out;
-}
 
 // Each number comes from a few words of the text. `about` names the paragraph, when the words alone could be
 // in another one. The 2014 and the 2024 books word these sentences in two ways.
@@ -63,7 +55,7 @@ function bookScrolls (idx) {
  * rules follows the 2014 text, whatever book its scroll is from. Without such a book, the held scroll counts.
  */
 export function scrollNumbers (idx, ruleset, item) {
-	const paragraphs = texts((bookScrolls(idx).get(`${ruleset}|${scrollLevel(item)}`) || item)?.entries);
+	const paragraphs = plainTexts((bookScrolls(idx).get(`${ruleset}|${scrollLevel(item)}`) || item)?.entries);
 	return Object.fromEntries(NUMBERS.map(([name, about, number]) => {
 		const found = paragraphs.filter(p => !about || about.test(p)).map(p => number.exec(p)).find(Boolean);
 		return [name, found ? Number(found[1]) : null];
@@ -87,7 +79,7 @@ const HALVED = /\bcopy an? (\w+) spell\b[^.]{0,80}?\bhalved\b/i;
 /** The coins and the time for the copy of a spell. `features` are the features of the character. */
 export function copyCost (spell, features, classKey) {
 	const halved = (features || []).some(f => (f.classKey || f.origin?.classKey) === classKey
-		&& texts(f.entries).some(text => {
+		&& plainTexts(f.entries).some(text => {
 			const school = HALVED.exec(text)?.[1];
 			return Boolean(school) && SCHOOL_CODES.get(lc(school)) === spell.school;
 		}));

@@ -1,19 +1,20 @@
 // The features that improve the unarmed strike of the character, such as "Your unarmed strikes deal 1d6 ...". They stand
 // only in the text. The module reads sentences of a fixed form and never the name of a feature.
 import {ABILITY, abilityOf} from "./ability-words.js";
+import {isLimited, wordsBehind} from "./attack-limits.js";
 import {longerReach} from "./attack-reach.js";
 import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
 import {averageOf} from "./damage-text.js";
-import {PICK, blocksOf, findForm} from "./feature-blocks.js";
+import {DIE, TYPE} from "./damage-words.js";
+import {blocksOf, findForm, READING} from "./feature-text.js";
 import {dieAtLevel, emptyHandsDie, fullDie, laterParagraphs} from "./level-dice.js";
 import {isOnlyForDamage, otherAbilityIn, ownAbilityIn} from "./natural-weapon-forms.js";
-import {DAMAGE_TYPES, lc} from "../util.js";
-
-const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
+import {PICKED_ONCE} from "./pick-words.js";
+import {lc} from "../util.js";
 
 // "When you deal damage with an Unarmed Strike, you can deal Bludgeoning damage equal to a roll of your … die plus …"
-const STRIKE_DIE = "(?:(?<die>\\d{1,2}d\\d{1,3})|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)";
+const STRIKE_DIE = `(?:${DIE}|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)`;
 const STRIKE_ABILITY = `your (?<ability>${ABILITY})(?<both> or dexterity)? modifier`;
 const STRIKE_TYPE = `(?:${TYPE} )?`;
 const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?"
@@ -21,7 +22,7 @@ const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) 
 /** "…, instead of the normal damage", or the end of the sentence. */
 const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's )?normal damage\\b|(?=\\.))";
 /** What can follow the damage: the end of the sentence, "on a hit", or another effect. */
-const STRIKE_END = "(?: on a hit)?(?:\\.|$|,? and |, instead of the normal damage\\b)";
+const STRIKE_END = "(?: on a hit)?(?:\\.|$|(?=,? and )|, instead of the normal damage\\b)";
 const BETTER_STRIKES = [
 	// "When you hit with your unarmed strike, you can deal piercing damage equal to 1d6 + your Strength modifier"
 	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${NOT_NORMAL}`,
@@ -30,19 +31,19 @@ const BETTER_STRIKES = [
 	// "Your unarmed strikes deal damage equal to 1d6 + your Strength modifier"
 	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strikes deal 1d4 bludgeoning damage"
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? (?:in |as )?${STRIKE_TYPE}damage${STRIKE_END}`,
+	`^your unarmed strikes? (?:can )?deals? ${DIE}(?: (?:\\+|plus) ${STRIKE_ABILITY})? (?:in |as )?${STRIKE_TYPE}damage${STRIKE_END}`,
 	// "Your unarmed strikes deal 1d6 slashing damage + your Strength modifier"
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
+	`^your unarmed strikes? (?:can )?deals? ${DIE} ${TYPE} damage (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strike uses a d4 for damage"
-	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
+	`^your unarmed strikes? uses? an? ${DIE} for damage\\b`,
 	// "Your damage for an unarmed strike is 1d6 slashing damage"
-	`^your damage (?:for|with) (?:an|your) unarmed strikes? is (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage\\b`,
+	`^your damage (?:for|with) (?:an|your) unarmed strikes? is ${DIE} ${TYPE} damage\\b`,
 	// "The damage die of your unarmed strikes becomes a d6"
-	"^the damage die (?:of|for) your unarmed strikes? becomes an? (?<die>\\d{0,2}d\\d{1,3})(?:\\.|$|,? and |, or )",
+	`^the damage die (?:of|for) your unarmed strikes? becomes an? ${DIE}(?:\\.|$|,? and |, or )`,
 	// "Your unarmed strikes count as natural weapons and deal 1d6 slashing damage"
-	`^your unarmed strikes? (?:counts?|are considered) (?:as )?[a-z' ]{1,60} and deals? (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage${STRIKE_END}`,
+	`^your unarmed strikes? (?:counts?|are considered) (?:as )?[a-z' ]{1,60} and deals? ${DIE} ${TYPE} damage${STRIKE_END}`,
 	// "You can roll a d6 in place of the normal damage of your unarmed strike"
-	`^you can (?:roll|use) (?:an? )?(?:(?<die>\\d{0,2}d\\d{1,3})|your (?<column>[a-z' ]{1,40}?) die)`
+	`^you can (?:roll|use) (?:an? )?(?:${DIE}|your (?<column>[a-z' ]{1,40}?) die)`
 		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
 ].map(form => new RegExp(form, "i"));
 
@@ -94,10 +95,10 @@ function abilitiesOfStrike ({column, ability, both}, all) {
 
 /** The better unarmed strike that a block gives for good, or null. */
 function readStrike ({lines, above}, all, facts) {
-	const at = lines.findIndex(line => BETTER_STRIKES.some(form => form.test(line)));
-	if (at < 0) return null;
+	const at = lines.findIndex(line => findForm([line], BETTER_STRIKES));
+	if (at < 0 || isLimited(wordsBehind(findForm([lines[at]], BETTER_STRIKES)))) return null;
 	const before = [...above, ...lines.slice(0, at)];
-	const isOpen = before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "") || lines.some(line => OF_AN_EFFECT.test(line));
+	const isOpen = before.some(line => hasCondition(line) || PICKED_ONCE.test(line)) || timeOf(before, [], "") || lines.some(line => OF_AN_EFFECT.test(line));
 	const die = isOpen ? null : strikeDie(lines.slice(at), facts);
 	if (!die) return null;
 	const form = findForm([lines[at]], BETTER_STRIKES).groups;
@@ -125,7 +126,7 @@ export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false
 	return named
 		.filter(({entries, feature}) => Array.isArray(entries) && counts(feature?.state))
 		.flatMap(({entries, level: ofClass = level}) => {
-			const blocks = blocksOf("", entries);
+			const blocks = blocksOf("", entries, READING.weapons);
 			const all = blocks.flatMap(block => block.lines);
 			return blocks.map(block => readStrike(block, all, {classes, hasEmptyHands, level: ofClass}));
 		})

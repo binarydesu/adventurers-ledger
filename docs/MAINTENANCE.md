@@ -62,6 +62,8 @@ A rule can come from three places. Look in this order:
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
 3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, immunities, senses and speeds that are always on. If one is missing, look at the sentence there first.
 
+All readers get their sentences from `feature-text.js`. It goes through the entries, takes the tags away, puts the sentence into the usual words and limits the depth and the length. `READING` in this module has the settings of each reader. `natural-weapons.js`, `text-grants.js` and `actions.js` go through the entries on their own, because the order of the paragraphs or a reference counts there. They use the same limits. `damage-words.js`, `ability-words.js` and `pick-words.js` have the parts of the patterns that several readers need.
+
 Attacks have the most rules that stand only in a text. Each module knows one kind of sentence:
 
 | Module | What it reads |
@@ -74,10 +76,11 @@ Attacks have the most rules that stand only in a text. Each module knows one kin
 | `spell-attacks.js` | Spell attacks that a feature gives without a spell |
 | `attack-words.js` | The different words for the same thing, such as "do damage" and "deal damage". The modules for weapons of the body and of features then see one form. |
 | `level-dice.js` | The dice that grow with the level or with empty hands |
+| `attack-limits.js` | Whether the attack belongs to another creature, and whether its damage counts only for some targets |
 | `attack-reach.js` | How far an unarmed strike or a natural weapon reaches |
 | `attack-action.js`, `attack-time.js` | The action that an attack takes, and the time for which it exists |
 
-`sheet/attacks.js` makes the rows of the attacks from them, and `sheet/action-rows.js` puts them into the action list. A sentence without a known form gives nothing: a missing attack is better than a wrong one. To add a form, look first if `attack-words.js` can turn it into a known form. If not, write its example sentence above the pattern, and add a test with this sentence.
+`sheet/attacks.js` makes the rows of the attacks from them, and `sheet/action-rows.js` puts them into the action list. A sentence without a known form gives nothing: a missing attack is better than a wrong one. To add a form, look first if `attack-words.js` can turn it into a known form. If not, write its example sentence above the pattern, and add a test with this sentence. Then run `node scripts/compare-readers.mjs origin/main` with `FIVETOOLS_DIR`. It shows each other text that the new form changes.
 
 ### Words of the 5etools data
 
@@ -98,7 +101,7 @@ Write the test first, and see it fail. All tests use the synthetic data of `test
 
 1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers/helpers.mjs` gives the test data.
 2. Find out which of the three places above must know the rule.
-3. For a feature that the data has only as text, add one row to a table in `curated.js`. `SPELL_EFFECTS` has the ready-made effects of spells, `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. `text-uses.js` reads the uses of a class feature from its text. A row in `FEATURE_RESOURCES` wins over the text, so use a row to correct a counter. Set `ruleset` if the rule differs between 2014 and 2024. `FEATURE_MODES` has the features with a Mode: what the player changes during play, such as the model of an armor. One row gives the feature a list on the sheet, and `modes.js` reads the options from the data.
+3. For a feature that the data has only as text, add one row to a table in `curated.js`. `SPELL_EFFECTS` has the ready-made effects of spells, `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `STRIKE_COLUMNS` has the class columns with a die for the unarmed strike. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. `text-uses.js` reads the uses of a class feature from its text. A row in `FEATURE_RESOURCES` wins over the text, so use a row to correct a counter. Set `ruleset` if the rule differs between 2014 and 2024. `FEATURE_MODES` has the features with a Mode: what the player changes during play, such as the model of an armor. One row gives the feature a list on the sheet, and `modes.js` reads the options from the data.
 4. If you have a 5etools copy, run `npm run test:realdata`.
 
 To see the result of the engine without the app, save this as `try.mjs` in the main folder and run `node try.mjs`. Do not commit the file.

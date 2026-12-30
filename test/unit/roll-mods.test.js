@@ -152,6 +152,17 @@ test("the off-hand line needs two light weapons and leaves out a positive abilit
 	assert.equal(evaluate(hero({inventory: [{id: "d", ref: "dagger|tst", qty: 2, equipped: true}]}), styled).sheet.attacks[0].offhand, "1d4+3");
 });
 
+test("long limbs give 5 feet of reach to each attack, in both versions of the rules", () => {
+	const [id, feature] = [...idx.classFeatures].find(([, f]) => f.className === "Fighter" && f.level === 1);
+	const longLimbed = {...idx, classFeatures: new Map(idx.classFeatures).set(id, {...feature, name: "Long-Limbed"})};
+	const inventory = [{id: "d", ref: "dagger|tst", qty: 1, equipped: true}];
+	const reachOf = (index, ruleset) => evaluate(hero({ruleset, inventory}), index).sheet.attacks.map(a => a.reach);
+	for (const ruleset of ["2014", "2024"]) {
+		assert.deepEqual(reachOf(idx, ruleset), [5, 5], ruleset);
+		assert.deepEqual(reachOf(longLimbed, ruleset), [10, 10], ruleset);
+	}
+});
+
 test("a damage type meets resistances and immunities", () => {
 	assert.deepEqual(parseHpText("-10 fire"), {kind: "damage", n: 10, type: "fire"});
 	assert.deepEqual(parseHpText("10 bludg"), {kind: "damage", n: 10, type: "bludgeoning"});

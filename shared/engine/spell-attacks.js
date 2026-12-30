@@ -3,9 +3,10 @@
 // range. Without one of them, it gives nothing.
 import {typesOfText} from "./actions.js";
 import {ABILITY, abilityOf} from "./ability-words.js";
+import {DICE, DIE, TYPE} from "./damage-words.js";
 import {fullDie, laterDice} from "./level-dice.js";
 import {isOwnAttack} from "./own-attack.js";
-import {DAMAGE_TYPES, lc} from "../util.js";
+import {lc} from "../util.js";
 
 const MELEE_REACH = 5;
 /** The hit stands in the sentence of the attack or in one of the next ones. */
@@ -23,8 +24,6 @@ const FROM_ELSEWHERE = /\bwithin \d{1,3},? feet of (?!you\b|yourself\b)|\borigin
 /** "The range increases to 120 feet": the range of a higher level is then not clear. "When you reach 10th level" is no range. */
 const RANGE_GROWS = /(?<!\byou )\b(?:range|reach)\b[^.]*\bincreases?\b/;
 
-const DIE = "(?<die>\\d{0,2}d\\d{1,3})";
-const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
 const MODIFIER = `(?:\\+|plus) your (?:(?<ability>${ABILITY})(?: ability)?|(?<casting>spellcasting(?: ability)?)) modifier`;
 /** More damage behind the known words is not clear: "1d8 fire damage plus 1d8 cold damage", "1d4 fire damage for each level" */
 const END = "(?! (?:\\+|plus\\b|and \\d|for each\\b|per\\b|to (?:one|an?) (?:of your |ally\\b)))";
@@ -134,7 +133,7 @@ export function readSpellAttack (block, above = []) {
 	};
 }
 
-const BETTER_DIE = "(?<better>\\d{0,2}d\\d{1,3})";
+const BETTER_DIE = `(?<better>${DICE})`;
 /** The sentences that give an attack with `die` a better one, with the names of the attacks. */
 const upgradeForms = die => [
 	// "The 1d8 of the Lantern and the Anvil becomes 2d8"

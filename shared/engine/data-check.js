@@ -9,6 +9,7 @@
 //   ref    the entry names something that the data does not have
 //   copy   the entry is a copy, and the app could not build it completely
 //   time   the entry gives a resistance only for a time, so the sheet does not have it (from the engine)
+//   limit  the damage of an attack counts only under a condition, so the attack has no row (from the engine)
 // The report also has {code: "field"} for fields that the app does not know, {code: "list"} for empty lists,
 // {code: "source"} for homebrew entries with the source of another file, and {code: "clash"} for homebrew that is not used.
 

@@ -7,8 +7,19 @@ import {useT} from "../i18n/index.js";
 import {rowMatches} from "../lib/filter-logic.js";
 import {cryptoRandInt} from "@shared/dice.js";
 
+/** The names of the columns. A screen reader gets the values with each entry, so it skips this line. */
+function ColumnHead ({valueLabel}) {
+	const t = useT();
+	return <div className="ld__head" aria-hidden="true">
+		<span>{t("common.name")}</span>
+		{valueLabel ? <span className="ld__value">{valueLabel}</span> : null}
+		<span className="src-badge">{t("common.source")}</span>
+	</div>;
+}
+
 /**
- * items: [{key, name, source, values, meta?, disabled?, older?}]. `values` has the values for `filters`, see `useFilters`.
+ * items: [{key, name, source, values, meta?, value?, disabled?, older?}]. `values` has the values for `filters`, see `useFilters`.
+ * `meta` is a note beside the name. `value` has a column of its own, which `valueLabel` names.
  * renderDetail(item) -> element; chosenKey highlights the chosen item; onChoose(key)
  * entityOf(key) -> {kind, entity} for the window that compares entries side by side.
  * A list with `older` entries hides them behind a check box.
@@ -16,7 +27,7 @@ import {cryptoRandInt} from "@shared/dice.js";
  * {name, click} of the entry that is chosen, or null when nothing is chosen: `onKeep` closes the list. The page has the
  * buttons for them in its bar, so that they are in view also below a long text.
  */
-export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, listLabel, entityOf, onMark, onKeep}) {
+export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, emptyText, listLabel, entityOf, valueLabel, onMark, onKeep}) {
 	const t = useT();
 	const uid = useId();
 	const rowsRef = useRef(null);
@@ -73,7 +84,8 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 					{t("builder.olderPrints", {n: older})}
 				</label> : null}
 			</div>
-			<div className="ld__rows" role="listbox" ref={rowsRef} tabIndex={0} aria-label={listLabel || t("common.list")}
+			<div className={`ld__rows${valueLabel ? " ld__rows--value" : ""}`} role="listbox" ref={rowsRef} tabIndex={0}
+				aria-label={listLabel || t("common.list")}
 				aria-activedescendant={shown.some(i => i.key === sel) ? rowId(sel) : undefined}
 				onKeyDown={e => {
 					// Arrow keys move through the list, Enter chooses the highlighted entry.
@@ -93,11 +105,15 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 					setSel(next.key);
 					document.getElementById(rowId(next.key))?.scrollIntoView({block: "nearest"});
 				}}>
+				{shown.length ? <ColumnHead valueLabel={valueLabel} /> : null}
 				{shown.length ? shown.map(i => <div key={i.key} id={rowId(i.key)} role="option" aria-selected={i.key === sel}
 					className={`ld__row${i.key === sel ? " selected" : ""}${i.key === chosenKey ? " chosen" : ""}`} onClick={() => setSel(i.key)}
 					onDoubleClick={() => choose(i.key)}>
-					<span className="ld__name">{i.name}</span>
-					{i.meta ? <span className="ld__meta" title={i.meta}>{i.meta}</span> : null}
+					<span className="ld__main">
+						<span className="ld__name">{i.name}</span>
+						{i.meta ? <span className="ld__meta" title={i.meta}>{i.meta}</span> : null}
+					</span>
+					{valueLabel ? <span className="ld__value">{i.value}</span> : null}
 					<SourceBadge source={i.source} />
 				</div>) : <div className="ld__empty">{emptyText || t("filter.none")}</div>}
 			</div>

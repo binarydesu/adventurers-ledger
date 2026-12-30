@@ -1,8 +1,6 @@
 // No subclass gives a spell above the spell slots of its class: the rule of test/unit/spell-notations.test.js on real data.
 //   FIVETOOLS_DIR=/path/to/5etools npm run test:realdata
 //   HOMEBREW_DIR=/path/to/files also reads the homebrew files (.json) of that folder.
-import fs from "node:fs/promises";
-import path from "node:path";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
@@ -10,18 +8,14 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
+import {readHomebrew} from "../helpers/homebrew.mjs";
 import {spellsAboveSlots} from "../helpers/spell-slots.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
 
-async function homebrew (folder) {
-	const files = folder ? (await fs.readdir(folder, {recursive: true})).filter(f => f.endsWith(".json")) : [];
-	return Promise.all(files.map(async (name, i) => ({id: `b${i}`, name, data: JSON.parse(await fs.readFile(path.join(folder, name), "utf8"))})));
-}
-
 let index;
-const load = () => (index ||= (async () => createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await homebrew(process.env.HOMEBREW_DIR))).json)))());
+const load = () => (index ||= (async () => createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), await readHomebrew(process.env.HOMEBREW_DIR))).json)))());
 
 /**
  * The levels where a new spell or new slots can come: the levels that the data names, and the odd ones, where all

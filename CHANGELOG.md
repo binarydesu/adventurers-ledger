@@ -21,6 +21,8 @@
 **Changed**
 
 - In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.
+- Filters: the books have the same short names as in the lists, such as PHB'24. The full name shows when you point at a book.
+- Builder lists: a line at the top names the columns and stays in view. In the list of classes, "variant of" is gone from the rows and stands in the facts of the class.
 - Level-up: the buttons "Level up" and "Done" are always in view.
 - Pages without a server: the page "Roster" asks for a new file 7 days after the first change that no file has. Before, it asked 30 days after the last file, also without a change. The button now saves at once. A DM without a character gets it too.
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
@@ -40,6 +42,7 @@
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.
 - Initiative: a change right after another one is no longer lost. When the DM ended a fight at the moment of a save, the monsters came back.
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. This also works for homebrew, with Dexterity or Constitution and with a die that grows with the level. A weapon that lasts only for a time waits behind one line that says when it is there, such as "While shifted". A character with several such times has the line "Situational".
+- Attacks from texts: the claws of a familiar or of another creature are no attack of the character. An attack whose damage counts only for some targets has no row, and the feature is in the list "Not applied by the app".
 - A trait or a feat that gives one of several natural weapons asks for it in the builder, and only this weapon has a row.
 - The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack.
 - The box "Actions" and the resources: traits of a species, feats and optional features have a counter for their uses, when only their text gives the number and the rest. This also works for partner content and homebrew. Before, only class features and a few traits had one.
