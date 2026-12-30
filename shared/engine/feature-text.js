@@ -28,8 +28,8 @@ export const lowerWords = text => lc(plainSigns(text));
 
 // ---------- What each reader needs ----------
 
-/** Entries that are not about the feature: random effects, sidebars and stat blocks. */
-export const NOT_ABOUT_FEATURE = ["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline"];
+/** Entries that are not about the feature: random effects, sidebars, stat blocks, and options that the player can take. */
+export const NOT_ABOUT_FEATURE = ["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "optfeature"];
 
 /** A block with such a name describes the weapon of the feature around it. */
 const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|melee|ranged|propert(?:y|ies)|traits?|activation|range)$/i;

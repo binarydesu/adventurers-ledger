@@ -29,8 +29,8 @@ const LIMIT = new RegExp([
 ].join("|"), "i");
 /** "…, and if the target is a creature, it falls": the next part of the sentence has a condition of its own. */
 const NEXT_PART = /[;:]|,? and /i;
-/** "1d4 bludgeoning damage and 3d6 fire damage": the first part alone would be too little. */
-const MORE_DAMAGE = /^,? and (?:an? )?(?:extra |additional )?\d*d\d/i;
+/** "1d4 bludgeoning damage and 3d6 fire damage", "+ poison damage equal to your level": the first part alone would be too little. */
+const MORE_DAMAGE = /^,? (?:and|\+|plus) (?:(?:an? )?(?:extra |additional )?\d*d\d|(?:[a-z]+ )?damage equal to\b)/i;
 
 /** Whether the words behind the damage of an attack say that it counts only for some targets, or that there is more. */
 export const isLimited = behind => LIMIT.test(behind.split(NEXT_PART)[0]) || MORE_DAMAGE.test(behind);

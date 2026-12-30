@@ -41,6 +41,7 @@ test("natural weapons, 2014: another creature, a condition, and a weapon that is
 		"Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage to plants only.",
 		"Your horns are natural melee weapons. When you hit with them, the target takes {@damage 1d6} piercing damage if it is a fiend.",
 		"Your bite is a natural weapon. On a hit, it deals {@damage 1d4} piercing damage, or {@damage 2d12} piercing damage if the target is prone.",
+		"Your sting is a natural weapon. On a hit, it deals piercing damage equal to {@damage 1d4} + your Wisdom modifier + poison damage equal to half your proficiency bonus.",
 		"You no longer have claws. Previously, your claws were natural weapons that deal {@damage 1d8} slashing damage.",
 		"Your tail is a natural weapon. It deals {@damage 1d6} bludgeoning damage, but you can't use it unless you are a dragon.",
 	]);
@@ -53,8 +54,20 @@ test("natural weapons, 2024: another creature, a condition, and a weapon that is
 		`You have claws that you can use to make Unarmed Strikes. ${hit} if the target is a Construct.`,
 		`You have claws that you can use to make Unarmed Strikes. ${hit} against Constructs.`,
 		`You have claws that you can use to make Unarmed Strikes. ${hit} to objects.`,
+		`You have claws that you can use to make Unarmed Strikes. ${hit} plus Poison damage equal to your Proficiency Bonus.`,
 		`You no longer have claws that you can use to make Unarmed Strikes. ${hit}.`,
 	]);
+});
+
+test("an option that the player can take later gives no weapon, in the words of both versions", () => {
+	const texts = [
+		"As a bonus action, you can make a melee spell attack against a creature within 5 feet of you. On a hit, the target takes {@damage 1d8} + your Wisdom modifier radiant damage.",
+		"As a Bonus Action, you can make a melee spell attack against a creature within 5 feet of you. On a hit, the attack deals Radiant damage equal to {@damage 1d8} plus your Wisdom modifier.",
+	];
+	for (const text of texts) {
+		const read = entry => featureWeapons([{...named(text)[0], entries: [entry]}], () => null).length;
+		assert.deepEqual([read({type: "entries", name: "Light", entries: [text]}), read({type: "optfeature", name: "Light", entries: [text]})], [1, 0], text);
+	}
 });
 
 test("better unarmed strikes, 2014: some targets, some hits, and a condition", () => {
