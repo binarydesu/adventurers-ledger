@@ -122,13 +122,18 @@ export class LedgerApp {
 		return {role: "dm", invite, ...host.state(partyId), sharing: await host.shares(partyId)};
 	}
 
-	/** {partyId} of a party of this player, or else the party that knows an older link (tables.js `olderLink`). */
+	/** {partyId} of a party of this player, or else the party that knows an older link (tables.js `olderLink`). `askAgain`: no answer yet. */
 	async #invite (tables, text) {
 		const invite = parseInvite(text);
 		if (!invite) return {partyId: null}; // the player still types
 		const partyId = await tables.findParty(invite.code);
-		const older = partyId ? null : await tables.olderLink(text);
-		return older ? {partyId, olderLink: older} : {partyId};
+		if (partyId) return {partyId};
+		try {
+			const older = await tables.olderLink(text);
+			return older ? {partyId, olderLink: older} : {partyId};
+		} catch (e) {
+			return e.status === 404 ? {partyId} : {partyId, askAgain: true}; // 404: the invite is not valid
+		}
 	}
 
 	async #join (body) {

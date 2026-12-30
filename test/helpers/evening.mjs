@@ -110,7 +110,41 @@ export async function join (page, link, playerName) {
 	await page.selectOption("#pj-char", {index: 1});
 	if (await page.locator("#player-name").isVisible()) await page.fill("#player-name", playerName);
 	await page.getByRole("button", {name: "Join party"}).click();
-	await expect(page.locator(".party-head__name")).toBeVisible({timeout: 25_000}); // with a second try
+	await expect(page.locator(".party-head__name")).toBeVisible({timeout: 40_000}); // the app takes up to 26 seconds for its two tries
+}
+
+/** The hit points of each character that a browser has stored, and what a player knows of the table: ["name version hp", ...]. */
+const storedIn = page => page.evaluate(() => new Promise(resolve => {
+	const open = indexedDB.open("adventurers-ledger");
+	open.onsuccess = () => {
+		const all = open.result.transaction("rows").objectStore("rows").getAll();
+		all.onsuccess = () => {
+			open.result.close();
+			resolve(all.result.filter(r => r.doc).flatMap(({key, doc}) => {
+				if (key.startsWith("characters/")) return [`${doc.data.name}: version ${doc.version}, hit points ${JSON.stringify(doc.data.state.hp)}`];
+				const known = Object.entries(key.startsWith("tables/") ? doc.characters : {});
+				return known.map(([id, c]) => `table for ${id}: version ${c.version}, hit points ${JSON.stringify([c.mine.state.hp, c.theirs.state.hp])}`);
+			}));
+		};
+	};
+}));
+
+/** What a page shows, what its browser has and what its connections did, for the message of a failed test. */
+const stateOf = async page => [
+	page.url(), (await page.locator("body").innerText()).slice(0, 500), ...await storedIn(page),
+	...(await page.evaluate(() => globalThis.peerLog || [])).slice(-90),
+].join("\n");
+const failWith = async (what, dm, player) => {
+	throw new Error(`${what}\nThe player:\n${await stateOf(player)}\nThe DM:\n${await stateOf(dm)}`);
+};
+
+/** The field must have this value soon. Else the message says whether the value came late or never. */
+async function hasSoon (field, value, what, dm, page) {
+	await expect(field).toHaveValue(value).catch(async e => {
+		const since = Date.now();
+		const late = await expect(field).toHaveValue(value, {timeout: 40_000}).then(() => true, () => false);
+		await failWith(`${what} ${late ? `The value came ${Date.now() - since} ms too late` : "The value never came"}: ${e.message}`, dm, page);
+	});
 }
 
 /** The field with the hit points on the open sheet. */
@@ -213,7 +247,9 @@ export async function hurt (table, amounts) {
 	const before = await Promise.all(players.map(page => hpField(page).inputValue()));
 	await Promise.all([typeHp(dm, `-${amounts[0]}`), typeHp(players[1], `-${amounts[1]}`), typeHp(players[2], `-${amounts[2]}`)]);
 	const after = before.map((hp, i) => String(hp - amounts[i]));
-	for (const [i, page] of players.entries()) await expect(hpField(page)).toHaveValue(after[i]);
+	for (const [i, page] of players.entries()) {
+		await hasSoon(hpField(page), after[i], `${names[i]} has other hit points.`, dm, page);
+	}
 	await openPage(dm, `/party/${id}`);
 	for (const [i, name] of names.entries()) await dmSeesHp(dm, name, after[i]);
 	return after;
@@ -290,7 +326,9 @@ export async function shareLoot (table, item) {
 	await treasury(dm).getByRole("button", {name: "Add loot"}).click();
 	const row = page => treasury(page).locator("tr", {hasText: item});
 	for (const page of players) await expect(row(page)).toBeVisible();
-	await Promise.all([players[0], players[2]].map(page => row(page).getByRole("button", {name: "Claim", exact: true}).click({noWaitAfter: true})));
+	// The buttons are there before the clicks: the claim of one player takes the button of the other one away.
+	const claims = await Promise.all([players[0], players[2]].map(page => row(page).getByRole("button", {name: "Claim", exact: true}).elementHandle()));
+	await Promise.all(claims.map(button => button.evaluate(x => x.click())));
 	for (const page of [dm, ...players]) await expect(row(page)).toHaveCount(0);
 	await dm.getByRole("button", {name: "Split coins evenly"}).click();
 	await dm.getByRole("dialog").getByRole("button", {name: "Split coins evenly"}).click();
@@ -300,7 +338,7 @@ export async function shareLoot (table, item) {
 	for (const [i, page] of players.entries()) {
 		await openPage(page, `/c/${ids[i]}/sheet`);
 		await page.getByRole("tab", {name: "Inventory"}).click();
-		await expect(gpField(page)).toHaveValue(String(coins[i] + share));
+		await hasSoon(gpField(page), String(coins[i] + share), `Player ${i + 1} has other coins.`, dm, page);
 		owners += await page.locator("tr", {hasText: item}).count();
 	}
 	expect(owners).toBe(1);
@@ -354,12 +392,14 @@ export async function moveDm (browser, table, file) {
 	expect(link).not.toBe(table.link);
 	await Promise.all(players.map(async (page, i) => {
 		await page.goto(link);
-		await page.getByTestId("older-link").getByRole("link", {name: `Open ${name}`}).click();
+		const older = page.getByTestId("older-link").getByRole("link", {name: `Open ${name}`});
+		await older.waitFor({timeout: 60_000}).catch(() => failWith(`Player ${i + 1} does not read what to do.`, next, page));
+		await older.click();
 		await page.getByRole("button", {name: "More", exact: true}).click();
 		await page.getByRole("button", {name: "Leave party"}).click();
 		await page.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
 		await expect(page.getByText("You are in no party yet.")).toBeVisible();
-		await join(page, link, `Player ${i + 1}`);
+		await join(page, link, `Player ${i + 1}`).catch(e => failWith(`Player ${i + 1} does not join: ${e.message}`, next, page));
 	}));
 	const moved = {...table, dm: next, link};
 	await allConnected(moved);

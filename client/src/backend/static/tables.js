@@ -284,11 +284,12 @@ export class Tables {
 	/**
 	 * The party of this browser that the invite names, although its table has another address: {id, name}, or null. The DM
 	 * moved to another browser, or loaded a file there. Such a table cannot prove that it has the key of this player.
+	 * An error says that nobody could ask the table.
 	 */
 	async olderLink (text) {
 		const invite = parseInvite(text);
 		if (!invite || !(await this.ledger.step(() => this.store.tables.all().length))) return null;
-		const id = await this.#askInvite(text, ask => this.#invitedId(ask)).catch(() => null); // a closed table says it on the join
+		const id = await this.#askInvite(text, ask => this.#invitedId(ask));
 		return this.ledger.step(() => {
 			const table = id && this.store.tables.get(id);
 			return table && table.code !== invite.code ? {id, name: table.party.name} : null;
@@ -502,6 +503,8 @@ export class Tables {
 	}
 
 	#ask (place, method, path, body, ms = ANSWER_MS) {
+		// The connection can end between the start of a sync and its question. Nobody would answer then.
+		if (place.channel.closed) return Promise.reject(closed());
 		return new Promise((resolve, reject) => {
 			const n = ++this.#count;
 			const end = fn => value => {

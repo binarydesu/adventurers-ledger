@@ -743,3 +743,39 @@ test("two windows: each field keeps its newest value, and the player reads which
 		await second.close();
 	}
 });
+
+test("a sheet shows a change of another window that comes while the sheet opens", async ({browser}) => {
+	await heroJoins();
+	const second = await browser.newContext({storageState: await page.context().storageState()});
+	const other = await second.newPage();
+	const hp = p => p.getByLabel("Current", {exact: true});
+	const change = async value => {
+		const answer = other.waitForResponse(r => r.request().method() === "PATCH" && /\/api\/characters\/[^/]+$/.test(r.url()));
+		await hp(other).fill(`=${value}`);
+		await hp(other).press("Enter");
+		expect((await answer).ok()).toBe(true);
+	};
+	try {
+		await other.goto("/#/");
+		await other.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+		await expect(other.locator(".sheet-name")).toHaveText("Ser Test");
+		await change(9);
+
+		// The first answer has the hit points from before the change, and no live event runs yet.
+		let first = true;
+		await page.goto("/#/");
+		await page.route(/\/api\/characters\/[^/?]+$/, async route => {
+			if (!first || route.request().method() !== "GET") return route.continue();
+			first = false;
+			const response = await route.fetch();
+			await change(6);
+			return route.fulfill({response});
+		});
+		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+		await expect(hp(page)).toHaveValue("6");
+		expect(first).toBe(false);
+	} finally {
+		await page.unrouteAll({behavior: "wait"});
+		await second.close();
+	}
+});
