@@ -76,7 +76,8 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	if (!isThere(known, level)) return null;
 	const later = laterDice(lines.slice(hit.at, next));
 	if (!later) return null;
-	const when = timeOf(known, [...lines.slice(hit.at + 1), ...after], feature);
+	const rest = [...lines.slice(hit.at + 1), ...after];
+	const when = timeOf(known, rest, feature);
 	// The player takes an option for good only once. For a time, each of them can come.
 	if (!when && known.some(line => OPTIONS.test(line))) return null;
 	const isBare = isBareStrike({weapon: hit.weapon || "", line: lines[hit.at], lines, noun});
@@ -84,7 +85,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	if (isBare && !when) return null;
 	const shown = isBare ? name : nameOf(hit, {...paragraph, name, isForATime: when !== null});
 	if (!shown) return null;
-	const action = attackAction([...before, ...lines, ...after]);
+	const action = attackAction(known, rest);
 	const own = unarmed ? null : lines.map(line => OWN_ABILITY.exec(line)?.groups.ability).find(Boolean);
 	return {
 		name: shown,

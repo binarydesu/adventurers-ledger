@@ -48,7 +48,8 @@ const NO_WEAPON = /^(?:(?:dis)?advantage|proficiency|(?:a|an|your|this|that|the 
 const HELD = "(?: (?:that )?(?:you are|you're) (?:holding|wielding|proficient with))?";
 /** "a weapon that has the light property" */
 const PROPERTY = "(?: (?:that has|with) the (?<property>finesse|light|thrown|reach|heavy) property)?";
-const ANY_WEAPON = new RegExp(`^(?:an?|any|one|your|the) (?:(?<kind>melee|ranged) |(?<adjective>finesse|light|heavy|thrown) )?weapon${HELD}${PROPERTY}$`);
+/** "a weapon", "a light melee weapon", "the melee weapon you are holding" */
+const ANY_WEAPON = new RegExp(`^(?:an?|any|one|your|the) (?:(?<adjective>finesse|light|heavy|thrown) )?(?:(?<kind>melee|ranged) )?weapon${HELD}${PROPERTY}$`);
 /** "a monk weapon or an unarmed strike", in both orders */
 const WEAPON_OR_STRIKE = /^(?:an? (?:(?<kind>melee|ranged) )?(?<monk>monk )?weapon or (?:an )?unarmed strike|(?:an )?unarmed strike or an? (?<monk2>monk )?weapon)$/;
 /** "with the same weapon", "with the opposite end of the weapon" */
@@ -108,6 +109,13 @@ function weaponWords (rest) {
 	return null;
 }
 
+/** "When you hit with a light weapon, you can make another attack": the property of the first weapon counts for both. */
+function sameProperty (before, attack) {
+	const words = /\banother\b/.test(attack) ? weaponWords(before) : null;
+	const {adjective, property} = ANY_WEAPON.exec(words || "")?.groups || {};
+	return adjective || property ? words : null;
+}
+
 /** Whether the character itself makes the attack behind these words, and not only under a condition. */
 function isOwnAttack (before) {
 	const way = YOU_CAN.exec(before)?.[1];
@@ -120,11 +128,12 @@ function attackIn (line) {
 		const match = [...line.matchAll(form)].find(({index}) => isOwnAttack(line.slice(0, index)));
 		if (!match) continue;
 		const {kind, strike, own, opportunity, special} = match.groups || {};
+		const [before, after] = [line.slice(0, match.index), line.slice(match.index + match[0].length)];
 		return {
 			kind: opportunity ? "melee" : kind || null,
 			strike: Boolean(strike),
 			special: Boolean(special),
-			words: own ? `your ${own}` : weaponWords(line.slice(match.index + match[0].length)),
+			words: own ? `your ${own}` : weaponWords(after) || sameProperty(before, match[0]),
 		};
 	}
 	return null;
