@@ -136,3 +136,45 @@ test("a feature that the player has only in a state or as an open option gives n
 	const options = {type: "options", entries: [{type: "entries", name: "Scholar", entries: ["You gain proficiency in the Arcana skill."]}]};
 	assert.deepEqual(gains(["Choose one of these gifts.", options]), {});
 });
+
+test("a named part that is one of several, or that is for something else, gives nothing", () => {
+	const part = {type: "entries", name: "Owl", entries: ["You gain proficiency in the Arcana skill."]};
+	for (const lead of [
+		"Depending on the song you learn, you gain a gift.",
+		"Select one of the Songs below.",
+		"You learn two Great Songs of your choice from the list below.",
+		"You learn two Songs of your choice.",
+		"You gain a gift, choosing from the list below.",
+		"When you take this feature, choose the type of bird.",
+		"You gain traits dependent upon your Bird Heart.",
+		"You gain a gift as determined by your Bird Type.",
+		"You suffer a curse. Choose the form that this curse takes.",
+		"You learn new effects that you can give your feathers.",
+	]) {
+		for (const ruleset of RULESETS) assert.deepEqual(gains([lead, part], {ruleset}), {}, lead);
+	}
+	for (const lead of [
+		"You learn two languages of your choice.", "You learn one cantrip of your choice from the wizard spell list.",
+		"When you choose this path, you learn a song.", "You gain the following benefits.",
+	]) {
+		assert.deepEqual(gains([lead, part]), {skills: ["arcana"]}, lead);
+	}
+});
+
+test("a sentence for a later level than the one of the feature gives nothing", () => {
+	const later = "Beginning at 6th level, your proficiency bonus is doubled for any ability check you make that uses either of those proficiencies.";
+	assert.deepEqual(gains(["At 1st level, you gain proficiency in the Nature and Survival skills.", later]), {skills: ["nature", "survival"]});
+	assert.deepEqual(gains("At 6th level, you gain proficiency in the Arcana skill."), {});
+});
+
+test("two kinds of weapons of your choice give two Choices, and a group with unknown words gives nothing", () => {
+	const text = "You gain proficiency with one martial melee weapon and one martial ranged weapon of your choice.";
+	assert.equal(choicesOf(text).length, 2);
+	assert.deepEqual([gains("You gain proficiency with one hand handed simple and martial weapons."), choicesOf("You gain proficiency with one glass weapon.")], [{}, []]);
+});
+
+test("another place of the apostrophe names the same tools", () => {
+	assert.deepEqual(gains("You gain proficiency with tinkers' tools."), {tools: ["tinker's tools"]});
+	assert.deepEqual(gains("You gain proficiency with light armor and improvised weapons."), {armor: ["light"]});
+	assert.deepEqual(gains("You gain proficiency with thieves' tools."), {tools: ["thieves' tools"]});
+});

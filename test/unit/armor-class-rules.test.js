@@ -1,6 +1,7 @@
 // The armor class: the "Unarmored Defense" of only one class, and natural armor beside worn armor.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
+import {fixedValues} from "../../shared/engine/text-grants.js";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
@@ -169,4 +170,13 @@ test("Dexterity counts in full with light armor, up to 2 with medium armor, and 
 	assert.deepEqual([18, 14, 8].map(dex => worn("leather armor|tst", dex)), [15, 13, 10]);
 	assert.deepEqual([18, 14, 8].map(dex => worn("scale mail|tst", dex)), [16, 16, 13]);
 	assert.deepEqual([18, 14, 8].map(dex => worn("chain mail|tst", dex)), [16, 16, 16]);
+});
+
+test("a sentence behind the formula can say that a shield ends the benefit", () => {
+	const formula = "While you aren't wearing armor, your Armor Class equals 10 plus your Dexterity and Charisma modifiers.";
+	const shieldOf = (...entries) => fixedValues({className: "Keeper", level: 1, entries}).armorClass.shield;
+	assert.deepEqual([shieldOf(formula), shieldOf(formula, "You can use a shield and still gain this benefit.")], [true, true]);
+	for (const end of ["You can't use a shield and gain the benefit.", "You can't use a shield and still gain this benefit."]) {
+		assert.deepEqual([shieldOf(`${formula} ${end}`), shieldOf(formula, end)], [false, false], end);
+	}
 });

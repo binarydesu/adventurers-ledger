@@ -148,6 +148,18 @@ test("dice with a name give the counter this name", () => {
 	assert.deepEqual([counter.id, counter.name, counter.max, counter.recharge, counter.origin.name], ["res:lamp-dice:tester|hb", "Lamp Dice", 6, "long", "Glow"]);
 });
 
+test("a pool that grows in words that no rule knows has no counter", () => {
+	const pool = ["You have a pool of four d6s that you can spend to heal yourself.", "Your pool regains all expended dice when you finish a long rest."];
+	for (const grows of ["Your pool grows at 7th level (5d6) and 10th level (6d6).", "The number of dice in your pool increases by one at 7th level."]) {
+		for (const ruleset of ["2014", "2024"]) assert.deepEqual(counters([["Glow", ...pool, grows]], {ruleset}), [], grows);
+	}
+});
+
+test("a use that comes twice before the rest is not one use", () => {
+	const text = "Once you use this feature twice, you can't use it again until you finish a long rest.";
+	for (const ruleset of ["2014", "2024"]) assert.deepEqual(counters([["Glow", text]], {ruleset}), []);
+});
+
 test("a pool without a clear number or rest has no counter", () => {
 	const back = "Your pool regains all expended dice when you finish a long rest.";
 	for (const texts of [

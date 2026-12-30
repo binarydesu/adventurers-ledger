@@ -2,7 +2,7 @@
 // Wisdom saving throws." The result has the grants of 5etools, so the same code adds them as the ones of a field. A text
 // that this module does not know completely gives nothing: a missing proficiency is better than a wrong one.
 import {READING, blocksOf} from "./feature-text.js";
-import {ASKS, LISTS_OPTIONS, PICKED_ONCE} from "./pick-words.js";
+import {ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE} from "./pick-words.js";
 import {LIMITS, numberOf} from "./text-grants.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
@@ -99,6 +99,8 @@ function readWeaponGroup (text) {
 
 const TOOL_CHOICE = new RegExp(`^${COUNT} (?:other |additional )?(?:(?:types?|sets?|kinds?) of )?`
 	+ `(artisan's tool|musical instrument|gaming set|tool)s?(?: of your choice)?$`);
+/** Words of a group or a number that no form knows. The rest of such a list can be wrong too. */
+const NO_WEAPON_NAME = new RegExp(`^${COUNT} |(?<!\\b(?:improvised|natural) )\\bweapons?\\b`);
 /** What one name of a list gives as {kind, grant}, or null. */
 function readName (name) {
 	if (isSkill(name)) return {kind: "skill", grant: {[name]: true}};
@@ -114,13 +116,17 @@ function readName (name) {
 	const group = TOOL_CHOICE.exec(name);
 	if (group && /your choice|^one other|^another/.test(name)) return {kind: "tool", grant: {[TOOL_GROUPS.get(group[2])]: countOf(group[1])}};
 	// Only the data knows whether it is a weapon, so `Grants` looks there.
-	return /^[a-z][a-z -]{2,30}$/.test(name) ? {kind: "weaponName", grant: {[name]: true}} : null;
+	return /^[a-z][a-z -]{2,30}$/.test(name) && !NO_WEAPON_NAME.test(name) ? {kind: "weaponName", grant: {[name]: true}} : null;
 }
 
+const BEGINS_WITH_COUNT = new RegExp(`^${COUNT} `);
 /** A list such as "medium armor, shields, and martial weapons" as [{kind, grant}], or null. */
 function readList (text) {
 	const tools = /^your choice of (.{5,120})$/.exec(text);
-	const names = namesIn(tools ? tools[1] : text);
+	// "one martial melee weapon and one martial ranged weapon of your choice": the last words count for each name.
+	const isChoice = CHOSEN.test(text);
+	const names = namesIn(tools ? tools[1] : text)
+		.map(name => (isChoice && BEGINS_WITH_COUNT.test(name) && !CHOSEN.test(name) ? `${name} of your choice` : name));
 	if (/ or /.test(text)) return tools && names.every(name => TOOL.test(name)) ? [{kind: "tool", grant: choose(names)}] : null;
 	const found = names.map(readName);
 	// A name alone is no weapon for sure: "proficiency with it".
@@ -162,6 +168,7 @@ const ONE_MORE_SAVE = /\b(you (?:also |now |instead )*(?:gain|have)) saving thro
 const usual = line => lc(line)
 	.replace(/armour/g, "armor")
 	.replace(/\bkits\b/g, "kit")
+	.replace(/\b(?!thieves')([a-z]{2,20})s' (?=(?:tools|supplies|utensils)\b)/g, "$1's ")
 	.replace(SHORT_LIST, "$1 $2, ")
 	.replace(SHORT_TOOLS, "$1 $2, ")
 	.replace(/[.:]$/, "")
@@ -232,21 +239,30 @@ function readExpertise (text) {
 
 /** After such words, a value can depend on an action, a time or a rest. */
 const STARTS = /\bas an? (?:[a-z]+ )?(?:action|reaction)\b|\b(?:bonus|magic) action\b|\b(?:until|while|during|lasts?|expend|spend|transform)\b|\bfor (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?\b|\b(?:when|whenever|each time|after) you (?:finish|complete|take) a\b/;
-const isOption = line => [ASKS, LISTS_OPTIONS, PICKED_ONCE].some(form => form.test(line));
+const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line));
 const READ = {
 	...READING.uses,
 	wording: line => line.split(SECOND).map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part)),
 	blockName: name => name,
 };
 
-function readBlock ({lines, above}, className, out) {
+/** "Beginning at 6th level, ..." in a feature of 2nd level: the character does not have it yet, and the app does not know when. */
+const FROM_LEVEL = /^(?:also )?(?:(?:starting|beginning) )?(?:at|from|by|when you reach) (?:the )?(?:level )?(\d+)(?:st|nd|rd|th)?\b/;
+const isLater = (text, level) => Boolean(level) && Number(FROM_LEVEL.exec(text)?.[1]) > level;
+
+function readBlock ({lines, above}, {className, level}, out) {
 	const isStarted = line => STARTS.test(lc(line)) || isOption(line);
 	if (above.some(isStarted)) return;
 	const grants = [];
 	const expertise = [];
 	let last = [];
 	for (const line of lines) {
-		const text = addressed(usual(line), className).replace(LEAD, "").replace(LEAD, "").replace(ALREADY, "");
+		const words = addressed(usual(line), className);
+		if (isLater(words, level)) {
+			last = [];
+			continue;
+		}
+		const text = words.replace(LEAD, "").replace(LEAD, "").replace(ALREADY, "");
 		const found = readSentence(text);
 		if (found) {
 			grants.push(...found);
@@ -278,7 +294,7 @@ export function textProficiencies (ent) {
 	if (hit) return hit;
 	hit = {grants: [], expertise: []};
 	if (Array.isArray(ent.entries)) {
-		for (const block of blocksOf(null, ent.entries, READ, entry => entry.type === "options")) readBlock(block, ent.className, hit);
+		for (const block of blocksOf(null, ent.entries, READ, entry => entry.type === "options")) readBlock(block, ent, hit);
 	}
 	cache.set(ent, hit);
 	return hit;

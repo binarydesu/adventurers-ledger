@@ -171,6 +171,9 @@ const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:wielding|using) a|wield no) shiel
 const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes) (\\d+) (?:\\+|plus) `
 	+ `your ${ABILITY}(?: modifier)?(?: (?:and|\\+ your|plus your) ${ABILITY})?(?: modifiers?)?$`, "i");
 
+/** "You can't use a shield and gain this benefit", behind the sentence with the armor class. */
+const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?:still )?(?:gain|have) (?:the|this|these) benefits?\b/i;
+
 /** "disease, poison damage, and the poisoned condition" as {immune, conditionImmune}, or null. "Poison" alone is both. */
 function immunities (text) {
 	const out = {immune: [], conditionImmune: []};
@@ -304,6 +307,7 @@ function readEntries (entries, state, out, level, depth) {
 	entries.forEach((e, i) => {
 		for (const line of texts[i]) {
 			const {body, fromLevel} = bodyOf(line, entries.length === 1);
+			if (out.armorClass && SHIELD_ENDS_IT.test(body)) out.armorClass.shield = false;
 			const isValue = !limitOf(now) && fromLevel <= level && readValue(body, out);
 			if (!isValue) readState(line, body, now);
 		}

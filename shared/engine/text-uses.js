@@ -42,7 +42,8 @@ const RULES = complete([
 	[`${ONCE_IT}, ${AGAIN}${PAY}`, m => ({times: "once", rest: m[1] || m[2]})],
 	// "Once you create the ward, you can't create it again until you finish a long rest."
 	[
-		`(?:once|after|when) you ([a-z]+) (?:this|the|your) [a-z' ]{2,40}, you can't \\1(?: it)? again until you (?:finish|take) ${REST}${PAY}`,
+		"(?:once|after|when) you ([a-z]+) (?:this|the|your) (?:(?!\\b(?:twice|times)\\b)[a-z' ]){2,40}, "
+		+ `you can't \\1(?: it)? again until you (?:finish|take) ${REST}${PAY}`,
 		m => ({times: "once", rest: m[2]}),
 	],
 	[`(?:once|after) you ${DO}, you must [^,.:;]{1,60} or (?:finish|take) ${REST} before ${USE_AGAIN}`, m => ({times: "once", rest: m[1]})],
@@ -140,6 +141,9 @@ const COST = /\b(?:expend|spend)(?:ing)?\b.*\b(?:uses?|points?|dice|die|slots?|c
 const POOL_COST = /\b(?:expend|spend)(?:ing)?\b.*\b(?:uses? of|points?|slots?|charges?)\b/;
 const NO_COST = /^alternatively,.*|\bhit (?:point )?(?:dice|die|points?)\b|\bspend(?:ing)? (?:\d+|one|an?|ten) (?:minutes?|hours?)\b|^(?:while|if|when) you have no uses (?:available|left|remaining),.*|\bwithout (?:expending|spending)\b.*|,? (?:unless|or) (?:until )?(?:you )?(?:expend|spend)\b.*|^(?:when|whenever|each time|if|after|once|immediately after) you (?:expend|spend)\b[^,]*/g;
 
+/** A pool that grows in words that no rule reads: its number is not known. */
+const POOL_GROWS = /\blevel \(\d+(?:d\d+| dice)\)|\b(?:pool|number of dice)\b[^.]{0,80}\b(?:increases?|grows?)\b/;
+
 function firstMatch (rules, line) {
 	for (const [expr, read] of rules) {
 		const m = expr.exec(line);
@@ -163,7 +167,7 @@ function readPart (lines) {
 		const found = firstMatch(rules, line);
 		if (!found) {
 			const text = line.replace(DURATION, "");
-			if (NUMBER.test(text) || LIMIT.some(rx => rx.test(text))) return false;
+			if ((isPool && POOL_GROWS.test(text)) || NUMBER.test(text) || LIMIT.some(rx => rx.test(text))) return false;
 			cost ||= costs.test(line.replace(NO_COST, ""));
 			continue;
 		}
