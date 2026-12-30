@@ -1,7 +1,7 @@
 // The list of the initiative as the API and a restored backup accept it. Both read it here, so that a fight from a file
 // is the same as a fight from the page of the DM.
 import {newId, isId} from "./store.js";
-import {isObj, lineReader} from "./backup-party.js";
+import {bad, isObj, lineReader} from "./backup-party.js";
 import {LIMITS} from "../shared/character.js";
 import {isRunning, readInit, turnWithout, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
 import {MAX_TEMP_HP} from "../shared/hp-change.js";
@@ -91,4 +91,17 @@ export function readInitiative (value, {fail, isMember, isSidekick}) {
 		})),
 		usedNames: [...new Set(list("usedNames").slice(-MAX_USED_NAMES).map(x => line(x, 80, "name", {required: true})))],
 	};
+}
+
+/** The fight of a party in a backup file, with the same checks as one from the API. The version stays. */
+export function readFight (init, what) {
+	const fight = readInitiative(init, {
+		fail: message => bad(`${what}: ${message}`),
+		isMember: () => true, // the restore looks at the members later, when it knows them all
+		isSidekick: () => true, // the same
+	});
+	// A list from an older version has no such field, and it stays as it is.
+	for (const key of ["waiting", "removed", "usedNames"]) if (!Array.isArray(init[key])) delete fight[key];
+	if (Number.isSafeInteger(init.version) && init.version > 0) fight.version = init.version;
+	return fight;
 }

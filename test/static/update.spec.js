@@ -90,5 +90,15 @@ for (const rules of ["2024", "2014"]) {
 			await expect(table.dm.locator(".crew-row")).toHaveCount(3);
 			await hurt(table, [1, 1, 1]);
 		});
+
+		test("the older version takes a file of the new version", async ({browser}, info) => {
+			const file = info.outputPath("new.json");
+			await saveAll(table.dm, file);
+			expect(JSON.parse(await fs.readFile(file, "utf8")).parties[0].initiative).toMatchObject({started: true, round: 2});
+			const older = await loadAll(browser, table.brew, file, {prepare});
+			await openPage(older, `/party/${table.id}/treasury`);
+			await expect(older.locator(".treasury")).toContainText("Golden comb");
+			await older.context().close();
+		});
 	});
 }

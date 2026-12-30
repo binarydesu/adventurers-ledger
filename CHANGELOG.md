@@ -5,6 +5,8 @@
 **New**
 
 - Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
+- Static and hosted edition: "Save all to a file" also has the running fight, so the DM can move to another browser in the middle of it. The round, the turn, the hit points, the conditions and the monsters that wait come back. A character that joins again gets its place back if it has the same name. A file from before still loads.
+- Initiative: when a character joins the party, and the list has a player with the same name and no character, the two become one row. The conditions of this row go, because a character has them on its sheet.
 - Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
 - The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.

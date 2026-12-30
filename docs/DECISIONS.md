@@ -78,6 +78,8 @@ repository.
   then talk about different monsters.
 - The name for the players and the real name have numbers of their own. One number for both would tell the players what
   the stranger is.
+- The backup file of the editions without a server has the running fight, but no id of a character of a player. A player
+  is there with only the name, and the name finds the row again when the player joins.
 - A value that changed here without a connection and also on the server waits. The DM selects which one counts.
 - The size of the group does not change the number of monsters by itself.
 - The DM switches weapon mastery on or off for the whole party, not for one character. The default is on.

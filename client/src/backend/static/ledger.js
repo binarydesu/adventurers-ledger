@@ -6,12 +6,13 @@ import {registerApi} from "../../../../server/api.js";
 import {MAX_CHARACTERS, checkCharacterRoom} from "../../../../server/character-limit.js";
 import {HttpError, RateLimiter, Router} from "../../../../server/http.js";
 import {DataService} from "../../../../server/datasvc.js";
+import {readFight} from "../../../../server/initiative-state.js";
 import {isId} from "../../../../server/store.js";
 import {PARTY_CONTENT, dmDocs, inviteCode, partyContent, partyRules} from "../../../../server/backup-party.js";
 import {characterEvent, validateCharacter, validateSummary} from "../../../../shared/character.js";
 import {cleanLine} from "../../../../shared/text-rules.js";
 import {withoutPrivate} from "../../../../shared/character-fields.js";
-import {EMPTY_INITIATIVE} from "../../../../shared/initiative.js";
+import {EMPTY_INITIATIVE, linkCharacter, withoutCharacters} from "../../../../shared/initiative.js";
 import {newTreasury} from "../../../../shared/treasury.js";
 import {withoutPlayers} from "../../../../shared/npc/sidekick-share.js";
 import {DM_DOCS} from "../../../../shared/dm-docs.js";
@@ -250,6 +251,10 @@ export class Ledger {
 			.map(({id, createdAt, updatedAt, data}) => ({id, createdAt, updatedAt, data}));
 	}
 
+	#sidekicks () {
+		return sidekicksIn({store: this.store, live: this.live});
+	}
+
 	/**
 	 * The own characters, the parties of this DM, and what belongs to the DM and to no party. The keys of the players, the secret of the invite link and the
 	 * characters of the players stay out: whoever has the file could else take the place of a player.
@@ -262,6 +267,7 @@ export class Ledger {
 			parties: this.store.parties.all().map(p => ({
 				id: p.id, createdAt: p.createdAt, updatedAt: p.updatedAt || p.createdAt, name: p.name, ruleset: p.ruleset, sourcePolicy: p.sourcePolicy,
 				...Object.fromEntries(PARTY_CONTENT.filter(k => p[k] !== undefined).map(k => [k, k === "sidekicks" ? withoutPlayers(p[k]) : p[k]])),
+				initiative: withoutCharacters(this.#sidekicks().initiative.current(p)),
 			})),
 			...Object.fromEntries(DM_DOCS.map(({key}) => [key, this.#ownDocs(key)])),
 		}));
@@ -293,7 +299,9 @@ export class Ledger {
 		const here = old ? old.updatedAt || old.createdAt : null;
 		// This browser is a player in the party `tables`, so the party of the file cannot also be here.
 		const state = this.store.tables.get(p.id) || here >= updatedAt ? "kept" : old ? "updated" : "added";
-		return {rules: partyRules(p, what), content: partyContent(p, what), createdAt: new Date(p.createdAt).toISOString(), updatedAt, old, here, state};
+		// A file from before has no fight. A character of a player is not in a file, so a file cannot name one.
+		const fight = p.initiative === undefined ? null : withoutCharacters(readFight(p.initiative, what));
+		return {rules: partyRules(p, what), content: partyContent(p, what), fight, createdAt: new Date(p.createdAt).toISOString(), updatedAt, old, here, state};
 	}
 
 	/**
@@ -378,7 +386,7 @@ export class Ledger {
 		const found = dmDocs(kind, list);
 		const added = found.filter(x => !docs.get(x.id)).length;
 		if (docs.all().length + added > kind.max) throw new HttpError(400, "too_many", `${kind.word} limit reached (${kind.max})`);
-		const follow = kind.key === "npcs" ? followNpc(this.store, sidekicksIn({store: this.store, live: this.live})) : null;
+		const follow = kind.key === "npcs" ? followNpc(this.store, this.#sidekicks()) : null;
 		for (const {id, data, ...times} of found) {
 			const [createdAt, updatedAt] = [times.createdAt, times.updatedAt].map(x => new Date(x).toISOString());
 			const old = docs.get(id);
@@ -397,12 +405,19 @@ export class Ledger {
 		return result;
 	}
 
+	/** The fight of a file for a party that is here: with its members, and newer than the list of an open page. */
+	#fightHere (fight, {members, initiative}) {
+		const names = members.map(({characterId}) => ({characterId, name: this.store.characters.get(characterId)?.data.name}));
+		const version = Math.max(fight.version || 0, initiative.version || 0) + 1;
+		return {...names.reduce(linkCharacter, fight), version};
+	}
+
 	async #restoreParties (list, bad) {
 		if (!Array.isArray(list) || list.length > MAX_PARTIES) throw bad("The backup file is damaged");
 		const {parties} = this.store;
 		const result = {added: 0, updated: 0, kept: 0};
 		for (const [i, p] of list.entries()) {
-			const {rules, content, createdAt, updatedAt, old, state} = this.#partyOfFile(p, `Party #${i + 1}`);
+			const {rules, content, fight, createdAt, updatedAt, old, state} = this.#partyOfFile(p, `Party #${i + 1}`);
 			result[state]++;
 			if (state === "updated") {
 				// The route checks the change and tells the players. The members and their keys stay, and with members also the
@@ -419,11 +434,13 @@ export class Ledger {
 				// An open page takes only a newer treasury.
 				const treasury = content.treasury || newTreasury();
 				old.treasury = {...treasury, version: Math.max(old.treasury?.version || 0, treasury.version) + 1};
+				if (fight) old.initiative = this.#fightHere(fight, old);
 				await parties.put(old, {updatedAt});
+				if (fight) this.#sidekicks().publishInitiative(old);
 			} else if (state === "added") {
 				await parties.put({
 					id: p.id, ...rules, dmId: LOCAL_USER, inviteCode: inviteCode(), members: [], log: [],
-					initiative: {...EMPTY_INITIATIVE, combatants: []}, createdAt, ...content,
+					initiative: fight || {...EMPTY_INITIATIVE, combatants: []}, createdAt, ...content,
 				}, {updatedAt});
 			}
 		}
