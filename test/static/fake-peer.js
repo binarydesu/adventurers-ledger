@@ -93,7 +93,8 @@
 			const conn = new Connection(this, other, crypto.randomUUID(), serialization);
 			this.connections.set(conn.id, conn);
 			conn.use(conn.peerConnection.createDataChannel("test"));
-			conn.peerConnection.setLocalDescription().then(() => conn.signal({description: conn.peerConnection.localDescription}));
+			// PeerJS tells a refused connection as an error of the type "webrtc" too.
+			conn.peerConnection.setLocalDescription().then(() => conn.signal({description: conn.peerConnection.localDescription}), () => this.fail("webrtc"));
 			return conn;
 		}
 

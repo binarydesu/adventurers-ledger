@@ -414,6 +414,7 @@ test("the DM moves to another browser: the player reads what to do, and comes ba
 	const next = await (await browser.newContext()).newPage();
 	await next.goto("/ledger.html#/");
 	await next.getByTestId("local-backup").locator("input[type=file]").setInputFiles(file);
+	await expect(next.getByText("Parties: 1 added, 0 updated, 0 kept as they are.")).toBeVisible();
 	await next.goto("/ledger.html#/parties");
 	await next.locator(".party-cards .card__name a", {hasText: "The Testers"}).click();
 	await next.getByRole("button", {name: "Open the table"}).click();
