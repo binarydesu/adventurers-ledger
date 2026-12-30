@@ -1,10 +1,10 @@
 // The attack that a feature gives with a bonus action or a reaction, such as a riposte. The data has no field for it, so
 // the module reads sentences of a fixed form and takes the values from the rows of the attacks. A text that is not
 // clear gives no values: a missing value is better than a wrong one.
+import {averageOf, withMod} from "./damage-text.js";
 import {findForm} from "./feature-blocks.js";
 import {isWeapon} from "./items.js";
 import {fullDie} from "./natural-weapon-forms.js";
-import {averageOf, withMod} from "./sheet/attacks.js";
 import {sentences} from "./text-grants.js";
 import {lc} from "../util.js";
 

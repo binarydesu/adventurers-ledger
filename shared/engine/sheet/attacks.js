@@ -4,6 +4,7 @@ import {betterStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
+import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
 import {featureWeapons} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
@@ -16,17 +17,6 @@ import {entKey, lc} from "../../util.js";
 
 const ARCHERY_BONUS = 2;
 const LONG_LIMBS = 5;
-
-/** "1d8" with the modifier 3 is "1d8+3". */
-export function withMod (die, mod) {
-	if (!mod) return die;
-	return `${die}${mod > 0 ? "+" : "-"}${Math.abs(mod)}`;
-}
-
-export function averageOf (die) {
-	const m = /^(\d*)d(\d+)$/.exec(String(die));
-	return m ? (Number(m[1] || 1) * (Number(m[2]) + 1)) / 2 : 0;
-}
 
 /** What the character has for all attacks: the features, and the numbers that add to each roll. */
 function fightingStyle ({named, effects, classes, inventory, ruleset, modifier, d20Penalty}) {
@@ -206,7 +196,7 @@ function unarmedStrike (facts, style) {
 		...bodyAttack(facts, style, ability),
 		id: "unarmed",
 		name: "Unarmed Strike",
-		damage: die ? withMod(die, mod[ability] + style.damage) : String(Math.max(1, 1 + mod.str + style.damage)),
+		damage: strikeDamage(die, mod[ability] + style.damage),
 		damageType: type && type !== "bludgeoning" ? type : "B",
 		// What the damage adds to a die, for a feature that gives this strike another die.
 		bonus: mod[ability] + style.damage,
@@ -215,7 +205,7 @@ function unarmedStrike (facts, style) {
 }
 
 /** An attack of a feature that is no weapon. An attack with a spell has the bonuses of spell attacks. */
-function specialAttack (facts, style, {special, classKey}) {
+function attackWithoutWeapon (facts, style, {special, classKey}) {
 	const {mod, pb, classes, modifier, d20Penalty} = facts;
 	const {ability, isSpell, isRanged, feet} = special;
 	const toHit = isSpell ? mod[ability] + pb + modifier("spellAttack") + d20Penalty : mod[ability] + pb + style.toHit;
@@ -259,7 +249,7 @@ function createdAttack (facts, style, weapon) {
 		...(weapon.special ? {isOption: true} : {}),
 		...timeAndAction(weapon),
 	};
-	if (weapon.special) return {...specialAttack(facts, style, weapon), ...common};
+	if (weapon.special) return {...attackWithoutWeapon(facts, style, weapon), ...common};
 	if (weapon.limbs) return {...limbAttack(facts, style, weapon), ...common};
 	const entry = {id, ref: known ? entKey(item.name, item.source) : null};
 	const {item: _built, ...attack} = weaponAttack(facts, style, {entry, item, active: true, own, isKnown: proficient});
