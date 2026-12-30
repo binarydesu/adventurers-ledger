@@ -1023,6 +1023,7 @@ export default {
 	"sheet.passive.insight": "Insight",
 	"sheet.attacks": "Attacks",
 	"sheet.attacksPerAction": "Attacks per Attack action: {n}",
+	"sheet.attacksWithPact": "Attacks per Attack action: {n}, with the pact weapon: {pact}",
 	"sheet.toHit": "To hit",
 	"sheet.extraDamage": "Extra damage",
 	"sheet.damage": "Damage",

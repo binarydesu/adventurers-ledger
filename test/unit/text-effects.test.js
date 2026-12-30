@@ -1,0 +1,225 @@
+// Bonuses to initiative, saving throws and armor class, languages and other values that only a text gives. All texts are
+// invented. Features of classes, feats, traits of a species and options use the same sentences.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {runKeeper} from "../helpers/keeper.mjs";
+
+const RULESETS = ["2014", "2024"];
+/** The abilities give the modifiers str +1, dex +2, con +0, int +3, wis -1, cha +4. The proficiency bonus is 3. */
+const SCORES = {abilities: {method: "manual", base: {str: 12, dex: 14, con: 10, int: 16, wis: 8, cha: 18}}};
+const sheetOf = ({char = {}, ...opts}) => runKeeper({...opts, char: {...SCORES, ...char}}).sheet;
+const ofFeature = (text, opts = {}) => sheetOf({features: [[text].flat()], ...opts});
+/** The sheet of a character that takes a feat with this text. */
+function ofFeat (text, {ruleset, feat = {}, ...opts} = {}) {
+	return sheetOf({
+		ruleset, ...opts, change: data => data.feat.push({name: "Gift", source: "HB", ...(ruleset === "2014" ? {} : {category: "G"}), entries: [text].flat(), ...feat}), char: {pools: {"extra:feats": ["gift|hb"]}, ...opts.char},
+	});
+}
+const ofTrait = (text, opts = {}) => sheetOf({species: {entries: [{type: "entries", name: "Trait", entries: [text].flat()}]}, ...opts});
+/** The sheet of a character with an option that the DM gives. */
+function ofOption (text, {ruleset, ...opts} = {}) {
+	return sheetOf({
+		ruleset, ...opts, change: data => data.optionalfeature.push({name: "Pick", source: "HB", featureType: ["EI"], entries: [text].flat()}), char: {pools: {"extra:options": ["pick|hb"]}, ...opts.char},
+	});
+}
+const EVERYWHERE = {ofFeature, ofFeat, ofTrait, ofOption};
+
+test("a bonus to initiative counts for a feature, a feat, a trait and an option, in both rules", () => {
+	for (const ruleset of RULESETS) {
+		for (const [where, read] of Object.entries(EVERYWHERE)) {
+			const initiative = text => read(text, {ruleset}).initiative;
+			assert.equal(initiative("You are quick."), 2, where);
+			assert.equal(initiative("You can add your proficiency bonus to your initiative rolls."), 5, where);
+			assert.equal(initiative("You can add your Intelligence modifier to your initiative rolls."), 5, where);
+			assert.equal(initiative("You can give yourself a bonus to your initiative rolls equal to your Charisma modifier."), 6, where);
+			assert.equal(initiative("When you roll Initiative, you can give yourself a bonus to the roll equal to your Wisdom modifier (minimum of +1)."), 3, where);
+			assert.equal(initiative("You gain a +4 bonus to initiative."), 6, where);
+		}
+	}
+});
+
+test("a bonus to initiative with a condition, or for others, gives nothing", () => {
+	for (const text of [
+		"While you rage, you gain a +4 bonus to initiative.",
+		"You gain a +4 bonus to initiative while you are in a forest.",
+		"An ally can add your Intelligence modifier to its initiative rolls.",
+		"You can add half your proficiency bonus to your initiative rolls.",
+		"As a bonus action, you focus. You gain a +4 bonus to initiative.",
+	]) assert.equal(ofFeature(text).initiative, 2, text);
+});
+
+test("a rule of the app and the text of the same feature count once", () => {
+	const alert = {features: [{name: "Tactical Wit", entries: ["You can give yourself a bonus to your initiative rolls equal to your Intelligence modifier."]}]};
+	for (const ruleset of RULESETS) assert.equal(sheetOf({...alert, ruleset}).initiative, 5);
+	const quick = ofFeat("Your speed increases by 10 feet.", {ruleset: "2014", feat: {name: "Mobile"}, char: {pools: {"extra:feats": ["mobile|hb"]}}});
+	assert.equal(quick.speed.walk, 40);
+});
+
+const totals = sheet => Object.values(sheet.saves).map(({total}) => total);
+test("a bonus to saving throws: to all of them, to named ones and for each attuned item", () => {
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(totals(ofFeature("You are calm.", {ruleset})), [4, 2, 0, 3, -1, 4]);
+		assert.deepEqual(totals(ofFeature("You gain a +1 bonus to all saving throws.", {ruleset})), [5, 3, 1, 4, 0, 5]);
+		assert.deepEqual(totals(ofFeature("You gain a bonus to Constitution saving throws equal to your Wisdom modifier (minimum of +1).", {ruleset})), [4, 2, 1, 3, -1, 4]);
+		assert.deepEqual(totals(ofFeature("You have a +2 bonus to Dexterity and Charisma saving throws.", {ruleset})), [4, 4, 0, 3, -1, 6]);
+		const items = [{reqAttune: true}, {reqAttune: true}];
+		assert.deepEqual(totals(ofFeature("You gain a +1 bonus to all saving throws per magic item you are currently attuned to.", {ruleset, items})), [6, 4, 2, 5, 1, 6]);
+	}
+	assert.deepEqual(totals(ofFeature("You have a +2 bonus to saving throws against spells.")), [4, 2, 0, 3, -1, 4]);
+});
+
+const armor = (type, ac) => ({type, ac, armor: true});
+const weapon = (property = []) => ({type: "M", weapon: true, weaponCategory: "martial", dmg1: "1d6", dmgType: "S", property});
+const ac = (text, items, ruleset) => ofFeature(text, {items, ruleset}).ac.value;
+test("a bonus to the armor class: always, only in armor, and only in one kind of armor", () => {
+	for (const ruleset of RULESETS) {
+		assert.deepEqual([[], [armor("HA", 16)]].map(items => ac("You gain a +1 bonus to AC.", items, ruleset)), [13, 17]);
+		assert.deepEqual([[], [armor("LA", 11)], [armor("HA", 16)]].map(items => ac("While you are wearing armor, you gain a +1 bonus to Armor Class.", items, ruleset)), [12, 14, 17]);
+		assert.deepEqual([[], [armor("LA", 11)], [armor("HA", 16)]].map(items => ac("While wearing heavy armor, you gain a +1 bonus to AC.", items, ruleset)), [12, 13, 17]);
+	}
+});
+
+test("a bonus to the armor class for the weapons in hand", () => {
+	const both = "You gain a +1 bonus to AC while you are wielding a separate melee weapon in each hand.";
+	const cases = [[weapon()], [weapon(), weapon()], [weapon(), weapon(["2H"])], [weapon(), weapon(), {type: "S", ac: 2}]];
+	for (const ruleset of RULESETS) assert.deepEqual(cases.slice(0, 3).map(items => ac(both, items, ruleset)), [12, 13, 12]);
+	assert.equal(ac(both, cases[3], "2014"), 14, "a shield is in one hand");
+	const one = "While you are holding a twin blade with two hands, you gain a +1 bonus to Armor Class.";
+	const held = name => ({
+		items: [], change: data => data.item.push({name, source: "HB", ...weapon(["2H"])}),
+		char: {inventory: [{id: "w", ref: `${name.toLowerCase()}|hb`, qty: 1, equipped: true}]},
+	});
+	for (const ruleset of RULESETS) assert.deepEqual(["Maul", "Twin Blade"].map(name => ofFeature(one, {...held(name), ruleset}).ac.value), [12, 13]);
+});
+
+/* The values that text-grants.js reads */
+
+test("a feat gives the speeds, senses and resistances that only its text names", () => {
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(ofFeat([{type: "entries", name: "Stride", entries: ["Your Speed increases by 5 feet."]}], {ruleset}).speed, {walk: 35});
+		assert.deepEqual(ofFeat("You gain a Climb Speed equal to your Speed.", {ruleset}).speed, {walk: 30, climb: 30});
+		const sheet = ofFeat("You have resistance to cold damage. You have darkvision with a range of 60 feet.", {ruleset});
+		assert.deepEqual([sheet.resist, sheet.senses], [["cold"], {darkvision: 60}]);
+		assert.deepEqual(ofFeat("As a bonus action, your Speed increases by 5 feet.", {ruleset}).speed, {walk: 30});
+	}
+	const field = ofFeat("You have resistance to cold damage.", {feat: {resist: ["fire"]}});
+	assert.deepEqual(field.resist, ["fire"], "a field of the data counts first");
+});
+
+test("an option gives a swimming speed as fast as walking, in the words of both rules", () => {
+	assert.deepEqual(ofOption("You can breathe underwater, and you gain a swimming speed equal to your walking speed.", {ruleset: "2014"}).speed, {walk: 30, swim: 30});
+	assert.deepEqual(ofOption("You can breathe underwater, and you gain a Swim Speed equal to your Speed.", {ruleset: "2024"}).speed, {walk: 30, swim: 30});
+	assert.deepEqual(ofOption("While you glow, you gain a Swim Speed equal to your Speed.").speed, {walk: 30});
+});
+
+test("an aura counts for the character too", () => {
+	for (const ruleset of RULESETS) {
+		const values = (...text) => {
+			const {resist, conditionImmune} = ofFeature(text, {ruleset});
+			return [...resist, ...conditionImmune];
+		};
+		assert.deepEqual(values("At 1st level, you and friendly creatures within 10 feet of you can't be frightened while you are conscious.", "At 18th level, the range of this aura increases to 30 feet."), ["frightened"]);
+		assert.deepEqual(values("You and your allies have Immunity to the Charmed condition while in your Aura of Protection. If a Charmed ally enters the aura, that condition has no effect on that ally while there."), ["charmed"]);
+		assert.deepEqual(values("Old bark lies on you, dull and hard; you and your allies have Resistance to Cold and Fire damage while in your Aura of Protection."), ["cold", "fire"]);
+		assert.deepEqual(values("You can't be charmed or frightened."), ["charmed", "frightened"]);
+		assert.deepEqual(values("Your allies within 10 feet of you can't be frightened."), []);
+		assert.deepEqual(values("You can't be frightened while you rage."), []);
+		assert.deepEqual(values("You can't be charmed by fey."), []);
+	}
+});
+
+test("a resistance to damage from only some sources says so on the sheet, and it is no resistance to the type", () => {
+	for (const ruleset of RULESETS) {
+		const resist = text => ofFeature(text, {ruleset}).resist;
+		assert.deepEqual(resist("You gain resistance to bludgeoning, piercing, and slashing damage from nonmagical attacks."), ["bludgeoning, piercing, slashing from nonmagical attacks"]);
+		assert.deepEqual(resist("The keeper gains resistance to slashing damage from nonmagical weapons."), ["slashing from nonmagical weapons"]);
+		assert.deepEqual(resist("You and friendly creatures within 10 feet of you have resistance to damage from spells."), ["damage from spells"]);
+		assert.deepEqual(resist("While raging, you gain resistance to slashing damage from nonmagical attacks."), []);
+	}
+});
+
+test("hit points for each level of the class", () => {
+	const hp = text => ofFeature(text, {level: 3}).hp.max;
+	assert.equal(hp("Your hit point maximum increases by 1 per keeper level.") - hp("You are tough."), 3);
+	assert.equal(hp("Your hit point maximum increases by 1 per wizard level.") - hp("You are tough."), 0);
+});
+
+test("a resistance that the player chooses for good opens a Choice", () => {
+	const text = ["Choose one of those types: Acid, Cold, or Fire.", "You have Resistance to that damage type, and when you cast a spell of that type, it glows."];
+	for (const ruleset of RULESETS) {
+		const read = (entries, choices = {}) => runKeeper({features: [entries], ruleset, char: {choices}});
+		const [choice] = read(text).choices.filter(({id}) => id.includes("resist"));
+		assert.deepEqual([choice.count, choice.options.map(({value}) => value)], [1, ["acid", "cold", "fire"]]);
+		assert.deepEqual(read(text, {[choice.id]: ["cold"]}).sheet.resist, ["cold"]);
+		const changing = read([...text, "At the start of each of your turns, you can change the damage type to one of the other options."]);
+		assert.deepEqual(changing.choices.filter(({id}) => id.includes("resist")), [], "a choice that changes in play is no Choice of the builder");
+	}
+});
+
+/* Languages, and a skill or Expertise in two sentences */
+
+const languages = (text, opts = {}) => runKeeper({features: [[text].flat()], ...opts});
+const withLanguages = data => data.language.push(...["Old Oak", "Birdsong"].map(name => ({name, source: "HB", type: "exotic"})));
+test("a feature gives the languages that its text names", () => {
+	for (const ruleset of RULESETS) {
+		const read = (text, more = {}) => languages(text, {ruleset, change: withLanguages, ...more});
+		const known = result => result.sheet.proficiencies.languages.filter(name => name !== "common");
+		const open = result => result.choices.filter(({id}) => id.includes(":text")).map(({count}) => count);
+		assert.deepEqual(known(read("You know Old Oak, the secret language of keepers. You can use it to leave messages.")), ["old oak"]);
+		assert.deepEqual(known(read("You learn to speak, read, and write Birdsong.")), ["birdsong"]);
+		assert.deepEqual(known(read("You know the names of all birds.")), []);
+		const more = read("You know Old Oak and one other language of your choice, which you choose from the language tables in chapter 2.");
+		assert.deepEqual([known(more), open(more)], [["old oak"], [1]]);
+		assert.deepEqual(open(read("You learn to speak, read, and write Birdsong or one other language of your choice.")), [1]);
+		assert.deepEqual(open(read("You learn two languages of your choice.")), [2]);
+		assert.deepEqual(known(read("You learn Birdsong and one cantrip from the list of druids.")), ["birdsong"]);
+		assert.deepEqual(known(read("You know Birdsong and Old Oak.")), ["birdsong", "old oak"]);
+		assert.deepEqual(known(read("You know the Birdsong cantrip.")), []);
+		assert.deepEqual(open(read("While you rage, you learn two languages of your choice.")), []);
+		const text = "When you choose this path, you learn to speak, read, and write Birdsong or one other language of your choice if you already know Birdsong. Additionally, you learn a cantrip.";
+		assert.deepEqual([known(read(text)), open(read(text))], [["birdsong"], []]);
+		const twice = read(text, {species: {languageProficiencies: [{birdsong: true}]}});
+		assert.deepEqual([known(twice), open(twice)], [["birdsong"], [1]]);
+	}
+});
+
+test("a skill, and Expertise, that one sentence lets the player choose and the next one gives", () => {
+	for (const ruleset of RULESETS) {
+		const {choices} = languages("Additionally, choose one of the following skills: Insight, Nature, or Survival. You have proficiency in that skill.", {ruleset});
+		assert.deepEqual(choices.filter(({id}) => id.includes(":text")).map(({count, options}) => [count, options.map(({value}) => value)]), [[1, ["insight", "nature", "survival"]]]);
+		const expert = "Choose one of your skill proficiencies with which you lack Expertise. You gain Expertise in that skill.";
+		const pool = result => result.pools.filter(({kind}) => kind === "expertise").map(({limit}) => limit);
+		assert.deepEqual(pool(languages(expert, {ruleset})), [1]);
+		assert.deepEqual(pool(languages([{type: "entries", name: "Expertise", entries: [expert]}], {ruleset})), [1]);
+		assert.deepEqual(pool(runKeeper({features: [{name: "Expertise", entries: [expert]}], ruleset})), [2], "the row of the table counts once");
+	}
+});
+
+test("old Answers keep their place when a text also has a language", () => {
+	const text = ["You learn two languages of your choice.", "You also gain proficiency in one of the following skills of your choice: Insight or Nature."];
+	const ids = languages(text).choices.map(({id}) => id).filter(id => id.includes(":text"));
+	assert.deepEqual(ids, ["L1:gain:feature-0:textLanguage0:language:0", "L1:gain:feature-0:text0:skill:0"]);
+});
+
+/* Attacks for the weapon of a pact, and a Mode in the text of a feature */
+
+test("more attacks with the weapon of a pact have a number of their own", () => {
+	const count = (options, features = []) => {
+		const change = data => data.optionalfeature.push(...options.map(name => ({name, source: "HB", featureType: ["EI"], entries: ["Test."]})));
+		const {attacksPerAction, attacksWithPact} = sheetOf({features, change, char: {pools: {"extra:options": options.map(name => `${name.toLowerCase()}|hb`)}}});
+		return [attacksPerAction, attacksWithPact];
+	};
+	assert.deepEqual(count([]), [1, undefined]);
+	assert.deepEqual(count(["Thirsting Blade"]), [1, 2]);
+	assert.deepEqual(count(["Thirsting Blade", "Devouring Blade"]), [1, 3]);
+	assert.deepEqual(count(["Thirsting Blade"], [{name: "Extra Attack", entries: ["Test."]}]), [2, undefined], "the attacks do not add up");
+});
+
+test("a part of a feature that depends on a choice, or that the player buys, gives nothing", () => {
+	const part = (name, ...entries) => ({type: "entries", name, entries});
+	for (const text of [
+		["You gain a benefit depending on the mask that you wear:", part("Fox", "You gain a +4 bonus to initiative.")],
+		["You get 2 enhancements.", part("Fox", "You gain a +4 bonus to initiative.")],
+		[part("Fox", "Cost: 2 points", "You gain a +4 bonus to initiative.")],
+	]) assert.equal(ofFeature(text).initiative, 2);
+});

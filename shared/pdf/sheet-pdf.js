@@ -12,6 +12,7 @@ import {sheetSpells} from "../engine/spell-list.js";
 import {spellDuration, spellRange} from "../spell-text.js";
 import {HIGH_LEVEL, pointCost} from "../engine/spell-points.js";
 import {extraDamageText} from "../engine/item-rules.js";
+import {attackCount} from "../engine/actions.js";
 import {timeText} from "../engine/attack-time.js";
 
 export const SHEET_LIMITS = {pages: 12, features: 120, spells: 160, inventory: 150, featureChars: 320, detailChars: 2500, nameChars: 80};
@@ -185,7 +186,7 @@ function drawAttacks (flow, {doc, s, t}) {
 		}
 		flow.y += 2.5;
 	}
-	if (isNum(s.attacksPerAction) && s.attacksPerAction > 1) flow.para(t("sheet.attacksPerAction", {n: s.attacksPerAction}), {size: 8, color: MUTED});
+	if (isNum(s.attacksPerAction) && (s.attacksPerAction > 1 || s.attacksWithPact)) flow.para(attackCount(s, t), {size: 8, color: MUTED});
 }
 
 /** Empty boxes to mark on paper, `step` points apart. Returns where the next thing can start. */

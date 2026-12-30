@@ -39,7 +39,6 @@ test("a condition, a time, a choice or another form gives nothing", () => {
 		"You gain resistance to one of the following damage types of your choice: fire or cold.",
 		"You have resistance to all damage.",
 		"You have resistance to lies damage.",
-		"You have resistance to bludgeoning damage from nonmagical attacks.",
 		"You have resistance to fire damage, and you glow while you are angry.",
 		"You and your allies have resistance to fire damage.",
 		"Your companion has resistance to fire damage.",

@@ -3,7 +3,7 @@
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
-import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES} from "../curated.js";
+import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES, PACT_ATTACK_FEATURES} from "../curated.js";
 import {subclassKey} from "../data-index.js";
 import {hitDice, hitPoints} from "../hit-points.js";
 import {sum} from "../numbers.js";
@@ -170,6 +170,8 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	const inventory = inventoryRows(facts, {counters: resources, scrolls});
 
 	const attacks = attackRows(facts);
+	const attacksPerAction = Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named));
+	const attacksWithPact = Math.max(0, ...valuesOf(PACT_ATTACK_FEATURES, named));
 	for (const name of attacksWithLimit(facts)) warn("warn.data", {name, code: "limit", field: "attacks", value: ""});
 	const actions = actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks});
 	return {
@@ -198,7 +200,9 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		conditionImmune: [...facts.conditionImmune].sort(),
 		proficiencies: proficiencyLists(facts),
 		attacks: markAttacksInRows(attacks, actions),
-		attacksPerAction: Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named)),
+		attacksPerAction,
+		// Only a character with more attacks for the weapon of its pact has this field.
+		...(attacksWithPact > attacksPerAction ? {attacksWithPact} : {}),
 		spellcasting,
 		...counters,
 		classDice: classDice(classes),

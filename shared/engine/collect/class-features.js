@@ -30,6 +30,7 @@ export class ClassFeatures {
 		this.grants.add(this.#withLastingDefenses(ent), id, origin);
 		if (!isBound) {
 			this.values.addFromText(ent, extra.classKey);
+			this.grants.addResistanceFromText(ent, id, origin);
 			this.grants.addFromText(ent, id, origin, this.rules.idx.classes.get(extra.classKey));
 		}
 		return feature;

@@ -9,13 +9,15 @@ const PHYSICAL = ["str", "dex", "con"];
 
 /** Each ability with a saving throw: {[ability]: {prof, total, dice?}}. */
 export function savingThrows (facts) {
-	const {abilities, mod, pb, totalLevel, prof, effects, inventory, modifier, d20Penalty} = facts;
-	const fromEffects = effects.filter(e => e.rule.saveBonus).map(e => e.rule.saveBonus({mod, pb, totalLevel}));
-	const always = activeItemBonus(inventory, "bonusSavingThrow") + sum(fromEffects) + modifier("save") + d20Penalty;
+	const {abilities, mod, pb, totalLevel, attunedCount, prof, effects, inventory, modifier, d20Penalty} = facts;
+	const rules = effects.map(e => e.rule).filter(rule => rule.saveBonus);
+	const given = {mod, pb, totalLevel, attuned: attunedCount};
+	const fromEffects = ab => sum(rules.filter(rule => !rule.saves || rule.saves.includes(ab)).map(rule => rule.saveBonus(given)));
+	const always = activeItemBonus(inventory, "bonusSavingThrow") + modifier("save") + d20Penalty;
 	return Object.fromEntries(abilities.map(ab => {
 		const proficient = prof.saves.has(ab);
 		const bonus = proficient ? pb : 0;
-		const total = mod[ab] + bonus + always + modifier(`save.${ab}`);
+		const total = mod[ab] + bonus + always + fromEffects(ab) + modifier(`save.${ab}`);
 		return [ab, {prof: proficient, total, ...rollField(facts, "dice", total, {bonus, times: 1})}];
 	}));
 }

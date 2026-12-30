@@ -54,10 +54,10 @@ export class Proficiencies {
 		}
 	}
 
-	/** Whether the character has a skill, a tool or a saving throw. */
+	/** Whether the character has a skill, a tool, a language or a saving throw. */
 	has (kind, name) {
 		if (kind === "skill") return this.skills.has(this.rules.skills.find(name));
-		return (kind === "tool" ? this.tools : this.saves).has(name);
+		return {tool: this.tools, language: this.languages, save: this.saves}[kind].has(name);
 	}
 
 	/** The higher level counts. */

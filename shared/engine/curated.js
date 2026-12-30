@@ -186,6 +186,7 @@ export const FEATURE_RESOURCES = [
  */
 export const FEATURE_MODES = [
 	{feature: "Armor Model", cls: "artificer", also: ["Perfected Armor"], rests: ["short", "long"]},
+	{feature: "Aspect of the Wilds", cls: "barbarian", rests: ["long"]},
 ];
 
 /** Unarmored AC formulas. `abilities` are added to `base`. */
@@ -252,6 +253,9 @@ export const EXTRA_ATTACK_FEATURES = {
 	"extra attack (3)": 4,
 	"three extra attacks": 4,
 };
+
+/** The same for the features that count only for the weapon of a pact. */
+export const PACT_ATTACK_FEATURES = {__proto__: null, "thirsting blade": 2, "devouring blade": 3};
 
 /** Class columns of partner content with a die for the unarmed strike. It counts in light armor too, and it does not allow Dexterity. */
 export const STRIKE_COLUMNS = ["fisticuffs"];
