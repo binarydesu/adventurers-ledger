@@ -55,6 +55,9 @@ export const STRIKES = [
 	...DAMAGE.map(damage => `^you can use [^.]{1,80} rolls of (?<weapon>your ${WORDS}), which deals? ${damage}`),
 	// "You can roll 1d6 in place of the normal damage of your Unarmed Strike"
 	`^you can (?:roll|use) (?:an? )?${DIE} in place of the normal damage of your unarmed strikes?\\b`,
+	`^your unarmed strikes? uses? an? ${DIE} for damage\\b`,
+	// "You deal piercing damage equal to 1d4 plus your Constitution modifier instead of the normal damage of an Unarmed Strike"
+	...DAMAGE.map(damage => `^you (?:can )?deal ${damage},? instead of the (?:normal|bludgeoning) damage\\b`),
 	`^you are proficient with your unarmed strikes, which deal ${DIE} ${TYPE} damage on a hit\\.$`,
 ].map(form => new RegExp(form, "i"));
 /** "Your unarmed strikes deal 1d6 ..." without a word about a weapon is a better unarmed strike: feature-weapons.js reads it. */
@@ -133,6 +136,23 @@ export function laterDice (lines) {
 		out.push(...dice.map((die, i) => ({die, level: levels[i]})));
 	}
 	return out;
+}
+
+/** A sentence about the damage of the weapon in a later paragraph, and what shows that a paragraph is about another thing. */
+const OF_THE_DAMAGE = /\b(?:this|the|your) (?:damage|die|d\d{1,3})\b|\bdamage die\b/i;
+const OF_ANOTHER_THING = /\b(?:saving throws?|breath|extra|additional)\b/i;
+
+/** The dice of later levels in the paragraphs behind the weapon, up to the first one that is about another thing. */
+export function laterParagraphs (lines) {
+	const end = lines.findIndex(line => OF_ANOTHER_THING.test(line));
+	const about = end < 0 ? lines : lines.slice(0, end);
+	return laterDice(about.filter(line => OF_THE_DAMAGE.test(line))) || [];
+}
+
+/** The die of [{level, die}] that a character of this level has reached, or null. */
+export function dieAtLevel (later, level) {
+	const [reached] = later.filter(l => l.level <= level).sort((a, b) => b.level - a.level);
+	return reached ? reached.die : null;
 }
 
 /** Whether a hit only improves the unarmed strike, because no words name a weapon. */

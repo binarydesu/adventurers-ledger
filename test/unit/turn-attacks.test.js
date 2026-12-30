@@ -118,3 +118,13 @@ test("only a list of weapons with short texts is valid", () => {
 	assert.equal(weaponsOf(["a"]) ?? null, null);
 	assert.throws(() => weaponsOf(Object.fromEntries(Array.from({length: 201}, (_, i) => [`k${i}`, "b"]))), /too many entries/);
 });
+
+test("another attack, the special attack of the feature itself, and a melee weapon or an unarmed strike", () => {
+	assert.deepEqual(ids("As a reaction when you miss with a melee weapon, you can make another melee weapon attack."), [...MELEE, ...BODY]);
+	assert.deepEqual(ids("You can make an attack with a Melee weapon or Unarmed Strike as a Bonus Action.", "bonus"), [...MELEE, ...BODY]);
+
+	const known = KNOWN.map(a => (a.name === "Sun Ray" ? {...a, feature: "Ray of Dawn"} : a));
+	const special = name => turnAttacks({type: "bonus", name, entries: ["You can spend 1 point to make the special attack twice as a bonus action."]}, {...FACTS, known});
+	assert.deepEqual(special("Ray of Dawn").map(a => a.name), ["Sun Ray"]);
+	assert.deepEqual(special("Another Feature"), []);
+});

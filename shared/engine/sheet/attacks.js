@@ -186,7 +186,7 @@ function bestStrike (facts, style) {
 	// The text of a natural weapon is about the row of this weapon.
 	const withWeapon = new Set(naturalWeapons(named, facts.totalLevel).map(weapon => weapon.feature));
 	const texts = withUses.filter(n => !withWeapon.has(n.name));
-	const own = betterStrikes(texts, classes, style).flatMap(({die, abilities, type}) => abilities.map(ability => ({ability, die, type})));
+	const own = betterStrikes(texts, classes, style, facts.totalLevel).flatMap(({die, abilities, type}) => abilities.map(ability => ({ability, die, type})));
 	return [strikeValues(facts, style), ...own].reduce((best, next) => (valueOf(next) > valueOf(best) ? next : best));
 }
 

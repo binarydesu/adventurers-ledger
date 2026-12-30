@@ -5,7 +5,7 @@ import {attackAction} from "./attack-action.js";
 import {timeOf} from "./attack-time.js";
 import {
 	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, OWN_ABILITY, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
-	abilitiesOf, abilityOf, fullDie, isBareStrike, laterDice, nounIn, typeBeside, weaponName,
+	abilitiesOf, abilityOf, dieAtLevel, fullDie, isBareStrike, laterDice, laterParagraphs, nounIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {sentences} from "./text-grants.js";
 
@@ -22,9 +22,6 @@ const OPTIONS = /\b(?:one|two|three|four|any)\b[a-z' ]{0,60} (?:of|from) the (?:
 const CHOICE = /\b(?:choose|chosen|choice|one of the following)\b/i;
 /** "While raging, your claws deal": the damage has the known form behind the comma. */
 const TIME_FIRST = /^(?:while|during|for|in) [^,.]{1,80}, /i;
-/** A sentence about the damage of the weapon in a later paragraph, and what shows that a paragraph is about another thing. */
-const OF_THE_DAMAGE = /\b(?:this|the|your) (?:damage|die|d\d{1,3})\b|\bdamage die\b/i;
-const OF_ANOTHER_THING = /\b(?:saving throws?|breath|extra|additional)\b/i;
 /** The books forget the period here: "to make unarmed strikes When you hit with it, ..." */
 const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
 
@@ -97,7 +94,7 @@ function readParagraph ({name, feature, level}, lines, {before, after}) {
 		if (isBare && !when) continue;
 		const shown = isBare ? name : nameOf(hit, {...context, isForATime: when !== null});
 		if (!shown) continue;
-		const action = attackAction(known);
+		const action = attackAction([...before, ...lines, ...after]);
 		const own = unarmed ? null : lines.map(line => OWN_ABILITY.exec(line)?.groups.ability).find(Boolean);
 		found.push({
 			name: shown,
@@ -113,13 +110,6 @@ function readParagraph ({name, feature, level}, lines, {before, after}) {
 		});
 	}
 	return found;
-}
-
-/** The dice of later levels in the paragraphs behind the weapon, up to the first one that is about another thing. */
-function laterParagraphs (lines) {
-	const end = lines.findIndex(line => OF_ANOTHER_THING.test(line));
-	const about = end < 0 ? lines : lines.slice(0, end);
-	return laterDice(about.filter(line => OF_THE_DAMAGE.test(line))) || [];
 }
 
 /** The entries of a list that count. `before` are the sentences above the list. */
@@ -153,10 +143,7 @@ function readEntries (named, entries, above, depth) {
 }
 
 /** The weapon with the die that it has at a level. */
-function atLevel ({later, ...weapon}, level) {
-	const [reached] = later.filter(l => l.level <= level).sort((a, b) => b.level - a.level);
-	return reached ? {...weapon, die: reached.die} : weapon;
-}
+const atLevel = ({later, ...weapon}, level) => ({...weapon, die: dieAtLevel(later, level) || weapon.die});
 
 /**
  * The natural weapons of the named features at a character level:

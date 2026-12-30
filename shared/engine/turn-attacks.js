@@ -10,12 +10,13 @@ const MAX_DEPTH = 8;
 const MAX_SENTENCE = 600;
 
 const ACTIONS = {bonus: /\bbonus action\b/, reaction: /\breaction\b/};
-const COUNT = "(?:an?|one|two|three|1|2|3)(?: (?:single|additional|extra|special|bonus|more|final))*";
+const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|additional|extra|special|bonus|more|final))*";
 const KIND = "(?:(?<kind>melee or ranged|ranged or melee|melee|ranged) )?";
 /** What the character does. The sentence goes on after it. */
 const FORMS = [
 	{form: `make ${COUNT} (?<strike>unarmed strikes?)\\b(?! to (?:shove|grapple))`},
 	{form: `make ${COUNT} (?<own>bite|claws?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|tusks?|beak) attacks?\\b`},
+	{form: "make the (?<special>special attack)(?: twice)?\\b"},
 	{form: `make an (?<opportunity>opportunity attack)\\b`},
 	{form: `make ${COUNT} ${KIND}(?:weapon )?attacks?(?: rolls?)?\\b(?! (?:action|or damage))`},
 	{form: "attack (?=with an? )"},
@@ -34,7 +35,7 @@ const NO_WEAPON = /^(?:(?:dis)?advantage|proficiency|(?:a|an|your|this|that|the 
 const HELD = "(?: (?:that )?(?:you are|you're) (?:holding|wielding|proficient with))?";
 const PROPERTY = "(?: (?:that has|with) the (?<property>finesse|light|thrown|reach|heavy) property)?";
 const ANY_WEAPON = new RegExp(`^(?:an?|any|one|your|the) (?:(?<kind>melee|ranged) |(?<adjective>finesse|light|heavy|thrown) )?weapon${HELD}${PROPERTY}$`);
-const WEAPON_OR_STRIKE = /^(?:an? (?<monk>monk )?weapon or (?:an )?unarmed strike|(?:an )?unarmed strike or an? (?<monk2>monk )?weapon)$/;
+const WEAPON_OR_STRIKE = /^(?:an? (?:(?<kind>melee|ranged) )?(?<monk>monk )?weapon or (?:an )?unarmed strike|(?:an )?unarmed strike or an? (?<monk2>monk )?weapon)$/;
 const SAME_WEAPON = /^(?:the same|that|that same) weapon$|^the opposite (?<end>end) of (?:the|that|your) weapon$/;
 const LONG_WEAPON = /\bthe heavy and reach properties\b/;
 const THIS_ITEM = /^(?:it|(?:this|the) (?:magic )?[a-z' -]{1,40})$/;
@@ -86,15 +87,15 @@ function weaponWords (rest) {
 	return null;
 }
 
-/** The first attack of a sentence that the character makes: {kind, strike, words}, or null. */
+/** The first attack of a sentence that the character makes: {kind, strike, special, words}, or null. */
 function attackIn (line) {
 	for (const form of FORMS) for (const match of line.matchAll(form)) {
 		const before = line.slice(0, match.index);
 		const way = YOU_CAN.exec(before)?.[1];
 		if (way === undefined ? !COMMAND.test(before) : OF_ANOTHER.test(way)) continue;
-		const {kind, strike, own, opportunity} = match.groups || {};
+		const {kind, strike, own, opportunity, special} = match.groups || {};
 		const words = own ? `your ${own}` : weaponWords(line.slice(match.index + match[0].length));
-		return {kind: opportunity ? "melee" : kind || null, strike: Boolean(strike), words};
+		return {kind: opportunity ? "melee" : kind || null, strike: Boolean(strike), special: Boolean(special), words};
 	}
 	return null;
 }
@@ -115,7 +116,10 @@ function allowed ({kind, strike, words}, line, {known, itemId, texts, namesOf, i
 	if (!words) return usual.filter(fits);
 
 	const both = WEAPON_OR_STRIKE.exec(words);
-	if (both) return usual.filter(fits).filter(a => a.unarmed || a.asStrike || !(both.groups.monk || both.groups.monk2) || a.monk);
+	if (both) {
+		const onlyMonk = both.groups.monk || both.groups.monk2;
+		return usual.filter(fits).filter(ofKind(both.groups.kind)).filter(a => a.unarmed || a.asStrike || !onlyMonk || a.monk);
+	}
 	const any = ANY_WEAPON.exec(words);
 	if (any && !(itemId && words.startsWith("the "))) {
 		const code = PROPERTY_CODES[any.groups.property || any.groups.adjective];
@@ -160,6 +164,8 @@ export function turnAttacks (row, facts, others = new Set()) {
 		if (!action.test(line) && !(/^you can then make\b/.test(line) && action.test(lines[i - 1] || ""))) continue;
 		const attack = attackIn(line);
 		if (!attack) continue;
+		// The special attack is the one that the feature itself gives.
+		if (attack.special) return facts.known.filter(a => a.isOption && a.feature === row.name);
 		const about = lines.slice(i, i + 3);
 		const own = about.map(text => OWN_DIE.map(form => form.exec(text)).find(Boolean)).find(Boolean);
 		const ofBody = attack.strike && !own ? about.map(text => STRIKE_DIE.exec(text)).find(Boolean) : null;

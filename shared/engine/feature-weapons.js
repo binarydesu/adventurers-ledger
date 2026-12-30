@@ -4,6 +4,7 @@
 import {cellValue} from "./class-dice.js";
 import {attackAction} from "./attack-action.js";
 import {hasCondition, timeOf} from "./attack-time.js";
+import {dieAtLevel, laterParagraphs} from "./natural-weapon-forms.js";
 import {ABILITIES, DAMAGE_TYPES, stripTags, lc} from "../util.js";
 import {sentences} from "./text-grants.js";
 
@@ -234,19 +235,22 @@ export function columnDie (classes, name) {
 /**
  * Better unarmed strikes: [{die, abilities, type}]. `abilities` are the ones that the player can use, and `type` is the
  * type of the damage or null. `isArmored`: the character wears armor or a shield. A feature that counts only without armor gives nothing with it.
+ * `level` is the level of the character, because a die can grow with it.
  */
-export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false}) {
+export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false}, level = 1) {
 	const out = [];
 	for (const {entries, feature} of named) {
 		const state = feature?.state;
 		if (!Array.isArray(entries) || (state && (state !== "unarmored" || isArmored))) continue;
 		for (const {lines, above} of blocksOf("", entries)) {
 			const at = lines.findIndex(line => BETTER_STRIKES.some(expr => expr.test(line)));
-			if (at < 0 || [...above, ...lines.slice(0, at)].some(line => hasCondition(line) || PICK.test(line))) continue;
+			const before = [...above, ...lines.slice(0, at)];
+			if (at < 0 || before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "")) continue;
 			const {die, column, ability, both, type} = find([lines[at]], BETTER_STRIKES).groups;
 			const isFree = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
 			const larger = hasEmptyHands ? find(lines.slice(at + 1), [EMPTY_HANDS])?.groups.die : null;
-			const value = larger || die || columnDie(classes, column);
+			const grown = dieAtLevel(laterParagraphs(lines.slice(at + 1)), level);
+			const value = larger || grown || die || columnDie(classes, column);
 			if (value) out.push({die: dieOf(value), abilities: [abilityOf(ability || "strength"), ...(isFree ? ["dex"] : [])], type: type ? lc(type) : null});
 		}
 	}

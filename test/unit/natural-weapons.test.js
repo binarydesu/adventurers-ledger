@@ -300,3 +300,22 @@ test("forms of partnered books that last for a time", () => {
 		[["Teeth", "1d6", "piercing", "str", "dex", true, {feature: "Moon Form"}]],
 	);
 });
+
+test("a weapon that also works with the Attack action stays with it", () => {
+	const hit = "If you hit with your barbs, you deal {@damage 1d6} piercing damage.";
+	const actionOf = (...texts) => read(texts.join(" "))[0].action;
+	const strikeWith = "you can use your barbs to make an unarmed strike.";
+	assert.equal(actionOf(`When you shift and as a bonus action on your other turns while shifted, ${strikeWith}`, hit), "bonus");
+	assert.equal(actionOf(`As a bonus action, ${strikeWith}`, hit), "bonus");
+	assert.equal(actionOf(`As a bonus action, ${strikeWith}`, hit, "When you use the Attack action with an unarmed strike, you can make one unarmed strike as a bonus action."), undefined);
+	assert.equal(actionOf(`As your reaction, ${strikeWith}`, hit), "reaction");
+});
+
+test("a bite that stands in two sentences, and a better strike that grows or ends", () => {
+	const [bite] = read("When you use your Unarmed Strike and deal damage, you can choose to bite with your barbs. You deal Piercing damage equal to {@damage 1d4} plus your Constitution modifier instead of the normal damage of an Unarmed Strike.");
+	assert.deepEqual([bite.name, bite.die, bite.type, bite.ability], ["Barbs", "1d4", "piercing", "con"]);
+	const fists = (level, ...entries) => betterStrikes([{name: "Fists", entries}], [], {}, level).map(b => b.die);
+	const grows = ["Your unarmed strikes deal slashing damage equal to {@damage 1d6} + your Strength modifier on a hit.", "When you reach 8th level this damage becomes {@dice 1d8}, and at 14th level it becomes {@dice 1d10}."];
+	assert.deepEqual([1, 8, 14].map(level => fists(level, ...grows)[0]), ["1d6", "1d8", "1d10"]);
+	for (const start of ["For up to 1 minute, you glow.", "For the next hour, you glow.", "In this form, you glow.", "You can transform into a cloud."]) assert.deepEqual(fists(1, start, grows[0]), [], start);
+});

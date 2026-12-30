@@ -20,6 +20,8 @@ const NO_NAME = /^(?:the|this|that|your|new|own|its|in) /i;
 const FOR_A_TIME = new RegExp([
 	// "for 1 minute", "lasts up to 10 minutes", but not "a 1-hour ritual"
 	"\\b(?:for|lasts?)(?: up to)? (?:\\d{1,2}|one|ten|an?) (?:minutes?|hours?|rounds?)\\b",
+	// "for the next hour"
+	"\\bfor the next (?:\\d{1,2} |ten )?(?:minutes?|hours?|rounds?)\\b",
 	// "until you dismiss it", "until the trance ends"
 	"\\buntil you (?:dismiss|end|use|choose|revert|change|finish|die|are)\\b",
 	"\\buntil (?:the|your|it|this)\\b",
@@ -28,8 +30,13 @@ const FOR_A_TIME = new RegExp([
 	"\\bwhile (?:this|that|the|your|these) [^,.]{1,60} (?:is|are) (?:active|manifested|bound)\\b",
 	"\\bwhile you have (?:this|these|your)\\b",
 	"\\bwhile it lasts\\b",
+	"\\bwhile (?:you(?:'re| are) )?(?:shifted|transformed|bound)\\b",
+	"\\bin (?:this|that) form\\b",
+	// "As a bonus action, you create a blade": somebody can take it away or put it away
+	"\\bas a bonus action, you (?:can )?(?:create|manifest|conjure|summon|grow)\\b",
 	// "you can transform", but not "one of your arms is transformed"
 	"\\byou (?:can |may )?(?:magically )?transform\\b",
+	"\\btransform into\\b",
 ].join("|"), "i");
 /** The time can also stand behind the weapon. Then it must be about the weapon, and not about a poisoned target. */
 const LASTS = new RegExp(
