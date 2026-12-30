@@ -12,12 +12,12 @@ const NO_MASTERY = {names: [], has: () => false};
 
 /**
  * Opens the Pool and returns {names, has(weapon)}. `shares` are what each class gives, {count, meleeOnly}, and `more` what
- * feats add. `stored` are the Answers. `warn` gets the note about too many ranged weapons.
+ * feats add. `stored` are the Answers. With `isOff`, the party plays without masteries. `warn` gets the note about too many ranged weapons.
  */
-export function pickMasteries ({idx, ruleset, prof, shares, more, stored, allowSource}, {addPool, warn}) {
+export function pickMasteries ({idx, ruleset, isOff, prof, shares, more, stored, allowSource}, {addPool, warn}) {
 	const countOf = list => list.reduce((n, share) => n + share.count, 0);
 	const limit = countOf(shares) + more;
-	if (limit <= 0) return NO_MASTERY;
+	if (isOff || limit <= 0) return NO_MASTERY;
 	// The share of a class that allows melee weapons only cannot go to a ranged weapon.
 	const rangedMost = limit - countOf(shares.filter(share => share.meleeOnly));
 

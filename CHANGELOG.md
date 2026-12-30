@@ -12,6 +12,9 @@
 - Pages without a server: the file also has your settings. In a 5etools site, the state file of the site has them too.
 - Pages without a server: the folder for the automatic file also keeps the last file of each day of the week.
 - As a page of a 5etools site, in Safari: "How to keep them safe" shows the steps for an app with its own icon, if the menu of the site has the Ledger.
+- 2024 rules: the row of an attack shows the rule of its weapon mastery. A click on the name, such as Graze, opens the rule below the row. For a mastery with a value, the row also has the damage on a miss or the saving throw with its DC. This works for homebrew masteries too, if their text is clear.
+- 2024 rules: marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow. A mark names the attacker and its end. Players set marks on their sheet with "+ Effect", and the DM sets them in the initiative with "Conditions". A mark is a reminder: it changes no numbers and does not end by itself at a turn. A rest or the end of the fight removes it.
+- 2024 rules: the DM can switch off weapon mastery for a whole party, in the settings of the party under "Variants of the rules". The sheets and the builder then show no masteries, and Nick has no effect. The choices of the players stay stored.
 
 **Changed**
 
@@ -46,6 +49,7 @@
 - The box "Actions" uses its full width on a tablet. Before, its rows ended before the edge of the box.
 - Homebrew: a class has the features that its table takes from another class. Before, the builder asked for each of them as an optional feature, and the class was empty without an answer. Real optional features stay a question.
 - Homebrew: an entry that copies another one and has no name of its own is no longer left out. Load such a file again to get these entries.
+- Homebrew: the app keeps the weapon masteries of a homebrew file. Before, it dropped them when you loaded the file. Load such a file again to get them.
 - On a tablet, the form of an NPC shows all fields. Before, the skills lay on top of each other or were cut off.
 - On a tablet, the hit points of a sidekick no longer lie on top of its armor class.
 - On a tablet, the dice log closes when you go to another page, as on a phone. Before, it covered the buttons of the next page.

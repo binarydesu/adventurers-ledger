@@ -8,7 +8,7 @@ import {sourceOf} from "../shared/engine/data-index.js";
 /** The lists of a homebrew file that the app uses. An adventure or a book has none of them. */
 const BREW_PROPS = [
 	"class", "subclass", "classFeature", "subclassFeature", "race", "subrace", "background", "feat", "optionalfeature", "spell",
-	"item", "baseitem", "magicvariant", "monster", "language", "condition", "skill",
+	"item", "baseitem", "magicvariant", "monster", "language", "condition", "skill", "itemMastery",
 ];
 // The largest file of the public homebrew list has 39 sources.
 const MAX_SOURCES = 50;

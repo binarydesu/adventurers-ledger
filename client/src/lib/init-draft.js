@@ -3,6 +3,7 @@
 // script of this origin can write there too, so everything that comes back is built again field by field.
 import {LIMITS} from "../../../shared/character.js";
 import {MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../../../shared/initiative.js";
+import {readMarks} from "../../../shared/mastery-marks.js";
 import {IMAGE_PATH_RE} from "../../../shared/util.js";
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -28,6 +29,7 @@ const FIGURE = {
 	id, kind: v => v === "pc" || v === "npc", name: text(80), init: whole(-20, 60), initBonus: number, hidden: flag, note: text(200), group: id,
 	characterId: id,
 	conditions: v => Array.isArray(v) && v.length <= LIMITS.conditions && v.every(text(LIMITS.key)),
+	masteryMarks: v => JSON.stringify(v) === JSON.stringify(readMarks(v)),
 	hp: number, hpMax: number, ac: number, monsterKey: text(200), npcId: id, sidekick: flag, playersName: text(80), revealed: flag,
 	token: text(2000), arrives: whole(1, 999), told: flag,
 };

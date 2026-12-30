@@ -3,6 +3,7 @@
 import {useT} from "../../i18n/index.js";
 import {CharPortrait} from "../portrait/CharPortrait.jsx";
 import {navigate} from "../../lib/router.js";
+import {markText} from "../sheet/MasteryMarks.jsx";
 import {MoreMenu} from "../sheet/SheetTop.jsx";
 import {Bonus, Icon} from "../ui.jsx";
 import {memberReady, xpText} from "./Levels.jsx";
@@ -72,7 +73,7 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 		<dl className="crew-stats" style={stats.length > 6 ? {"--stats": stats.length} : undefined}>{stats.map(([k, v]) => <div key={k}
 			title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
 		<div className="crew-more small">
-			{status || st.conditions?.length || st.exhaustion || st.concentration ? <div className="crew-tags">
+			{status || st.conditions?.length || st.masteryMarks?.length || st.exhaustion || st.concentration ? <div className="crew-tags">
 				{status ? <span className={`crew-status crew-status--${status}`}>
 					{t(`party.status.${status}`)}
 					{status === "down" && (saves.success || saves.fail)
@@ -80,6 +81,9 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 						: ""}
 				</span> : null}
 				{(st.conditions || []).map(c => <span key={c} className="cond-chip crew-cap">{nameOf(c)}</span>)}
+				{(st.masteryMarks || []).map(m => <span key={m.id} className="cond-chip cond-chip--mark crew-cap" title={markText(t, m)}>
+					{nameOf(m.mastery)}
+				</span>)}
 				{st.exhaustion ? <span className="cond-chip">{t("sheet.exhaustion")} {st.exhaustion}</span> : null}
 				{st.concentration ? <span className="pill">
 					{t("sheet.concentratingOn")}{" "}

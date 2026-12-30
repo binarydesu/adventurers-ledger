@@ -26,7 +26,7 @@ export function PartyHead ({party, table, onTable, connected}) {
 		<div className="small muted party-facts">
 			<span>{isDm ? t("party.youAreDm") : t("party.dm", {name: party.dm})}</span>
 			<span>{t("party.rules", {ruleset: party.ruleset})}</span>
-			{party.variants ? <span data-testid="party-variants">{variantNames(t, party.variants).join(", ")}</span> : null}
+			{party.variants ? <span data-testid="party-variants">{variantNames(t, party).join(", ")}</span> : null}
 			{isDm && STATIC && party.sourcePolicy.mode === "whitelist"
 				? <span>{t("table.books", {n: party.sourcePolicy.list.length})} <a href={`#/party/${id}/settings`}>{t("table.booksChange")}</a></span>
 				: null}

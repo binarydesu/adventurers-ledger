@@ -47,7 +47,7 @@ Start with the function `evaluate` in `shared/engine/evaluate.js`. It has only t
 | 3. Species, background, class levels, feats and optional features fill the collectors. | the modules of `collect` with these names |
 | 4. The items, and the ability scores with everything that raises them | `collect/inventory.js`, `collect/ability-scores.js` |
 | 5. Features that have a curated rule | `collect/named-features.js`, `curated.js` |
-| 6. Expertise and Weapon Mastery | `expertise.js`, `weapon-mastery.js` |
+| 6. Expertise and Weapon Mastery | `expertise.js`, `weapon-mastery.js`, `mastery-rules.js` |
 | 7. The values of the sheet. Each module computes one part: armor class, attacks, spells and so on. | `sheet/sheet.js` |
 
 Three methods occur in many modules:

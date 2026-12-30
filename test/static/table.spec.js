@@ -152,6 +152,18 @@ test("the DM reads the stat block of a monster in the initiative, and the player
 	await player.locator(".init-row").getByRole("button", {name: "Test Wobble"}).click();
 	await expect(player.getByRole("dialog")).toContainText("A test condition of the new rules.");
 	await player.keyboard.press("Escape");
+	// A mark for a weapon mastery too, with the attacker. The DM can take it back.
+	await gm.getByRole("button", {name: "Conditions: Test Goblin"}).click();
+	const mark = gm.getByRole("dialog").getByRole("button", {name: "Test Mark", exact: true});
+	await mark.click();
+	const label = player.locator(".init-row").getByRole("button", {name: /^Test Mark/});
+	await expect(label).toHaveText("Test Mark until the end of the attacker's next turn");
+	await label.click();
+	await expect(player.getByRole("dialog")).toContainText("Test mastery Mark.");
+	await player.keyboard.press("Escape");
+	await mark.click();
+	await expect(label).toHaveCount(0);
+	await gm.keyboard.press("Escape");
 	await gm.getByRole("button", {name: "Hide from the players: Test Goblin"}).click();
 	await expect(player.locator(".init-row")).toHaveCount(0);
 	await partyPage(gm, "Group").click();

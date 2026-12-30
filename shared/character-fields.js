@@ -22,7 +22,10 @@ const MAPS = [
 	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp", "state.scoreChange", "state.modes", "state.spellEffects",
 ];
 /** Lists of objects with an id. Each entry is a field. */
-const LISTS = ["inventory", "customModifiers", "customDefenses", "customResources", "effects", "companions", "journal", "state.concentrationChecks"];
+const LISTS = [
+	"inventory", "customModifiers", "customDefenses", "customResources", "effects", "companions", "journal",
+	"state.concentrationChecks", "state.masteryMarks",
+];
 /** Lists of plain texts without a fixed order. Each text is a field with the value true. */
 const SETS = ["favorites", "state.conditions", "state.activeEffects"];
 /** The order of these lists is a field of its own: "order:inventory" has the ids. */
@@ -60,8 +63,8 @@ export function parseField (field) {
 	return {kind, group, key};
 }
 
-/** The groups of the play state that version 0.8.0 does not know. The table of a DM with it refuses a whole request with one of them. */
-const NEW_STATE = ["modes", "spellEffects"];
+/** The groups of the play state that an older version does not know. The table of a DM with it refuses a whole request with one of them. */
+const NEW_STATE = ["modes", "spellEffects", "masteryMarks"];
 export const isNewField = field => NEW_STATE.some(k => String(field).split("/")[0] === `state.${k}`);
 export function withoutNewFields (data) {
 	if (!isObj(data.state)) return data;

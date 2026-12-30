@@ -678,10 +678,13 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .mode-field select { min-width: 160px; max-width: 100%; }
 /* The text keeps the color of the page on a light red, so that it is easy to read by day and by night. */
 .cond-chip { border: 1px solid var(--c-danger); background: color-mix(in srgb, var(--c-danger) 14%, transparent); color: var(--c-text); border-radius: 10px; padding: 0 8px; font-size: 12px; }
+.cond-chip--mark { border-color: var(--c-warning); background: color-mix(in srgb, var(--c-warning) 14%, transparent); }
+.cond-list button.cond-chip--mark { gap: 4px; padding: 2px 8px; color: var(--c-text); text-align: left; }
 .cond-list { display: flex; flex-wrap: wrap; gap: 4px; }
 .cond-list .cond-chip { display: inline-flex; align-items: center; min-height: 24px; font-family: inherit; }
 button.cond-chip { cursor: pointer; }
 .cond-list button.cond-chip:hover { background: color-mix(in srgb, var(--c-danger) 30%, transparent); }
+.cond-list button.cond-chip--mark:hover { background: color-mix(in srgb, var(--c-warning) 30%, transparent); }
 
 /* ---------- Party ---------- */
 .party-head { display: flex; align-items: baseline; gap: 6px 14px; margin: 12px 0 8px; }
@@ -1641,6 +1644,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__head::after { flex: 1; height: 1px; min-width: 20px; background: color-mix(in srgb, var(--type) 45%, transparent); content: ""; }
 .action-cols__levels { display: inline-flex; flex-wrap: wrap; gap: 3px; letter-spacing: 0; text-transform: none; }
 .action-cols__sub { line-height: 1.35; }
+/* The name of a mastery is plain text. The dots below it say that a click opens the rule. The padding makes the target larger. */
+.mastery-name { margin: -5px 0; padding: 5px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.mastery-name:hover { color: var(--c-link); }
+.action-cols .action-cols__rule td { padding: 4px 10px 10px 14px; font-size: 13px; }
+.action-cols .action-cols__rule:not(:has(+ .action-cols__row)) td { border-bottom: 0; }
+.action-cols__rule p { margin: 2px 0 0; }
 .action-cols__damage, .action-cols__hit { font-size: 14px; }
 .action-cols__save { color: var(--c-text); }
 .conc-mark { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; line-height: 1; vertical-align: 1px; }
@@ -1682,6 +1691,9 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .effect-row__text { display: block; }
 .effect-picker > input[type="search"] { width: 100%; }
 .effect-choice { max-width: 170px; }
+.mark-picker { margin-top: 14px; }
+.mark-picker__from { margin-bottom: 8px; }
+.mark-picker__from > select, .mark-picker__from > input { flex: 1; min-width: 0; }
 .weapon-pick { display: block; width: fit-content; max-width: 100%; margin-top: 3px; padding-top: 2px; padding-bottom: 2px; }
 .put-on-me { flex-wrap: wrap; align-items: center; margin: 10px 0; }
 /* Advantage or disadvantage that an effect gives, beside the value that rolls. */
@@ -2121,7 +2133,6 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.treasury__actions input.treasury__claimqty { width: 48px; padding-left: 6px; padding-right: 2px; }
 }
 
-/* After a level-up, the decisions that were open before wait in a part that opens on a click. */
 /* The rules stand beside the decisions on a wide screen, and folded at each decision on the others. */
 .choice__rule { margin-top: 6px; font-size: 13px; }
 .choice__rule > summary { cursor: pointer; padding: 3px 0; color: var(--c-link); }
@@ -2132,6 +2143,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.levelup-rules { display: block; position: sticky; top: 8px; max-height: calc(100vh - 80px); overflow-y: auto; }
 }
 .own-roll { width: 64px; }
+/* After a level-up, the decisions that were open before wait in a part that opens on a click. */
 .levelup-older > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 
 /* ---------- Sheet on small windows ---------- */

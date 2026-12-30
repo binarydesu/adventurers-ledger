@@ -12,6 +12,7 @@ import {dieAtLevel} from "../level-dice.js";
 import {naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
+import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
 import {masteryNames} from "../weapon-mastery.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
 import {entKey, lc} from "../../util.js";
@@ -74,11 +75,18 @@ function weaponDamage ({entry, item}, {bonus, abilityBonus, monkDie, isRanged, i
 	};
 }
 
+const NO_MASTERY = {mastery: [], masteryRules: []};
+
+/** The mastery properties of a weapon that the character can use: `mastery` has the names, `masteryRules` the values too. */
+const usedMastery = (item, {idx, mod, pb}, ability) => ({
+	mastery: masteryNames(item),
+	masteryRules: masteryRules(idx, item, {abilityMod: mod[ability], pb}),
+});
+
 /** The chosen kind counts for each of its weapons, also for a magic weapon made from one of them. */
-function masteryOf (item, {idx, mastery}) {
+function hasChosenMastery (item, {idx, mastery}) {
 	const base = item._baseKey ? idx.baseitems.get(item._baseKey) : null;
-	const isChosen = (!item.custom && mastery.has(item)) || (base && mastery.has(base));
-	return isChosen ? masteryNames(item) : [];
+	return Boolean((!item.custom && mastery.has(item)) || (base && mastery.has(base)));
 }
 
 /** `own` {ability, optional} is an ability that the weapon uses instead, or that it can use (`optional`). */
@@ -114,7 +122,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 		reach: isRanged ? null : style.reach + (properties.includes("R") ? 5 : 0),
 		properties,
 		...(isMonk && style.martialArts ? {monk: true} : {}),
-		mastery: masteryOf(item, facts),
+		...(hasChosenMastery(item, facts) ? usedMastery(item, facts, ability) : NO_MASTERY),
 		duelingApplies: style.hasDueling && !isRanged && !properties.includes("2H"),
 		...(magic.attack || magic.damage ? {magic} : {}),
 		// The item key, so the sheet can open the item details.
@@ -147,7 +155,7 @@ function bodyAttack (facts, style, ability) {
 		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
 		reach: style.reach,
 		properties: [],
-		mastery: [],
+		...NO_MASTERY,
 	};
 }
 
@@ -310,8 +318,8 @@ function createdAttack (facts, style, weapon) {
 	const grown = die ? {...item, dmg1: die} : item;
 	const {item: _built, ...attack} = weaponAttack(facts, style, {entry, item: grown, active: true, own, isKnown: proficient});
 	// The text of such an entry gives its mastery property to every owner.
-	const isOwnMastery = known && (item.mastery || []).some(m => m?.note);
-	return {...attack, ...(isOwnMastery ? {mastery: masteryNames(item)} : {}), ...common};
+	const isOwnMastery = known && (item.mastery || []).some(m => m?.note) && !areMasteriesOff(facts.ruleset, facts.variants);
+	return {...attack, ...(isOwnMastery ? usedMastery(item, facts, attack.ability) : {}), ...common};
 }
 
 /**

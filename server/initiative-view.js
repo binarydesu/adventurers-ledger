@@ -19,6 +19,13 @@ export function initiativeViews (sidekicks) {
 			return {...rest, ...(playersName ? {playersName} : {}), ...(playersName && !rest.revealed ? {token: null} : {})};
 		})};
 	};
+	/** The name and the picture of a figure that the players see. */
+	const shownOf = (party, c) => (c.sidekick && !c.revealed ? shownSidekick(sidekicks.find(party, c.npcId)) : shownTo(c));
+	/** The marks for the players. The name of an attacker is the one that they see, and a hidden attacker has none. */
+	const shownMarks = (party, {combatants}, marks) => marks.map(({by: _, byId, ...mark}) => {
+		const attacker = combatants.find(c => c.id === byId && !c.hidden);
+		return attacker ? {...mark, by: shownOf(party, attacker).name} : mark;
+	});
 	const forPlayer = (party, userId) => {
 		const init = current(party);
 		const turn = init.combatants[init.turn];
@@ -27,12 +34,13 @@ export function initiativeViews (sidekicks) {
 			started: isRunning(init),
 			currentId: isRunning(init) && turn && !turn.hidden ? turn.id : null,
 			combatants: init.combatants.filter(c => !c.hidden).map(c => {
-				if (c.kind === "pc") return c;
+				const marks = c.masteryMarks ? {masteryMarks: shownMarks(party, init, c.masteryMarks)} : {};
+				if (c.kind === "pc") return {...c, ...marks};
 				// The DM can leave the hit points out and count them on paper. Then there is no status.
 				const status = c.hpMax == null ? null : c.hp <= 0 ? "down" : c.hpMax && c.hp / c.hpMax <= 0.5 ? "bloodied" : "healthy";
-				const shown = c.sidekick && !c.revealed ? shownSidekick(sidekicks.find(party, c.npcId)) : shownTo(c);
+				const shown = shownOf(party, c);
 				return {
-					id: c.id, kind: c.kind, name: shown.name, token: shown.token, init: c.init, conditions: c.conditions, status,
+					id: c.id, kind: c.kind, name: shown.name, token: shown.token, init: c.init, conditions: c.conditions, status, ...marks,
 					// Without access, nothing says that this is a sidekick.
 					...(c.sidekick && sidekicks.mayUse(party, c.npcId, userId) ? {sidekickId: c.npcId, hp: c.hp, hpMax: c.hpMax} : {}),
 				};
