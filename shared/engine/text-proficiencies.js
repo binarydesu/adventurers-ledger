@@ -20,7 +20,7 @@ const WEAPON_PROPERTIES = "(two-handed|heavy|light|finesse|reach|thrown|loading|
 // ---------- One thing or a list of them ----------
 
 /** "arcana, history, or religion" as names. */
-const namesIn = text => text.replace(/^(?:either|both) /, "").split(/,\s*(?:(?:and|or) )?|\s+(?:and|or)\s+/)
+const namesIn = text => text.replace(/^(?:either|both) /, "").split(/,\s*(?:(?:and|or|as well as) )?|\s+(?:and|or|as well as)\s+/)
 	.map(name => name.replace(/^(?:the|either|or|and) |^an? (?=[a-z']+ kit$)/, "").replace(/ skills?$/, "").trim()).filter(Boolean);
 const named = names => Object.fromEntries(names.map(name => [name, true]));
 const choose = (from, count = 1) => ({choose: {from, count}});
@@ -99,8 +99,8 @@ function readWeaponGroup (text) {
 
 const TOOL_CHOICE = new RegExp(`^${COUNT} (?:other |additional )?(?:(?:types?|sets?|kinds?) of )?`
 	+ `(artisan's tool|musical instrument|gaming set|tool)s?(?: of your choice)?$`);
-/** Words of a group or a number that no form knows. The rest of such a list can be wrong too. */
-const NO_WEAPON_NAME = new RegExp(`^${COUNT} |(?<!\\b(?:improvised|natural) )\\bweapons?\\b`);
+/** Unknown words that can also count for the other names: "one skill out of Deception", "one hand handed simple weapons" */
+const LIMITS_THE_LIST = new RegExp(`^${COUNT} [^.]*\\b(?:out of|from|among)\\b|\\b(?:simple|martial)\\b.*\\bweapons?\\b`);
 /** What one name of a list gives as {kind, grant}, or null. */
 function readName (name) {
 	if (isSkill(name)) return {kind: "skill", grant: {[name]: true}};
@@ -116,7 +116,7 @@ function readName (name) {
 	const group = TOOL_CHOICE.exec(name);
 	if (group && /your choice|^one other|^another/.test(name)) return {kind: "tool", grant: {[TOOL_GROUPS.get(group[2])]: countOf(group[1])}};
 	// Only the data knows whether it is a weapon, so `Grants` looks there.
-	return /^[a-z][a-z -]{2,30}$/.test(name) && !NO_WEAPON_NAME.test(name) ? {kind: "weaponName", grant: {[name]: true}} : null;
+	return /^[a-z][a-z -]{2,30}$/.test(name) && !LIMITS_THE_LIST.test(name) ? {kind: "weaponName", grant: {[name]: true}} : null;
 }
 
 const BEGINS_WITH_COUNT = new RegExp(`^${COUNT} `);

@@ -173,6 +173,19 @@ test("two kinds of weapons of your choice give two Choices, and a group with unk
 	assert.deepEqual([gains("You gain proficiency with one hand handed simple and martial weapons."), choicesOf("You gain proficiency with one glass weapon.")], [{}, []]);
 });
 
+test("a name that the app does not know does not take the rest of its list away", () => {
+	const lists = {
+		"You gain proficiency with martial weapons, a musical instrument, and Performance.": {skills: ["performance"], weapons: ["martial"]},
+		"You gain proficiency in Performance, and with two instruments of your choice.": {skills: ["performance"]},
+		"You gain proficiency with firearms weapons and medium armor.": {armor: ["medium"]},
+		"You gain proficiency in Stealth and Deception as well as martial weapons.": {skills: ["deception", "stealth"], weapons: ["martial"]},
+		"You gain proficiency with light armor, as well as all simple and martial weapons.": {armor: ["light"], weapons: ["martial", "simple"]},
+	};
+	for (const ruleset of RULESETS) for (const [text, gain] of Object.entries(lists)) assert.deepEqual(gains(text, {ruleset}), gain, text);
+	// Here the unknown words say something about the other names too.
+	assert.deepEqual(gains("You gain proficiency in one skill out of Deception, Intimidation, and Persuasion."), {});
+});
+
 test("another place of the apostrophe names the same tools", () => {
 	assert.deepEqual(gains("You gain proficiency with tinkers' tools."), {tools: ["tinker's tools"]});
 	assert.deepEqual(gains("You gain proficiency with light armor and improvised weapons."), {armor: ["light"]});
