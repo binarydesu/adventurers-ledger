@@ -97,6 +97,7 @@
 - Server edition: the request log also has the requests that fail at once.
 - Static and hosted edition: when the browser of the DM goes away while the page of a party loads, the page shows the last known state. Before, it showed only an error, without the button "Leave party".
 - Static and hosted edition: when a direct connection to the table does not come up, the app tries a second one by itself after 6 seconds. Before, the player waited 20 seconds and then read that the table is not open.
+- Static and hosted edition: when the DM moved to another browser and the first connection of a player fails, the page asks again. Before, the player did not read what to do until the join.
 - Static and hosted edition, in Safari: the line of the table says that there is no internet connection, also when the browser reports it late.
 
 ## 0.11.0 (2026-12-29)

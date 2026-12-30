@@ -605,6 +605,14 @@ test("the DM moved to another browser: the player hears what to do, and the new 
 	assert.deepEqual((await gm.api("GET", base)).party.members, []);
 	assert.deepEqual(await player.api("POST", "/api/local/invite", {code: invite}), {partyId: null, olderLink: {id: party.id, name: "Fellowship"}});
 
+	// Nobody could ask the table: that is no "no", so the page asks again.
+	const {connect} = player.tables.transport;
+	player.tables.transport.connect = async () => {
+		throw new Error("no way");
+	};
+	assert.deepEqual(await player.api("POST", "/api/local/invite", {code: invite}), {partyId: null, askAgain: true});
+	player.tables.transport.connect = connect;
+
 	// What the message says, works.
 	await player.api("POST", `${base}/leave`, {characterId: hero.id});
 	await player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id});

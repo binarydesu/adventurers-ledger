@@ -424,9 +424,18 @@ test("the DM moves to another browser: the player reads what to do, and comes ba
 	expect(moved).not.toBe(link);
 
 	await player.goto(moved);
+	// Each connection of the first two seconds fails, and with it the first question. The page asks again, and the player does nothing.
+	await player.addInitScript(() => {
+		const {setLocalDescription} = RTCPeerConnection.prototype;
+		const start = performance.now();
+		RTCPeerConnection.prototype.setLocalDescription = async function (...args) {
+			if (performance.now() - start < 2000) throw new DOMException("No identity", "OperationError");
+			return setLocalDescription.apply(this, args);
+		};
+	});
 	await player.reload(); // a new start, as after some days: no line to the old table is left
 	const notice = player.getByTestId("older-link");
-	await expect(notice).toContainText("Leave party");
+	await expect(notice).toContainText("Leave party", {timeout: 15_000});
 	await notice.getByRole("link", {name: "Open The Testers"}).click();
 	await player.getByRole("button", {name: "More", exact: true}).click();
 	await player.getByRole("button", {name: "Leave party"}).click();
