@@ -1,13 +1,13 @@
 // Whether the character itself makes the attack in a sentence. "You can make an attack" gives one, but "you can command it
 // to make an attack" and "when you make an attack" do not. The sentence is in lower case.
 
-/** Before the attack: "you can", or "you use your reaction to" */
-const YOU_CAN = /^.*(?:\byou (?:can|may) (?!see\b|hear\b)|(?<!\b(?:when|whenever|if|once|before|after) )\byou (?=use (?:a|your) (?:bonus action|reaction) to\b))(?<way>[^;:]*)$/;
+/** Before the attack: "you can", "you use your reaction to", or "as a bonus action, you raise your lamp to" */
+const YOU_CAN = /^.*(?:\byou (?:can|may) (?!see\b|hear\b)|(?<!\b(?:when|whenever|if|once|before|after) )\byou (?=use (?:a|your) (?:bonus action|reaction|action) to\b)|^as (?:an?|your) (?:bonus |magic )?(?:action|reaction), you (?=[a-z]+ [^,;:]{1,120} (?:to|and) $))(?<way>[^;:]*)$/;
 const WHEN = "(?:when|if|after|immediately after) [^,]{1,120}";
 const COMMAND = new RegExp(`^(?:${[
 	// "As a bonus action, make one attack", "As a reaction, when a foe leaves your reach, make one attack"
-	`as (?:a|an|your) (?:bonus action|reaction)(?: ${WHEN})?, (?:${WHEN}, )?`,
-	"(?:bonus action|reaction): ",
+	`as (?:a|an|your) (?:(?:bonus |magic )?action|reaction)(?: ${WHEN})?, (?:${WHEN}, )?`,
+	"(?:(?:bonus )?action|reaction): ",
 	// "If you do, make one attack", "If the attack misses, make one attack"
 	"(?:if|when) (?:you do|(?:the|that|this) (?:triggering )?attack misses(?: you)?), ",
 	// "Make one attack"

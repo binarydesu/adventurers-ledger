@@ -186,3 +186,28 @@ test("damage without the ability modifier, for both rules", () => {
 	const next = damageOf("You can make one extra attack as a Bonus Action with a different weapon, which must be a Melee weapon that lacks the Two-Handed property. You don't add your ability modifier to the extra attack's damage.");
 	assert.deepEqual(next, {i1: "1d8", i3: "1d6", i5: "1d4", "feature:mind blades": "1d6-1"});
 });
+
+test("another attack uses the special weapon of the first one, and other conditions count", () => {
+	const bonus = text => ids(text, "bonus");
+	assert.deepEqual(bonus("When you make an attack with your dagger, you can use your bonus action to turn and make another attack against a target."), ["i5"]);
+	assert.deepEqual(bonus("After you attack with a mace-like weapon, you can make one attack with that weapon as a bonus action."), [], "nobody knows this group of weapons");
+	assert.deepEqual(bonus("You can make one extra attack as a Bonus Action. That extra attack must be made with a Light weapon."), ["i5"]);
+	assert.deepEqual(bonus("You can make a single weapon attack as a bonus action, but it has disadvantage unless made with a weapon with the light property."), ["i1", "i2", "i3", "i4", "i5", "feature:mind blades"].concat(BODY));
+	assert.deepEqual(bonus("You can make a single weapon attack with a one-handed ranged weapon as a bonus action."), ["i4"], "a thrown dagger is a melee weapon");
+	assert.deepEqual(bonus("You can make a reckless attack with a melee weapon as a bonus action."), ["i1", "i2", "i3", "i5", "feature:mind blades"]);
+	assert.deepEqual(bonus("You can use a bonus action to pray. Make a weapon attack against a creature within your reach."), [...MELEE, ...BODY]);
+	assert.deepEqual(bonus("You can use a bonus action to make a melee weapon attack using an unarmed strike or simple weapon."), ["i3", "i5", ...BODY]);
+});
+
+test("an attack with damage of its own, or without damage, gives no values", () => {
+	const isNone = [
+		"You can use your reaction to throw a beam. Make a ranged weapon attack against it. On a hit, the beam deals 1d6 radiant damage.",
+		"You can use your reaction to make a melee attack. On a hit, the creature takes bludgeoning damage equal to 2d10.",
+		"You can use your reaction to make a melee attack. If it hits, instead of rolling damage that creature is restrained.",
+		"You can use your reaction to make an attack roll. On a hit, deal double the damage die of the weapon.",
+		"You can use your reaction to make an unarmed strike. You must use the Grapple option.",
+	];
+	for (const text of isNone) assert.deepEqual(ids(text), [], text);
+	const [strike] = attacks("You can use your reaction to fight. When you do, make a single unarmed strike. On a hit, you can roll 1d8 in place of the normal damage of your unarmed strike.");
+	assert.deepEqual([strike.id, strike.damage], ["unarmed", "1d8+3"]);
+});

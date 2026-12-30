@@ -8,8 +8,8 @@ const ATTACK = "(?:unarmed strikes?|attacks?)\\b";
 const MAKES_ATTACK = new RegExp(`\\bmake (?:[a-z' ]{0,60} )?${ATTACK}|\\bas an unarmed strike\\b|\\buse (?:this|your) [a-z' ]{0,30}attack as an?\\b`, "i");
 /** The weapon also works with the Attack action, or it is a weapon like all others. */
 const ALSO_NORMAL = /\b(?:when(?:ever)? you (?:use|take)|as part of) the attack action\b|\bwhen(?:ever)? you attack with\b|\b(?:simple|martial) (?:melee |ranged )?weapons?\b/i;
-/** "on your turn", "on your other turns while shifted" */
-const ON_TURN = "(?: on [a-z' ]{1,30} turns?(?: while [a-z' ]{1,30})?)?";
+/** "on your turn", "on your other turns while shifted", "while your rage is active" */
+const ON_TURN = "(?: on [a-z' ]{1,30} turns?)?(?: while [a-z' ]{1,40})?";
 const FORMS = [
 	{type: "bonus", words: "a bonus action"},
 	{type: "reaction", words: "(?:a|your) reaction"},
@@ -19,7 +19,9 @@ const FORMS = [
 	// "use a bonus action to make one attack"
 	`\\b${words} to make\\b`,
 	// "As a bonus action, you can make an attack", "as a bonus action, you can use your fangs to make an unarmed strike"
-	`\\bas ${words}${ON_TURN}, you can (?:use your [a-z' ]{1,60} to )?make\\b`,
+	`\\bas ${words}${ON_TURN}, you can (?:use (?:your|the) [a-z' ]{1,60} to )?make\\b`,
+	// "You gain an additional reaction, which you can use only to make a tail attack"
+	`\\b${type === "bonus" ? "bonus action" : "reaction"}\\b[^.]{0,40} use only to make\\b`,
 	// "You can use this bite attack as a bonus action"
 	`\\buse (?:this|your) [a-z' ]{0,30}attack as ${words}\\b`,
 	// "As a bonus action, you can bite a creature as an unarmed strike"

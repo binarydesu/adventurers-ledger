@@ -16,7 +16,8 @@ function optionPart (feature, block, cls, classKey) {
 
 /**
  * All features that can have uses, as {name, origin, cls, classKey, entries, feature}. A nested feature that counts only in
- * a state is in the list, with its `state` in `feature`. One of several features that the player picks at the table is not.
+ * a state is in the list, with its `state` in `feature`. One of several features that the player picks at the table is not,
+ * and `featuresAtTable` gives them.
  */
 export function namedFeatures (features, modes, classes) {
 	const list = [];
@@ -32,6 +33,15 @@ export function namedFeatures (features, modes, classes) {
 		if (option) list.push(optionPart(feature, option, cls, classKey));
 	}
 	return list;
+}
+
+/** The features that count only while the player picks them at the table, or for a time, in the same form. */
+export function featuresAtTable (features, classes) {
+	return features.filter(({state}) => ["choice", "time"].includes(state)).map(feature => {
+		const classKey = feature.classKey || feature.origin?.classKey || null;
+		const {name, entries} = feature;
+		return {name, origin: "class", cls: classKey ? classes.ruleName(classKey) : null, classKey, entries, feature};
+	});
 }
 
 /** What the options of a Mode that are not in use have, in the same form. A rest gives their uses back too. */

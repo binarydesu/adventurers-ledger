@@ -3,15 +3,17 @@
 import {stripTags, lc} from "../util.js";
 import {attackAction} from "./attack-action.js";
 import {timeOf} from "./attack-time.js";
+import {averageOf} from "./damage-text.js";
 import {plainAttack} from "./attack-words.js";
 import {
-	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_ABILITY, OWN_REACH, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
-	abilitiesOf, abilityOf, attackNameIn, dieAtLevel, fullDie, isBareStrike, laterDice, laterParagraphs, nounIn, typeBeside, weaponName,
+	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_REACH, PLAIN_NAME, REACH_PROPERTY, STRIKES, WEAPON_DAMAGE, WORDS,
+	abilitiesOf, abilityOf, attackNameIn, dieAtLevel, fullDie, isBareStrike, laterDice, laterParagraphs, nounIn, ownAbilityIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {sentences} from "./text-grants.js";
 
 const MAX_DEPTH = 4;
 const MAX_NAME = 80;
+const LONG_REACH = 10;
 /** A longer sentence has no known form. */
 const MAX_SENTENCE = 400;
 
@@ -75,6 +77,12 @@ function nameOf ({weapon = ""}, {name, noun, attackName, isOwn, isOneOfMany, isF
 	return (PLAIN_NAME.test(name) && noun) || name;
 }
 
+/** The reach that the sentences give the only weapon of a paragraph, or null. */
+function reachIn (lines) {
+	const feet = lines.map(line => OWN_REACH.exec(line)?.groups.reach).find(Boolean);
+	return feet || (lines.some(line => REACH_PROPERTY.test(line)) ? LONG_REACH : null);
+}
+
 /** The weapon of one hit, or null. `next` is the place of the sentence with the next hit. `paragraph` comes from `readParagraph`. */
 function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
@@ -92,14 +100,17 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const shown = isBare ? name : nameOf(hit, {...paragraph, name, isForATime: when !== null});
 	if (!shown) return null;
 	const action = attackAction(known, rest);
-	const reach = hit.reach || isOneOfMany ? hit.reach : lines.map(line => OWN_REACH.exec(line)?.groups.reach).find(Boolean);
-	const own = unarmed ? null : lines.map(line => OWN_ABILITY.exec(line)?.groups.ability).find(Boolean);
+	const reach = hit.reach || (isOneOfMany ? null : reachIn(lines));
+	const own = ownAbilityIn([...lines, ...before]);
 	return {
 		name: shown,
+		noun,
+		inText: /^your /i.test(hit.weapon || "") ? weaponName(hit.weapon.replace(/^your /i, "")) : null,
+		isBare,
 		die: hit.die ? fullDie(hit.die) : null,
 		type: lc(hit.type || typeBeside([...lines, ...before])),
 		unarmed,
-		...(own ? {ability: abilityOf(own)} : abilitiesOf(hit, lines)),
+		...(own && own !== "strength" ? {ability: abilityOf(own)} : abilitiesOf(hit, lines)),
 		...(when ? {when} : {}),
 		...(action ? {action} : {}),
 		...(reach ? {reach: Number(reach)} : {}),
@@ -120,7 +131,9 @@ function readParagraph (named, lines, {before, after}) {
 	const strikes = unarmed ? hitsIn(lines, STRIKES) : [];
 	const hits = strikes.length || !above.some(isAboutWeapon) ? strikes : hitsIn(lines, WEAPON_DAMAGE);
 	const isOwn = lines.some(isAboutStrike) || lines.some(isAboutWeapon);
-	const paragraph = {lines, before, after, unarmed, noun: nounIn(lines), attackName: attackNameIn(lines), isOwn, isOneOfMany: hits.length > 1};
+	// "You can make a claw attack" behind the damage is about another attack.
+	const attackName = attackNameIn(lines.slice(0, (hits[0]?.at ?? 0) + 1));
+	const paragraph = {lines, before, after, unarmed, noun: nounIn(lines), attackName, isOwn, isOneOfMany: hits.length > 1};
 	return hits.map((hit, i) => weaponOf(hit, hits[i + 1]?.at ?? lines.length, named, paragraph)).filter(Boolean);
 }
 
@@ -157,6 +170,30 @@ function readEntries (named, entries, above, depth) {
 /** The weapon with the die that it has at a level. */
 const atLevel = ({later, ...weapon}, level) => ({...weapon, die: dieAtLevel(later, level) || weapon.die});
 
+/** Two weapons of one trait can have its name. Then each of them takes the name from the text. */
+function withOwnNames (weapons) {
+	const isShared = ({name}) => weapons.filter(other => other.name === name).length > 1;
+	return weapons.map(weapon => (weapon.noun && isShared(weapon) ? {...weapon, name: weapon.noun} : weapon));
+}
+
+/** What a weapon of a class is, to compare it with one of a later feature: "claw" for "Dragon Claws" and for "Claw". */
+function kindOf ({name, inText, isBare, classKey, when}) {
+	const noun = lc(inText || name).split(" ").at(-1).replace(/s$/, "");
+	return [classKey, Boolean(when), isBare ? "strike" : noun].join("|");
+}
+
+/** A later feature of a class can give a weapon a better die: "Your claws now deal 1d8". The first feature keeps its row. */
+function withUpgrades (weapons) {
+	const kept = new Map();
+	for (const weapon of weapons) {
+		const key = weapon.classKey ? kindOf(weapon) : `${kept.size}`;
+		const first = kept.get(key);
+		if (!first || first.feature === weapon.feature) kept.set(first ? `${key}|${kept.size}` : key, weapon);
+		else if (averageOf(weapon.die || "1d1") > averageOf(first.die || "1d1")) kept.set(key, {...first, die: weapon.die});
+	}
+	return [...kept.values()];
+}
+
 /**
  * The natural weapons of the named features at a character level:
  * [{name, die, type, ability, unarmed, orAbility?, when?, action?, reach?, extra?, feature}].
@@ -169,14 +206,17 @@ const atLevel = ({later, ...weapon}, level) => ({...weapon, die: dieAtLevel(late
  */
 export function naturalWeapons (named, level = 1) {
 	const about = named.filter(({entries}) => IS_ABOUT_WEAPON.test(JSON.stringify(entries)));
-	const all = about.flatMap(({name, entries}) => readEntries({name, feature: name, level}, entries, [], 0)
-		.map(weapon => ({...atLevel(weapon, level), name: String(weapon.name).slice(0, MAX_NAME), feature: name})));
+	const weaponsOfFeature = ({name, classKey, entries}) => withOwnNames(readEntries({name, feature: name, level}, entries, [], 0))
+		.map(weapon => ({...atLevel(weapon, level), name: String(weapon.name).slice(0, MAX_NAME), feature: name, classKey}));
+	const all = withUpgrades(about.flatMap(weaponsOfFeature));
 	const found = new Map();
 	// When two features give the same weapon, the one that is always there counts.
 	for (const weapon of [...all.filter(w => !w.when), ...all.filter(w => w.when)]) {
 		if (!found.has(lc(weapon.name))) found.set(lc(weapon.name), weapon);
 	}
-	return [...found.values()];
+	// These fields only compare the weapons.
+	const shown = ({noun: _noun, inText: _inText, isBare: _isBare, classKey: _classKey, ...weapon}) => weapon;
+	return [...found.values()].map(shown);
 }
 
 // The words of a feature that uses a natural weapon in its own way: "You can make a special attack with your bite."

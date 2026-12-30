@@ -22,7 +22,11 @@ const OWN_DIE = [
 	`\\b(?:this|that|the) (?:bonus |extra |additional )?attack's damage die (?:is|becomes) ${DIE}`,
 ].map(form => new RegExp(form));
 /** A strike with fangs that are there for a time: "you can deal piercing damage equal to 1d6 + your Strength modifier". */
-const STRIKE_DIE = new RegExp(`\\byou (?:can )?deals? (?:[a-z]+ )?damage equal to ${DIE} ?(?:\\+|plus) your strength modifier\\b`);
+const STRIKE_DIE = [
+	`\\byou (?:can )?deals? (?:[a-z]+ )?damage equal to ${DIE} ?(?:\\+|plus) your strength modifier\\b`,
+	// "On a hit, you can roll 1d8 in place of the normal damage of your unarmed strike"
+	`\\byou (?:can|may) (?:roll|use) ${DIE} in place of (?:the )?normal damage\\b`,
+].map(form => new RegExp(form));
 /** "and it deals bludgeoning damage", in the sentence with the die */
 const OWN_TYPE = /\bdeals? (acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder) damage\b/;
 /** Values that differ from the ones of the weapon in a way that the module does not read. */
@@ -31,13 +35,23 @@ const OTHER_WEAPON = /\b(?:different|other|another) weapon\b|\bother hand\b(?! i
 const NOT_MORE = "(?!(?:an?|one) (?:extra|additional|bonus)|(?:its|the|your) (?:normal|usual|regular)|extra|additional|bonus|damage\\b(?! equal))";
 const OTHER_DAMAGE = new RegExp([
 	`\\b(?:(?:attack|strike|weapon|it)s? (?:only )?deals?|you (?:can )?deal) ${NOT_MORE}[^.]*\\bdamage\\b`,
+	// "The beam deals 1d6 radiant damage", "the creature takes damage equal to 2d10"
+	`\\bthe [a-z' ]{1,30} (?:deals?|takes?) ${NOT_MORE}[^.]*\\d*d\\d`,
 	"\\binstead of (?:its|the|your) (?:normal|usual) damage\\b",
+	"\\binstead of (?:rolling|dealing) damage\\b",
+	"\\bdouble the\\b",
 	"\\bhalf (?:the |its )?(?:normal )?damage\\b",
 	"\\bno damage\\b",
 ].join("|"));
 
 /** "You don't add your ability modifier to the damage of the bonus attack." */
 const NO_ABILITY = /\b(?:don't|do not|doesn't|does not|without) add(?:ing)?\b[^.]*\bmodifier\b[^.]*\bdamage\b/;
+/** "Make an attack with it", "with this weapon": the weapon of the feature itself, if it gives one */
+const OWN_WEAPON = /^(?:it|them|(?:this|the) weapon)$/;
+/** "You must use the Grapple option": no damage */
+const NO_HIT = /\b(?:grapple|shove) option\b/;
+/** "That extra attack must be made with a light weapon" */
+const MUST_USE = /\b(?:attack|it) must be made with (?<words>an? [a-z' -]{1,60}weapon)\b/;
 /** A sentence behind the action that makes the attack: "If you do, make one attack", "Make one melee attack against it." */
 const GOES_ON = /^(?:(?:if|when) (?:you do|(?:the|that|this) (?:triggering )?attack misses(?: you)?), )?(?:then )?(?:you can (?:then |also |immediately )?)?make\b/;
 /** The sentence before is about the action of another creature, or this one is about a later attack. */
@@ -93,11 +107,14 @@ function attacksFor (attack, about, row, facts) {
 	if (attack.special) return facts.known.filter(a => a.isOption && a.feature === row.name);
 	const typeIn = text => OWN_TYPE.exec(text)?.[1];
 	const own = findForm(about, OWN_DIE);
-	const ofBody = attack.strike && !own ? findForm(about, [STRIKE_DIE]) : null;
+	const ofBody = attack.strike && !own ? findForm(about, STRIKE_DIE) : null;
 	if (ofBody) return strikesWithDie(facts.known.filter(a => a.unarmed), ofBody.groups, typeIn(ofBody[0]));
+	if (about.some(text => NO_HIT.test(text))) return [];
 	const isUnclear = OTHER_WEAPON.test(attack.line) || (!own && about.some(text => OTHER_DAMAGE.test(text)));
 	if (isUnclear) return [];
-	const found = allowedAttacks(attack, facts);
+	const must = findForm(about, [MUST_USE])?.groups.words;
+	const ofFeature = OWN_WEAPON.test(attack.words) ? facts.known.filter(a => a.feature === row.name) : [];
+	const found = ofFeature.length ? ofFeature : allowedAttacks({...attack, words: must || attack.words}, facts);
 	const withOwnDie = own ? found.map(a => withDie(a, own.groups.die, typeIn(own.input))) : found;
 	return about.some(text => NO_ABILITY.test(text)) ? withOwnDie.map(a => withoutAbility(a, facts.mod)) : withOwnDie;
 }

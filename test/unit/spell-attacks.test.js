@@ -2,6 +2,7 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
+import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {readSpellAttack} from "../../shared/engine/spell-attacks.js";
 import {newCharacter} from "../../shared/character.js";
@@ -23,7 +24,10 @@ test("a spell attack that is not clear gives nothing", () => {
 	const isNone = [
 		["When you make a ranged spell attack against a creature within 60 feet of you, you can glow.", hit],
 		["You can command the spirit to make a ranged spell attack against a creature within 60 feet of you.", hit],
-		["You can make a ranged spell attack against a creature within 60 feet of the lamp.", hit],
+		["You can make a ranged spell attack against a creature within 60 feet of you.", hit, "The range increases to 120 feet at 14th level."],
+		["You can make a ranged spell attack against a creature within 60 feet of you.", "On a hit, it takes force damage equal to 1d8 + half your level."],
+		["You can make a ranged spell attack against a creature within 60 feet of you.", "On a hit, it takes 1d4 radiant damage for each level of the slot."],
+		["You can make a ranged spell attack against a creature within 60 feet of you.", hit, "At 10th level, you can add your Wisdom modifier to this damage."],
 		["You can make a ranged spell attack.", hit],
 		["You can make a ranged spell attack against a creature within 60 feet of you.", "On a hit, it is blind."],
 		["You can make a ranged spell attack against a creature within 60 feet of you.", "On a hit, it takes 1d8 cold damage plus 1d8 fire damage."],
@@ -41,9 +45,26 @@ test("the die grows with the level", () => {
 	assert.deepEqual(laterOf("The damage increases by 1d8 for each slot level above 1st."), []);
 });
 
+test("the second step of a die adds to the first", () => {
+	const {later} = readSpellAttack(["You can make a melee spell attack against a creature within 5 feet of you.", "On a hit, it takes 2d8 cold damage.", "At 11th level, the damage increases by 1d8.", "At 17th level, it increases by an additional 1d8."]);
+	assert.deepEqual(later, [{level: 11, die: "3d8"}, {level: 17, die: "4d8"}]);
+});
+
+test("the action and the place of the attack can stand in the text before it", () => {
+	const place = (above, ...lines) => (({action, feet, isFromElsewhere}) => [action, feet, isFromElsewhere])(readSpellAttack([...lines, "On a hit, the target takes 1d8 cold damage."], above));
+	assert.deepEqual(place(["As a bonus action, you call a vine at a point within 60 feet of you."], "When you create it, you can make a melee spell attack against a creature within 10 feet of the vine."), ["bonus", 10, true]);
+	assert.deepEqual(place([], "As an action, choose one creature within 5 feet of your spirit.", "Make a melee spell attack originating from your spirit against the target."), ["action", 5, true]);
+	assert.deepEqual(place([], "You can take a Bonus Action to raise your hand.", "Make a ranged spell attack against a creature within 60 feet of yourself."), ["bonus", 60, false]);
+	assert.deepEqual(place([], "As a Bonus Action, you lift your lamp and spend one use of it to make a ranged spell attack against a creature within 60 feet of you."), ["bonus", 60, false]);
+	assert.deepEqual(place([], "As an action, you call teeth in the space of a creature within 50 feet.", "Make a melee spell attack against the target."), ["action", 50, false]);
+});
+
 let idx;
+let bundle;
 before(async () => {
-	({idx} = await fixtureIndex());
+	const fixture = await fixtureIndex();
+	({idx} = fixture);
+	bundle = fixture.res.json;
 });
 
 /** The sheet of a character with this text in a feat, or in a feature of its class. */
@@ -79,4 +100,27 @@ test("a later feature can give the attack a better die, and a text without an ab
 	assert.equal(attacks.find(a => a.name === "Spark").damage, "2d8+3");
 	const unclear = sheetWith("2014", ["You can use a bonus action to make a ranged spell attack against a creature within 60 feet of you. On a hit, it takes {@damage 1d8} cold damage."]);
 	assert.equal(unclear.attacks.some(a => a.name === "Spark"), false);
+});
+
+/** A level 5 fighter with the subclass "Oak", whose feature names other features. */
+function sheetOfOak (ruleset, start, parts) {
+	const own = {source: "HB", className: "Fighter", classSource: "TST", subclassShortName: "Oak", subclassSource: "HB", level: 3};
+	const all = JSON.parse(bundle);
+	all.subclass.push({name: "Oak", shortName: "Oak", source: "HB", className: "Fighter", classSource: "TST", subclassFeatures: ["Oak|Fighter|TST|Oak|HB|3"]});
+	all.subclassFeature.push({...own, name: "Oak", entries: start}, ...parts.map(part => ({...own, ...part})));
+	return evaluate({
+		...newCharacter({ruleset, name: "Test"}), abilities: {method: "manual", base: {str: 10, dex: 12, con: 10, int: 10, wis: 16, cha: 10}},
+		levels: Array(5).fill({class: "fighter|tst", hp: null}), subclasses: {"fighter|tst": "fighter|tst|oak|hb"},
+	}, createIndex(all)).sheet;
+}
+
+test("one of several forms that the player picks at the table has its attack while it lasts, for both rules", () => {
+	const ref = name => ({type: "refSubclassFeature", subclassFeature: `${name}|Fighter|TST|Oak|HB|3`});
+	const start = ["As a bonus action, you take on a shining form for 10 minutes. Whenever you assume your shining form, choose which of the following lights glimmers on you:", ref("Lamp"), ref("Moon")];
+	const lamp = "A lamp appears. When you activate this form, and as a bonus action on your subsequent turns while it lasts, you can make a ranged spell attack, hurling light that targets one creature within 60 feet of you. On a hit, the attack deals radiant damage equal to {@damage 1d8} + your Wisdom modifier.";
+	for (const ruleset of ["2014", "2024"]) {
+		const sheet = sheetOfOak(ruleset, start, [{name: "Lamp", entries: [lamp]}, {name: "Moon", entries: ["You heal your friends."]}]);
+		const row = sheet.actions.rows.find(({name, type}) => name === "Lamp" && type === "bonus");
+		assert.deepEqual([row?.attack?.toHit, row?.attack?.damage, row?.attack?.when], [6, "1d8+3", {feature: "Lamp"}], ruleset);
+	}
 });

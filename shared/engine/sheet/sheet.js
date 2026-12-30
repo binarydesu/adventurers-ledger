@@ -47,6 +47,7 @@ import {characterSpells} from "./spellcasting.js";
  * @property {{name: string, origin: string, cls: string, classKey: string, entries: Array, feature: object}[]} named the
  *   features with a lasting effect
  * @property {object[]} withUses the same, with the features that count only in a state
+ * @property {object[]} atTable the same form, for features that count only while the player picks them at the table, or for a time
  * @property {object[]} idleParts the same form, for the options of a Mode that are not in use
  * @property {{features: object[], expand: function}} actionSources what the action list reads
  * @property {Map<string, object>} modes the Modes by their id, see modes.js

@@ -207,3 +207,14 @@ test("a sentence about more damage or a larger die gives no better strike", () =
 	];
 	for (const text of isNone) assert.deepEqual(strikes(text), [], text);
 });
+
+test("a better strike with its ability, and with a die that grows in the next paragraph", () => {
+	const shown = (text, style = {}) => strikes(text, null, style).map(s => [s.die, s.abilities]);
+	assert.deepEqual(shown("Your unarmed strikes deal {@damage 1d4} damage on hit and you can use Strength or Dexterity for their attack and damage rolls."), [["1d4", ["str", "dex"]]]);
+	assert.deepEqual(shown("Your unarmed strikes deal {@damage 1d6} damage on hit, and you can use Constitution, in place of Strength for their attack and damage rolls."), [["1d6", ["str", "con"]]]);
+	const grows = ["Your unarmed strikes deal {@damage 1d4} bludgeoning damage.", "At 7th level, your unarmed strike damage increases to {@damage 1d6}, and at 13th level, it increases to {@damage 1d8}."];
+	const dieAt = (level, entries) => betterStrikes([{name: "Fists", entries, feature: {}}], [], {}, level)[0].die;
+	assert.deepEqual([1, 7, 13].map(level => dieAt(level, grows)), ["1d4", "1d6", "1d8"]);
+	const orWhen = [grows[0], "At 6th level, the damage die for this feature increases to a {@dice d6}, or a {@dice d8} when you aren't wielding any weapons."];
+	assert.deepEqual([1, 6].map(level => dieAt(level, orWhen)), ["1d4", "1d6"]);
+});

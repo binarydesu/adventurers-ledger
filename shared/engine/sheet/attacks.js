@@ -234,7 +234,7 @@ function spellAttack (facts, style, {special, classKey}) {
 /** An attack of a feature that is no weapon. An attack with a spell has the bonuses of spell attacks. */
 function attackWithoutWeapon (facts, style, {special, classKey}) {
 	const {mod, pb, classes, modifier, d20Penalty} = facts;
-	const {ability, isSpell, isRanged, feet} = special;
+	const {ability, isSpell, isRanged, feet, isFromElsewhere} = special;
 	const toHit = isSpell ? mod[ability] + pb + modifier("spellAttack") + d20Penalty : mod[ability] + pb + style.toHit;
 	const column = special.column && columnDie(classes.filter(c => c.key === classKey), special.column);
 	return {
@@ -244,6 +244,7 @@ function attackWithoutWeapon (facts, style, {special, classKey}) {
 		damage: withMod(column || special.die, mod[ability] + style.damage),
 		damageType: special.type,
 		...(isSpell ? {isSpell} : {}),
+		...(isFromElsewhere ? {isFromElsewhere} : {}),
 		range: isRanged ? String(feet) : null,
 		reach: isRanged ? null : feet,
 	};
@@ -289,14 +290,24 @@ function createdAttack (facts, style, weapon) {
 	return {...attack, ...(isOwnMastery ? {mastery: masteryNames(item)} : {}), ...common};
 }
 
+/**
+ * What features give that the player picks at the table, such as one of several forms. Only an attack that is clearly there
+ * for a time counts, because the other options are not in use.
+ */
+function weaponsAtTable (atTable, named, findItem) {
+	return featureWeapons(atTable, findItem, named)
+		.filter(({when, special}) => when || special?.isFromText)
+		.map(weapon => ({when: {feature: weapon.feature}, ...weapon}));
+}
+
 /** The attacks that the texts of features and traits give: created weapons, and then natural weapons. */
 function attacksOfFeatures (facts, style) {
-	const {named, idx, totalLevel} = facts;
+	const {named, atTable, idx, totalLevel} = facts;
 	const naturals = naturalWeapons(named, totalLevel);
 	// One text can have the words of both. Then it is a natural weapon.
 	const isNatural = ({name, feature}) => naturals.some(n => lc(n.name) === lc(name) || n.feature === feature);
 	const findItem = (name, source) => getAnyItem(idx, entKey(name, source));
-	const created = featureWeapons(named, findItem).filter(weapon => !isNatural(weapon));
+	const created = [...featureWeapons(named, findItem), ...weaponsAtTable(atTable, named, findItem)].filter(weapon => !isNatural(weapon));
 	return [
 		...created.map(weapon => createdAttack(facts, style, weapon)).filter(Boolean),
 		...naturals.map(weapon => naturalAttack(facts, style, weapon)),

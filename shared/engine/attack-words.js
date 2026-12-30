@@ -43,11 +43,18 @@ const SAME = [
 	],
 ].map(([words, meaning]) => [new RegExp(words, "gi"), meaning]);
 
-/** Words at the start of a sentence that change nothing: "Additionally, …", "Due to your thick skin, …" */
-const START = /^(?:additionally|in addition|also|furthermore|moreover|as a result|finally|(?:due to|thanks to|because of) [^,.]{1,80}), /i;
+/** Words at the start of a sentence that change nothing: "Additionally, …", "Due to your thick skin, …", "On a hit, your bite deals …" */
+const START = /^(?:on a hit,? (?=your [a-z' ]{1,60} deals?\b)|(?:additionally|in addition|also|furthermore|moreover|as a result|finally|(?:due to|thanks to|because of) [^,.]{1,80}), )/i;
 
-/** Two sentences in one: "It has a reach of 10 feet, and when you hit with it, …", "Your horns deal …, while your tail deals …" */
-const TWO_IN_ONE = /,? and (?=(?:if|when|whenever) you hit\b)|,? and (?=you (?:can|may) (?:roll|use) (?:an? )?\d{0,2}d\d)|, while (?=your [a-z' ]{1,60} deals?\b)/i;
+/** Two sentences in one */
+const TWO_IN_ONE = new RegExp([
+	// "It has a reach of 10 feet, and when you hit with it, …"
+	",? and (?=(?:if|when|whenever) you hit\\b)",
+	// "You can use Dexterity …, and you can roll 1d6 in place of …"
+	",? and (?=you (?:can|may) (?:roll|use) (?:an? )?\\d{0,2}d\\d)",
+	// "Your horns deal …, while your tail deals …"
+	",? (?:while|and) (?=your [a-z' ]{1,60} deals?\\b)",
+].join("|"), "i");
 
 /** A sentence in the usual words, as a list, because some of them are two sentences. */
 export function plainAttack (sentence) {

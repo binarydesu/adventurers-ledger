@@ -138,11 +138,12 @@ function readSpecial ({name, lines}) {
 }
 
 /** A spell attack that the text describes, or null. `named` can have a later feature with a better die. */
-function readSpell ({name, lines}, named) {
-	const attack = readSpellAttack(lines);
+function readSpell ({name, lines, above}, feature, named) {
+	const attack = readSpellAttack(lines, above);
 	if (!attack) return null;
 	const all = named.flatMap(one => blocksOf(one.name, one.entries).flatMap(block => block.lines));
-	return {special: {name, isFromText: true, column: null, ...attack, die: upgradedDie(name, attack.die, all)}};
+	// "3 Charges" is the price and no name.
+	return {special: {name: /^\d/.test(name) ? feature : name, isFromText: true, column: null, ...attack, die: upgradedDie(name, attack.die, all)}};
 }
 
 /** Unarmed strikes in another form, such as the ones with spectral arms, or null. */
@@ -174,9 +175,10 @@ function sharedAbility ({classKey, feature}, named) {
  * - `special`: an attack that is no weapon, such as a spell attack (spell-attacks.js, with `isFromText`)
  * - `limbs`: unarmed strikes in another form
  * A weapon that exists only for a time counts, and `when` says for which one (attack-time.js). `action` is there when only a
- * bonus action or a reaction makes the attack. `findItem(name, source)` gives an entry of the data.
+ * bonus action or a reaction makes the attack. `findItem(name, source)` gives an entry of the data. `all` are
+ * all features of the character, because a later one can give an attack a better die.
  */
-export function featureWeapons (named, findItem) {
+export function featureWeapons (named, findItem, all = named) {
 	const found = [];
 	const seen = new Set();
 	for (const one of named) {
@@ -186,7 +188,7 @@ export function featureWeapons (named, findItem) {
 			const isOption = block.above.some(line => PICK.test(line)) && !block.above.some(line => PICK_AGAIN.test(line));
 			if (isOption || OF_ANOTHER.test(block.lines.join(" "))) continue;
 			const weapon = itemWeapon(block, findItem) || readSpecial(block) || readLimbs(block) || readWeapon(block, shared)
-				|| readSpell(block, named);
+				|| readSpell(block, one.name, all);
 			const name = String((weapon?.item || weapon?.special || weapon?.limbs)?.name || "").slice(0, MAX_NAME);
 			if (!name || seen.has(lc(name)) || found.length >= MAX_WEAPONS) continue;
 			seen.add(lc(name));
@@ -194,7 +196,7 @@ export function featureWeapons (named, findItem) {
 			const before = wordsBefore(block, weapon);
 			const when = timeOf(before, block.lines.filter(line => !before.includes(line)), feature);
 			// The row of the feature shows a spell attack, also one that takes an action.
-			const action = attackAction([...before, ...block.lines]) || (weapon.special?.isFromText ? "action" : null);
+			const action = weapon.special?.action || attackAction([...before, ...block.lines]);
 			found.push({...weapon, name, feature, classKey: one.classKey, ...(when ? {when} : {}), ...(action ? {action} : {})});
 		}
 	}

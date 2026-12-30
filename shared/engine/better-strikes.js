@@ -2,8 +2,9 @@
 // only in the text. The module reads sentences of a fixed form and never the name of a feature.
 import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
+import {averageOf} from "./damage-text.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
-import {ABILITY, abilityOf, dieAtLevel, fullDie, laterParagraphs} from "./natural-weapon-forms.js";
+import {ABILITY, abilityOf, dieAtLevel, fullDie, laterParagraphs, otherAbilityIn} from "./natural-weapon-forms.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
@@ -26,7 +27,9 @@ const BETTER_STRIKES = [
 	// "Your unarmed strikes deal damage equal to 1d6 + your Strength modifier"
 	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strikes deal 1d4 bludgeoning damage"
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${STRIKE_TYPE}damage${STRIKE_END}`,
+	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? (?:in |as )?${STRIKE_TYPE}damage${STRIKE_END}`,
+	// "Your unarmed strikes deal 1d6 slashing damage + your Strength modifier"
+	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strike uses a d4 for damage"
 	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
 	// "Your damage for an unarmed strike is 1d6 slashing damage"
@@ -42,14 +45,21 @@ const BETTER_STRIKES = [
 
 /** "If you aren't wielding any weapons or a shield when you make the attack roll, the d6 becomes a d8." */
 const EMPTY_HANDS = /^if you (?:aren't|are not) (?:holding|wielding) any weapons or a shield when you make the attack roll, the d\d{1,3} becomes an? (?<die>d\d{1,3})\b/i;
-/** "You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes." */
-const WITH_DEXTERITY = /\b(?:use|using) (?:your )?dexterity (?:modifier )?(?:instead of|in place of) (?:your )?strength (?:modifier )?for the attack and damage rolls of your unarmed strikes?\b/i;
+const WITH_DEXTERITY = new RegExp([
+	// "You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes."
+	"\\b(?:use|using) (?:your )?dexterity (?:modifier )?(?:instead of|in place of) (?:your )?strength (?:modifier )?"
+		+ "for the attack and damage rolls of your unarmed strikes?\\b",
+	// "You can use Strength or Dexterity for their attack and damage rolls."
+	"\\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:the|their) attack and damage rolls\\b",
+].join("|"), "i");
 
 /** The die of an unarmed strike in the sentences of a block, from the one with the known form on. */
 function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
 	const {die, column} = findForm([line], BETTER_STRIKES).groups;
 	const larger = hasEmptyHands ? findForm(rest, [EMPTY_HANDS])?.groups.die : null;
-	return larger || dieAtLevel(laterParagraphs(rest), level) || die || columnDie(classes, column);
+	const grown = dieAtLevel(laterParagraphs(rest), level);
+	const [best] = [larger, grown].filter(Boolean).map(fullDie).sort((a, b) => averageOf(b) - averageOf(a));
+	return best || die || columnDie(classes, column);
 }
 
 /** The better unarmed strike that a block gives for good, or null. */
@@ -61,10 +71,11 @@ function readStrike ({lines, above}, facts) {
 	const die = isOpen ? null : strikeDie(lines.slice(at), facts);
 	if (!die) return null;
 	const {column, ability, both, type} = findForm([lines[at]], BETTER_STRIKES).groups;
+	const other = column ? null : otherAbilityIn(lines);
 	const canUseDexterity = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
 	return {
 		die: fullDie(die),
-		abilities: [abilityOf(ability || "strength"), ...(canUseDexterity ? ["dex"] : [])],
+		abilities: [abilityOf(ability || "strength"), ...(canUseDexterity ? ["dex"] : []), ...(other && other !== "dexterity" ? [abilityOf(other)] : [])],
 		type: type ? lc(type) : null,
 	};
 }

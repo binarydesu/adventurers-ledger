@@ -3,8 +3,8 @@
 import {lc} from "../util.js";
 
 /** The words of the rules, with the codes of the data. */
-const PROPERTY_CODES = {finesse: "F", light: "L", thrown: "T", reach: "R", heavy: "H", "two-handed": "2H"};
-const PROPERTY_WORD = "(?:finesse|light|thrown|reach|heavy|two-handed)";
+const PROPERTY_CODES = {finesse: "F", light: "L", thrown: "T", reach: "R", heavy: "H", "two-handed": "2H", loading: "LD", reload: "RLD"};
+const PROPERTY_WORD = "(?:finesse|light|thrown|reach|heavy|two-handed|loading|reload)";
 /** "a weapon you are holding", "a weapon that you're proficient with" */
 const HELD = "(?: (?:that )?(?:you are|you're) (?:holding|wielding|proficient with))?";
 /** "a weapon that has the light property", "weapons that have thrown", "a weapon with the light or finesse property" */
@@ -13,13 +13,13 @@ const PROPERTY = `(?: (?:that has|that have|with) (?:the )?(?<property>${PROPERT
 const ONE_HAND = "(?<oneHand> that (?:isn't|is not|lacks|doesn't have|does not have) (?:the )?two-handed(?: property)?)?";
 /** "a weapon", "a light melee weapon", "the melee weapon you are holding", "a one-handed weapon or an unarmed strike" */
 const ANY_WEAPON = new RegExp(
-	`^(?:(?:an?|any|one|your|the) )?(?:(?<adjective>${PROPERTY_WORD}|one-handed|simple) )?(?:(?<kind>melee|ranged) )?weapons?`
+	`^(?:(?:an?|any|one|your|the) )?(?:(?<adjective>${PROPERTY_WORD}(?: or ${PROPERTY_WORD})?|one-handed|simple) )?(?:(?<kind>melee|ranged) )?weapons?`
 	+ `${HELD}${PROPERTY}${ONE_HAND}(?<strike> or (?:an )?unarmed strike)?$`,
 );
 /** "a monk weapon or an unarmed strike", "an unarmed strike or a weapon", "a weapon or an unarmed strike using your bite" */
 const WEAPON_OR_STRIKE = [
 	/^an? (?:(?<kind>melee|ranged) )?(?:(?<group>[a-z]+) )?weapon or (?:an )?unarmed strike(?: using your (?<limb>[a-z ]{1,40}))?$/,
-	/^(?:an )?unarmed strike or an? (?:(?<group>[a-z]+) )?weapon$/,
+	/^(?:an )?unarmed strike or (?:an? )?(?:(?<group>[a-z]+) )?weapon$/,
 ];
 /** "with the same weapon", "with the opposite end of the weapon" */
 const SAME_WEAPON = /^(?:the same|that|that same) weapon$|^the opposite (?<end>end) of (?:the|that|your) weapon$/;
@@ -75,17 +75,19 @@ function ofNames (attacks, words, {namesOf}) {
 /** The weapons, and for "or an unarmed strike" the strikes, that fit the groups of ANY_WEAPON. */
 function ofRules (attacks, {adjective, property, kind, oneHand, strike}, {isSimple}) {
 	const isOneHanded = oneHand || adjective === "one-handed";
-	const codes = (property || "").split(" or ").concat(adjective || []).map(word => PROPERTY_CODES[word]).filter(Boolean);
+	const codes = [property, adjective].flatMap(words => (words || "").split(" or ")).map(word => PROPERTY_CODES[word]).filter(Boolean);
 	const fits = attack => (!codes.length || codes.some(code => attack.properties.includes(code)))
 		&& (!isOneHanded || !attack.properties.includes("2H"))
 		&& (adjective !== "simple" || isSimple(attack));
-	return attacks.filter(ofKind(kind)).filter(attack => (isStrike(attack) ? strike : fits(attack)));
+	// "A ranged weapon" is no dagger, but "a ranged weapon attack" can be one.
+	const isOfKind = attack => ofKind(kind)(attack) && (kind !== "ranged" || attack.reach == null);
+	return attacks.filter(isOfKind).filter(attack => (isStrike(attack) ? strike : fits(attack)));
 }
 
 /** "A monk weapon or an unarmed strike". Of a group that the sheet does not know, only the unarmed strike is certain. */
 function ofWeaponOrStrike (attacks, {kind, group, limb}, facts) {
 	const strikes = attacks.filter(isStrike);
-	const isInGroup = attack => !group || (group === "monk" && attack.monk);
+	const isInGroup = attack => !group || (group === "monk" && attack.monk) || (group === "simple" && facts.isSimple(attack));
 	const weapons = attacks.filter(attack => !isStrike(attack) && isInGroup(attack));
 	const all = [...weapons, ...(limb ? ofNames(strikes, limb, facts) : strikes)];
 	return all.filter(ofKind(kind));

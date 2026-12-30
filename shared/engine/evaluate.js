@@ -12,7 +12,7 @@ import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
 import {rulesOfFeatures} from "./collect/curated-proficiencies.js";
 import {readInventory} from "./collect/inventory.js";
-import {featureEffects, idleParts, namedFeatures} from "./collect/named-features.js";
+import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {rulesOf} from "./collect/rules.js";
 import {addSpecies} from "./collect/species.js";
@@ -98,6 +98,7 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, sp
 		skills: rules.skills,
 		prof: proficiencies,
 		features: features.all,
+		atTable: featuresAtTable(features.all, classes),
 		idleParts: idleParts(features.all, modes, classes),
 		actionSources: actionSources({rules, features, classes, modes}),
 		modes: modes.byId,

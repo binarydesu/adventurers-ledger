@@ -118,6 +118,12 @@ function weaponDetails (a, {sheet, features, idx, t}) {
 	return feature ? {kind: "feature", entity: feature} : null;
 }
 
+/** Says that an attack comes from a spirit or an object, and not from the place of the character. */
+function Elsewhere () {
+	const t = useT();
+	return <span title={t("sheet.actions.elsewhereHelp")}>{t("sheet.actions.elsewhere")}</span>;
+}
+
 /** The cells of an attack: the to-hit value, the damage and the range. */
 function attackCells (a, {sheet, attacks, t}) {
 	return {
@@ -138,6 +144,7 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const details = weaponDetails(a, {sheet, features, idx, t});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
+		...(a.isFromElsewhere ? [<Elsewhere key="elsewhere" />] : []),
 		...(a.isOffhand ? [<span key="offhand" title={t("sheet.offhandHelp")}>{t("sheet.offhand")}</span>] : []),
 		...(a.when ? [timeText(a.when, t)] : a.ofFeature && a.feature !== a.name ? [a.feature] : []),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
@@ -226,10 +233,11 @@ export function FeatureRow ({row, resources, state, setState, potion = null, she
 	// The list of the weapons already names the one in use.
 	const weapon = row.attack?.with && !(row.attackWith && onPick) ? [row.attack.with.name] : [];
 	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
+	const place = row.attack?.isFromElsewhere ? [<Elsewhere key="elsewhere" />] : [];
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
 	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
 		below={<WeaponPick row={row} onPick={onPick} />}
-		sub={[...featureOrigin(row, t), ...weapon, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+		sub={[...featureOrigin(row, t), ...weapon, ...place, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}

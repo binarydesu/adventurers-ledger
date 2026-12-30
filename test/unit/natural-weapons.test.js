@@ -372,3 +372,45 @@ test("a weapon for a time in the forms of homebrew", () => {
 	assert.deepEqual(facts("While raging, you gain a bite attack that deals {@damage 1d6} + your Strength modifier in piercing damage; you can use this bite attack as a bonus action."), [["Bite", "1d6", "bonus", true]]);
 	assert.deepEqual(facts("While raging, you can use your teeth to make an unarmed strike. This unarmed strike deals {@damage 1d6} piercing damage plus your Strength modifier."), [["Teeth", "1d6", undefined, true]]);
 });
+
+test("the ability of a natural weapon can stand in the same sentence, in the next one, or before a list", () => {
+	const abilities = (...entries) => read(...entries).map(w => [w.name, w.die, w.ability, w.orAbility]);
+	const have = "Your fingers become talons.";
+	assert.deepEqual(abilities(`${have} They are Natural Weapons with the Light property that deal {@damage 1d6} Slashing damage on hit and use your Dexterity for their attack and damage rolls.`), [["Barbs", "1d6", "dex", undefined]]);
+	assert.deepEqual(abilities("Your hands become wicked natural weapons that deal {@damage 1d8} slashing damage on hit, and you can use your Charisma, in place of Strength, for their attack and damage rolls."), [["Barbs", "1d8", "str", "cha"]]);
+	assert.deepEqual(abilities("You can use your claws to make unarmed strikes that deal {@damage 1d6} slashing damage. You may add your Charisma modifier instead of your Strength modifier to attack and damage rolls."), [["Barbs", "1d6", "str", "cha"]]);
+	assert.deepEqual(abilities("You grow a natural weapon. You add your Wisdom modifier to the attack and damage rolls when you attack with it.", {type: "entries", name: "Talons", entries: ["Your talons deal {@damage 1d8} slashing damage on a hit."]}), [["Talons", "1d8", "wis", undefined]]);
+});
+
+test("two weapons in one sentence and in two paragraphs, and a later sentence about an attack", () => {
+	const facts = (...entries) => read(...entries).map(w => [w.name, w.die, w.type]);
+	const both = "Your teeth and claws are natural weapons you can use to make unarmed strikes. On a hit, your bite deals {@damage 1d6} piercing damage, and your claws deal {@damage 1d4} slashing damage. As a bonus action, you can make a claw attack.";
+	assert.deepEqual(facts(both), [["Bite", "1d6", "piercing"], ["Claws", "1d4", "slashing"]]);
+	assert.deepEqual(facts("You can use your claws to make unarmed strikes that deal {@damage 1d6} slashing damage.", "You can use your talons to make unarmed strikes that deal {@damage 1d8} piercing damage."), [["Claws", "1d6", "slashing"], ["Talons", "1d8", "piercing"]]);
+});
+
+test("a second damage counts, and one in unclear words gives no weapon", () => {
+	const extra = text => read(`Your maw is a natural weapon. ${text}`).map(w => [w.die, w.extra]);
+	assert.deepEqual(extra("When making a melee attack with your maw, you have a reach of 5 feet and deal {@damage 1d8} piercing damage plus {@damage 1d6} fire damage on a hit."), [["1d8", [{dice: "1d6", type: "fire"}]]]);
+	assert.deepEqual(extra("If you hit with it, you deal piercing damage equal to {@damage 1d8} + your Strength modifier + {@damage 1d4} elemental damage."), []);
+});
+
+test("the reach, the action and the owner of a natural weapon", () => {
+	assert.equal(read("You have a tongue that you can use to make unarmed strikes. It has the finesse and reach properties, and when you hit with it, the strike deals cold damage equal to {@damage 1d6} + your Strength or Dexterity modifier.")[0].reach, 10);
+	assert.equal(read("You gain an additional reaction which you can use only to make a natural weapon attack with your tail. On a hit, your tail attack deals bludgeoning damage equal to {@damage 1d10} + your Strength modifier.")[0].action, "reaction");
+	assert.equal(read("When you activate your Rage and as a Bonus Action while your Rage is active, you can use the teeth to make an Unarmed Strike. This Unarmed Strike deals {@damage 1d8} Piercing damage plus your Strength modifier.")[0].action, "bonus");
+	assert.deepEqual(read("Your familiar grows. Its natural weapon deals {@damage 1d12} + your Intelligence modifier piercing damage."), []);
+	const lasting = read("Your teeth transform into thick fangs. They are natural weapons that deal {@damage 1d6} piercing damage.");
+	assert.equal(lasting[0].when, undefined, "it is always there");
+	assert.ok(betterStrikes([{name: "Fists", entries: ["You gain these benefits for the duration:", "Your unarmed strikes deal {@damage 1d6} bludgeoning damage."]}], [], {}).length === 0);
+});
+
+test("a later feature of a class gives the same weapon a better die, and keeps its name and its ability", () => {
+	const of = (name, ...entries) => ({name, classKey: "c", entries});
+	const claws = of("Moss Claws", "Your claws are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal slashing damage equal to {@damage 1d4} + your Strength modifier.");
+	const growth = of("Moss Growth", "The power of your natural weapons grows. Your claw attacks now deal magical slashing damage equal to {@damage 1d6} + your Strength modifier.");
+	assert.deepEqual(naturalWeapons([claws, growth], 11).map(w => [w.name, w.die, w.feature]), [["Moss Claws", "1d6", "Moss Claws"]]);
+	const form = of("Ash Form", "You transform for 1 minute. Your unarmed strikes deal {@damage 1d8} slashing damage on hit, and you can use Wisdom, in place of Strength or Dexterity, for their attack and damage rolls.");
+	const better = of("Ash Step", "Moreover, your unarmed strikes while you are in your ash form deal {@damage 1d12} slashing damage on hit.");
+	assert.deepEqual(naturalWeapons([form, better], 11).map(w => [w.name, w.die, w.orAbility]), [["Ash Form", "1d12", "wis"]]);
+});

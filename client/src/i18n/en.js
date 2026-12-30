@@ -1079,6 +1079,8 @@ export default {
 	"sheet.actions.situational": "Situational",
 	"sheet.actions.melee": "Melee",
 	"sheet.actions.ranged": "Ranged",
+	"sheet.actions.elsewhere": "From another place",
+	"sheet.actions.elsewhereHelp": "The attack comes from a spirit or an object, and the range counts from there. The text of the feature says how far away it can be.",
 	"sheet.actions.feet": "{n} ft.",
 	"sheet.actions.reachOrRange": "{reach} or {range} ft.",
 	"sheet.actions.weaponFor": "Weapon for {name}",

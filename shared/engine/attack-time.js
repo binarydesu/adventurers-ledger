@@ -20,6 +20,7 @@ const NO_NAME = /^(?:the|this|that|your|new|own|its|in) /i;
 const FOR_A_TIME = new RegExp([
 	// "for 1 minute", "lasts up to 10 minutes", but not "a 1-hour ritual"
 	"\\b(?:for|lasts?)(?: up to)? (?:\\d{1,2}|one|ten|an?) (?:minutes?|hours?|rounds?)\\b",
+	"\\bfor the duration\\b",
 	// "for the next hour"
 	"\\bfor the next (?:\\d{1,2} |ten )?(?:minutes?|hours?|rounds?)\\b",
 	// "until you dismiss it", "until the trance ends"
@@ -40,7 +41,8 @@ const FOR_A_TIME = new RegExp([
 	"\\bwhile you (?:bear|are in)\\b",
 	// "you can transform", but not "one of your arms is transformed"
 	"\\byou (?:can |may )?(?:magically )?transform\\b",
-	"\\btransform into\\b",
+	// "You drink it and transform into a wolf", but not "your teeth transform into fangs"
+	"(?<!\\byour [a-z' ]{1,40} )\\btransform into\\b",
 ].join("|"), "i");
 /** The time can also stand behind the weapon. Then it must be about the weapon, and not about a poisoned target. */
 const LASTS = new RegExp(

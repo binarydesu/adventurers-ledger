@@ -4,8 +4,8 @@ import {hasProperty} from "./attack-weapon.js";
 import {isOwnAttack} from "./own-attack.js";
 
 /** "one", "one additional", "another" */
-const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|second|additional|extra|special|bonus|more|final))*";
-const KIND = "(?:(?<kind>melee or ranged|ranged or melee|melee|ranged) )?";
+const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|second|reckless|additional|extra|special|bonus|more|final))*";
+const KIND = "(?:(?<kind>melee or ranged|ranged or melee|melee|ranged) )?(?:reckless )?";
 /** What the character does. The sentence goes on after it, for example with the weapon. */
 const FORMS = [
 	// "make one unarmed strike"
@@ -30,6 +30,11 @@ const PHRASE_END = " (?:as|against|at|on|before|after|immediately|when|if|during
 const WITH = new RegExp(`\\b(?:with|using) ((?:(?!${PHRASE_END})[^.,;:()])+)`, "g");
 /** What follows "with" or "using" and says nothing about the weapon. */
 const NO_WEAPON = /^(?:(?:dis)?advantage|proficiency|(?:its|your|their) movement|(?:a|an|your|this|that|the same) (?:bonus action|reaction)|a [+-]?\d+ )/;
+const THE_WEAPON = /^(?:the|that|the same|that same) weapon$/;
+/** "at disadvantage unless made with a light weapon" is no condition for the attack. */
+const UNLESS = /\bunless\b.*/;
+/** "against a creature within your reach", "a creature that enters your reach" */
+const IN_REACH = /\b(?:within|enters) your reach\b/;
 /** "a different weapon, which must be a melee weapon": the player holds it, so the words after "must be" count. */
 const DIFFERENT = /\ba different weapon, which must be (?=an? )/g;
 
@@ -41,16 +46,21 @@ function weaponWords (rest) {
 	return null;
 }
 
-/** "When you hit with a light weapon, you can make another attack": the property of the first weapon counts for both. */
-function sameProperty (before, attack) {
-	const words = /\banother\b/.test(attack) ? weaponWords(before) : null;
-	return hasProperty(words) ? words : null;
+/** "A hand crossbow", "an impact weapon": more than any weapon. "A melee weapon" or "an attack" says nothing special. */
+const NOT_SPECIAL = /\b(?:attack|strike)s?\b|^(?:an?|your) (?:melee |ranged )?weapon\b/;
+const isSpecial = words => hasProperty(words) || (/^(?:an?|your) /.test(words || "") && !NOT_SPECIAL.test(words));
+
+/** "When you hit with a light weapon, you can make another attack": the first weapon counts for both, if it is a special one. */
+function sameWeapon (before, attack, words) {
+	const isSame = /\banother\b/.test(attack) || THE_WEAPON.test(words || "");
+	const first = isSame ? weaponWords(before) : null;
+	return isSpecial(first) ? first : null;
 }
 
-/** The words for the weapon of an attack. "The weapon" is the one from before, if the text says there what it is. */
+/** The words for the weapon of an attack. "That weapon" is the one from before, if the text says there what it is. */
 function wordsOfWeapon (before, attack, after) {
 	const words = weaponWords(after);
-	return words && words !== "the weapon" ? words : sameProperty(before, attack) || words;
+	return words && !THE_WEAPON.test(words) ? words : sameWeapon(before, attack, words) || words;
 }
 
 /** The first attack of a sentence that the character makes: {line, kind, strike, special, words}, or null. */
@@ -60,10 +70,10 @@ export function attackIn (sentence) {
 		const match = [...line.matchAll(form)].find(({index}) => isOwnAttack(line.slice(0, index)));
 		if (!match) continue;
 		const {kind, strike, own, opportunity, special} = match.groups || {};
-		const [before, after] = [line.slice(0, match.index), line.slice(match.index + match[0].length)];
+		const [before, after] = [line.slice(0, match.index), line.slice(match.index + match[0].length).replace(UNLESS, "")];
 		return {
 			line,
-			kind: opportunity ? "melee" : kind || null,
+			kind: kind || (opportunity || IN_REACH.test(after) ? "melee" : null),
 			strike: Boolean(strike),
 			special: Boolean(special),
 			words: own ? `your ${own}` : wordsOfWeapon(before, match[0], after),

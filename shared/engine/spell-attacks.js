@@ -1,6 +1,7 @@
 // The spell attacks that a feature gives without a spell: "As a bonus action, you can make a ranged spell attack against a
 // creature within 60 feet of you. On a hit, it takes 1d8 radiant damage." The text must have the die, the type and the
 // range. Without one of them, it gives nothing.
+import {typesOfText} from "./actions.js";
 import {ABILITY, abilityOf, fullDie, laterDice} from "./natural-weapon-forms.js";
 import {isOwnAttack} from "./own-attack.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
@@ -8,20 +9,21 @@ import {DAMAGE_TYPES, lc} from "../util.js";
 const MELEE_REACH = 5;
 /** The hit stands in the sentence of the attack or in one of the next ones. */
 const SENTENCES_TO_HIT = 3;
+const TYPES = ["bonus", "reaction", "action"];
 
 const SPELL_ATTACK = /\bmake (?:an?|one) (?<reach>melee|ranged) spell attack\b/;
-const RANGE = [
-	// "a creature within 60 feet of you", "a target you can see within 60 feet." An attack from another place is not clear.
-	/\bwithin (?<feet>\d{1,3}) feet(?! of (?!you\b|yourself\b))/,
-	// "with a range of 60 feet"
-	/\brange of (?<feet>\d{1,3}) feet\b/,
-];
+/** "within 60 feet of you", "a target you can see within 60 feet", "with a range of 60 feet" */
+const RANGE = /\b(?:within|range of) (?<feet>\d{1,3}) feet\b/;
+/** The attack comes from another place than the character: "within 10 feet of the vine", "originating from the spirit" */
+const FROM_ELSEWHERE = /\bwithin \d{1,3} feet of (?!you\b|yourself\b)|\boriginating from (?!you\b)|\bspell attack for the\b/;
+/** "The range increases to 120 feet": the range of a higher level is then not clear. */
+const RANGE_GROWS = /\b(?:range|reach)\b[^.]*\bincreases?\b/;
 
 const DIE = "(?<die>\\d{0,2}d\\d{1,3})";
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
-const MODIFIER = `(?:\\+|plus) your (?:(?<ability>${ABILITY})|(?<casting>spellcasting(?: ability)?)) modifier`;
-/** More damage behind the known words is not clear: "1d8 fire damage plus 1d8 cold damage" */
-const END = "(?! (?:\\+|plus|and \\d)\\b)";
+const MODIFIER = `(?:\\+|plus) your (?:(?<ability>${ABILITY})(?: ability)?|(?<casting>spellcasting(?: ability)?)) modifier`;
+/** More damage behind the known words is not clear: "1d8 fire damage plus 1d8 cold damage", "1d4 fire damage for each level" */
+const END = "(?! (?:\\+|plus\\b|and \\d|for each\\b|per\\b))";
 const HIT = [
 	// "deals radiant damage equal to 1d8 + your Wisdom modifier"
 	`${TYPE} damage equal to ${DIE}(?: ${MODIFIER})?${END}`,
@@ -30,6 +32,8 @@ const HIT = [
 	// "takes 1d8 radiant damage plus your Wisdom modifier"
 	`${DIE} ${TYPE} damage ${MODIFIER}`,
 ].map(damage => new RegExp(`\\b(?:deals?|dealing|takes?|taking) ${damage}`));
+/** "At 10th level, you can add your Wisdom modifier to this damage" */
+const MORE_LATER = /\badd your [a-z ]{1,40} modifier to (?:this|the) damage\b/;
 /** "Constitution is your spellcasting ability for it", "using Charisma as your spellcasting ability" */
 const CASTING_ABILITY = new RegExp(`\\b(?<ability>${ABILITY}) (?:is|as) (?:your|the) spellcasting ability\\b`);
 
@@ -42,23 +46,40 @@ const attackAt = lines => lines.findIndex(line => {
 	return match && isOwnAttack(line.slice(0, match.index));
 });
 
+/** How far the attack reaches: {feet, isFromElsewhere}, or null. The sentence before the attack can say it too. */
+function rangeOf (lines, at, isRanged) {
+	if (lines.some(line => RANGE_GROWS.test(line))) return null;
+	const near = [lines[at], lines[at + 1], lines[at - 1]].filter(Boolean);
+	const feet = Number(groupsIn(near, [RANGE])?.feet) || (isRanged ? 0 : MELEE_REACH);
+	const isFromElsewhere = [lines[at - 1], lines[at]].some(line => line && FROM_ELSEWHERE.test(line));
+	return feet ? {feet, isFromElsewhere} : null;
+}
+
+/** The action of the attack: the nearest sentence up to the attack that names one. Without one, it is an action. */
+function actionOf (lines) {
+	const [type] = [...lines].reverse().map(line => typesOfText(line).find(one => TYPES.includes(one))).filter(Boolean);
+	return type || "action";
+}
+
 /**
- * The spell attack in the sentences of a block, or null: {ability, damageAbility, die, type, later, isRanged, isSpell, feet, at}.
+ * The spell attack in the sentences of a block, or null:
+ * {ability, damageAbility, die, type, later, isRanged, isSpell, feet, isFromElsewhere, action, at}.
  * - `ability`: the one that the text names for the attack roll, or null for the one of the class
  * - `damageAbility`: the one that adds to the damage: "spellcasting", or null for none
  * - `later`: the dice of later levels
+ * - `isFromElsewhere`: a spirit or an object makes the attack in its place, and `feet` count from there
  * - `at`: the place of the sentence with the attack
+ * `above` are the sentences before the block.
  */
-export function readSpellAttack (block) {
+export function readSpellAttack (block, above = []) {
 	const lines = block.map(lc);
 	const at = attackAt(lines);
 	if (at < 0) return null;
-	const about = lines.slice(at, at + SENTENCES_TO_HIT);
-	const hit = groupsIn(about, HIT);
 	const isRanged = SPELL_ATTACK.exec(lines[at]).groups.reach === "ranged";
-	const feet = Number(groupsIn(about, RANGE)?.feet) || (isRanged ? 0 : MELEE_REACH);
+	const hit = groupsIn(lines.slice(at, at + SENTENCES_TO_HIT), HIT);
+	const range = rangeOf(lines, at, isRanged);
 	const later = hit && laterDice(lines.slice(at), fullDie(hit.die));
-	if (!hit || !feet || !later) return null;
+	if (!range || !later || lines.some(line => MORE_LATER.test(line))) return null;
 	const ability = groupsIn(lines, [CASTING_ABILITY])?.ability || hit.ability;
 	return {
 		ability: ability ? abilityOf(ability) : null,
@@ -68,7 +89,8 @@ export function readSpellAttack (block) {
 		later,
 		isRanged,
 		isSpell: true,
-		feet,
+		...range,
+		action: actionOf([...above, ...lines.slice(0, at + 1)]),
 		at,
 	};
 }
