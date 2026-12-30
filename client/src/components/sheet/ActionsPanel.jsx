@@ -6,7 +6,7 @@ import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {spellLevelLabel} from "../../lib/format.js";
-import {ClassDice, FeatureChips, FeatureRow, PartLabel, SpellChips, SpellRow, WeaponChips, WeaponRow} from "./ActionRows.jsx";
+import {ClassDice, FeatureChips, FeatureRow, PartLabel, SpellChips, SpellPreview, SpellRow, WeaponChips, WeaponRow} from "./ActionRows.jsx";
 import {Icon} from "../ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ActionPicker} from "./ActionPicker.jsx";
@@ -131,6 +131,7 @@ function StandardActions ({list}) {
 export function ActionsPanel ({char, sheet, features, attacks, update, change, setState, canEditState, turn = null, roll, modeOf, idx}) {
 	const t = useT();
 	const [picker, setPicker] = useState(false);
+	const [preview, setPreview] = useState(null); // {row, sp} of a small button for a spell
 	const casting = useCast({char, sheet, idx, setState});
 	const weapons = useMemo(() => attackRows(sheet.attacks, char.actionList), [sheet.attacks, char.actionList]);
 	const spells = useMemo(() => new Map([...sheet.actions.rows, ...sheet.actions.more].filter(row => row.spell).map(row => {
@@ -169,7 +170,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	const spellProps = {
 		columns,
 		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, showEnd}),
-		moreProps: {state: char.state, manyClasses, resourcesOf, onCast: cast},
+		moreProps: {state: char.state, manyClasses, resourcesOf, onShow: setPreview},
 	};
 	const weaponProps = {sheet, features, idx, attacks, change, showEnd};
 	const weaponRow = row => <WeaponRow key={row.id} a={row.attack} {...weaponProps} />;
@@ -222,6 +223,10 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 			</table> : null}
 		</div>
 		{picker && update ? <ActionPicker char={char} sheet={sheet} features={features} update={update} onClose={() => setPicker(false)} /> : null}
+		{preview ? <SpellPreview sp={preview.sp} onClose={() => setPreview(null)} onCast={cast && (() => {
+			setPreview(null);
+			cast(preview.row);
+		})} /> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
 			modeOf={modeOf} onClose={casting.close} /> : null}
 	</div>;

@@ -5,7 +5,7 @@
 **Changed**
 
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
-- The box "Actions": the small buttons for spells show "Cantrip" or the level of the spell.
+- The box "Actions": the small buttons for spells show "Cantrip" or the level of the spell. A click opens the text of the spell, with the button "Cast" below it. Before, it opened the dialog "Cast" at once.
 - The box "Actions": the buttons for the spell levels always show when a list has spells of more than one level. Before, it needed 11 spells.
 - The box "Actions": a healing potion has the button "Use", which rolls, heals and takes one potion.
 - The box "Favorites" is gone, and the stars of attacks, skills, spells, resources and items too. The box "Actions" has the same rows, and "Choose actions" sorts them. Forms, companions and the monsters of the DM keep their star.

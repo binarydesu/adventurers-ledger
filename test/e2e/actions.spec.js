@@ -173,9 +173,9 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	const box = page.locator(".actions-panel");
 	const row = name => box.locator(".action-cols__row").filter({has: page.locator(".attack-name b", {hasText: new RegExp(`^${name}$`)})});
 	// These spells have no to-hit value, save or dice, so they are buttons in the line of their group.
-	const chip = name => box.getByRole("button", {name: `Cast ${name}`, exact: true});
-	await expect(chip("Quick Word")).toHaveAttribute("title", "Cast Quick Word · 1st level");
-	await expect(chip("Parry Ward")).toHaveAttribute("title", "Cast Parry Ward · 1st level · Dawn · when a test fails");
+	const chip = name => box.getByRole("button", {name: new RegExp(`^${name} `)});
+	await expect(chip("Quick Word")).toHaveAttribute("title", "Quick Word · 1st level");
+	await expect(chip("Parry Ward")).toHaveAttribute("title", "Parry Ward · 1st level · Dawn · when a test fails");
 	await expect(chip("Grow Test")).toBeVisible();
 	await expect(row("Spark")).toContainText("Wand of Test Sparks");
 
@@ -187,8 +187,17 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await expect(dialog).toContainText("A test action that everybody has.");
 	await dialog.locator(".modal__close").click();
 
-	// "Cast" in the box is the "Cast" of the Spells tab.
+	// A small button shows the spell first. A close spends nothing. "Cast" below the text is the "Cast" of the Spells tab.
 	await chip("Quick Word").click();
+	await expect(dialog.getByRole("heading", {name: "Quick Word"})).toBeVisible();
+	await expect(dialog).toContainText("Test spell Quick Word");
+	await page.keyboard.press("Escape");
+	await expect(dialog).toHaveCount(0);
+	await expect(chip("Quick Word")).toBeFocused();
+	await chip("Quick Word").click();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await expect(dialog).toHaveCount(1);
+	await expect(dialog).toContainText("What the cast spends");
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 	await expect(dialog).toContainText("Cast with a 1st-level spell slot.");
 	await dialog.locator(".modal__close").click();
@@ -198,7 +207,7 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await expect(pressed(row("Spark"))).toHaveCount(0);
 	await row("Spark").getByRole("button", {name: "Wand of Test Sparks for Spark 1", exact: true}).click();
 	await expect(pressed(row("Spark"))).toHaveCount(1);
-	await expect(box.getByRole("button", {name: "Cast Fireflies"})).toHaveText("Fireflies 3rd level · 6/7");
+	await expect(chip("Fireflies")).toHaveText("Fireflies 3rd level · 6/7");
 	await expect(pressed(page.locator(".panel", {has: page.getByRole("heading", {name: "Resources"})}).locator("li", {hasText: "Wand of Test Sparks"}))).toHaveCount(1);
 
 	await page.setViewportSize({width: 390, height: 844});
@@ -227,17 +236,17 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	await expect(row("Burst").locator(".action-cols__range")).toHaveText("60 ft.");
 	// The buttons for the levels show for a short list too. They count for the rows and for the small buttons.
 	const levels = box.getByRole("group", {name: "Spell level"});
-	const bolt = box.getByRole("button", {name: "Cast Bolt"});
+	const bolt = box.getByRole("button", {name: "Bolt 1st level"});
 	await expect(levels.getByRole("button")).toHaveText(["All", "Cantrips", "1st", "2nd"]);
 	await expect(bolt).toHaveText("Bolt 1st level");
-	await expect(box.getByRole("button", {name: "Cast Glimmer"})).toHaveText("Glimmer Cantrip");
+	await expect(box.getByRole("button", {name: "Glimmer Cantrip"})).toBeVisible();
 	await levels.getByRole("button", {name: "2nd"}).click();
 	await expect(row("Burst")).toHaveCount(1);
 	await expect(row("Spark")).toHaveCount(0);
 	await expect(bolt).toHaveCount(0);
 	await levels.getByRole("button", {name: "All"}).click();
 	// A spell without a value is a button, and an unprepared spell of the book is not here.
-	await expect(box.getByRole("button", {name: "Cast Bolt"})).toHaveClass(/chip/);
+	await expect(bolt).toHaveClass(/chip/);
 	await expect(box).not.toContainText("Veil");
 
 	await row("Spark").locator(".action-cols__hit .rollable").click();
@@ -249,7 +258,8 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	await expect(used(slots)).toHaveCount(0);
 	await dialog.getByRole("button", {name: "Cancel"}).click();
 	await expect(used(slots)).toHaveCount(0);
-	await box.getByRole("button", {name: "Cast Bolt"}).click();
+	await bolt.click();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
 	await expect(used(slots)).toHaveCount(1);
@@ -271,7 +281,7 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	await picker.getByRole("checkbox", {name: /^Bolt/}).check();
 	await picker.getByRole("button", {name: "Done"}).click();
 	await expect(row("Spark")).toHaveCount(0);
-	await expect(box.locator("[data-more=spells]").getByRole("button", {name: "Cast Spark"})).toHaveClass(/chip/);
+	await expect(box.locator("[data-more=spells]").getByRole("button", {name: "Spark Cantrip"})).toHaveClass(/chip/);
 	await expect(row("Bolt").getByRole("button", {name: "Cast Bolt"})).toHaveText("Cast");
 	await page.getByRole("tab", {name: "Spells"}).click();
 	await expect(spellRows(tab, "Spark")).toHaveCount(1);
