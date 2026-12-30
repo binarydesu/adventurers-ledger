@@ -181,6 +181,10 @@ test("companions: the stat block takes the armor class and the hit points from t
 	await expect(card.getByLabel("Max HP")).toHaveValue("45");
 	await expect(card.getByLabel("Current: Mock Ink Spirit")).toHaveValue("45");
 	await expect(card.locator(".mon-mini__row")).toContainText("AC 16");
+	const attack = card.getByRole("row", {name: /Ink Splash/});
+	await expect(attack).toContainText("1d8+7");
+	await expect(attack.locator(".mon-actions__or")).toContainText("+ 1d6 cold");
+	await expect(attack.locator(".mon-actions__or")).toContainText("If the target is wet");
 	// An own number stays until the player takes the calculated one again.
 	await card.getByLabel("Max HP").fill("50");
 	await card.getByRole("button", {name: "Use 45 from the stat block"}).click();

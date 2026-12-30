@@ -72,6 +72,14 @@ export function changeCompanionHp (state, companion, kind, amount) {
 
 const DAMAGE_TAG_RE = /\{@damage\s+([^}|]+)(?:\|[^}]*)?\}\)?\s*([A-Za-z]+)?/g;
 
+const SENTENCE_END_RE = /\.(?=\s+[A-Z]|\s*$)/;
+/** An attack bonus or damage with a further part in words that has no value, such as "{@damage 1d6} + your chosen modifier". */
+const OPEN_SUM_RE = new RegExp([
+	String.raw`\{@(?:hit|damage) [^}]*\}\)?(?: ?(?:\+|plus) ?\d+)* ?\(?(?:\+|plus) ?\(?(?!\d)[a-z]`,
+	String.raw`\{@damage [^}|]*(?:\bPB\b|summonSpellLevel|\$prompt)`,
+	String.raw`\{@atkr? [^}]*\}[^,{]*\b(?:PB|your)\b[^,{]*\{@hit `,
+].join("|"), "i");
+
 function entryText (node) {
 	if (typeof node === "string") return node;
 	if (Array.isArray(node)) return node.map(entryText).join(" ");
@@ -88,22 +96,32 @@ export function monsterAttacks (stat) {
 	for (const action of stat?.actions || []) {
 		const raw = entryText(action.entries);
 		const hit = /\{@hit\s+([+-]?\d+)\}/.exec(raw);
-		if (!hit) continue;
+		// A part of the sum would be a wrong number. The action stays in the list as a text.
+		if (!hit || OPEN_SUM_RE.test(raw)) continue;
 		const damage = [];
 		let end = 0;
+		const typeOf = (word, at) => {
+			const type = lc(word);
+			// "Cold (Water only), Fire (Fire only)" and "Piercing or Slashing damage" leave the type open.
+			return DAMAGE_TYPES.includes(type) && /^ ?damage\b(?! \([^)]*\bonly\))/i.test(raw.slice(at)) ? type : null;
+		};
 		for (const m of raw.matchAll(DAMAGE_TAG_RE)) {
 			const before = raw.slice(end, m.index);
 			end = m.index + m[0].length;
-			const expr = m[1].replace(/\s+/g, "");
+			const expr = m[1].replace(/\s+/g, "").replace(/^\+/, "");
 			if (!/^[0-9d+-]{1,40}$/i.test(expr)) continue;
-			const type = lc(m[2]);
-			const part = {expr, type: DAMAGE_TYPES.includes(type) ? type : null};
+			const part = {expr, type: typeOf(m[2], end)};
 			// "..., or 9 (...)" is another damage of the same hit, usually under a condition. It adds nothing.
-			if (damage.length && /\bor\s+\d+\s*\($/i.test(before)) {
+			if (damage.length && /\bor\s+(?:\d+\s*\()?$/i.test(before)) {
 				part.or = true;
-				const sentence = stripTags(raw.slice(end)).split(/\.(?=\s+[A-Z]|\s*$)/)[0];
+				const sentence = stripTags(raw.slice(end)).split(SENTENCE_END_RE)[0];
 				const when = /\b(?:if|when|while)\b.*/i.exec(sentence);
 				if (when) part.when = when[0].trim().slice(0, 200);
+			} else if (damage.length) {
+				// "If the target is prone, it takes an extra 1d6 damage" is damage that not each hit deals.
+				const [opening, ...earlier] = before.split(SENTENCE_END_RE).reverse();
+				const when = earlier.length ? /\b(?:if|when|while)\b[^,]*(?=,)/i.exec(stripTags(opening)) : null;
+				if (when) Object.assign(part, {extra: true, when: when[0].trim().slice(0, 200)});
 			}
 			damage.push(part);
 		}
