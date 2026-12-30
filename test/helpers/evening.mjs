@@ -110,7 +110,7 @@ export async function join (page, link, playerName) {
 	await page.selectOption("#pj-char", {index: 1});
 	if (await page.locator("#player-name").isVisible()) await page.fill("#player-name", playerName);
 	await page.getByRole("button", {name: "Join party"}).click();
-	await expect(page.locator(".party-head__name")).toBeVisible({timeout: 25_000}); // with a second try
+	await expect(page.locator(".party-head__name")).toBeVisible({timeout: 40_000}); // the app takes up to 26 seconds for its two tries
 }
 
 /** The hit points of each character that a browser has stored, and what a player knows of the table: ["name version hp", ...]. */
@@ -131,8 +131,8 @@ const storedIn = page => page.evaluate(() => new Promise(resolve => {
 
 /** What a page shows, what its browser has and what its connections did, for the message of a failed test. */
 const stateOf = async page => [
-	page.url(), (await page.locator("body").innerText()).slice(0, 1500), ...await storedIn(page),
-	...(await page.evaluate(() => globalThis.peerLog || [])).slice(-60),
+	page.url(), (await page.locator("body").innerText()).slice(0, 500), ...await storedIn(page),
+	...(await page.evaluate(() => globalThis.peerLog || [])).slice(-90),
 ].join("\n");
 const failWith = async (what, dm, player) => {
 	throw new Error(`${what}\nThe player:\n${await stateOf(player)}\nThe DM:\n${await stateOf(dm)}`);

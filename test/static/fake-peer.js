@@ -1,9 +1,9 @@
 // Stands in for lib/peerjs.js of a 5etools site in the browser tests. It has the part of PeerJS that the Ledger uses,
 // with real WebRTC connections. Its broker is the test server, so the tests need no internet.
 (() => {
-	/** What the connections of this page did, for the message of a failed test: ["seconds what", ...]. */
+	/** What the connections of this page did, for the message of a failed test: ["minute:second what", ...]. */
 	const log = globalThis.peerLog = [];
-	const note = (...what) => log.push(`${(performance.now() / 1000).toFixed(1)} ${what.join(" ")}`);
+	const note = (...what) => log.push(`${new Date().toISOString().slice(14, 23)} ${what.join(" ")}`);
 
 	class Emitter {
 		constructor () {
@@ -39,7 +39,10 @@
 			this.channel = channel;
 			channel.onopen = () => this.emit("open");
 			channel.onclose = () => this.emit("close");
-			channel.onmessage = e => this.emit("data", e.data);
+			channel.onmessage = e => {
+				note(this.label, "got", String(e.data).slice(0, 70));
+				this.emit("data", e.data);
+			};
 		}
 
 		async take ({description, candidate}) {
@@ -55,6 +58,7 @@
 		}
 
 		send (text) {
+			note(this.label, "sends", text.slice(0, 70), `with ${this.channel.bufferedAmount} waiting`);
 			this.channel.send(text);
 		}
 

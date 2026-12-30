@@ -10,7 +10,7 @@ on:
         description: "Also test the update of a site from this older version: a full commit id or a tag"
         default: ""
       repeat:
-        description: "Only run these tests of the static edition 10 times in Firefox and WebKit, for example: evening"
+        description: "Only run these tests of the static edition 30 times in Firefox and WebKit, for example: evening"
         default: ""
 
 permissions:
@@ -133,13 +133,14 @@ jobs:
 
   # Looks for the reason of a test that fails only now and then.
   repeat:
-    name: Repeat a test (${{ matrix.browser }})
+    name: Repeat a test (${{ matrix.browser }}, ${{ matrix.part }})
     if: ${{ inputs.repeat }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         browser: [webkit, firefox]
+        part: [1, 2, 3]
     env:
       PW_BROWSER: ${{ matrix.browser }}
       REPEAT: ${{ inputs.repeat }}
