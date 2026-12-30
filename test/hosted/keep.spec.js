@@ -1,6 +1,7 @@
 // The ways to keep the characters for a long time: the promise of the browser, the app on the device, and the file in a
 // folder. The browser of the tests cannot show its own windows, so a stand-in answers for them. The folder is real: it is
 // one of the private folders that a page can have.
+import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {json, onlyChromium, openPhone} from "../helpers/phone-pages.mjs";
@@ -72,7 +73,7 @@ test("a folder gets each change, also after a new start and after a new permissi
 	expect(name).toMatch(/^adventurers-ledger-[0-9a-f]{4}\.json$/);
 	// The file counts as a save, so nothing asks for one.
 	await expect(page.getByTestId("local-backup")).toContainText("Last saved to a file: 20");
-	await expect(page.getByRole("button", {name: "Not saved to a file yet"})).toHaveCount(0);
+	await expect(page.getByRole("button", {name: /^Not saved to a file yet/})).toHaveCount(0);
 
 	// A new start goes on with the same file.
 	await page.reload();
@@ -203,4 +204,68 @@ test("an iPhone gets the steps for the home screen, and the app with the icon do
 	await openDialog(page);
 	await expect(dialog.locator("li")).toHaveCount(0);
 	await done();
+});
+
+const BREW = {_meta: {sources: [{json: "KeepBrew", full: "Kept Homebrew"}]}, feat: [{name: "Careful Keeper", source: "KeepBrew", entries: ["You lose nothing."]}]};
+const loadFile = (page, buffer) => page.getByTestId("local-backup").locator("input[type=file]")
+	.setInputFiles({name: "backup.json", mimeType: "application/json", buffer});
+
+test("the file takes the characters, the homebrew, the settings and the address of the data to a new browser", async ({browser}) => {
+	const old = await (await browser.newContext()).newPage();
+	await start(old);
+	await add(old, "Ada");
+	await old.goto(`${PAGE}#/data`);
+	await old.getByTestId("homebrew").locator("input[type=file]").first().setInputFiles(json("Kept Homebrew", BREW));
+	await expect(old.getByRole("button", {name: "Delete Kept Homebrew"})).toBeVisible();
+	await old.evaluate(() => localStorage.setItem("ledger.night", "true"));
+	const download = old.waitForEvent("download");
+	await old.getByRole("button", {name: "Save all to a file"}).click();
+	const buffer = await fs.readFile(await (await download).path());
+	await expect(old.getByText("All is saved to a file.")).toBeVisible();
+	await old.context().close();
+
+	const next = await (await browser.newContext()).newPage();
+	await next.goto(PAGE);
+	await expect(next.getByRole("button", {name: "Save all to a file"})).toHaveCount(0);
+	await loadFile(next, buffer);
+	await expect(next.getByText("Characters: 1 added")).toBeVisible();
+	await expect(next.getByText("Homebrew: 1 files added.")).toBeVisible();
+	await expect(next.locator("html")).toHaveClass(/night/);
+	const offer = next.getByTestId("address-of-file");
+	await expect(offer).toContainText(DATA);
+	await offer.getByRole("button", {name: "Use this address"}).click();
+	await expect(next.getByRole("link", {name: "Ada"})).toBeVisible();
+	await next.goto(`${PAGE}#/data`);
+	await expect(next.getByTestId("source-now")).toHaveText(`The data comes from ${DATA}.`);
+	await expect(next.getByRole("button", {name: "Delete Kept Homebrew"})).toBeVisible();
+	await next.context().close();
+});
+
+test("the folder gets the homebrew in its own file, and the first save of a day keeps the file of the day before", async ({browserName, page}) => {
+	test.skip(browserName === "webkit", "Safari cannot show the window for a folder, and WebKit cannot store a folder.");
+	await page.clock.install({time: new Date(2026, 11, 18, 20)}); // a Friday
+	await page.addInitScript(() => {
+		window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Cloud", {create: true});
+		FileSystemHandle.prototype.queryPermission = async () => "granted";
+	});
+	await start(page);
+	await page.goto(`${PAGE}#/data`);
+	await page.getByTestId("homebrew").locator("input[type=file]").first().setInputFiles(json("Kept Homebrew", BREW));
+	await expect(page.getByRole("button", {name: "Delete Kept Homebrew"})).toBeVisible();
+	await page.goto(`${PAGE}#/`);
+	await add(page, "Ada");
+	const dialog = await openDialog(page);
+	await dialog.getByRole("button", {name: "Choose a folder"}).click();
+	await expect(page.getByTestId("keep-folder")).toContainText("Last saved:");
+	await page.keyboard.press("Escape");
+	const [name, homebrew] = Object.keys(await files(page)).sort((a, b) => a.length - b.length);
+	expect(homebrew).toBe(name.replace(".json", "-homebrew.json"));
+
+	await page.clock.setSystemTime(new Date(2026, 11, 19, 9));
+	await add(page, "Ben");
+	await leave(page);
+	await expect.poll(async () => (await files(page))[name]?.toSorted()).toEqual(["Ada", "Ben"]);
+	const all = await files(page);
+	expect(all[name.replace(".json", "-friday.json")]).toEqual(["Ada"]);
+	expect(Object.keys(all)).toHaveLength(3);
 });

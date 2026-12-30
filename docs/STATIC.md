@@ -67,6 +67,7 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Links to entries | Pages such as `spells.html`, the form of the part after `#`, and the source of a tag that names none | `shared/tags.js` |
 | Service worker | It keeps `*.html`, `js/**/*.js`, `lib/**/*.js` and `css/**/*.css` | Names of the files in `client/vite.config.js` |
 | Menu | One line in `js/navigation.js`, which a person adds by hand | [static/README.md](static/README.md) |
+| Link in the menu | A link to `ledger.html` in `#navigation`. With it, Safari shows the steps for the home screen. | `components/storage/KeepDataDialog.jsx` |
 
 ## 3. The files of the edition
 
@@ -289,8 +290,8 @@ origin. Know these effects:
 
 - The names are different, so nothing overwrites the other. The site has its own database for homebrew and settings.
 - "Clear data of this website" in the browser deletes both.
-- "Save State to File" in the menu of the site also has the characters, the parties of the DM, the NPCs and the roll
-  tables, because the Ledger keeps a copy of them in the storage of the site. The copy has the form of the backup file
+- "Save State to File" in the menu of the site also has the characters, the parties of the DM, the NPCs, the roll
+  tables and the settings of the Ledger, because the Ledger keeps a copy of them in the storage of the site. The copy has the form of the backup file
   "Save all to a file".
 - If the site moves to another address, the characters stay at the old one. The user must save them to a file first.
 - Each script on this origin can read the characters. The operator of the site must trust all files there.
@@ -317,10 +318,12 @@ file can come from any person. For these reasons:
 `client/src/lib/keep-data.js` does this:
 
 - It asks the browser once to keep the data (`navigator.storage.persist()`).
-- In Chrome and Edge on a computer, it can write all data to a file in a folder of the user after each change.
-- The page "Roster" shows a reminder when the last file is older than 30 days.
+- In Chrome and Edge, on a computer or on Android, it can write all data to a file in a folder of the user after each change.
+- The folder also keeps the last file of each day of the week.
+- The page "Roster" shows a button that saves at once: without any file, or when a change is not in a file for 7 days.
 
-`backup()` and `restore()` in `static/ledger.js` write and read the file.
+`lib/backup-file.js` puts the file together. [HOSTED.md](HOSTED.md#8-how-the-characters-stay-safe) has the parts of the file.
+In this edition, the file has no homebrew, because the state file of the site has it.
 
 ## 9. Parties
 

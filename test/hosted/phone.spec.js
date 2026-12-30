@@ -18,6 +18,12 @@ for (const width of WIDTHS) {
 			// The menu is one row, also with the switch of the night mode. A phone of 320 px has no room for that.
 			if (width >= 360) expect((await page.locator(".app-nav").boundingBox()).height).toBeLessThan(60);
 		});
+		// A file with the address of the rules data, behind a login.
+		await page.getByTestId("local-backup").locator("input[type=file]").setInputFiles(json("backup", {
+			app: "adventurers-ledger", kind: "backup", characters: [], gameData: {address: {url: `https://data.example/${LONG.replaceAll(" ", "-")}/`, login: true}},
+		}));
+		await expect(page.getByTestId("address-of-file")).toBeVisible();
+		await check("the address of a file");
 		await page.getByLabel("Address of the 5etools copy").fill(DATA);
 		await page.getByRole("button", {name: "Use this data"}).click();
 		await expect(page.getByText("No characters yet.")).toBeVisible();

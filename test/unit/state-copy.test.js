@@ -246,3 +246,22 @@ test("the parties, the NPCs and the roll tables come along, without the keys of 
 	assert.equal((await next.api("GET", `/api/parties/${party.id}`)).party.name, "Harbor");
 	assert.equal(next.stored().parties.length, 1);
 });
+
+test("the settings go along with the characters, after the same question", async () => {
+	const withSettings = start => {
+		const browser = makeBrowser();
+		browser.settings = start;
+		browser.copy.settings = {read: async () => browser.settings, take: async settings => void Object.assign(browser.settings, settings)};
+		return browser;
+	};
+	const old = withSettings({night: true});
+	await old.create("Ada");
+	await old.copy.sync();
+	const next = withSettings({});
+	move(old, next);
+	await next.copy.sync();
+	assert.deepEqual(next.settings, {}, "nothing before the answer");
+	await next.copy.take();
+	assert.deepEqual(next.settings, {night: true});
+	assert.deepEqual(next.stored().settings, {night: true});
+});

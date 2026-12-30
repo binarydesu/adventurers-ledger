@@ -71,4 +71,8 @@ repository.
 
 - With a connection, the page always comes from the web server first. A fault in the service worker then cannot keep an
   old version.
+- The characters stay in the database of the browser. In a 5etools site, the storage of the site gets only a copy: "Load
+  State from File" replaces that storage without a question.
+- The app has no login for a cloud service. A folder that a cloud program copies does the same in Chrome and Edge.
+- The app asks for a new file 7 days after the first change that no file has.
 - The app does not store the finished rules data when a file did not load or when broken homebrew stayed out.

@@ -10,7 +10,7 @@ import {BrowserDb, DemoDb} from "./static/db.js";
 import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
 import {createTransport} from "./static/peer.js";
 import {StateCopy} from "./static/state-copy.js";
-import {openBuilt, readContent, readSource, sharing, siteStorage} from "@source";
+import {gameData, openBuilt, readContent, readSource, sharing, siteStorage} from "@source";
 // The name of this file has a hash of the code of the data build. So finished data of another version never counts.
 import WORKER from "./static/data-worker.js?worker&url";
 
@@ -169,6 +169,9 @@ export const openEvents = (partyId, onEvent, onState) => app.events(partyId, onE
 
 /** The copy of the documents in the storage of the site around this page, or null without a site. */
 export const openStateCopy = options => (siteStorage ? new StateCopy({site: siteStorage, request, ...options}) : null);
+
+/** The homebrew and the address of the rules data for a file (static/game-data-file.js), or null in a 5etools site. */
+export {gameData};
 
 /** The link that brings a player to the page for joining. */
 export const inviteUrl = invite => new URL(`${location.pathname.split("/").pop()}#/join/${invite}`, PAGE).href;

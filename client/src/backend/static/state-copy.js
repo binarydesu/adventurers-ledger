@@ -9,14 +9,16 @@ export const LISTS = ["characters", "parties", ...DM_DOCS.map(kind => kind.key)]
 const isEmpty = lists => LISTS.every(key => !lists[key]?.length);
 
 export const COPY_KEY = "adventurers-ledger";
+const NO_SETTINGS = {read: async () => ({}), take: async () => {}};
 
 export class StateCopy {
 	/**
 	 * `site()` gives the storage of the site (`StorageUtil`) or null. `request(path, {method, body})` is the API.
-	 * `lastMark` = {get, set} keeps the mark of the last copy from this browser. `onChange()` runs after each change of `state`.
+	 * `lastMark` = {get, set} keeps the mark of the last copy from this browser.
+	 * `settings` = {read, take} are the settings that go along. `onChange()` runs after each change of `state`.
 	 */
-	constructor ({site, request, lastMark, onChange = () => {}}) {
-		Object.assign(this, {site, request, lastMark, onChange});
+	constructor ({site, request, lastMark, settings = NO_SETTINGS, onChange = () => {}}) {
+		Object.assign(this, {site, request, lastMark, settings, onChange});
 		// offer: what the copy has and this browser does not: a list [{id, name, updatedAt, here}] for each of LISTS, and
 		// {damaged, noRoom, pictures}.
 		// trouble: null, "pictures" (the copy has no pictures, because they did not fit) or "write" (no new copy).
@@ -60,8 +62,9 @@ export class StateCopy {
 	async #write (site, replace) {
 		const all = await this.request("/api/local/backup");
 		if (!isEmpty(all) || replace) {
+			const settings = await this.settings.read();
 			const mark = crypto.randomUUID();
-			const save = (characters, pictures) => site.pSet(COPY_KEY, {...all, mark, pictures, characters});
+			const save = (characters, pictures) => site.pSet(COPY_KEY, {...all, settings, mark, pictures, characters});
 			let trouble = null;
 			try {
 				await save(all.characters, true).catch(async () => {
@@ -89,6 +92,7 @@ export class StateCopy {
 		}
 		const body = {app: "adventurers-ledger", kind: "backup", ...this.offered.lists, characters};
 		const result = await this.request("/api/local/restore", {method: "POST", body});
+		await this.settings.take(this.offered.copy.settings);
 		await this.drop();
 		return result;
 	}

@@ -27,6 +27,9 @@ export async function siteStorage () {
 	return globalThis.StorageUtil || null;
 }
 
+/** The homebrew and the rules data belong to the site, and its state file has the homebrew. */
+export const gameData = null;
+
 /** {files, blocklist, problems, other} */
 export async function readContent () {
 	await siteScripts();

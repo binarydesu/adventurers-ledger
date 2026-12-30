@@ -15,8 +15,9 @@ import {computeSummary} from "../lib/summary.js";
 import {MoreMenu} from "../components/sheet/SheetTop.jsx";
 import {CharPortrait} from "../components/portrait/CharPortrait.jsx";
 import {PartyAssign} from "../components/party/PartyAssign.jsx";
-import {LocalBackup} from "../components/storage/LocalBackup.jsx";
-import {resumeFolder, saveIsDue, useKeepData} from "../lib/keep-data.js";
+import {LocalBackup, countOfDm, saveAll} from "../components/storage/LocalBackup.jsx";
+import {resumeFolder, useKeepData} from "../lib/keep-data.js";
+import {saveIsDue} from "../lib/save-due.js";
 import {SiteContent, SiteProblems} from "../components/sources/SiteContent.jsx";
 import {StateOffer} from "../components/storage/StateOffer.jsx";
 import {Trash} from "../components/storage/Trash.jsx";
@@ -68,11 +69,13 @@ export function RosterPage () {
 	const [confirm, setConfirm] = useState(null);
 	const [assign, setAssign] = useState(null);
 	const [foundry, setFoundry] = useState(null); // {char, result} of the character in the export dialog.
-	const {savedAt, folder} = useKeepData();
+	const {savedAt, unsavedSince, folder} = useKeepData();
+	const [isDm, setIsDm] = useState(false); // a DM without a character also has something to save
 	const fileRef = useRef(null);
 	const {load, error} = usePageLoad(useCallback(async () => setList((await get("/api/characters")).characters), []));
 	useEffect(() => {
 		load();
+		if (STATIC) countOfDm().then(n => setIsDm(n > 0), () => {});
 	}, [load]);
 
 	const showBackup = () => {
@@ -113,9 +116,9 @@ export function RosterPage () {
 	if (STATIC && !DEMO && folder?.trouble) {
 		const fix = folder.trouble === "permission" ? () => attempt(resumeFolder) : showBackup;
 		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={fix}>{t(`keep.title.${folder.trouble}`)}</button>;
-	} else if (STATIC && !DEMO && list.length && saveIsDue(savedAt)) {
-		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={showBackup}>
-			{savedAt ? t("source.savedAt", {day: savedAt}) : t("local.due")}
+	} else if (STATIC && !DEMO && (list.length || isDm) && saveIsDue({savedAt, unsavedSince})) {
+		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={() => attempt(() => saveAll(t, toast))}>
+			{savedAt ? t("local.dueChanges", {day: savedAt}) : t("local.due")}
 		</button>;
 	}
 	return <div>
@@ -177,7 +180,7 @@ export function RosterPage () {
 			</div>;
 		})}</div>
 		<div className="roster-foot">
-			{STATIC && !DEMO ? <><LocalBackup canSave={list.length > 0} onRestored={load} onCharacter={importFile} /><SiteContent /></> : null}
+			{STATIC && !DEMO ? <><LocalBackup canSave={list.length > 0} onRestored={() => load()} onCharacter={importFile} /><SiteContent /></> : null}
 			<Trash kind="characters" list={list} onRestored={async row => {
 				await load();
 				toast(t("trash.restored", {name: row.name || t("common.unnamed")}), "success");

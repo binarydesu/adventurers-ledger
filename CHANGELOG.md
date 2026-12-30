@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+**New**
+
+- Hosted edition: "Save all to a file" also has your homebrew and the address of the rules data. In a new browser, "Load from a file" is on the first page. The login of the address is not in the file.
+- Pages without a server: the file also has your settings. In a 5etools site, the state file of the site has them too.
+- Pages without a server: the folder for the automatic file also keeps the last file of each day of the week.
+- As a page of a 5etools site, in Safari: "How to keep them safe" shows the steps for an app with its own icon, if the menu of the site has the Ledger.
+
 **Changed**
 
+- Pages without a server: the page "Roster" asks for a new file 7 days after the first change that no file has. Before, it asked 30 days after the last file, also without a change. The button now saves at once. A DM without a character gets it too.
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.
 - The box "Actions": the small buttons for spells show "Cantrip" or the level of the spell.
 - The box "Actions": the buttons for the spell levels always show when a list has spells of more than one level. Before, it needed 11 spells.

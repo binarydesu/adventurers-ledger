@@ -82,7 +82,10 @@ export class BrowserDb {
 			await Promise.all([...rows.map(r => done(s.put({...r, rev}))), done(s.put({key: REV, value: rev}))]);
 			return rev;
 		});
-		if (saved !== null) window.dispatchEvent(new Event("ledger:saved")); // for lib/keep-data.js
+		if (saved !== null) {
+			const kinds = [...new Set(rows.map(row => row.key.split("/")[0]))];
+			window.dispatchEvent(new CustomEvent("ledger:saved", {detail: {kinds}})); // for lib/keep-data.js
+		}
 		return saved;
 	}
 }

@@ -57,6 +57,7 @@ export function openEvents (partyId, onEvent, onState) {
 export const inviteUrl = () => "";
 export const siteContentInfo = () => null;
 export const openStateCopy = () => null;
+export const gameData = null;
 
 /** The server gives new data at the next load of the page. */
 export const onNewData = () => {};

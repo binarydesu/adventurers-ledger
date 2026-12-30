@@ -12,7 +12,7 @@ const LISTS = ["characters", "parties", "npcs", "rollTables"];
 
 export function StateOffer ({onTaken}) {
 	const t = useT();
-	const {toast} = useApp();
+	const {toast, reloadSettings} = useApp();
 	const {offer} = useStateCopy();
 	const [busy, setBusy] = useState(false);
 	const [rejoin, setRejoin] = useState(false); // the file added a party
@@ -32,6 +32,7 @@ export function StateOffer ({onTaken}) {
 		const result = await takeCopy();
 		tellRestored(result, t, toast);
 		setRejoin(result.parties?.added > 0);
+		await reloadSettings();
 		await onTaken();
 	};
 	const lists = LISTS.filter(key => offer[key].length);

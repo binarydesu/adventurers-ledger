@@ -8,17 +8,12 @@ import {rollDice} from "@shared/dice.js";
 import {cutText, lineText} from "@shared/roll-table.js";
 import {readRolls, saveRolls} from "./dice-store.js";
 import {withRoll} from "./roll-log.js";
+import {useSecretRolls} from "./secret-rolls.js";
 import {useT} from "../i18n/index.js";
 
 const AppContext = createContext(null);
 /** The longest label of a roll, as the route `/rolls` takes it. */
 const LABEL_MAX = 80;
-/** The parties whose DM rolls in secret in this browser. */
-const SECRET_KEY = "ledger.secretRolls";
-const secretParties = () => {
-	const saved = storage.get(SECRET_KEY, []);
-	return Array.isArray(saved) ? saved : [];
-};
 /** The states of the server data that end by themselves. */
 const BUILDING = new Set(["starting", "loading", "refreshing"]);
 
@@ -111,16 +106,19 @@ export function AppProvider ({children}) {
 		setRollParty(now => (now?.id === next?.id && now?.name === next?.name && now?.dm === next?.dm ? now : next));
 	}, []);
 
-	// The switch "Secret" of the DM. It counts for all rolls in this party and stays in this browser.
-	const [secretIn, setSecretIn] = useState(secretParties);
-	const allSecret = Boolean(rollParty?.dm) && secretIn.includes(rollParty.id);
+	const {isSecret, setSecret, readAgain: readSecretAgain} = useSecretRolls();
+	const allSecret = Boolean(rollParty?.dm) && isSecret(rollParty.id);
 	const setAllSecret = useCallback(on => {
 		const id = rollTarget.current?.partyId;
-		if (!id) return;
-		const next = [...secretParties().filter(x => x !== id), ...(on ? [id] : [])];
-		storage.set(SECRET_KEY, next);
-		setSecretIn(next);
-	}, []);
+		if (id) setSecret(id, on);
+	}, [setSecret]);
+
+	/** A file with settings was loaded. */
+	const reloadSettings = useCallback(() => {
+		setNight(storage.get("ledger.night", false));
+		readSecretAgain();
+		return reloadSession(); // it has the name of the player
+	}, [reloadSession, readSecretAgain]);
 
 	/**
 	 * Roll dice: shared to the party log when a party target is set, otherwise local only. With `secret`, only the DM of
@@ -134,7 +132,7 @@ export function AppProvider ({children}) {
 			let entry;
 			if (target?.partyId) {
 				const res = await post(`/api/parties/${target.partyId}/rolls`, {
-					expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || secretIn.includes(target.partyId), lines,
+					expression, label, kind, mode, characterId: target.characterId || undefined, secret: secret || isSecret(target.partyId), lines,
 				});
 				entry = {...res.roll, partyId: target.partyId};
 			} else {
@@ -160,7 +158,7 @@ export function AppProvider ({children}) {
 			toast(e.message, "error");
 			return null;
 		}
-	}, [toast, secretIn, t]);
+	}, [toast, isSecret, t]);
 
 	useEffect(() => {
 		const onRoute = () => {
@@ -197,10 +195,10 @@ export function AppProvider ({children}) {
 	}, [userId, diceLog]);
 
 	const value = useMemo(() => ({
-		session, setSession, reloadSession, idx, loadData, takeNewData, building, dataError, setIdx,
+		session, setSession, reloadSession, reloadSettings, idx, loadData, takeNewData, building, dataError, setIdx,
 		toast, toasts, roll, pushRoll, showRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty, allSecret, setAllSecret,
 		popover, setPopover, night, setNight,
-	}), [session, reloadSession, idx, loadData, takeNewData, building, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen,
+	}), [session, reloadSession, reloadSettings, idx, loadData, takeNewData, building, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen,
 		setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
 
 	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

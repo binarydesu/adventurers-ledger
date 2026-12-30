@@ -183,28 +183,39 @@ test("the bestiary loads only when a companion needs it", async () => {
 
 test("save all to a file, delete, and load the file again", async () => {
 	await page.goto("/ledger.html#/");
-	// The text beside the title leads to the button below the characters, until there is a file.
-	const due = page.getByRole("button", {name: "Not saved to a file yet"});
-	await due.click();
-	await expect(page.getByRole("button", {name: "Save all to a file"})).toBeFocused();
+	// The button beside the title saves at once. It shows until there is a file.
+	const due = page.getByRole("button", {name: "Not saved to a file yet. Save now"});
 	await expect(page.getByTestId("local-backup")).toContainText("You have not saved them to a file yet.");
+	await page.evaluate(() => localStorage.setItem("ledger.initGroup", "false"));
 	const download = page.waitForEvent("download");
-	await page.getByRole("button", {name: "Save all to a file"}).click();
+	await due.click();
 	const file = await (await download).path();
 	savedFile = file;
 	await expect(due).toHaveCount(0);
 	await expect(page.getByTestId("local-backup")).toContainText("Last saved to a file: 20");
-	// After a month, the day of the last file is beside the title.
-	await page.evaluate(() => localStorage.setItem("ledger.savedAt", JSON.stringify("2020-01-02")));
+	// An old file is enough while nothing changes. A week after the first change, the button is back.
+	const setSaved = values => page.evaluate(rows => {
+		for (const [key, value] of Object.entries(rows)) localStorage.setItem(key, JSON.stringify(value));
+	}, values);
+	const changed = page.locator(".roster-title").getByRole("button", {name: "Your changes since the file of 2020-01-02 are not saved. Save now"});
+	await setSaved({"ledger.savedAt": "2020-01-02"});
 	await page.reload();
-	await expect(page.locator(".roster-title").getByRole("button", {name: "Last saved to a file: 2020-01-02."})).toBeVisible();
+	await expect(page.locator(".card__name")).toHaveText("Ser Static");
+	await expect(changed).toHaveCount(0);
+	await setSaved({"ledger.unsavedSince": "2020-01-03T10:00:00.000Z"});
+	await page.reload();
+	await expect(changed).toBeVisible();
 	const saved = JSON.parse(await fs.readFile(file, "utf8"));
 	expect(saved.characters.map(c => c.data.name)).toEqual(["Ser Static"]);
+	expect(saved.settings.initGroup).toBe(false);
+	expect(saved.gameData).toBeUndefined();
+	await page.evaluate(() => localStorage.setItem("ledger.initGroup", "true"));
 
 	const input = page.getByTestId("local-backup").locator("input[type=file]");
 	const load = buffer => input.setInputFiles({name: "backup.json", mimeType: "application/json", buffer});
 	await load(Buffer.from(JSON.stringify(saved)));
 	await expect(page.getByText("0 added, 0 updated, 1 kept as they are.")).toBeVisible();
+	await expect.poll(() => page.evaluate(() => localStorage.getItem("ledger.initGroup"))).toBe("false");
 
 	await page.locator(".card").getByRole("button", {name: /^More for/}).click();
 	await page.locator(".card").getByRole("button", {name: "Delete"}).click();
@@ -255,7 +266,7 @@ test("the file also brings back a party", async ({browser}) => {
 	await expect(dm.getByRole("heading", {name: "Fellowship"})).toBeVisible();
 	await dm.goto("/ledger.html#/");
 	const download = dm.waitForEvent("download");
-	await save.click(); // also without a character
+	await dm.getByRole("button", {name: "Not saved to a file yet. Save now"}).click(); // also without a character
 	const buffer = await fs.readFile(await (await download).path());
 	await context.close();
 
@@ -409,4 +420,23 @@ test("the app asks only the site for files, and never an API", async () => {
 	const origin = new URL(page.url()).origin;
 	expect(requests.length).toBeGreaterThan(10);
 	expect(requests.filter(u => (u.origin !== origin && u.protocol !== "blob:" && u.protocol !== "data:") || u.pathname.startsWith("/api/")).map(String)).toEqual([]);
+});
+
+test("an iPhone gets the steps for the home screen when the menu of the site leads to the Ledger", async ({browser}) => {
+	const context = await browser.newContext();
+	const phone = await context.newPage();
+	await phone.addInitScript(() => {
+		window.GestureEvent = class extends Event {};
+	});
+	await phone.goto("/ledger.html");
+	const open = () => phone.getByRole("button", {name: "How to keep them safe"}).click();
+	const dialog = phone.getByRole("dialog");
+	await open();
+	await expect(dialog.locator("li")).toHaveCount(0);
+	await phone.keyboard.press("Escape");
+	await phone.evaluate(() => document.getElementById("navbar").insertAdjacentHTML("beforeend", "<li><a href='ledger.html'>Ledger</a></li>"));
+	await open();
+	await expect(dialog.locator("li")).toHaveCount(4);
+	await expect(dialog).toContainText("Save State to File");
+	await context.close();
 });
