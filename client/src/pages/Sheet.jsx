@@ -6,7 +6,7 @@ import {useCharacter} from "../lib/character.js";
 import {newCharacterId} from "../lib/new-character.js";
 import {BlockedParts} from "../components/sources/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
-import {usePartyEvents} from "../lib/live.js";
+import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {useUsedActions} from "../lib/used-actions.js";
 import {isGated} from "../components/party/Levels.jsx";
 import {PageWait} from "../components/ui.jsx";
@@ -102,7 +102,7 @@ export function SheetPage ({id}) {
 
 	const usedActions = useUsedActions(id, C.readOnly ? null : C.doc?.partyId);
 	const partySignal = usePartySignal(id, C.party);
-	usePartyEvents(C.doc?.partyId, {
+	const connected = usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
 		party: e => {
 			if (e.gone) toast(t("table.gone", {party: e.gone}));
@@ -113,6 +113,8 @@ export function SheetPage ({id}) {
 			if (e.id === id) C.changedTo(e.version);
 		},
 	});
+	// The sheet knows its party only after the first answer. What the DM changes before that has no event here.
+	useMissedEvents(connected, C.reload);
 
 	if (C.error || !C.char || !C.result) return <PageWait error={C.error} retry={C.reload} />;
 	const {char, result} = C;
