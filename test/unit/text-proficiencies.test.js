@@ -87,6 +87,15 @@ test("another gain counts only for a proficiency that the character has already"
 	assert.deepEqual(choicesOf(text, {cls: {proficiency: ["int", "wis"]}}).map(({options}) => options), [["cha"]]);
 });
 
+test("the other gain can be a saving throw that the character lacks, in both rules", () => {
+	const text = "You gain proficiency in Intelligence saving throws. If you already have this proficiency, you instead gain saving throw proficiency with one ability in which you lack it.";
+	for (const ruleset of RULESETS) {
+		assert.deepEqual([gains(text, {ruleset}), choicesOf(text, {ruleset})], [{saves: ["int"]}, []]);
+		const options = choicesOf(text, {ruleset, cls: {proficiency: ["int", "wis"]}}).map(choice => choice.options);
+		assert.deepEqual(options, [["str", "dex", "con", "cha"]]);
+	}
+});
+
 test("a field of the data counts before the text", () => {
 	const both = {name: "Both", skillProficiencies: [{stealth: true}], entries: ["You gain proficiency in the Arcana skill and with light armor."]};
 	assert.deepEqual(gains([], {features: [both]}), {skills: ["stealth"], armor: ["light"]});

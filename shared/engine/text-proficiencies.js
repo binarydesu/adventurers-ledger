@@ -157,7 +157,7 @@ const BOUND = /\b(?:while|until|unless|when|whenever|during|only|if|for (?:the n
 /** "medium and heavy armor", "simple and martial weapons" */
 const SHORT_LIST = /\b(light|medium|simple|martial)(?:,| and|, and) (?=(?:(?:light|medium|heavy|simple|martial),? (?:and )?)*(?:light|medium|heavy|simple|martial) (armor|(?:ranged |melee )?weapons))/g;
 const SHORT_TOOLS = /\b(disguise|forgery|herbalism|poisoner's|land|water)(?: kit)?,? and (?=(?:disguise|forgery|herbalism|poisoner's|land|water) (kit|vehicles)\b)/g;
-const ONE_MORE_SAVE = /^(you (?:also |now |instead )*(?:gain|have)) saving throw proficiency (?:in|with) one ability in which you lack it$/;
+const ONE_MORE_SAVE = /\b(you (?:also |now |instead )*(?:gain|have)) saving throw proficiency (?:in|with) one ability in which you lack it$/;
 /** The usual words for a sentence. Homebrew says "proficient" and "armour" and means the same. */
 const usual = line => lc(line)
 	.replace(/armour/g, "armor")
