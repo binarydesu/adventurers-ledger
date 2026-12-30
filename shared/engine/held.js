@@ -85,7 +85,8 @@ export class Held {
 		if (this.features.some(f => hasWords(f.name, name))) return false;
 		if (isOptionTag(text)) return this.#lacksOptionNamed(lc(name));
 		const isWanted = feature => isNamed(feature.name, lc(name)) && this.#fitsClassOf(feature);
-		return hasOne(this.idx.classFeatures, isWanted) || hasOne(this.idx.subclassFeatures, isWanted);
+		const isKnown = hasOne(this.idx.classFeatures, isWanted) || hasOne(this.idx.subclassFeatures, isWanted);
+		return isKnown && !this.#isOnlyInText(lc(name));
 	}
 
 	#fitsClassOf ({className, classSource}) {

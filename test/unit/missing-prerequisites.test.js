@@ -52,6 +52,9 @@ for (const {src, edition} of RULES) {
 	option("Text Blade", undefined, "TXT");
 	option("Text Bladed", [{optionalfeature: [`text blade|${src}`]}]);
 	option("Text Tagged", [{feature: [`{@optfeature Text Blade|${src}}`]}]);
+	// A feature of another class has the same name.
+	option("Text Named", [{feature: ["Text Blade"]}]);
+	own.classFeatures.set(`text blade|duelist|${src}|9|${src}`.toLowerCase(), {name: "Text Blade", source: src, className: "Duelist", classSource: src, level: 9, entries: []});
 	add("backgrounds", src, "Knight", {edition});
 	add("backgrounds", src, "Farmer", {edition});
 	const progression = (name, featureType, count) => ({name, featureType: [featureType], progression: {1: count}});
@@ -148,9 +151,9 @@ for (const {ruleset, src} of RULES) {
 
 	it("no warning for an option that the player can get only from the text of a feature", () => {
 		const focused = tricks => ({...hero({levels: [["Focused", 1]]}), pools: {[`opt:${key("Focused")}:tricks`]: tricks.map(key)}});
-		assert.deepEqual(warned(focused(["Text Bladed", "Text Tagged"])), []);
+		assert.deepEqual(warned(focused(["Text Bladed", "Text Tagged", "Text Named"])), []);
 		assert.deepEqual(warned(focused(["Bladed"])), ["Bladed"], "a Pool offers the pact, so the app knows whether it is there");
-		assert.deepEqual(warned(hero({tricks: ["Text Bladed", "Text Tagged"]})), ["Text Bladed", "Text Tagged"], "no text offers it");
+		assert.deepEqual(warned(hero({tricks: ["Text Bladed", "Text Tagged", "Text Named"]})), ["Text Bladed", "Text Tagged", "Text Named"], "no text offers it");
 	});
 
 	it("an option that a feat gives needs the class too", () => {
