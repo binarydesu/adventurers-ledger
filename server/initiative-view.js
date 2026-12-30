@@ -13,10 +13,10 @@ export function initiativeViews (sidekicks) {
 		return {...init, combatants: init.combatants.map(c => {
 			if (!c.sidekick) return c;
 			const doc = sidekicks.find(party, c.npcId);
-			const {sidekick, playersName, ...rest} = c;
+			const {sidekick, playersName, tempHp, ...rest} = c;
 			if (doc) return {...rest, sidekick, ...sidekickFields(doc, sidekicks.entryOf(party, c.npcId))};
 			// Without its card, it is a monster. The players do not know its name yet, so they do not get its picture either.
-			return {...rest, ...(playersName ? {playersName} : {}), ...(playersName && !rest.revealed ? {token: null} : {})};
+			return {...rest, ...(tempHp ? {tempHp} : {}), ...(playersName ? {playersName} : {}), ...(playersName && !rest.revealed ? {token: null} : {})};
 		})};
 	};
 	/** The name and the picture of a figure that the players see. */
@@ -42,7 +42,7 @@ export function initiativeViews (sidekicks) {
 				return {
 					id: c.id, kind: c.kind, name: shown.name, token: shown.token, init: c.init, conditions: c.conditions, status, ...marks,
 					// Without access, nothing says that this is a sidekick.
-					...(c.sidekick && sidekicks.mayUse(party, c.npcId, userId) ? {sidekickId: c.npcId, hp: c.hp, hpMax: c.hpMax} : {}),
+					...(c.sidekick && sidekicks.mayUse(party, c.npcId, userId) ? {sidekickId: c.npcId, hp: c.hp, hpMax: c.hpMax, ...(c.tempHp ? {tempHp: c.tempHp} : {})} : {}),
 				};
 			}),
 		};

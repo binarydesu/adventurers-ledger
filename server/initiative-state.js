@@ -4,6 +4,7 @@ import {newId, isId} from "./store.js";
 import {isObj, lineReader} from "./backup-party.js";
 import {LIMITS} from "../shared/character.js";
 import {isRunning, readInit, turnWithout, MAX_COMBATANTS, MAX_REMOVED, MAX_USED_NAMES} from "../shared/initiative.js";
+import {MAX_TEMP_HP} from "../shared/hp-change.js";
 import {marksField} from "../shared/mastery-marks.js";
 import {IMAGE_PATH_RE} from "../shared/util.js";
 
@@ -48,6 +49,8 @@ export function readInitiative (value, {fail, isMember, isSidekick}) {
 		} else {
 			item.hpMax = numberOrNull(c.hpMax, 0, 99999);
 			item.hp = item.hpMax == null ? null : numberOrNull(c.hp ?? c.hpMax, -999, 99999);
+			const tempHp = item.hpMax == null ? 0 : clamp(c.tempHp, 0, MAX_TEMP_HP);
+			if (tempHp) item.tempHp = tempHp;
 			item.ac = numberOrNull(c.ac, 0, 99);
 			item.monsterKey = line(c.monsterKey, 200, "monsterKey");
 			if (isId(c.npcId)) item.npcId = c.npcId; // only for the DM, as the key

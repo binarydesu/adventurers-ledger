@@ -59,12 +59,28 @@ test("party with live dashboard and initiative tracker", async () => {
 	await hp.fill("-3");
 	await hp.press("Enter");
 	await expect(hp).toHaveValue(String(full - 3));
+	// Temporary hit points: damage takes them first, and they stay after a reload.
+	const temp = page.getByLabel("Temporary HP: Test Goblin 1");
+	await temp.fill("5");
+	await hp.fill("-2");
+	await hp.press("Enter");
+	await expect(temp).toHaveValue("3");
+	await expect(hp).toHaveValue(String(full - 3));
+	await hp.fill("t4");
+	await hp.press("Enter");
+	await expect(temp).toHaveValue("4");
 	for (let i = 0; i < 5; i++) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByText("Round 2")).toBeVisible();
 	await page.waitForTimeout(1000);
 	await page.reload();
 	await expect(page.getByText("Round 2")).toBeVisible();
 	await expect(hp).toHaveValue(String(full - 3));
+	await expect(temp).toHaveValue("4");
+	if (process.env.SHOTS) for (const [name, width, height] of [["computer", 1280, 800], ["tablet", 820, 1180], ["handy", 390, 844], ["schmal", 701, 900], ["klein", 320, 700]]) {
+		await page.setViewportSize({width, height});
+		await page.screenshot({path: `${process.env.SHOTS}/${name}.png`});
+	}
+	await page.setViewportSize({width: 1280, height: 720});
 	// Without a connection the list goes on, and it is sent later.
 	await page.context().setOffline(true);
 	await page.getByRole("button", {name: "End the fight"}).click();

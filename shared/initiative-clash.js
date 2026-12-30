@@ -5,7 +5,7 @@ import {isRunning, waitingOf} from "./initiative.js";
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** The server takes these values of a sidekick from its card, so the list cannot overwrite them. */
-const CARD_KEYS = new Set(["name", "playersName", "token", "ac", "hp", "hpMax", "initBonus"]);
+const CARD_KEYS = new Set(["name", "playersName", "token", "ac", "hp", "hpMax", "tempHp", "initBonus"]);
 
 const figures = init => new Map([...init.combatants, ...waitingOf(init)].map(c => [c.id, c]));
 const position = init => (isRunning(init) ? [init.round, init.combatants[init.turn]?.id] : null);

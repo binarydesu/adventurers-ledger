@@ -10,7 +10,7 @@ import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {InitSync} from "../lib/init-sync.js";
 import {initDraft} from "../lib/init-draft.js";
 import {holdPage} from "../lib/router.js";
-import {changeHp} from "@shared/npc/sidekick-share.js";
+import {changeHp} from "@shared/hp-change.js";
 import {Confirm, PageWait} from "../components/ui.jsx";
 import {DmTracker} from "../components/party/InitDm.jsx";
 import {PlayerView} from "../components/party/InitPlayers.jsx";
@@ -101,9 +101,10 @@ export function Initiative ({party, sidekicks}) {
 	/** The hit points of a sidekick are at its card, so this is no change of the list. The new list comes from the server. */
 	const sidekickHp = async (c, op, name) => {
 		if (!await sidekicks.changeHp(c.npcId, op)) return;
-		const by = changeHp(c.hp, c.hpMax, op) - c.hp;
+		const next = changeHp(c, c.hpMax, op);
+		const [hp, tempHp] = [c.hp - next.hp, (c.tempHp || 0) - next.tempHp];
 		// A change of a player in the meantime stays.
-		if (by) sync.current?.addStep(name, () => sidekicks.changeHp(c.npcId, {kind: by < 0 ? "heal" : "damage", n: Math.abs(by)}));
+		if (hp || tempHp) sync.current?.addStep(name, () => sidekicks.changeHp(c.npcId, {kind: "revert", hp, tempHp}));
 		redraw(n => n + 1);
 	};
 	if (!master) return <PlayerView party={party} sidekicks={cards} init={init} />;

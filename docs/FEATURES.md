@@ -70,7 +70,7 @@ All editions have the features on this page. What only one edition has is in its
 - Each party uses the 2014 or the 2024 rules. Live updates show changes at once. Each character has one row with hit points, armor class, initiative, passive values, save DC, spell slots, resources and conditions.
 - The pages of a party are Group, Initiative, Treasury, Notes and, for the DM, Prepare. The same row of links is on each of them.
 - Shared and private notes, and a dice log. The DM can roll in secret: a switch in the dice log makes all rolls of the DM secret, and the rolls from the stat blocks of monsters are secret by default. The DM can show a secret roll to the players later.
-- Initiative tracker with typed or rolled values. "Undo" takes back the last steps.
+- Initiative tracker with typed or rolled values. Monsters, NPCs and sidekicks have hit points and temporary hit points there. "Undo" takes back the last steps.
 - The DM opens the stat block of a monster in the initiative with a click on its name. Conditions of monsters are labels that open the rule, and the players see those of a visible monster.
 - Monsters that arrive in a later round wait where only the DM sees them. The end of a fight can become a hidden note with the rounds, the characters and the monsters.
 - A character that a player makes after an invite joins the party right away. The DM can save the characters of the players as files, for a player who has no backup.
