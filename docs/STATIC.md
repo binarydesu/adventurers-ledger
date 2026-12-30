@@ -321,6 +321,7 @@ file can come from any person. For these reasons:
 - In Chrome and Edge, on a computer or on Android, it can write all data to a file in a folder of the user after each change.
 - The folder also keeps the last file of each day of the week.
 - The page "Roster" shows a button that saves at once: without any file, or when a change is not in a file for 7 days.
+  In Safari without an app icon, it is one day (`lib/save-due.js`).
 
 `lib/backup-file.js` puts the file together. [HOSTED.md](HOSTED.md#8-how-the-characters-stay-safe) has the parts of the file.
 In this edition, the file has no homebrew, because the state file of the site has it.

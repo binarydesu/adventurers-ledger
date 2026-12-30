@@ -255,7 +255,8 @@ the other parts.
 ### The reminder
 
 `lib/save-due.js` decides when the page "Roster" shows the button that saves at once: without any file, or 7 days after the
-first change that no file has. Each write to the database sends the event `ledger:saved` with the kinds of documents.
+first change that no file has. In Safari without an app icon, it is one day, because Safari can delete the data after 7
+days. Each write to the database sends the event `ledger:saved` with the kinds of documents.
 `keep-data.js` counts only the kinds that a file has.
 
 ## 9. Parties over a direct connection

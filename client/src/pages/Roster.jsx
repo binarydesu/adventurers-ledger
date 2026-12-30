@@ -16,7 +16,7 @@ import {MoreMenu} from "../components/sheet/SheetTop.jsx";
 import {CharPortrait} from "../components/portrait/CharPortrait.jsx";
 import {PartyAssign} from "../components/party/PartyAssign.jsx";
 import {LocalBackup, countOfDm, saveAll} from "../components/storage/LocalBackup.jsx";
-import {resumeFolder, useKeepData} from "../lib/keep-data.js";
+import {mayDelete, resumeFolder, useKeepData} from "../lib/keep-data.js";
 import {saveIsDue} from "../lib/save-due.js";
 import {SiteContent, SiteProblems} from "../components/sources/SiteContent.jsx";
 import {StateOffer} from "../components/storage/StateOffer.jsx";
@@ -69,7 +69,7 @@ export function RosterPage () {
 	const [confirm, setConfirm] = useState(null);
 	const [assign, setAssign] = useState(null);
 	const [foundry, setFoundry] = useState(null); // {char, result} of the character in the export dialog.
-	const {savedAt, unsavedSince, folder} = useKeepData();
+	const {savedAt, unsavedSince, folder, installed} = useKeepData();
 	const [isDm, setIsDm] = useState(false); // a DM without a character also has something to save
 	const fileRef = useRef(null);
 	const {load, error} = usePageLoad(useCallback(async () => setList((await get("/api/characters")).characters), []));
@@ -116,7 +116,7 @@ export function RosterPage () {
 	if (STATIC && !DEMO && folder?.trouble) {
 		const fix = folder.trouble === "permission" ? () => attempt(resumeFolder) : showBackup;
 		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={fix}>{t(`keep.title.${folder.trouble}`)}</button>;
-	} else if (STATIC && !DEMO && (list.length || isDm) && saveIsDue({savedAt, unsavedSince})) {
+	} else if (STATIC && !DEMO && (list.length || isDm) && saveIsDue({savedAt, unsavedSince, mayDelete: mayDelete(installed)})) {
 		due = <button type="button" className="btn btn-sm btn-link roster-title__due" onClick={() => attempt(() => saveAll(t, toast))}>
 			{savedAt ? t("local.dueChanges", {day: savedAt}) : t("local.due")}
 		</button>;

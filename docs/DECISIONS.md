@@ -88,7 +88,8 @@ repository.
 - The characters stay in the database of the browser. In a 5etools site, the storage of the site gets only a copy: "Load
   State from File" replaces that storage without a question.
 - The app has no login for a cloud service. A folder that a cloud program copies does the same in Chrome and Edge.
-- The app asks for a new file 7 days after the first change that no file has.
+- The app asks for a new file 7 days after the first change that no file has. In Safari without an app icon, it asks after
+  one day, because Safari can delete the data of a page after 7 days.
 - The app does not store the finished rules data when a file did not load or when broken homebrew stayed out.
 
 ## Builder and level-up
