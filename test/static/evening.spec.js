@@ -1,7 +1,25 @@
 // Two evenings of a party with a DM and three players, each in an own browser: a fight, spells, a rest and loot, with
 // a lost connection and another browser of the DM in between. Once for each version of the rules.
 import {test, expect} from "@playwright/test";
-import {allConnected, castAndConcentrate, dmSeesHp, endFight, fight, giveCondition, hpField, hurt, longRest, loseNetwork, moveDm, openPage, openSheets, shareLoot, sitDown, typeHp} from "../helpers/evening.mjs";
+import {EVENINGS, allConnected, castAndConcentrate, dmSeesHp, endFight, fight, giveCondition, hpField, hurt, importHero, join, longRest, loseNetwork, moveDm, openBrowser, openPage, openSheets, shareLoot, sitDown, startParty, typeHp} from "../helpers/evening.mjs";
+
+// Chromium 159 refuses a new direct connection now and then, and that connection never comes up.
+test("a player joins although the first direct connection does not come up", async ({browser}) => {
+	const {brew, heroes} = EVENINGS["2024"];
+	const [dm, player] = [await openBrowser(browser, brew), await openBrowser(browser, brew)];
+	const {link} = await startParty(dm, "2024", "Second try");
+	await importHero(player, heroes[0]);
+	await dm.evaluate(() => {
+		const {setLocalDescription} = RTCPeerConnection.prototype;
+		RTCPeerConnection.prototype.setLocalDescription = async function () {
+			RTCPeerConnection.prototype.setLocalDescription = setLocalDescription;
+			throw new DOMException("No identity", "OperationError");
+		};
+	});
+	await join(player, link, "Paul");
+	await expect(dm.getByTestId("table")).toContainText("Players connected: 1");
+	for (const page of [dm, player]) await page.context().close();
+});
 
 for (const rules of ["2024", "2014"]) {
 	test.describe(`an evening with the ${rules} rules`, () => {

@@ -23,7 +23,7 @@ const prepare = context => context.route(FILES, async route => {
 	await route.fulfill({body: await fs.readFile(file), contentType: TYPES[path.extname(file)] || "application/octet-stream", headers: {"Cache-Control": "no-cache"}});
 });
 async function update (page) {
-	await page.context().unroute(FILES);
+	await page.context().unrouteAll({behavior: "wait"});
 	await page.reload();
 }
 

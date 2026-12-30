@@ -5,6 +5,8 @@ import {fingerprintsOf} from "./channel.js";
 
 const PREFIX = "ledger-";
 const OPEN_MS = 20_000;
+/** A direct connection that works is there in this time in most networks. Else a new one tries it again. */
+const FIRST_TRY_MS = 6000;
 let library = null;
 
 /** The library loads only when somebody opens or joins a table. */
@@ -41,6 +43,38 @@ function lineOf (conn) {
 		if (["failed", "closed"].includes(conn.peerConnection?.connectionState)) line.onClose?.();
 	});
 	return line;
+}
+
+function connectOnce (id, ms) {
+	const peer = new globalThis.Peer();
+	return new Promise((resolve, reject) => {
+		let settled = false;
+		const fail = e => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			peer.destroy();
+			reject(e);
+		};
+		const timer = setTimeout(() => fail(new Error("No answer")), ms);
+		peer.on("error", fail);
+		peer.on("open", () => {
+			const conn = peer.connect(PREFIX + id, {serialization: "raw", reliable: true});
+			const line = lineOf(conn);
+			const close = line.close;
+			line.close = () => {
+				close();
+				peer.destroy();
+			};
+			conn.on("open", () => {
+				settled = true;
+				clearTimeout(timer);
+				// The broker has done its part.
+				peer.disconnect();
+				resolve(line);
+			});
+		});
+	});
 }
 
 export function createTransport (site) {
@@ -80,37 +114,13 @@ export function createTransport (site) {
 			};
 		},
 
-		/** Connect to the table with the id. */
+		/** Connect to the table with the id. A browser can fail to set up one connection, and the next one works. */
 		async connect (id) {
 			await loadLibrary(site);
-			const peer = new globalThis.Peer();
-			return new Promise((resolve, reject) => {
-				let settled = false;
-				const fail = e => {
-					if (settled) return;
-					settled = true;
-					clearTimeout(timer);
-					peer.destroy();
-					reject(e);
-				};
-				const timer = setTimeout(() => fail(new Error("No answer")), OPEN_MS);
-				peer.on("error", fail);
-				peer.on("open", () => {
-					const conn = peer.connect(PREFIX + id, {serialization: "raw", reliable: true});
-					const line = lineOf(conn);
-					const close = line.close;
-					line.close = () => {
-						close();
-						peer.destroy();
-					};
-					conn.on("open", () => {
-						settled = true;
-						clearTimeout(timer);
-						// The broker has done its part.
-						peer.disconnect();
-						resolve(line);
-					});
-				});
+			return connectOnce(id, FIRST_TRY_MS).catch(e => {
+				// Every other type is an answer of the broker, for example that nobody has this id.
+				if (e.type && e.type !== "webrtc") throw e;
+				return connectOnce(id, OPEN_MS);
 			});
 		},
 	};

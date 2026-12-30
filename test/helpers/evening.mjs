@@ -110,7 +110,7 @@ export async function join (page, link, playerName) {
 	await page.selectOption("#pj-char", {index: 1});
 	if (await page.locator("#player-name").isVisible()) await page.fill("#player-name", playerName);
 	await page.getByRole("button", {name: "Join party"}).click();
-	await expect(page.locator(".party-head__name")).toBeVisible();
+	await expect(page.locator(".party-head__name")).toBeVisible({timeout: 25_000}); // with a second try
 }
 
 /** The field with the hit points on the open sheet. */
