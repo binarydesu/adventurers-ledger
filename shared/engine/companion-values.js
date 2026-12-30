@@ -32,14 +32,14 @@ const UNITS = [
 	[SPELL_LEVEL, () => ({kind: "spellLevel"})],
 	[String.raw`(?:your )?proficiency bonus|pb\b`, () => ({kind: "pb"})],
 	[String.raw`(?:your )?spell save dc`, () => ({kind: "saveDc"})],
-	[String.raw`your (?:([a-z]+) )?spell ?save(?: dc)?\b`, m => ({kind: "saveDc", name: m[1]})],
+	[String.raw`your (?:([a-z]+) )?spell ?(?:casting )?save(?: dc)?\b`, m => ({kind: "saveDc", name: m[1]})],
 	[String.raw`your (?:([a-z]+) )?spell ?(?:casting )?attack (?:modifier|bonus|mod\b)`, m => ({kind: "spellAttack", name: m[1]})],
 	[String.raw`your spell ?casting (?:ability )?modifier`, () => ({kind: "casting"})],
 	[String.raw`your (${ABILITY}) modifier`, m => ({kind: "ownerMod", ability: abilityOf(m[1])})],
 	[String.raw`(?:the |its )(?:[a-z][a-z -]*'s? )?(${ABILITY}) modifier`, m => ({kind: "creatureMod", ability: abilityOf(m[1])})],
 	[String.raw`your (?:level in this class|class level)`, () => ({kind: "summonerLevel"})],
-	[String.raw`your level(?! in)|(?:your )?(?:character|total) level`, () => ({kind: "totalLevel"})],
-	[String.raw`(?:your )?([a-z][a-z' -]{0,40}?) level`, m => ({kind: "classLevel", name: m[1]})],
+	[String.raw`your level(?! in| of)|(?:your )?(?:character|total) level`, () => ({kind: "totalLevel"})],
+	[String.raw`(?:your )?([a-z][a-z' -]{0,40}?) level(?! of)`, m => ({kind: "classLevel", name: m[1]})],
 	[String.raw`your level in (?:the )?([a-z][a-z'-]{0,40})(?: class)?`, m => ({kind: "classLevel", name: m[1]})],
 ].map(([pattern, unit]) => [new RegExp(pattern, "y"), unit]);
 

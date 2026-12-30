@@ -94,6 +94,7 @@ test("save DC: the number stands in the sentence", () => {
 		["The DC equals your spell save DC.", "The DC equals 15."],
 		["(DC equal to your spell save)", "(DC equal to 15)"],
 		["a DC equal to your spellsave DC, taking", "a DC equal to 15, taking"],
+		["(escape DC equal to your spellcasting save DC)", "(escape DC equal to 15)"],
 		["(escape DC is your spell save DC)", "(escape DC is 15)"],
 		["against {@dcYourSpellSave}", "against {@dc 15}"],
 		["The escape DC is {@dc 10 + PB} here", "The escape DC is {@dc 13} here"],
@@ -102,7 +103,7 @@ test("save DC: the number stands in the sentence", () => {
 	]) assert.equal(textOf(text), value, text);
 	for (const text of [
 		"against your Druid spell save DC", "DC equals your Cohort save DC, one creature", "{@dc 12} Strength", "DC equals your Wisdom modifier plus the number of runes",
-		"The DC equals 10 plus the spell's level.",
+		"The DC equals 10 plus the spell's level.", "a DC equal to 15 + your level of exhaustion", "a DC equal to 15 + its character level of exhaustion",
 	]) assert.equal(textOf(text, {spellLevel: 4}), text, text);
 	assert.equal(textOf("against your spell save DC", {owner: {...OWNER, saveDc: null}}), "against your spell save DC");
 });
