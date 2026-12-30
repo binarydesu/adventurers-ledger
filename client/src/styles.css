@@ -1076,6 +1076,17 @@ input[aria-invalid="true"], .rtab-form textarea[aria-invalid="true"] { border-co
 	.crest-part { grid-template-columns: 84px minmax(0, 1fr) 36px; }
 }
 
+/* ---------- Builder: the classes and their levels ---------- */
+.class-rows { list-style: none; margin: 4px 0 10px; padding: 0; }
+.class-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--c-border-row); }
+.class-row__name { flex: 1; min-width: 0; }
+.class-row__label { font-weight: 700; }
+.class-row .btn { min-width: 36px; }
+/* The place of the button stays free in the row of the start class, so that the levels are in one column. */
+.class-row__remove { flex: 0 0 40px; text-align: right; }
+.class-add { max-width: 130px; }
+.builder__levels .alert { margin-bottom: 0; }
+
 /* ---------- Builder: fixed bottom navigation ---------- */
 .action-bar { position: sticky; bottom: 0; z-index: 15; display: flex; gap: 8px; align-items: center; padding: 8px 10px; margin-top: 12px; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px 4px 0 0; box-shadow: 0 -2px 6px rgb(0 0 0 / 12%); }
 .action-bar .btn { min-height: 40px; padding: 6px 16px; font-size: 14px; }
@@ -2111,6 +2122,16 @@ html.night .cast__time--reaction { color: #d58be0; }
 }
 
 /* After a level-up, the decisions that were open before wait in a part that opens on a click. */
+/* The rules stand beside the decisions on a wide screen, and folded at each decision on the others. */
+.choice__rule { margin-top: 6px; font-size: 13px; }
+.choice__rule > summary { cursor: pointer; padding: 3px 0; color: var(--c-link); }
+.levelup-rules { display: none; }
+@media (min-width: 1100px) {
+	.levelup-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 16px; align-items: start; }
+	.levelup-cols .choice__rule { display: none; }
+	.levelup-rules { display: block; position: sticky; top: 8px; max-height: calc(100vh - 80px); overflow-y: auto; }
+}
+.own-roll { width: 64px; }
 .levelup-older > summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 
 /* ---------- Sheet on small windows ---------- */

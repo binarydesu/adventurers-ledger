@@ -1,5 +1,6 @@
 // Generic renderers for the engine's choices and selection pools.
 import {MasteryPicker} from "./MasteryPicker.jsx";
+import {RuleFold} from "./RuleText.jsx";
 import {Fragment, useId, useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {useApp} from "../../lib/app.jsx";
@@ -7,6 +8,7 @@ import {DiceButton, SourceBadge} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {CompareButton} from "../Compare.jsx";
 import {fitsCaps, answer, fill} from "@shared/engine/decisions.js";
+import {ruleOf} from "@shared/engine/rule-text.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../../lib/format.js";
@@ -347,8 +349,11 @@ function AltChoice ({choice, onSet}) {
 	</div>;
 }
 
-/** `way` is the decision that comes before this one, when both show in one box: the way to increase the ability scores. */
-export function ChoiceCard ({choice, way = null, char, onChange, sourcePolicy}) {
+/**
+ * `way` is the decision that comes before this one, when both show in one box: the way to increase the ability scores.
+ * `rule` is the text behind the decision, see `ruleOf`.
+ */
+export function ChoiceCard ({choice, way = null, rule = null, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx} = useApp();
 	const onSet = v => onChange(answer(char, idx, choice.id, v, {sourcePolicy}).char);
@@ -387,6 +392,7 @@ export function ChoiceCard ({choice, way = null, char, onChange, sourcePolicy}) 
 		<KnownElsewhere choice={choice} />
 		<OptionSummaries choice={choice} />
 		{choice.type === "entity" ? <EntitySummary choice={choice} /> : null}
+		<RuleFold rule={rule} />
 	</div>;
 }
 
@@ -415,7 +421,7 @@ function EntitySummary ({choice}) {
 	return text ? <p className="choice__help muted">{text}</p> : null;
 }
 
-export function PoolCard ({pool, char, onChange, sourcePolicy}) {
+export function PoolCard ({pool, rule = null, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const [q, setQ] = useState("");
@@ -494,6 +500,7 @@ export function PoolCard ({pool, char, onChange, sourcePolicy}) {
 					: null}
 			</span>)}</div>}
 		</div> : null}
+		<RuleFold rule={rule} />
 	</div>;
 }
 
@@ -504,6 +511,7 @@ export function optLabel (o, t) {
 
 export function ChoiceList ({result, char, onChange, filter, poolFilter, sourcePolicy, emptyText}) {
 	const t = useT();
+	const {idx} = useApp();
 	const choices = result.choices.filter(c => !["species", "background", "class", "abilities"].includes(c.id) && (!filter || filter(c)));
 	// The way to increase the ability scores and the abilities are one question for the player, so they share a box.
 	const wayOf = c => (c.type === "ability" ? result.choices.find(w => w.id === `${c.id}:alt`) : null);
@@ -512,8 +520,9 @@ export function ChoiceList ({result, char, onChange, filter, poolFilter, sourceP
 	if (!choices.length && !pools.length) return <p className="muted">{emptyText ?? t("builder.noDecisions")}</p>;
 	return <div className="choices">
 		{choices.filter(c => !inBox.has(c.id)).map(c => <ChoiceCard key={c.type === "alt" && c.id.endsWith(":ability:alt") ? c.id.slice(0, -4) : c.id}
-			choice={c} way={wayOf(c)} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
-		{pools.map(p => <PoolCard key={p.id} pool={p} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
+			choice={c} way={wayOf(c)} rule={ruleOf(c, result, idx)} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
+		{pools.map(p => <PoolCard key={p.id} pool={p} rule={ruleOf(p, result, idx)} char={char} onChange={onChange}
+			sourcePolicy={sourcePolicy} />)}
 	</div>;
 }
 

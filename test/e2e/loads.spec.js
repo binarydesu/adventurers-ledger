@@ -151,11 +151,11 @@ test("level up: a roll for the hit points does not stay for another class", asyn
 	const char = await newChar("Roller");
 	await open(`/c/${char.id}/levelup`);
 	await page.getByRole("button", {name: /^Roll/}).click();
-	const rolled = page.getByText(/^Rolled/i);
-	await expect(rolled).toBeVisible();
+	const rolled = page.getByLabel("Own roll");
+	await expect(rolled).toHaveValue(/^\d+$/);
 	const select = page.locator("label", {hasText: "class"}).locator("select");
 	await select.selectOption({index: 1});
-	await expect(rolled).toHaveCount(0);
+	await expect(rolled).toHaveValue("");
 	await api("DELETE", `/api/characters/${char.id}?final=1`);
 });
 

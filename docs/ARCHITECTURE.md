@@ -90,6 +90,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `optional`, so they are never an open Decision.
 - `shared/avatar.js` and `shared/crest.js` pick the parts of the pictures. The drawings are in `client/src/lib`. A new
   value of a part needs an entry in the parts, a drawing and a name in `en.js`. The unit tests check all three.
+- `class-list.js` adds and removes classes and their levels. The ids of many answers have the level of the character. If a
+  level in the middle goes, the later answers move down with their levels.
+- `rule-text.js` finds the feature or the feat behind a decision, so that the builder can show its text.
 - `plan.js` holds the plan for later levels. The field `plan` of a character has only what the plan adds. The character
   always comes first, and `evaluate` computes a planned level from both. `takePlan` moves the answers of a new level into
   the character and names the ones that are no option any more.

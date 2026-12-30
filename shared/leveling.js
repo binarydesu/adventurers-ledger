@@ -60,11 +60,22 @@ export function levelIsReady ({leveling, granted, level, xp, steps = null}) {
 
 const classesOf = levels => new Set(levels.map(l => l.class)).size;
 
+/** Whether a level has a roll that the character did not have. A roll can move with its level when an earlier level goes. */
+function hasNewRoll (before, after) {
+	const left = before.map(l => `${l?.class}:${l?.hp}`);
+	return after.some(l => {
+		if (l?.hp == null) return false;
+		const place = left.indexOf(`${l.class}:${l.hp}`);
+		if (place >= 0) left.splice(place, 1);
+		return place < 0;
+	});
+}
+
 /** Why the rule of the party does not allow the new class levels: "locked", "multiclass", "hp", or null when it does. */
 export function levelProblem (before, after, {leveling, granted, xp}) {
 	if (!leveling || !Array.isArray(after)) return null;
 	if (after.length > before.length && after.length > mayReach({leveling, granted, level: before.length, xp})) return "locked";
 	if (!leveling.multiclass && classesOf(after) > Math.max(1, classesOf(before))) return "multiclass";
-	if (leveling.averageHp && after.some((l, i) => l?.hp != null && l.hp !== before[i]?.hp)) return "hp";
+	if (leveling.averageHp && hasNewRoll(before, after)) return "hp";
 	return null;
 }

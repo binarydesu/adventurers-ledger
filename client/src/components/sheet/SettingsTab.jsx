@@ -2,10 +2,8 @@
 import {useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {fmtMod} from "@shared/util.js";
-import {cryptoRandInt} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
-import {averageHp} from "@shared/engine/hit-points.js";
-import {DieIcon} from "../ui.jsx";
+import {HpLevels} from "../HpLevels.jsx";
 import {targetLabel, targetsOf} from "./Effects.jsx";
 import {DefensesPanel} from "./DefensesPanel.jsx";
 
@@ -70,30 +68,15 @@ function CustomResourcesPanel ({char, update}) {
 	</div></div>;
 }
 
-/** The hit points that each level gave. The first level always has the most. */
-function HpLevelsPanel ({char, sheet, update}) {
-	const t = useT();
-	const setLevelHp = (i, hp) => update({...char, levels: char.levels.map((x, j) => (j === i ? {...x, hp} : x))});
-	return <div className="panel"><div className="panel__head"><h3 className="panel__title">{t("sheet.hpLevels")}</h3></div><div className="panel__body">
-		<table className="table"><tbody>{sheet.hp.levels.map((l, i) => <tr key={i}>
-			<td>{t("common.level")} {l.level}</td>
-			<td>d{l.faces}</td>
-			<td>{i === 0 ? l.value : <select value={char.levels[i]?.hp ?? ""} onChange={e => setLevelHp(i, e.target.value ? Number(e.target.value) : null)}>
-				<option value="">{t("sheet.average")} ({averageHp(l.faces)})</option>
-				{Array.from({length: l.faces}, (_, n) => <option key={n + 1} value={n + 1}>{n + 1}</option>)}
-			</select>}</td>
-			<td>{i > 0
-				? <button className="btn btn-xs" onClick={() => setLevelHp(i, cryptoRandInt(l.faces))}><DieIcon /> {t("sheet.rollHp")}</button>
-				: null}</td>
-		</tr>)}</tbody></table>
-	</div></div>;
-}
-
 export function SettingsTab ({char, sheet, update, idx}) {
+	const t = useT();
 	return <>
 		<ModifiersPanel char={char} sheet={sheet} update={update} />
 		<DefensesPanel char={char} update={update} idx={idx} />
 		<CustomResourcesPanel char={char} update={update} />
-		<HpLevelsPanel char={char} sheet={sheet} update={update} />
+		<div className="panel">
+			<div className="panel__head"><h3 className="panel__title">{t("sheet.hpLevels")}</h3></div>
+			<div className="panel__body"><HpLevels char={char} sheet={sheet} update={update} /></div>
+		</div>
 	</>;
 }
