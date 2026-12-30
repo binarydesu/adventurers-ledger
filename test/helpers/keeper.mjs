@@ -14,11 +14,11 @@ const SUB = {className: "Keeper", classSource: "HB", subclassShortName: "Oak", s
 const feature = (f, i) => ({name: `Feature ${i}`, source: "HB", className: "Keeper", classSource: "HB", level: 1, ...(Array.isArray(f) ? {entries: f} : typeof f === "object" ? f : {entries: [f]})});
 
 /**
- * The result for a character of an invented class. `features` are the features of the class, `sub` those of its
+ * A character of an invented class and its data: {char, idx}. `features` are the features of the class, `sub` those of its
  * subclass, `parts` the features that only another feature names. A feature is a text, entries or an entry. `change` gets
  * the data at the end.
  */
-export function runKeeper ({features = [], sub = [], parts = [], level = 6, species = {}, cls = {}, items = [], char = {}, ruleset = "2024", change = () => {}}) {
+export function keeperCase ({features = [], sub = [], parts = [], level = 6, species = {}, cls = {}, items = [], char = {}, ruleset = "2024", change = () => {}}) {
 	const data = fixtureData();
 	const own = features.map(feature);
 	const subs = sub.map((f, i) => ({...feature(f, i), name: f.name || `Sub ${i}`, ...SUB}));
@@ -30,9 +30,16 @@ export function runKeeper ({features = [], sub = [], parts = [], level = 6, spec
 	data.subclass.push({name: "Oak", shortName: "Oak", source: "HB", className: "Keeper", classSource: "HB", subclassFeatures: subs.map(f => `${f.name}|Keeper|HB|Oak|HB|${f.level}`)});
 	data.subclassFeature.push(...subs, ...parts.map((f, i) => ({...feature(f, i), ...SUB})));
 	change(data);
-	return evaluate({
+	const keeper = {
 		...newCharacter({ruleset, name: "Values"}), species: {key: "folk|hb"}, levels: Array.from({length: level}, () => ({class: "keeper|hb", hp: null})),
 		inventory: items.map((item, i) => ({id: `i${i}`, ref: `item ${i}|hb`, qty: 1, equipped: true, attuned: true})),
 		subclasses: {"keeper|hb": "keeper|hb|oak|hb"}, ...char,
-	}, createIndex(data));
+	};
+	return {char: keeper, idx: createIndex(data)};
+}
+
+/** The result for the character of `keeperCase`. */
+export function runKeeper (opts) {
+	const {char, idx} = keeperCase(opts);
+	return evaluate(char, idx);
 }

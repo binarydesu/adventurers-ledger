@@ -32,11 +32,16 @@ function characterOf (source, part) {
 	return evaluate({...newCharacter({ruleset}), abilities: {method: "manual", base: SCORES}, levels: Array.from({length: LEVEL}, () => ({class: cls, hp: null})), ...part}, idx);
 }
 
-/** The counter of a feature: its own, or the one of a free spell that the feature gives. */
+/**
+ * The counter of a feature: its own, or the one of a free spell that the feature gives. The counter of one free cast is
+ * not the counter of another benefit with "a number of times", so such a feature has no counter here.
+ */
 function counterOf ({sheet, features}, type, name) {
 	const own = sheet.resources.filter(r => r.origin.type === type && !r.origin.spell);
 	const text = lc(JSON.stringify(features.find(f => f.name === name && f.origin?.type === type)?.entries));
-	return own.find(r => r.origin.name === name) || sheet.resources.find(r => r.origin.type === type && r.origin.spell && text.includes(`{@spell ${lc(r.name)}`));
+	const spell = sheet.resources.find(r => r.origin.type === type && r.origin.spell && text.includes(`{@spell ${lc(r.name)}`));
+	const isOther = spell?.max === 1 && text.includes("a number of times equal to");
+	return own.find(r => r.origin.name === name) || (isOther ? null : spell);
 }
 
 /** The species that have a trait. The files name "Dragonborn (Black)", where the app has one species for all colors. */

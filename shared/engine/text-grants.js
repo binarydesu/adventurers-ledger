@@ -165,11 +165,13 @@ const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|tru
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
 const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
-const SPELL_RESISTANCE = /^you (?:have|gain) resistance to (?:the )?damage (?:from|dealt by) spells$/i;
+const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
 const CANNOT_BE = /^you can['’]t be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
+/** The player sees this advantage in the text. It does not bind the value behind it. */
+const ALWAYS_ADVANTAGE = /^you have advantage on [a-z ]*saving throws(?: against [a-z ,]{1,60})?$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
 const HOW_FAST = "(?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)";
 const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? ${HOW_FAST}(?: and can hover)?$`, "i");
@@ -306,7 +308,7 @@ function readValue (text, out) {
 	const hasOwnTail = /^your?\b/i.test(tail);
 	if (hasOwnTail && LIMITED_CLAUSE.test(tail)) return false;
 	const [form, read] = VALUES.find(([expr]) => expr.test(head)) || [];
-	const isValue = form ? read(form.exec(head), out, head) : readEffect(head, out) || (hasOwnTail && PROTECTED.test(head));
+	const isValue = form ? read(form.exec(head), out, head) : readEffect(head, out) || (hasOwnTail && (PROTECTED.test(head) || ALWAYS_ADVANTAGE.test(head)));
 	if (isValue && hasOwnTail) readValue(tail, out);
 	return isValue;
 }

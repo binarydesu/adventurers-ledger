@@ -6,6 +6,7 @@ import {Entries} from "../Entries.jsx";
 import {NotAppliedPanel} from "../sources/Findings.jsx";
 import {originGroup} from "./ActionRows.jsx";
 import {ModeList} from "./Modes.jsx";
+import {useOnlyText} from "./only-text.js";
 
 /** [[label of the origin, {features, modes}]] of all that fits the search. */
 function featureGroups (result, t, needle) {
@@ -28,10 +29,17 @@ function setOpen (open, root) {
 	});
 }
 
+/** Names the values of a feature that the sheet does not have. `kinds` is undefined when there are none. */
+function OnlyTextNote ({kinds, t}) {
+	if (!kinds) return null;
+	return <p className="small muted">{t("sheet.onlyText.note", {values: kinds.map(kind => t(`sheet.onlyText.kind.${kind}`)).join(", ")})}</p>;
+}
+
 /** `setState` is null for a viewer who cannot change the play state. */
-export function FeaturesTab ({result, setState}) {
+export function FeaturesTab ({char, idx, result, setState}) {
 	const t = useT();
 	const wrap = useRef(null);
+	const onlyText = useOnlyText(char, idx, result.features);
 	const [query, setQuery] = useState("");
 	const needle = query.trim().toLowerCase();
 	const groups = useMemo(() => featureGroups(result, t, needle), [result, t, needle]);
@@ -55,9 +63,13 @@ export function FeaturesTab ({result, setState}) {
 					<summary>
 						<span className="name">{f.name}</span>
 						{f.origin?.level ? <span className="small muted">{t("common.level")} {f.origin.level}</span> : null}
+						{onlyText.has(f) ? <span className="small muted feature__only-text">{t("sheet.onlyText.tag")}</span> : null}
 						<SourceBadge source={f.source} />
 					</summary>
-					<div className="body"><Entries entries={f.entries} ctx={{label: f.name}} /></div>
+					<div className="body">
+						<OnlyTextNote kinds={onlyText.get(f)} t={t} />
+						<Entries entries={f.entries} ctx={{label: f.name}} />
+					</div>
 				</details>)}
 			</div>
 		</div>)}

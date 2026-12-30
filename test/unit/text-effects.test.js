@@ -134,6 +134,7 @@ test("a resistance to damage from only some sources says so on the sheet, and it
 		assert.deepEqual(resist("You gain resistance to bludgeoning, piercing, and slashing damage from nonmagical attacks."), ["bludgeoning, piercing, slashing from nonmagical attacks"]);
 		assert.deepEqual(resist("The keeper gains resistance to slashing damage from nonmagical weapons."), ["slashing from nonmagical weapons"]);
 		assert.deepEqual(resist("You and friendly creatures within 10 feet of you have resistance to damage from spells."), ["damage from spells"]);
+		assert.deepEqual(resist("You have Advantage on saving throws against spells, and you have Resistance to the damage of spells."), ["damage from spells"]);
 		assert.deepEqual(resist("While raging, you gain resistance to slashing damage from nonmagical attacks."), []);
 	}
 });

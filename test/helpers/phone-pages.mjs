@@ -32,6 +32,8 @@ const claws = [
 	{type: "entries", name: `Thorns ${LONG}`, entries: ["As a bonus action, you grow thorns for 1 minute. They count as a simple melee weapon for you.", "A hit counts as a simple melee weapon and deals {@damage 1d8} piercing damage."]},
 	{type: "entries", name: `Horns ${LONG}`, entries: ["Your horns are natural weapons. If you hit with them, you deal {@damage 1d6} piercing damage if the target is a fiend."]},
 ];
+/** The app applies none of these values, so the sheet names them. */
+const onlyText = {type: "entries", name: `Glow ${LONG}`, entries: ["While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws. When you hit a creature, the attack deals an extra 1d6 damage."]};
 /** A homebrew file with long names in every place. */
 export const BREW = {
 	_meta: {sources: [{json: "HBLong", full: `The Handbook ${LONG}`, abbreviation: "HBLong'24"}], edition: "one"},
@@ -41,7 +43,7 @@ export const BREW = {
 		spell("Quick Misunderstanding of Everything", {time: [{number: 1, unit: "bonus"}], savingThrow: ["wisdom"]}),
 		spell("Word of Radiance and Radishes", {level: 0}),
 	],
-	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, feats: [{any: 1}], entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}, ...claws]}],
+	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, feats: [{any: 1}], entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}, onlyText, ...claws]}],
 	feat: [
 		{name: `Alertness ${LONG}`, ...src, category: "G", entries},
 		{name: `Greater Alertness ${LONG}`, ...src, category: "G", prerequisite: [{feat: [`alertness ${LONG}|hblong`]}], entries},
@@ -458,6 +460,12 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(page.getByRole("dialog").getByRole("button", {name: "Cast", exact: true})).toBeInViewport({ratio: 1});
 	await check("a spell from a small button");
 	await page.getByRole("dialog").locator(".modal__close").click();
+	await page.getByRole("tab", {name: "Features"}).click();
+	const glow = page.locator("details.feature").filter({hasText: `Glow ${LONG}`});
+	await expect(glow.locator("summary")).toContainText("see text");
+	await glow.locator("summary").click();
+	await expect(glow).toContainText("Not on the sheet, only in this text: speed, advantage, extra damage.");
+	await check("features, a value that is only text");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();
