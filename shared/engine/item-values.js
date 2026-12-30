@@ -28,7 +28,7 @@ const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: al
 const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|has|is|can)\b/i;
 const VERBS = {__proto__: null, gain: "gain", gains: "gain", has: "have", is: "are", can: "can"};
 /** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
-const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but )(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
 /** Words that can belong to all values of a sentence, so it stays as it is. */
 const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
 /** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */

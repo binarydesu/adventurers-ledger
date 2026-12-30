@@ -63,6 +63,8 @@
 
 **Fixed**
 
+- Partner content and homebrew that links its rule words to the quick reference, such as Tome of Heroes: many features now have a counter, and darkvision, speeds and advantage from the text count.
+- Homebrew: what a potion, a mutagen or an effect "for the next minute" gives no longer counts all the time. If the text allows it, the effect has a switch.
 - Conditions: an immunity stops the condition and its disadvantage. The line "On you" names the source of the immunity.
 - Magic ammunition adds its bonus to the attack and the damage.
 - 2024 rules: a bonus to the speed also counts for the special speeds that the character has.
