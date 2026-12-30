@@ -1,6 +1,6 @@
 // The dice that grow with a class, such as Sneak Attack, for the sheet. The value comes from the class table at the
 // level of that class. The data is untrusted, so every cell is checked.
-import {stripTags, slug} from "../util.js";
+import {lc, slug, stripTags} from "../util.js";
 import {parseDice} from "../dice.js";
 
 /** The table columns that the sheet shows. `damage` marks the rolls that are damage. */
@@ -62,4 +62,17 @@ export function classDice (classes) {
 		}
 	}
 	return out;
+}
+
+/** The die in a column of the table of a class: "martial arts", or the "bardic die" for "bardic inspiration". */
+export function columnDie (classes, name) {
+	const labels = [lc(name), `${lc(name)} die`, `${lc(name)} dice`, lc(name).replace(/ inspiration$/, " die")];
+	for (const {cls, level} of classes) {
+		for (const group of cls?.classTableGroups || []) {
+			const column = (group.colLabels || []).findIndex(label => labels.includes(stripTags(String(label)).toLowerCase().trim()));
+			const cell = column >= 0 ? cellValue(group.rows?.[level - 1]?.[column]) : null;
+			if (cell?.dice) return cell.value;
+		}
+	}
+	return null;
 }

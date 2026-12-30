@@ -1,18 +1,14 @@
 // The attacks that a feature creates and that no item of the inventory has: a blade of psychic energy, the weapon of an
 // armor model, claws during a rage, a bolt of light. They stand only in the text. The module reads sentences of a fixed
-// form, like natural-weapons.js, and never the name of a feature. The data is untrusted, so the walk has limits.
-import {cellValue} from "./class-dice.js";
+// form, like natural-weapons.js, and never the name of a feature.
 import {attackAction} from "./attack-action.js";
-import {hasCondition, timeOf} from "./attack-time.js";
-import {dieAtLevel, laterParagraphs} from "./natural-weapon-forms.js";
-import {ABILITIES, DAMAGE_TYPES, stripTags, lc} from "../util.js";
-import {sentences} from "./text-grants.js";
+import {timeOf} from "./attack-time.js";
+import {PICK, blocksOf, findForm} from "./feature-blocks.js";
+import {abilityOf, fullDie} from "./natural-weapon-forms.js";
+import {DAMAGE_TYPES, lc} from "../util.js";
 
-const MAX_DEPTH = 6;
 const MAX_NAME = 80;
 const MAX_WEAPONS = 12;
-/** A longer sentence has no known form. */
-const MAX_SENTENCE = 400;
 
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
 const DIE = "(?<die>\\d{0,2}d\\d{1,3})";
@@ -21,27 +17,38 @@ const ABILITY = "(?<ability>strength|dexterity|constitution|intelligence|wisdom|
 // "It counts as a simple melee weapon for you", "This magic blade is a simple melee weapon with the finesse property."
 const KIND = /\b(?:counts? as|considered|is|are|as) an? (?<category>simple|martial) (?<reach>melee|ranged) weapons?\b/i;
 const DAMAGE = [
+	// "It deals 1d8 lightning damage on a hit"
 	new RegExp(`\\b(?:deals?|does|dealing) ${DIE} ${TYPE} damage\\b`, "i"),
+	// "It deals force damage equal to 1d6 plus the ability modifier"
 	new RegExp(`\\bdeals? ${TYPE} damage equal to ${DIE} (?:\\+|plus) (?:the ability|your [a-z ]{1,40}) modifier\\b`, "i"),
 ];
 /** "You can add your Intelligence modifier, instead of Strength or Dexterity, to the attack and damage rolls." */
 const OWN_ABILITY = [
 	new RegExp(`\\byou (?<can>can )?(?:add|use) your ${ABILITY} modifier\\b[^.]{0,80}\\b(?:attack and damage|attack rolls and damage) rolls\\b`, "i"),
 ];
+/** "a melee weapon with which you are proficient", "a simple melee weapon for you" */
 const IS_PROFICIENT = /\b(?:with which you are|you are|you're|you have) proficien(?:t|cy)\b|\bweapon for you\b|\bfor you, /i;
+/** The properties in the words of the rules, with their codes in the data. */
 const PROPERTIES = new Map([["finesse", "F"], ["light", "L"], ["thrown", "T"], ["reach", "R"], ["heavy", "H"], ["two-handed", "2H"]]);
+// "with the finesse, light, and thrown (range 20/60) properties"
 const PROPERTY = `(?:${[...PROPERTIES.keys()].join("|")})\\b(?: \\([^)]{1,30}\\))?`;
 const HAS_PROPERTIES = new RegExp(`\\b(?:with|has|have|and) the (${PROPERTY}(?:(?:, and |, | and )${PROPERTY}){0,5}),? (?:propert(?:y|ies)|traits?)\\b`, "i");
 const RANGE = [
+	// "a normal range of 60 feet and a long range of 120 feet"
 	/\bnormal range of (\d{1,4}) feet(?:[^.]{0,20}\blong range of (\d{1,4}) feet)?/i,
+	// "a range of 60/120"
 	/\brange (?:of )?(\d{1,4})\/(\d{1,4})\b/i,
+	// "thrown (range 20/60)"
 	/\bthrown \((?:range )?(\d{1,4})\/(\d{1,4})/i,
 ];
 
 // "The special attack is a ranged spell attack with a range of 30 feet."
 const SPECIAL = /\bspecial attack is an? (?<reach>melee|ranged) (?<kind>spell|weapon) attack with an? (?:range|reach) of (?<feet>\d{1,3}) feet\b/i;
+// "You can add your Wisdom modifier to its attack and damage rolls."
 const SPECIAL_ABILITY = new RegExp(`\\byou (?<can>can )?add your ${ABILITY} modifier to (?:its|the) attack and damage rolls\\b`, "i");
+// "Its damage is radiant, and its damage die is a d4."
 const SPECIAL_DAMAGE = new RegExp(`\\bits damage is ${TYPE}, and its damage die is an? ${DIE}\\b`, "i");
+// "This die changes as you gain monk levels, as shown in the Martial Arts column."
 const GROWS_WITH_CLASS = /\bthis die changes as you gain [a-z]+ levels, as shown in the ([a-z ]{1,40}) column\b/i;
 
 // "The unarmed strikes you make with the arms can use your Wisdom modifier in place of …, and their damage type is force."
@@ -49,78 +56,16 @@ const LIMBS = new RegExp(
 	`\\bunarmed strikes you make with (?:the|these|your) [a-z' ]{1,40} (?<can>can )?use your ${ABILITY} modifier`
 	+ ` in place of your strength or dexterity modifier for the attack and damage rolls, and their damage type is ${TYPE}\\b`, "i",
 );
+// "Your reach for it is 5 feet greater than normal."
 const LONGER_REACH = /\byour reach for it is (\d{1,2}) feet greater than normal\b/i;
 
-// "When you deal damage with an Unarmed Strike, you can deal Bludgeoning damage equal to a roll of your … die plus …"
-const STRIKE_DIE = "(?:(?<die>\\d{1,2}d\\d{1,3})|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)";
-const STRIKE_ABILITY = "your (?<ability>strength|dexterity)(?<both> or dexterity)? modifier";
-const STRIKE_TYPE = `(?:${TYPE} )?`;
-const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?(?: and deal damage)?,"
-	+ " you (?:can )?deal ";
-/** "…, instead of the normal damage", or the end of the sentence. */
-const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's |bludgeoning )?normal damage\\b|(?=\\.))";
-const BETTER_STRIKES = [
-	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${NOT_NORMAL}`,
-	`${WITH_STRIKE}${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY} ${STRIKE_TYPE}damage${NOT_NORMAL}`,
-	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}(?: on (?:a )?hit)?(?:\\.|, and )`,
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${TYPE} damage(?: on a hit)?(?:\\.|,? and )`,
-	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
-	`^your damage (?:for|with) (?:an|your) unarmed strikes? is (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage\\b`,
-	"^the damage die (?:of|for) your unarmed strikes? (?:is|becomes) an? (?<die>\\d{0,2}d\\d{1,3})(?:\\.|$)",
-	`^you can (?:roll|use) (?:an? )?(?:(?<die>\\d{0,2}d\\d{1,3})|your (?<column>[a-z' ]{1,40}?) die)`
-		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
-].map(form => new RegExp(form, "i"));
-
-/** "If you aren't wielding any weapons or a shield when you make the attack roll, the d6 becomes a d8." */
-const EMPTY_HANDS = /^if you (?:aren't|are not) (?:holding|wielding) any weapons or a shield when you make the attack roll, the d\d{1,3} becomes an? (?<die>d\d{1,3})\b/i;
-const WITH_DEXTERITY = /\b(?:use|using) (?:your )?dexterity (?:modifier )?(?:instead of|in place of) (?:your )?strength (?:modifier )?for the attack and damage rolls of your unarmed strikes?\b/i;
-
-/** A block with such a name describes the weapon of the feature around it. */
-const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|melee|ranged|propert(?:y|ies)|traits?|activation|range)$/i;
-/** The player took one of these options for good, and the text does not say which. */
-const PICK = /\b(?:choose|choice of) (?:one|two|an?)\b|\bone of the following\b/i;
 /** The player can choose again and again, so all options count. */
 const PICK_AGAIN = /\b(?:each|every) time\b|\bwhenever\b/i;
 /** Somebody else attacks. */
 const OF_ANOTHER = /\b(?:your|the) (?:companion|familiar|dragon|beast|pet|construct|servant|turret|creature|homunculus)(?:'s)? (?:is|has|gains?|can|makes?|deals?)\b/i;
 
-const plain = text => sentences(text).map(line => line.replace(/’/g, "'")).filter(line => line.length <= MAX_SENTENCE);
-const abilityOf = word => ABILITIES.find(ability => lc(word).startsWith(ability)) || null;
-const find = (lines, exprs) => {
-	for (const line of lines) for (const expr of exprs) if (expr.test(line)) return expr.exec(line);
-	return null;
-};
-const dieOf = die => (/^d/i.test(die) ? `1${die}` : die);
-
-/**
- * The blocks of a text: [{name, lines, above, items}]. A block without a name belongs to the one around it. `above` has
- * the sentences before the block, and `items` the references to items in it.
- */
-function blocksOf (name, entries) {
-	const blocks = [];
-	const walk = (node, block, depth) => {
-		if (node == null || depth > MAX_DEPTH || blocks.length > 40) return;
-		if (typeof node === "string") return void block.lines.push(...plain(node));
-		if (Array.isArray(node)) return node.forEach(child => walk(child, block, depth));
-		if (typeof node !== "object") return;
-		if (node.type === "statblock") return void (node.tag === "item" && block.items.push(node));
-		if (![undefined, "entries", "section", "list", "item", "options"].includes(node.type)) return;
-		let inner = block;
-		if (typeof node.name === "string" && node.name && node.type !== "list") {
-			const own = stripTags(node.name).replace(/\s*[.:]\s*$/, "");
-			inner = {name: PLAIN_NAME.test(own) ? block.name : own, lines: [], above: [...block.above, ...block.lines], items: []};
-			blocks.push(inner);
-		}
-		walk(node.entries ?? node.items ?? node.entry, inner, depth + 1);
-	};
-	const own = {name, lines: [], above: [], items: []};
-	blocks.push(own);
-	walk(entries, own, 0);
-	return blocks;
-}
-
 const readAbility = (lines, exprs = OWN_ABILITY) => {
-	const {ability, can} = find(lines, exprs)?.groups || {};
+	const {ability, can} = findForm(lines, exprs)?.groups || {};
 	return ability ? {ability: abilityOf(ability), optional: Boolean(can)} : null;
 };
 
@@ -133,43 +78,68 @@ const wordsBefore = (block, {special, limbs}) => {
 	return until(block, limbs ? [LIMBS] : DAMAGE);
 };
 
+/** The codes of the properties that the sentences of a weapon name. */
+function propertiesIn (lines) {
+	const text = lines.join(" ");
+	const words = HAS_PROPERTIES.exec(text)?.[1] || "";
+	const codes = [...PROPERTIES].filter(([word]) => new RegExp(`\\b${word}\\b`, "i").test(words)).map(([, code]) => code);
+	const isLong = /\breach of 10 feet\b/i.test(text) && !codes.includes("R");
+	return isLong ? [...codes, "R"] : codes;
+}
+
+/** The range as the data has it: "60/120", or "60" for a weapon without a long range. Undefined for a melee weapon. */
+function rangeIn (lines) {
+	const [, normal, long] = findForm(lines, RANGE) || [];
+	return long ? `${normal}/${long}` : normal;
+}
+
 /** The weapon of a block as an item of the data, with the ability that its text gives, or null. */
 function readWeapon ({name, lines, above}, shared) {
 	const all = [...above, ...lines];
-	const kind = find(lines, [KIND]) || find(above, [KIND]);
-	const damage = kind && find(lines, DAMAGE)?.groups;
+	const kind = (findForm(lines, [KIND]) || findForm(above, [KIND]))?.groups;
+	const damage = kind && findForm(lines, DAMAGE)?.groups;
 	if (!damage) return null;
-	const words = HAS_PROPERTIES.exec(lines.join(" "))?.[1] || "";
-	const property = [...PROPERTIES].filter(([word]) => new RegExp(`\\b${word}\\b`, "i").test(words)).map(([, code]) => code);
-	const isLong = /\breach of 10 feet\b/i.test(lines.join(" ")) && !property.includes("R");
-	const range = find(lines, RANGE);
-	const {category, reach} = kind.groups;
+	const range = rangeIn(lines);
 	return {
 		item: {
-			name, type: lc(reach) === "ranged" ? "R" : "M", weaponCategory: lc(category), dmg1: dieOf(damage.die), dmgType: lc(damage.type),
-			property: [...property, ...(isLong ? ["R"] : [])], ...(range ? {range: range[2] ? `${range[1]}/${range[2]}` : range[1]} : {}),
+			name,
+			type: lc(kind.reach) === "ranged" ? "R" : "M",
+			weaponCategory: lc(kind.category),
+			dmg1: fullDie(damage.die),
+			dmgType: lc(damage.type),
+			property: propertiesIn(lines),
+			...(range ? {range} : {}),
 		},
 		own: readAbility(all) || shared,
 		proficient: IS_PROFICIENT.test(all.join(" ")),
 	};
 }
 
+/** An attack that is no weapon, such as a bolt of light, or null. */
 function readSpecial ({name, lines}) {
-	const [special, damage] = [find(lines, [SPECIAL])?.groups, find(lines, [SPECIAL_DAMAGE])?.groups];
+	const special = findForm(lines, [SPECIAL])?.groups;
+	const damage = findForm(lines, [SPECIAL_DAMAGE])?.groups;
 	const own = readAbility(lines, [SPECIAL_ABILITY]);
 	if (!special || !damage || !own) return null;
 	return {
 		special: {
-			name, ability: own.ability, die: dieOf(damage.die), type: lc(damage.type), column: find(lines, [GROWS_WITH_CLASS])?.[1] || null,
-			isRanged: lc(special.reach) === "ranged", isSpell: lc(special.kind) === "spell", feet: Number(special.feet),
+			name,
+			ability: own.ability,
+			die: fullDie(damage.die),
+			type: lc(damage.type),
+			column: findForm(lines, [GROWS_WITH_CLASS])?.[1] || null,
+			isRanged: lc(special.reach) === "ranged",
+			isSpell: lc(special.kind) === "spell",
+			feet: Number(special.feet),
 		},
 	};
 }
 
+/** Unarmed strikes in another form, such as the ones with spectral arms, or null. */
 function readLimbs ({name, lines}) {
-	const limbs = find(lines, [LIMBS])?.groups;
+	const limbs = findForm(lines, [LIMBS])?.groups;
 	if (!limbs) return null;
-	return {limbs: {name, ability: abilityOf(limbs.ability), type: lc(limbs.type), reach: Number(find(lines, [LONGER_REACH])?.[1] || 0)}};
+	return {limbs: {name, ability: abilityOf(limbs.ability), type: lc(limbs.type), reach: Number(findForm(lines, [LONGER_REACH])?.[1] || 0)}};
 }
 
 /** The weapon that a text shows as the entry of an item. The text says that the character attacks with it. */
@@ -217,42 +187,4 @@ export function featureWeapons (named, findItem) {
 		}
 	}
 	return found;
-}
-
-/** The die in a column of the table of a class: "martial arts", or the "bardic die" for "bardic inspiration". */
-export function columnDie (classes, name) {
-	const labels = [lc(name), `${lc(name)} die`, `${lc(name)} dice`, lc(name).replace(/ inspiration$/, " die")];
-	for (const {cls, level} of classes) {
-		for (const group of cls?.classTableGroups || []) {
-			const column = (group.colLabels || []).findIndex(label => labels.includes(stripTags(String(label)).toLowerCase().trim()));
-			const cell = column >= 0 ? cellValue(group.rows?.[level - 1]?.[column]) : null;
-			if (cell?.dice) return cell.value;
-		}
-	}
-	return null;
-}
-
-/**
- * Better unarmed strikes: [{die, abilities, type}]. `abilities` are the ones that the player can use, and `type` is the
- * type of the damage or null. `isArmored`: the character wears armor or a shield. A feature that counts only without armor gives nothing with it.
- * `level` is the level of the character, because a die can grow with it.
- */
-export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false}, level = 1) {
-	const out = [];
-	for (const {entries, feature} of named) {
-		const state = feature?.state;
-		if (!Array.isArray(entries) || (state && (state !== "unarmored" || isArmored))) continue;
-		for (const {lines, above} of blocksOf("", entries)) {
-			const at = lines.findIndex(line => BETTER_STRIKES.some(expr => expr.test(line)));
-			const before = [...above, ...lines.slice(0, at)];
-			if (at < 0 || before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "")) continue;
-			const {die, column, ability, both, type} = find([lines[at]], BETTER_STRIKES).groups;
-			const isFree = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
-			const larger = hasEmptyHands ? find(lines.slice(at + 1), [EMPTY_HANDS])?.groups.die : null;
-			const grown = dieAtLevel(laterParagraphs(lines.slice(at + 1)), level);
-			const value = larger || grown || die || columnDie(classes, column);
-			if (value) out.push({die: dieOf(value), abilities: [abilityOf(ability || "strength"), ...(isFree ? ["dex"] : [])], type: type ? lc(type) : null});
-		}
-	}
-	return out;
 }

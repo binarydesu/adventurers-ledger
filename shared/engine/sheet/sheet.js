@@ -1,6 +1,6 @@
 // The sheet: the values of a character, from what `evaluate.js` has collected from species, class levels, feats and items.
 // Each module of this folder computes one part from the facts.
-import {actionItems, actionList, rowResources, spellActions, standardActions} from "../actions.js";
+import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
 import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES} from "../curated.js";
@@ -10,16 +10,14 @@ import {sum} from "../numbers.js";
 import {proficiencyDie} from "../proficiency.js";
 import {effectValues, rollMods} from "../roll-mods.js";
 import {describeWeaponFilter} from "../weapon-proficiency.js";
+import {actionRows, markAttacksInRows} from "./action-rows.js";
 import {armorClass} from "./armor-class.js";
-import {specialAttack} from "../natural-weapons.js";
-import {attackFacts, rowAttack, turnAttacks} from "../turn-attacks.js";
 import {attackRows} from "./attacks.js";
 import {initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
 import {heldScrolls} from "./held-scrolls.js";
 import {attunement, carriedWeight, inventoryRows} from "./inventory.js";
 import {speeds} from "./speed.js";
 import {characterSpells} from "./spellcasting.js";
-import {lc} from "../../util.js";
 
 /**
  * The facts. No module changes them.
@@ -97,39 +95,6 @@ function countersAndModes (facts, grants) {
 	}));
 	const all = buildCounters({...ofClasses, features: [...withUses, ...idleParts]});
 	return {resources, modes, idleCounters: all.filter(c => !resources.some(r => r.id === c.id))};
-}
-
-/**
- * The action list: features and items by their texts, spells by their casting time. Each row names its counters. A row
- * that attacks has the values of this attack, and the weapons that the player can take for it.
- */
-function actionRows ({char, idx, ruleset, actionSources, inventory: carried}, {inventory, spellcasting, pools, resources, attacks}) {
-	const {features, expand} = actionSources;
-	const spells = spellActions({sheet: {spellcasting}, pools}, idx);
-	const {rows, more} = actionList([...features, ...actionItems(inventory, ruleset)], char.actionList, expand, spells);
-	const known = attackFacts(attacks, carried, idx);
-	const parts = [...rows, ...more].filter(row => row.from);
-	const partsBeside = row => new Set(parts.filter(part => part.id !== row.id && part.featureId === row.featureId).map(part => lc(part.name)));
-	/** The attacks that only this row makes, such as fangs that strike with a bonus action. */
-	const ownAttacks = row => attacks.filter(a => a.action === row.type && a.feature === row.name);
-	const attackOf = row => {
-		const own = ownAttacks(row);
-		const options = own.length ? own : turnAttacks(row, known, partsBeside(row));
-		if (options.length) return rowAttack(row, options, char.actionList?.weapons?.[row.id]);
-		const attack = specialAttack(row, attacks);
-		return attack ? {attack} : {};
-	};
-	const complete = list => list.map(row => ({...row, uses: rowResources(row, resources), ...attackOf(row)}));
-	// The attack of a feature stands among the weapons, so the feature needs no second row in the same group.
-	const isAttack = row => row.type === "action" && !row.manual && attacks.some(a => a.ofFeature && a.feature === row.name && a.isOption);
-	return {rows: complete(rows.filter(row => !isAttack(row))), more: complete(more.filter(row => !isAttack(row)))};
-}
-
-/** The attacks, with `inRow` for each one that the row of its feature shows. The box "Actions" then has no second row for it. */
-function markAttacksInRows (attacks, {rows, more}) {
-	const shown = row => (row.attackWith || [row.attack?.with]).map(weapon => weapon?.id);
-	const inRows = new Set([...rows, ...more].flatMap(shown));
-	return attacks.map(attack => (attack.action && inRows.has(attack.id) ? {...attack, inRow: true} : attack));
 }
 
 function originFields ({char, species, background, size}) {

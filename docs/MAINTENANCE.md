@@ -62,6 +62,19 @@ A rule can come from three places. Look in this order:
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
 3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, immunities, senses and speeds that are always on. If one is missing, look at the sentence there first.
 
+Attacks have the most rules that stand only in a text. Each module knows one kind of sentence:
+
+| Module | What it reads |
+|---|---|
+| `natural-weapons.js` | Bites, claws and horns of a trait or a feat. `natural-weapon-forms.js` has the sentences. |
+| `feature-weapons.js` | Weapons that a feature creates, such as a blade of psychic energy |
+| `better-strikes.js` | Features that improve the unarmed strike |
+| `weapon-options.js` | A trait that lets the player choose one natural weapon |
+| `turn-attacks.js` | Bonus actions and reactions that attack with a weapon of the character |
+| `attack-action.js`, `attack-time.js` | The action that an attack takes, and the time for which it exists |
+
+`sheet/attacks.js` makes the rows of the attacks from them, and `sheet/action-rows.js` puts them into the action list. A sentence without a known form gives nothing: a missing attack is better than a wrong one. To add a form, write its example sentence above the pattern, and add a test with this sentence.
+
 ### Words of the 5etools data
 
 | In the data | Meaning |

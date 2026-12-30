@@ -26,18 +26,23 @@ const GRANTS = [
 		/\b(?:use|take) (?:a|the) (?:magic|utilize) action\b/g,
 		/\busing (?:an|your) action\b/g,
 		/\bas your action\b/g,
+		// "This requires your action", but not "a task that normally requires your action"
 		/(?<!\b(?:longer|normally|neither|that|which) )\brequires (?:you to use )?your action\b/g,
+		// "While holding the object, a creature can take a Magic action": the owner of the feature can do it too
 		/\bwhile holding (?:the|this|that) (?:object|item)[^.,]{0,40}, a creature can (?:take|use) (?:an|a|its) (?:magic )?action\b/g,
 	]],
 	["bonus", [
 		/\bas (?:a |your )?bonus action\b/g,
+		// "when you use the bonus action granted by your Rage"
 		/\b(?:use|with|using) the bonus action granted by\b/g,
+		// "until you or another creature takes a bonus action to end it"
 		/\byou or another creature (?:takes?|uses?|can take|can use) a bonus action\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) bonus action\b/g,
 		/\b(?:with|using) (?:a|your) bonus action\b/g,
 	]],
 	["reaction", [
 		/\bas (?:a |your )?reaction\b/g,
+		// "You get a special reaction that you can take once on every turn"
 		/\b(?:get|gain|have) a special reaction that you can (?:take|use)\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) reaction\b/g,
 		/\b(?:with|using) (?:a|your|this) reaction\b/g,
@@ -62,12 +67,17 @@ const NOT_A_GRANT = [
 // "When you take the Attack action, you can replace one of your attacks with …": something takes the place of an attack,
 // or costs a use, a point or a die as part of the action.
 const ATTACK_ACTION = "\\b(?:when|whenever|if|once per turn when) you (?:take|use) the attack action\\b[^.:;]*?,? you (?:can|may) (?:also )?";
+/** "one of your attacks", "any number of the attacks", "an attack" */
 const HOW_MANY = "(?:one|an|a single|any(?: number)?)(?: or (?:all|more))?(?: of)?";
 const ONE_ATTACK = `${HOW_MANY}(?: (?:your|the|those|these|its))?(?: own)?(?: (?:weapon|melee|ranged))? attacks?\\b(?! rolls?)`;
 const REPLACES = [
+	// "When you take the Attack action, you can expend one use"
 	new RegExp(`${ATTACK_ACTION}(?:expend|spend)\\b(?! (?:all |half |some )?(?:of )?your movement)`),
+	// "When you take the Attack action, you can replace one of your attacks"
 	new RegExp(`${ATTACK_ACTION}(?:replace|forgo|forego) ${ONE_ATTACK}`),
+	// "Once on your turn, you can forgo one attack"
 	new RegExp(`\\b(?:you can|you may|your turn,) (?:replace|forgo|forego) ${ONE_ATTACK}`),
+	// "in place of one of your attacks"
 	new RegExp(`\\bin place of ${ONE_ATTACK}`),
 	/\battack option (?:that )?you can use (?:with|as part of) the attack action\b/,
 ];
@@ -94,9 +104,9 @@ export function typesOfText (text) {
 		const before = plain.slice(Math.max(0, match.index - LOOK_BACK), match.index);
 		return !NOT_A_GRANT.some(rx => rx.test(before));
 	};
-	const isAction = plain.includes("attack") && plain.split(/(?<=[.!?]) /).some(replacesAttack);
-	return GRANTS.filter(([type, patterns]) => (type === "action" && isAction) || patterns.some(rx => [...plain.matchAll(rx)].some(counts)))
-		.map(([type]) => type);
+	const isInAttackAction = plain.includes("attack") && plain.split(/(?<=[.!?]) /).some(replacesAttack);
+	const isGranted = ([type, patterns]) => (type === "action" && isInAttackAction) || patterns.some(rx => [...plain.matchAll(rx)].some(counts));
+	return GRANTS.filter(isGranted).map(([type]) => type);
 }
 
 /** The identity of a feature on a sheet. Two classes can have a feature with the same name, such as Channel Divinity. */
@@ -336,9 +346,11 @@ export function attackRows (attacks, own) {
  * null. `when` is the time that all of them share. It is null when they have different times.
  */
 export function splitTimed (rows) {
-	const [always, timed] = [rows.filter(row => !row.attack.when), rows.filter(row => row.attack.when)];
+	const always = rows.filter(row => !row.attack.when);
+	const timed = rows.filter(row => row.attack.when);
+	if (!timed.length) return {always, timed: null};
 	const isOneTime = new Set(timed.map(row => timeKey(row.attack.when))).size === 1;
-	return {always, timed: timed.length ? {when: isOneTime ? timed[0].attack.when : null, rows: timed} : null};
+	return {always, timed: {when: isOneTime ? timed[0].attack.when : null, rows: timed}};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -354,7 +366,11 @@ const FEW = 3;
  * the spells, and "Two-Weapon Fighting" nothing beside the row of the second weapon.
  */
 export function splitStandard (list, {weapons = false, spells = false, secondWeapon: hasSecond = false} = {}) {
-	const known = new Set([...(weapons ? ["attack"] : []), ...(spells ? ["magic", "cast a spell"] : []), ...(hasSecond ? ["two-weapon fighting"] : [])]);
+	const known = new Set([
+		...(weapons ? ["attack"] : []),
+		...(spells ? ["magic", "cast a spell"] : []),
+		...(hasSecond ? ["two-weapon fighting"] : []),
+	]);
 	const useful = list.filter(a => !known.has(lc(a.name)));
 	const common = useful.filter(a => COMMON.has(lc(a.name)));
 	const more = useful.filter(a => !common.includes(a));
@@ -495,11 +511,12 @@ export function setAction (char, line, type) {
 function withOwn (char, change) {
 	const {shown, weapons, ...own} = change({hidden: [], added: [], shown: [], weapons: {}, ...char.actionList});
 	const out = {...char};
-	const picks = Object.keys(weapons).length > 0;
-	if (own.hidden.length || own.added.length || shown.length || picks) {
-		out.actionList = {...own, ...(shown.length ? {shown} : {}), ...(picks ? {weapons} : {})};
+	const hasPicks = Object.keys(weapons).length > 0;
+	if (own.hidden.length || own.added.length || shown.length || hasPicks) {
+		out.actionList = {...own, ...(shown.length ? {shown} : {}), ...(hasPicks ? {weapons} : {})};
+	} else {
+		delete out.actionList;
 	}
-	else delete out.actionList;
 	return out;
 }
 

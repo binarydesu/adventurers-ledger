@@ -1,5 +1,5 @@
-// The pages of the app on a phone and on a tablet: a touch screen, a narrow window and long names. No text may lie on top of other text,
-// and nothing may be cut off. Each edition runs this in its own `phone.spec.js`. Add each new page and dialog here.
+// The pages of the app on a phone and on a tablet: a touch screen, a narrow window and long names. No text may lie on
+// top of other text, and nothing may be cut off. Each edition runs this in its own `phone.spec.js`. Add each new page and dialog here.
 import {expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";

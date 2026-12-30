@@ -152,7 +152,8 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 		return {
 			...of,
 			standard: splitStandard(sheet.standardActions.filter(a => a.type === type), {
-				weapons: of.weapons.length + of.moreWeapons.length > 0 || Boolean(of.timed), spells: of.spells.length + of.moreSpells.length > 0,
+				weapons: of.weapons.length + of.moreWeapons.length > 0 || Boolean(of.timed),
+				spells: of.spells.length + of.moreSpells.length > 0,
 				secondWeapon: of.weapons.some(row => row.attack.isOffhand),
 			})
 		};

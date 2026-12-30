@@ -1,0 +1,80 @@
+// The features that improve the unarmed strike of the character, such as "Your unarmed strikes deal 1d6 ...". They stand
+// only in the text. The module reads sentences of a fixed form and never the name of a feature.
+import {hasCondition, timeOf} from "./attack-time.js";
+import {columnDie} from "./class-dice.js";
+import {PICK, blocksOf, findForm} from "./feature-blocks.js";
+import {abilityOf, dieAtLevel, fullDie, laterParagraphs} from "./natural-weapon-forms.js";
+import {DAMAGE_TYPES, lc} from "../util.js";
+
+const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
+
+// "When you deal damage with an Unarmed Strike, you can deal Bludgeoning damage equal to a roll of your … die plus …"
+const STRIKE_DIE = "(?:(?<die>\\d{1,2}d\\d{1,3})|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)";
+const STRIKE_ABILITY = "your (?<ability>strength|dexterity)(?<both> or dexterity)? modifier";
+const STRIKE_TYPE = `(?:${TYPE} )?`;
+const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?(?: and deal damage)?,"
+	+ " you (?:can )?deal ";
+/** "…, instead of the normal damage", or the end of the sentence. */
+const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's |bludgeoning )?normal damage\\b|(?=\\.))";
+const BETTER_STRIKES = [
+	// "When you hit with your unarmed strike, you can deal piercing damage equal to 1d6 + your Strength modifier"
+	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${NOT_NORMAL}`,
+	// "When you hit with your unarmed strike, you can deal 1d6 + your Strength modifier piercing damage"
+	`${WITH_STRIKE}${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY} ${STRIKE_TYPE}damage${NOT_NORMAL}`,
+	// "Your unarmed strikes deal damage equal to 1d6 + your Strength modifier"
+	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}(?: on (?:a )?hit)?(?:\\.|, and )`,
+	// "Your unarmed strikes deal 1d4 bludgeoning damage"
+	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${TYPE} damage(?: on a hit)?(?:\\.|,? and )`,
+	// "Your unarmed strike uses a d4 for damage"
+	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
+	// "Your damage for an unarmed strike is 1d6 slashing damage"
+	`^your damage (?:for|with) (?:an|your) unarmed strikes? is (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage\\b`,
+	// "The damage die of your unarmed strikes becomes a d6"
+	"^the damage die (?:of|for) your unarmed strikes? (?:is|becomes) an? (?<die>\\d{0,2}d\\d{1,3})(?:\\.|$)",
+	// "You can roll a d6 in place of the normal damage of your unarmed strike"
+	`^you can (?:roll|use) (?:an? )?(?:(?<die>\\d{0,2}d\\d{1,3})|your (?<column>[a-z' ]{1,40}?) die)`
+		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
+].map(form => new RegExp(form, "i"));
+
+/** "If you aren't wielding any weapons or a shield when you make the attack roll, the d6 becomes a d8." */
+const EMPTY_HANDS = /^if you (?:aren't|are not) (?:holding|wielding) any weapons or a shield when you make the attack roll, the d\d{1,3} becomes an? (?<die>d\d{1,3})\b/i;
+/** "You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes." */
+const WITH_DEXTERITY = /\b(?:use|using) (?:your )?dexterity (?:modifier )?(?:instead of|in place of) (?:your )?strength (?:modifier )?for the attack and damage rolls of your unarmed strikes?\b/i;
+
+/** The die of an unarmed strike in the sentences of a block, from the one with the known form on. */
+function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
+	const {die, column} = findForm([line], BETTER_STRIKES).groups;
+	const larger = hasEmptyHands ? findForm(rest, [EMPTY_HANDS])?.groups.die : null;
+	return larger || dieAtLevel(laterParagraphs(rest), level) || die || columnDie(classes, column);
+}
+
+/** The better unarmed strike that a block gives for good, or null. */
+function readStrike ({lines, above}, facts) {
+	const at = lines.findIndex(line => BETTER_STRIKES.some(form => form.test(line)));
+	if (at < 0) return null;
+	const before = [...above, ...lines.slice(0, at)];
+	const isOpen = before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "");
+	const die = isOpen ? null : strikeDie(lines.slice(at), facts);
+	if (!die) return null;
+	const {column, ability, both, type} = findForm([lines[at]], BETTER_STRIKES).groups;
+	const canUseDexterity = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
+	return {
+		die: fullDie(die),
+		abilities: [abilityOf(ability || "strength"), ...(canUseDexterity ? ["dex"] : [])],
+		type: type ? lc(type) : null,
+	};
+}
+
+/**
+ * Better unarmed strikes: [{die, abilities, type}]. `abilities` are the ones that the player can use, and `type` is the
+ * type of the damage or null. `isArmored`: the character wears armor or a shield. A feature that counts only without
+ * armor gives nothing with it. `level` is the level of the character, because a die can grow with it.
+ */
+export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false}, level = 1) {
+	const counts = state => !state || (state === "unarmored" && !isArmored);
+	return named
+		.filter(({entries, feature}) => Array.isArray(entries) && counts(feature?.state))
+		.flatMap(({entries}) => blocksOf("", entries))
+		.map(block => readStrike(block, {classes, hasEmptyHands, level}))
+		.filter(Boolean);
+}

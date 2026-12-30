@@ -3,7 +3,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {betterStrikes} from "../../shared/engine/feature-weapons.js";
+import {betterStrikes} from "../../shared/engine/better-strikes.js";
 import {attacksWithNaturalWeapon, naturalWeapons, specialAttack} from "../../shared/engine/natural-weapons.js";
 import {attackRows, hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";

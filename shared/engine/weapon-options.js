@@ -1,7 +1,7 @@
 // The natural weapons that the player picks for good from the text of a trait or a feat: "Choose one of the following
 // options", and one of them is a pair of claws. Such texts have many forms, so only a trait with a weapon among its
 // options asks. `traitOptions` in species.js reads the lists that name their level.
-import {betterStrikes} from "./feature-weapons.js";
+import {betterStrikes} from "./better-strikes.js";
 import {naturalWeapons} from "./natural-weapons.js";
 import {nounIn} from "./natural-weapon-forms.js";
 import {numberOf, sentences} from "./text-grants.js";
@@ -45,9 +45,13 @@ function optionsBehind (entries) {
 	const list = Array.isArray(inside) ? inside : entries.filter(entry => entry?.name);
 	const options = list.map(optionOf);
 	const isClear = options.length > 1 && options.length <= MAX_OPTIONS && options.every(option => option?.name);
-	return isClear && new Set(options.map(option => option.name)).size === options.length ? options : [];
+	if (!isClear) return [];
+	// The name is also the key of the choice.
+	const names = new Set(options.map(option => option.name));
+	return names.size === options.length ? options : [];
 }
 
+/** Whether an option gives a natural weapon or a better unarmed strike. */
 function givesWeapon ({name, entries}) {
 	const named = [{name, entries, feature: {}}];
 	return naturalWeapons(named).length > 0 || betterStrikes(named, [], {}).length > 0;

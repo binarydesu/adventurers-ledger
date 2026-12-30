@@ -223,11 +223,13 @@ function WeaponPick ({row, onPick}) {
 export function FeatureRow ({row, resources, state, setState, potion = null, sheet, attacks, roll, change, onPick, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
+	// The list of the weapons already names the one in use.
 	const weapon = row.attack?.with && !(row.attackWith && onPick) ? [row.attack.with.name] : [];
 	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
 	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
-		below={<WeaponPick row={row} onPick={onPick} />} sub={[...featureOrigin(row, t), ...weapon, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+		below={<WeaponPick row={row} onPick={onPick} />}
+		sub={[...featureOrigin(row, t), ...weapon, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}

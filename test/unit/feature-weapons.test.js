@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {typesOfText} from "../../shared/engine/actions.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {betterStrikes, columnDie, featureWeapons} from "../../shared/engine/feature-weapons.js";
+import {betterStrikes} from "../../shared/engine/better-strikes.js";
+import {columnDie} from "../../shared/engine/class-dice.js";
+import {featureWeapons} from "../../shared/engine/feature-weapons.js";
 import {newCharacter} from "../../shared/character.js";
 
 const LANCE = "The lance counts as a simple melee weapon with the reach property, and it deals {@damage 1d10} cold damage on a hit. When you attack with it, you can add your Intelligence modifier, instead of Strength or Dexterity, to the attack and damage rolls.";
