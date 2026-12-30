@@ -64,6 +64,48 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 	</div>;
 }
 
+const HINT_EDGE = 8; // px. The space between a hint and the border of the window.
+
+/** Puts the hint below its anchor, or above it when there is no room, and keeps it inside the window. */
+function placeHint (anchor, bubble) {
+	const at = anchor.getBoundingClientRect();
+	const width = document.documentElement.clientWidth;
+	const left = Math.min(at.left + at.width / 2 - bubble.offsetWidth / 2, width - bubble.offsetWidth - HINT_EDGE);
+	const fitsBelow = at.bottom + bubble.offsetHeight + HINT_EDGE <= window.innerHeight;
+	bubble.style.left = `${Math.max(HINT_EDGE, left)}px`;
+	bubble.style.top = `${fitsBelow ? at.bottom : at.top - bubble.offsetHeight}px`;
+}
+
+/**
+ * A short text that shows at once under the mouse or with the keyboard focus, where a `title` makes the user wait. A
+ * touch screen shows none, as with a `title`. The child keeps the text in its accessible name, so that a screen reader
+ * does not depend on the hint. Escape, a click and leaving close it.
+ */
+export function Hint ({text, children}) {
+	const [open, setOpen] = useState(false);
+	const anchor = useRef(null);
+	const bubble = useRef(null);
+	useLayoutEffect(() => {
+		if (!open) return undefined;
+		const place = () => placeHint(anchor.current, bubble.current);
+		const onKey = e => e.key === "Escape" && setOpen(false);
+		place();
+		window.addEventListener("scroll", place, true);
+		window.addEventListener("resize", place);
+		window.addEventListener("keydown", onKey);
+		return () => {
+			window.removeEventListener("scroll", place, true);
+			window.removeEventListener("resize", place);
+			window.removeEventListener("keydown", onKey);
+		};
+	}, [open, text]);
+	return <span ref={anchor} className="hint" onPointerEnter={e => e.pointerType !== "touch" && setOpen(true)} onPointerLeave={() => setOpen(false)}
+		onFocus={e => e.target.matches(":focus-visible") && setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(false)}>
+		{children}
+		{open ? <span ref={bubble} className="hint__bubble" role="tooltip">{text}</span> : null}
+	</span>;
+}
+
 const BANNER_WAIT = 5000; // ms. How long a banner waits when the pointer or the focus is on it.
 
 /**

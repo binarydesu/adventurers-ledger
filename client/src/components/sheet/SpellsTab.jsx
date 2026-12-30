@@ -3,7 +3,7 @@
 import {Fragment, useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "../FilterList.jsx";
-import {SourceBadge, Modal} from "../ui.jsx";
+import {SourceBadge, Modal, Hint} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {spellLevelLabel, spellMaterial, spellTime, isConcentration, isRitual} from "../../lib/format.js";
 import {CastDialog, useCast} from "./CastDialog.jsx";
@@ -18,8 +18,8 @@ import {togglePrepared} from "@shared/engine/decisions.js";
 
 /**
  * The properties of a spell, each in its own fixed place: C concentration, R ritual, M material. C starts or ends the
- * concentration on this spell. R is a mark. The title of M names the material, and a click opens the spell, because a
- * touch screen shows no title.
+ * concentration on this spell. R is a mark. The hint of M names the material, and a click opens the spell, because a
+ * touch screen shows no hint.
  */
 function SpellProps ({sp, concentrating, onConcentrate, onShow, t}) {
 	const text = spellMaterial(sp);
@@ -27,13 +27,20 @@ function SpellProps ({sp, concentrating, onConcentrate, onShow, t}) {
 	const empty = <span className="spell-prop spell-prop--none" aria-hidden="true" />;
 	return <span className="spell-props">
 		{isConcentration(sp)
-			? <button type="button" className={`spell-prop spell-prop--c${concentrating ? " on" : ""}`} aria-pressed={concentrating}
-				aria-label={t("sheet.concentrateOn", {name: sp.name})}
-				title={t(concentrating ? "sheet.concentrationStop" : "sheet.concentrationStart")} onClick={onConcentrate}>C</button>
+			? <Hint text={t(concentrating ? "sheet.concentrationStop" : "sheet.concentrationStart")}>
+				<button type="button" className={`spell-prop spell-prop--c${concentrating ? " on" : ""}`} aria-pressed={concentrating}
+					aria-label={t("sheet.concentrateOn", {name: sp.name})} onClick={onConcentrate}>C</button>
+			</Hint>
 			: empty}
-		{isRitual(sp) ? <span className="spell-prop spell-prop--r" title={t("sheet.ritual")}>R</span> : empty}
-		{sp.components?.m ? <button type="button" className="spell-prop spell-prop--m" aria-haspopup="dialog" aria-label={`${sp.name}: ${material}`}
-			title={material} onClick={onShow}>M</button> : empty}
+		{isRitual(sp)
+			? <Hint text={t("sheet.ritual")}><span className="spell-prop spell-prop--r" role="img" aria-label={t("sheet.ritual")}>R</span></Hint>
+			: empty}
+		{sp.components?.m
+			? <Hint text={material}>
+				<button type="button" className="spell-prop spell-prop--m" aria-haspopup="dialog" aria-label={`${sp.name}: ${material}`}
+					onClick={onShow}>M</button>
+			</Hint>
+			: empty}
 	</span>;
 }
 

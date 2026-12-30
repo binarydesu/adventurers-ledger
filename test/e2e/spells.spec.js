@@ -167,9 +167,8 @@ test("spells: with one caster class, granted spells are in the level groups with
 	await expect(spellRows(box, "Fireflies").locator(".spell-from")).toHaveAttribute("title", /^Item: /);
 	// Casting times in words.
 	await expect(spellRows(box, "Mend Wounds").locator(".col-time")).toHaveText("Action");
-	// M names the material. A click opens the spell, because a touch screen shows no title.
+	// M names the material. A click opens the spell, because a touch screen shows no hint.
 	const material = spellRows(box, "Mend Wounds").getByRole("button", {name: "Mend Wounds: Material: a test token"});
-	await expect(material).toHaveAttribute("title", "Material: a test token");
 	await material.click();
 	await expect(page.getByRole("dialog")).toContainText("M (a test token)");
 	await page.getByRole("dialog").locator(".modal__close").click();
@@ -183,6 +182,37 @@ test("spells: with one caster class, granted spells are in the level groups with
 	await expect(flicker.filter({hasText: "Dawn"}).locator(".col-roll")).toHaveText("");
 	await expect(spellRows(box, "Spark").locator(".col-roll")).toHaveText("");
 	await expectAligned(1);
+});
+
+/** The hint is on the page, the mouse or the keyboard shows it at once, and no title repeats it after a delay. */
+test("spells: C, R and M show their hint at once, inside the window", async () => {
+	await importCharacter(priestCharacter("Hint Caster"));
+	const row = spellRows(page.locator(".spell-box"), "Mend Wounds");
+	const material = row.getByRole("button", {name: "Mend Wounds: Material: a test token"});
+	const hint = page.getByRole("tooltip");
+	await expect(page.locator(".spell-props [title]")).toHaveCount(0);
+	await expect(hint).toHaveCount(0);
+	await material.hover();
+	await expect(hint).toHaveText("Material: a test token");
+	await page.mouse.move(0, 0);
+	await expect(hint).toHaveCount(0);
+	// The keyboard shows the hint too, and Escape takes it away.
+	await material.focus();
+	await page.keyboard.press("Shift+Tab");
+	await page.keyboard.press("Tab");
+	await expect(material).toBeFocused();
+	await expect(hint).toHaveText("Material: a test token");
+	await page.keyboard.press("Escape");
+	await expect(hint).toHaveCount(0);
+	// At the right edge of a narrow window, the hint stays inside.
+	const viewport = page.viewportSize();
+	await page.setViewportSize({width: 320, height: 640});
+	await material.hover();
+	const box = await hint.boundingBox();
+	expect(box.x).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(320);
+	await page.mouse.move(0, 0);
+	await page.setViewportSize(viewport);
 });
 
 test.describe("the spellbook", () => {
