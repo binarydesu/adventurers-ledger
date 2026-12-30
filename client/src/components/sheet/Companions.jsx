@@ -25,18 +25,19 @@ import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
 	startWildShape, endWildShape, damageWildShape, healWildShape,
 } from "@shared/engine/companions.js";
+import {companionChoices, companionOwner, companionStat} from "@shared/engine/companion-values.js";
 import {damageType} from "../../lib/format.js";
 
 // --- Monster browser ------------------------------------------------------------------------------------
 
 /** The preview follows the list after a short pause: a held arrow key must not ask for every stat block. */
-function MonsterPreview ({entry, forDm}) {
+function MonsterPreview ({entry, forDm, companion}) {
 	const [settled, setSettled] = useState(entry);
 	useEffect(() => {
 		const timer = setTimeout(() => setSettled(entry), 120);
 		return () => clearTimeout(timer);
 	}, [entry]);
-	return <MonsterEntry k={settled.k} npcId={settled.npcId} forDm={forDm} />;
+	return <MonsterEntry k={settled.k} npcId={settled.npcId} forDm={forDm} companion={companion} />;
 }
 
 /** All monsters as short entries. The server sends an ETag, so a second look costs only a short check. */
@@ -62,9 +63,9 @@ export function useMonsterList () {
  * identity between renders. `sources` is {policy, inParty}: the allowed sources and whose they are. `favorites` is the
  * kind of the favorites: each monster then has a star, and a button shows only the favorites. `forDm` is for the pages of
  * the DM: the stat blocks then have the control for secret rolls. `npcs` are NPCs of the DM, which stand between the
- * monsters. They have no star. All other props go to FilterList.
+ * monsters. They have no star. `companion` gives the formulas of the stat blocks their values, see MonsterEntry. All other props go to FilterList.
  */
-export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, forDm, npcs, ...listProps}) {
+export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, forDm, npcs, companion, ...listProps}) {
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
@@ -96,7 +97,7 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 		<FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
 			header={favorites && stars.length ? <button type="button" className={`btn flist__stars${showStars ? " active" : ""}`} aria-pressed={showStars}
 				onClick={() => setOnlyStars(!showStars)}><Icon name="star" size={15} /> {t("comp.onlyFavorites", {n: stars.length})}</button> : null}
-			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview entry={r.entry} forDm={forDm} />} {...listProps} />
+			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview entry={r.entry} forDm={forDm} companion={companion} />} {...listProps} />
 	</>;
 }
 
@@ -220,12 +221,50 @@ export function MonsterMini ({stat, roll, who, modeOf, own, abilities = ABILITIE
 
 // --- Companions tab -------------------------------------------------------------------------------------
 
-function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, canEditState, t}) {
+/** The choices that the formulas of a stat block need: the level of the spell and the kind of the creature. */
+function CompanionChoices ({comp, stat, edit, readOnly}) {
+	const t = useT();
+	const {spellLevels, kinds} = useMemo(() => companionChoices(stat), [stat]);
+	if (!spellLevels.length && !kinds.length) return null;
+	return <div className="row wrap companion__choices">
+		{spellLevels.length ? <label className="row small">{t("comp.spellLevel")}
+			<select value={comp.spellLevel ?? spellLevels[0]} disabled={readOnly} onChange={e => edit({spellLevel: Number(e.target.value)})}>
+				{spellLevels.map(n => <option key={n} value={n}>{n}</option>)}
+			</select>
+		</label> : null}
+		{kinds.length ? <label className="row small">{t("comp.kind")}
+			<select value={comp.kind ?? ""} disabled={readOnly} onChange={e => edit({kind: e.target.value || null})}>
+				<option value="">{t("comp.kind.none")}</option>
+				{kinds.map(kind => <option key={kind} value={kind}>{displayName(kind)}</option>)}
+			</select>
+		</label> : null}
+	</div>;
+}
+
+/** Why the card has no hit points or no armor class: the player must choose a variant, or the text is not clear. */
+function MissingValues ({comp, stat}) {
+	const t = useT();
+	const texts = [
+		comp.hpMax === null && stat.hpSpecial ? t("comp.hpText", {text: stat.hpSpecial}) : null,
+		stat.ac === null && stat.acText ? t("comp.acText", {text: stat.acText}) : null,
+	].filter(Boolean);
+	const needsKind = !comp.kind && companionChoices(stat).kinds.length > 0;
+	if (texts.length && needsKind) return <p className="small muted">{t("comp.kind.choose")}</p>;
+	return texts.map(text => <p key={text} className="small muted">{text}</p>);
+}
+
+function CompanionCard ({comp: stored, char, owner, update, setState, roll, modeOf, readOnly, canEditState, t}) {
 	const st = char.state;
-	const {stat, error, retry} = useMonsterStat(comp.monster);
+	const {stat: raw, error, retry} = useMonsterStat(stored.monster);
+	const stat = useMemo(() => raw && companionStat(raw, owner, stored), [raw, owner, stored]);
+	// Without an own maximum, the one of the stat block counts.
+	const comp = {...stored, hpMax: stored.hpMax ?? stat?.hp ?? null};
 	const [full, setFull] = useState(false);
 	const hp = companionHp(st, comp);
 	const edit = patch => update({...char, companions: char.companions.map(c => (c.id === comp.id ? {...c, ...patch} : c))});
+	// Only a formula grows with the character. The number of a stat block is in the companion already.
+	const calculated = raw?.hp === null ? stat.hp : null;
+	const setHpMax = n => edit({hpMax: n === calculated ? null : n});
 	const hpChange = kind => n => setState(s => {
 		const next = changeCompanionHp(s, comp, kind, n);
 		s.companionHp = next.companionHp;
@@ -255,7 +294,7 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 			</div>
 			<div className="companion__hp">
 				<b>{t("sheet.hp")}</b>
-				{canEditState
+				{hp.max === null ? <span>—</span> : canEditState
 					? <span className="companion__hp-fields">
 						<HpField value={hp.current} who={comp.name} label={`${t("sheet.hpCurrent")}: ${comp.name}`} title={t("sheet.hpInputHelp")}
 							onApply={op => (op.type ? false : hpChange(op.kind)(op.n))} />
@@ -270,22 +309,27 @@ function CompanionCard ({comp, char, update, setState, roll, modeOf, readOnly, c
 						<span className="small muted"> / {hp.max}</span>
 						{hp.temp ? <span className="small"> +{hp.temp}</span> : null}
 					</span>}
-				<HpBar cur={hp.current} max={hp.max} />
+				{hp.max === null ? null : <HpBar cur={hp.current} max={hp.max} />}
 				{!readOnly ? <label className="row small">
 					{t("comp.hpMax")}{" "}
-					<IntField min={0} max={9999} value={comp.hpMax} onCommit={n => edit({hpMax: n})} style={{width: 64}} />
+					<IntField min={0} max={9999} value={comp.hpMax} onCommit={setHpMax} style={{width: 64}} />
 				</label> : null}
+				{!readOnly && calculated !== null && comp.hpMax !== calculated ? <button type="button" className="btn btn-xs"
+					onClick={() => edit({hpMax: null})}>{t("comp.useCalculated", {n: calculated})}</button> : null}
 			</div>
+			{raw ? <CompanionChoices comp={stored} stat={raw} edit={edit} readOnly={readOnly} /> : null}
+			{raw ? <MissingValues comp={comp} stat={stat} /> : null}
 			{statBlock()}
 			{readOnly ? (comp.notes ? <p className="small" style={{whiteSpace: "pre-wrap"}}>{comp.notes}</p> : null)
 				: <textarea rows={2} className="companion__notes" maxLength={LIMITS.companionNotes} placeholder={t("comp.notes")} aria-label={t("comp.notes")}
 					value={comp.notes || ""} onChange={e => edit({notes: e.target.value || null})} />}
 		</div>
-		{full ? <MonsterModal k={comp.monster} name={comp.name} onClose={() => setFull(false)} /> : null}
+		{full ? <MonsterModal k={comp.monster} name={comp.name} companion={{owner, spellLevel: comp.spellLevel, kind: comp.kind}}
+			onClose={() => setFull(false)} /> : null}
 	</div>;
 }
 
-function AddCompanion ({char, update, sources, t}) {
+function AddCompanion ({char, owner, update, sources, t}) {
 	// Open while there is no companion. Otherwise the cards come first, and a button opens the browser.
 	const [open, setOpen] = useState(() => !char.companions.length);
 	const [role, setRole] = useState("familiar");
@@ -293,14 +337,12 @@ function AddCompanion ({char, update, sources, t}) {
 	const [reading, setReading] = useState(null);
 	const full = char.companions.length >= LIMITS.companions;
 	const favorites = useFavorites("companion").length > 0;
+	const companion = useMemo(() => ({owner}), [owner]);
 	const add = m => {
-		update({
-			...char,
-			companions: [
-				...char.companions,
-				{id: newItemId(), monster: m.k, name: m.name.slice(0, LIMITS.name), role, hpMax: Math.max(0, Math.min(9999, m.hp ?? 1)), notes: null}
-			]
-		});
+		// Without a number, the maximum comes from the formula of the stat block.
+		const hpMax = m.hp == null ? null : Math.max(0, Math.min(9999, m.hp));
+		const companionEntry = {id: newItemId(), monster: m.k, name: m.name.slice(0, LIMITS.name), role, hpMax, notes: null};
+		update({...char, companions: [...char.companions, companionEntry]});
 		setAdded(m.name);
 	};
 	return <div className="panel" data-testid="add-companion">
@@ -322,20 +364,21 @@ function AddCompanion ({char, update, sources, t}) {
 			</div>
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
 			<FavoriteMonsters kind="companion" label={t("comp.favorites")} action="comp.addOne" sources={sources} check={() => ({off: full})} onPick={add} />
-			{open ? <MonsterBrowser sources={sources} favorites="companion" onShow={setReading}
+			{open ? <MonsterBrowser sources={sources} favorites="companion" companion={companion} onShow={setReading}
 				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: r => add(r.entry)}} /> : null}
 		</div> : null}
-		{reading ? <MonsterModal k={reading.key} name={reading.name} onClose={() => setReading(null)} /> : null}
+		{reading ? <MonsterModal k={reading.key} name={reading.name} companion={companion} onClose={() => setReading(null)} /> : null}
 	</div>;
 }
 
-export function CompanionsTab ({char, update, setState, roll, modeOf, readOnly, canEditState, sources}) {
+export function CompanionsTab ({char, sheet, update, setState, roll, modeOf, readOnly, canEditState, sources}) {
 	const t = useT();
 	const list = char.companions || [];
+	const owner = useMemo(() => companionOwner(sheet), [sheet]);
 	return <>
-		{readOnly ? null : <AddCompanion char={{...char, companions: list}} update={update} sources={sources} t={t} />}
-		{list.length ? list.map(c => <CompanionCard key={c.id} comp={c} char={{...char, companions: list}} update={update} setState={setState} roll={roll}
-			modeOf={modeOf} readOnly={readOnly} canEditState={canEditState} t={t} />)
+		{readOnly ? null : <AddCompanion char={{...char, companions: list}} owner={owner} update={update} sources={sources} t={t} />}
+		{list.length ? list.map(c => <CompanionCard key={c.id} comp={c} char={{...char, companions: list}} owner={owner} update={update} setState={setState}
+			roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={canEditState} t={t} />)
 			: <p className="muted">{t("comp.none")}</p>}
 	</>;
 }

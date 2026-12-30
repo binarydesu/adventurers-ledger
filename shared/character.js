@@ -363,7 +363,10 @@ function validateResource (r, path) {
 	};
 }
 
-/** Companions: monsters from the bestiary with their own name and notes. The hit points are play state. */
+/**
+ * Companions: monsters from the bestiary with their own name and notes. The hit points are play state. Without an own
+ * `hpMax`, the maximum comes from the stat block. `spellLevel` and `kind` are choices for the formulas of the stat block.
+ */
 function validateCompanions (companions) {
 	const ids = new Set();
 	return checkedList(companions, {path: "companions", max: LIMITS.companions, tooMany: "too many companions"}, (e, path) => {
@@ -378,7 +381,9 @@ function validateCompanions (companions) {
 			monster: key(requiredStr(e.monster, LIMITS.key, `${path}.monster`), `${path}.monster`),
 			name: str(e.name ?? "", LIMITS.name, `${path}.name`),
 			role: ["familiar", "animal", "summoned", "mount", "other"].includes(e.role) ? e.role : "other",
-			hpMax: int(e.hpMax, 0, 9999, `${path}.hpMax`),
+			hpMax: e.hpMax === null ? null : int(e.hpMax, 0, 9999, `${path}.hpMax`),
+			...(e.spellLevel == null ? {} : {spellLevel: int(e.spellLevel, 1, 9, `${path}.spellLevel`)}),
+			...(e.kind == null ? {} : {kind: str(e.kind, LIMITS.name, `${path}.kind`)}),
 			notes: str(e.notes, LIMITS.companionNotes, `${path}.notes`),
 		};
 	});

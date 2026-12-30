@@ -36,10 +36,14 @@ export function tempPool (pool, amount, max) {
 
 // --- Companions -----------------------------------------------------------------------------------
 
-/** Hit points of one companion from the play state. A missing entry means full hit points. */
+/**
+ * Hit points of one companion from the play state. A missing entry means full hit points. A maximum that the app calculates
+ * can fall below the stored hit points, so they never show more than the maximum. `hpMax` null: the maximum is not known.
+ */
 export function companionHp (state, companion) {
 	const e = state?.companionHp?.[companion.id];
-	return {current: e?.current ?? companion.hpMax, temp: e?.temp || 0, max: companion.hpMax};
+	const max = companion.hpMax;
+	return {current: max === null ? null : Math.min(max, e?.current ?? max), temp: e?.temp || 0, max};
 }
 
 /**

@@ -13,12 +13,14 @@ const refuses = (more, pattern) => assert.throws(() => plain(more), e => e insta
 /** A stat block with the sentences as an NPC writes them: the same words, but one way to write the spaces and "and". */
 const words = stat => JSON.parse(JSON.stringify(stat).replace(/ +/g, " ").toLowerCase());
 
-test("the copy of each monster has the same stat block, without the key and the source", () => {
+test("the copy of each monster has the same stat block, without the key, the source and what brings it", () => {
 	assert.ok(res.monsterStats.length > 5);
 	for (const stat of res.monsterStats) {
 		const npc = npcFromStat(stat, {ruleset: "2014"});
 		assert.deepEqual(npc.from, {key: stat.k, name: stat.name});
-		assert.deepEqual(words(npcStat(npc)), words({...stat, k: null, source: ""}), stat.name);
+		// An NPC of the DM is no companion of a character.
+		const {summonedByClass, summonedBySpellLevel, ...copied} = stat;
+		assert.deepEqual(words(npcStat(npc)), words({...copied, k: null, source: ""}), stat.name);
 		assert.equal(JSON.stringify(parseNpc(JSON.parse(JSON.stringify(npc)))), JSON.stringify(npc), "the check does not change it again");
 	}
 });

@@ -8,6 +8,7 @@ import {Modal, SourceBadge} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
 import {npcStat} from "@shared/npc/npc.js";
 import {baseName, maskName} from "@shared/npc/npc-names.js";
+import {companionStat} from "@shared/engine/companion-values.js";
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 
 // --- Stat blocks: loaded one by one and kept for the session ----------------------------------------
@@ -100,7 +101,7 @@ export function MonsterView ({stat, secret = false, mask, t}) {
 	const meta = [];
 	meta.push([t("comp.ac"), stat.acText || (stat.ac != null ? String(stat.ac) : "—")]);
 	if (stat.initiative != null) meta.push([t("comp.initiative"), SIGN(stat.initiative)]);
-	meta.push([t("comp.hp"), `${stat.hp ?? "—"}${stat.hpFormula ? ` (${stat.hpFormula})` : ""}${stat.hpSpecial ? ` ${stat.hpSpecial}` : ""}`]);
+	meta.push([t("comp.hp"), [stat.hp, stat.hpFormula && `(${stat.hpFormula})`, stat.hpSpecial].filter(x => x != null && x !== "").join(" ") || "—"]);
 	meta.push([t("comp.speed"), stat.speedText]);
 	if (stat.saves.length) meta.push([t("comp.saves"), stat.saves.map(([k, v]) => `${k.toUpperCase()} ${v}`).join(", ")]);
 	if (stat.skills.length) meta.push([t("comp.skills"), stat.skills.map(([k, v]) => `${displayName(k)} ${v}`).join(", ")]);
@@ -151,9 +152,10 @@ export function useStatRolls () {
 /**
  * The stat block of the monster with this key, or of an NPC of the DM with `npcId`: in the preview of the browser and in its
  * own dialog. With `forDm`, it has the control for secret rolls. Without it, the rolls are like all rolls of the user.
- * `fighter` is the NPC in the initiative (rollMask).
+ * `fighter` is the NPC in the initiative (rollMask). `companion` is {owner, spellLevel, kind} for a companion of a character:
+ * the formulas of the stat block then have their values (companionStat).
  */
-export function MonsterEntry ({k, npcId = null, fighter, forDm = false}) {
+export function MonsterEntry ({k, npcId = null, fighter, forDm = false, companion = null}) {
 	const t = useT();
 	const [secret, line] = useStatRolls();
 	const {stat, error, retry} = useStat(npcId || k, npcId ? loadNpc : loadStat);
@@ -161,15 +163,16 @@ export function MonsterEntry ({k, npcId = null, fighter, forDm = false}) {
 	if (!stat) return <p className="muted">{t("common.loading")}</p>;
 	return <>
 	{forDm ? line : null}
-	<MonsterView stat={stat} secret={forDm && secret} mask={npcId ? rollMask(stat, fighter) : undefined} t={t} />
+	<MonsterView stat={companion ? companionStat(stat, companion.owner, companion) : stat} secret={forDm && secret}
+		mask={npcId ? rollMask(stat, fighter) : undefined} t={t} />
 	</>;
 }
 
 /** `name` is the name of the monster in the list that the user came from. It is the title. */
-export function MonsterModal ({k, npcId = null, fighter, name, forDm, onClose}) {
+export function MonsterModal ({k, npcId = null, fighter, name, forDm, companion, onClose}) {
 	const t = useT();
 	const {stat} = useMonsterStat(npcId ? null : k); // an NPC always comes with its name
 	return <Modal title={name || stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
-		<MonsterEntry k={k} npcId={npcId} fighter={fighter} forDm={forDm} />
+		<MonsterEntry k={k} npcId={npcId} fighter={fighter} forDm={forDm} companion={companion} />
 	</Modal>;
 }
