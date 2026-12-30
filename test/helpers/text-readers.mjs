@@ -37,6 +37,7 @@ export const READERS = {
 		const {times, ...grants} = m.textGrants(one.feature);
 		return [grants, times > 1 ? times : null, m.fixedValues(one.feature)];
 	},
+	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries)],
 	"mastery-rules": (m, one) => {
 		const idx = {itemMasteries: new Map([["gift|xphb", one]])};
 		const [{missDamage, save}] = m.masteryRules(idx, {mastery: ["Gift|XPHB"]}, {abilityMod: 3, pb: 2});
@@ -47,6 +48,7 @@ export const READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
+	"natural-armor", "spell-list",
 ];
 
 /** The functions of the readers in the working copy or the older commit below `root`. */
