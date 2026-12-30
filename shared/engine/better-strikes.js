@@ -14,7 +14,7 @@ import {PICKED_ONCE} from "./pick-words.js";
 import {lc} from "../util.js";
 
 // "When you deal damage with an Unarmed Strike, you can deal Bludgeoning damage equal to a roll of your … die plus …"
-const STRIKE_DIE = "(?:(?<die>\\d{1,2}d\\d{1,3})|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)";
+const STRIKE_DIE = `(?:${DIE}|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)`;
 const STRIKE_ABILITY = `your (?<ability>${ABILITY})(?<both> or dexterity)? modifier`;
 const STRIKE_TYPE = `(?:${TYPE} )?`;
 const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?"
@@ -31,17 +31,17 @@ const BETTER_STRIKES = [
 	// "Your unarmed strikes deal damage equal to 1d6 + your Strength modifier"
 	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strikes deal 1d4 bludgeoning damage"
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? (?:in |as )?${STRIKE_TYPE}damage${STRIKE_END}`,
+	`^your unarmed strikes? (?:can )?deals? ${DIE}(?: (?:\\+|plus) ${STRIKE_ABILITY})? (?:in |as )?${STRIKE_TYPE}damage${STRIKE_END}`,
 	// "Your unarmed strikes deal 1d6 slashing damage + your Strength modifier"
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
+	`^your unarmed strikes? (?:can )?deals? ${DIE} ${TYPE} damage (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strike uses a d4 for damage"
 	`^your unarmed strikes? uses? an? ${DIE} for damage\\b`,
 	// "Your damage for an unarmed strike is 1d6 slashing damage"
-	`^your damage (?:for|with) (?:an|your) unarmed strikes? is (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage\\b`,
+	`^your damage (?:for|with) (?:an|your) unarmed strikes? is ${DIE} ${TYPE} damage\\b`,
 	// "The damage die of your unarmed strikes becomes a d6"
 	`^the damage die (?:of|for) your unarmed strikes? becomes an? ${DIE}(?:\\.|$|,? and |, or )`,
 	// "Your unarmed strikes count as natural weapons and deal 1d6 slashing damage"
-	`^your unarmed strikes? (?:counts?|are considered) (?:as )?[a-z' ]{1,60} and deals? (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage${STRIKE_END}`,
+	`^your unarmed strikes? (?:counts?|are considered) (?:as )?[a-z' ]{1,60} and deals? ${DIE} ${TYPE} damage${STRIKE_END}`,
 	// "You can roll a d6 in place of the normal damage of your unarmed strike"
 	`^you can (?:roll|use) (?:an? )?(?:${DIE}|your (?<column>[a-z' ]{1,40}?) die)`
 		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,

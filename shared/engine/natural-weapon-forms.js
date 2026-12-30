@@ -1,7 +1,7 @@
 // The words with which the books and homebrew describe a natural weapon. natural-weapons.js walks through the texts, and
 // this module knows the sentences: what a hit deals, what the weapon is called, and which ability it uses.
 import {ABILITY, abilityOf} from "./ability-words.js";
-import {DIE as PLAIN_DIE, TYPES} from "./damage-words.js";
+import {DICE, DIE as PLAIN_DIE, TYPES} from "./damage-words.js";
 
 export const WORDS = "[a-z' ]{1,60}?";
 /** "1d6 points of damage" */
@@ -10,7 +10,7 @@ const DIE = `${PLAIN_DIE}(?: points of)?`;
 const TYPE = `(?<type>${TYPES})(?:(?:, or |, | or )(?:${TYPES}))*`;
 const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: modifier)?(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b(?! modifier\\b)`;
 /** "plus 1d6 fire damage". A second part in other words is not clear, and then the first part would be too little. */
-const SECOND_DAMAGE = `(?: (?:\\+|plus|and) (?:an (?:extra|additional) )?(?<extraDie>\\d{1,2}d\\d{1,3}) (?<extraType>${TYPES}) damage\\b)?`
+const SECOND_DAMAGE = `(?: (?:\\+|plus|and) (?:an (?:extra|additional) )?(?<extraDie>${DICE}) (?<extraType>${TYPES}) damage\\b)?`
 	+ "(?! (?:\\+|plus|and) (?:an (?:extra|additional) )?\\d)";
 /** "Piercing damage equal to 1d6 + your Strength modifier", and the other orders of these words. */
 const DAMAGE = [
@@ -23,7 +23,7 @@ const DAMAGE = [
 	`${DIE} (?<type>bludgeoning|piercing|slashing)(?:(?:, or |, | or )(?:bludgeoning|piercing|slashing))* damage\\b`
 		+ `(?: ${MODIFIER})?(?! (?:\\+|plus) (?:your|that|its)\\b)${SECOND_DAMAGE}`,
 	// "1 piercing damage plus 1d4 psychic damage": the strike keeps its own damage.
-	`1 ${TYPE} damage plus (?<extraDie>\\d{1,2}d\\d{1,3}) (?<extraType>${TYPES}) damage\\b`,
+	`1 ${TYPE} damage plus (?<extraDie>${DICE}) (?<extraType>${TYPES}) damage\\b`,
 	// Without a type it is the one of an unarmed strike.
 	`damage equal to ${DIE} ${MODIFIER}(?! (?:as|\\+|plus) )`,
 	`${DIE} ${MODIFIER} damage\\b`,
