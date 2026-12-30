@@ -41,9 +41,9 @@ Your characters are only in your browser, so save them to a file from time to ti
 
 ## Three editions
 
+- The **[static edition](docs/static/README.md)** is a page of your own 5etools site. (Prototype)
 - The **[hosted edition](docs/hosted/README.md)** is one web page for everybody. It is the app behind the link above. (Prototype)
 - The **[server edition](docs/server/README.md)** has accounts and one place for all characters of your group.
-- The **[static edition](docs/static/README.md)** is a page of your own 5etools site. (Prototype)
 
 [docs/EDITIONS.md](docs/EDITIONS.md#which-edition-to-take) compares them.
 
