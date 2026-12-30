@@ -170,7 +170,7 @@ export function SheetPage ({id}) {
 			case "main": return mainTab();
 			case "spells": return <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={ownUpdate} policy={C.policy} roll={roll}
 				modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} />;
-			case "features": return <FeaturesTab result={result} setState={playState} />;
+			case "features": return <FeaturesTab char={char} idx={idx} result={result} setState={playState} />;
 			case "inventory": return <>
 				<MoneyPanel char={char} update={update} readOnly={readOnly} />
 				<InventoryTab char={char} sheet={sheet} update={update} change={ownChange} setState={setState} canEditState={C.canEditState}

@@ -34,7 +34,7 @@ const givesSpells = (...groups) => e => list(e.additionalSpells).some(g => isObj
 /** Spells with a number of uses: {innate: {_: {daily: {1: [...]}}}}. */
 function dailySpells (e) {
 	const hasDaily = levels => isObj(levels) && Object.values(levels).some(x => some(x?.daily));
-	return list(e.additionalSpells).some(g => hasDaily(g?.innate) || hasDaily(g?.known));
+	return list(e.additionalSpells).some(g => [g?.innate, g?.known, g?.prepared].some(hasDaily));
 }
 const byLevel = v => Array.isArray(v) && v.some(n => number(n) && n > 0);
 const tables = e => [...list(e.classTableGroups), ...list(e.subclassTableGroups)];

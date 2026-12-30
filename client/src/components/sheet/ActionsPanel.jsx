@@ -11,7 +11,7 @@ import {Icon} from "../ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ActionPicker} from "./ActionPicker.jsx";
 import {SlotLine} from "./SpellSlots.jsx";
-import {ACTION_TYPES, attackRows, pickWeapon, spellValues, splitStandard, splitTimed} from "@shared/engine/actions.js";
+import {ACTION_TYPES, attackCount, attackRows, pickWeapon, spellValues, splitStandard, splitTimed} from "@shared/engine/actions.js";
 import {timeText} from "@shared/engine/attack-time.js";
 import {TURN_ACTIONS} from "@shared/used-actions.js";
 
@@ -201,7 +201,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 								<TypeIcon type={g.type} />{" "}
 								<span className="grow">{t(`sheet.actionType.${g.type}`)}</span>
 								{g.type === "action"
-									? <span className="small action-cols__count">{t("sheet.attacksPerAction", {n: sheet.attacksPerAction})}</span>
+									? <span className="small action-cols__count">{attackCount(sheet, t)}</span>
 									: null}
 							</span>
 						</th>

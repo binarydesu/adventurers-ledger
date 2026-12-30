@@ -14,9 +14,9 @@ function optionLists (trait) {
 
 /**
  * Opens a Decision for each list that the character has at its level, and adds what the player picked. `idPrefix` starts
- * the ids of the Decisions, and `flags` goes to each feature. `values` is there only for a species.
+ * the ids of the Decisions, and `flags` goes to each feature.
  */
-export function chooseTraitOptions (trait, origin, {idPrefix, source, flags}, {rules, decisions, features, values = null}) {
+export function chooseTraitOptions (trait, origin, {idPrefix, source, flags}, {rules, decisions, features, values}) {
 	const taken = new Set();
 	for (const {level, count, options} of optionLists(trait)) {
 		if (rules.level < level) continue;
@@ -34,7 +34,7 @@ export function chooseTraitOptions (trait, origin, {idPrefix, source, flags}, {r
 			taken.add(value);
 			const option = {...left.get(value), source};
 			features.add(option, origin, {...flags, traitOption: true});
-			values?.addFromText(option);
+			values.addFromText(option, null, {isSpecies: Boolean(flags.speciesTrait)});
 		}
 	}
 }

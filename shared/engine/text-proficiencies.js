@@ -201,6 +201,55 @@ function readSentence (text) {
 	return found;
 }
 
+const LANGUAGE = "(?:the )?([a-z][a-z', -]{2,60}?)(?: languages?)?";
+const LEARN = "you (?:also )?(?:learn to|can|learn how to) speak, read, and write";
+/** [form, match => {grant, instead?}]. `Grants` asks the data whether a name is a language. */
+const LANGUAGES = [
+	[
+		new RegExp(`^(?:you (?:also )?(?:know|learn)|${LEARN}) ${COUNT} (?:other |additional |extra |new |more )?languages? of your choice$`),
+		m => ({grant: {any: countOf(m[1])}}),
+	],
+	[new RegExp(`^${LEARN} ${LANGUAGE} or one other language of your choice$`), () => ({grant: {any: 1}})],
+	[
+		new RegExp(`^${LEARN} ${LANGUAGE} or one other language of your choice if you already know \\1$`),
+		m => ({grant: {[m[1]]: true}, instead: {any: 1}}),
+	],
+	[/^during your [a-z]+ training,? you learned (thieves' cant)\b/, m => ({grant: {[m[1]]: true}})],
+	[new RegExp(`^(?:you know|${LEARN}) ${LANGUAGE}(?:, (?:the|a) secret [^.]*)?$`), m => ({grant: named(namesIn(m[1]))})],
+	[
+		new RegExp(`^(?:you know|you learn|${LEARN}) ${LANGUAGE},? and ${COUNT} (?:other |additional |more )?languages? of your choice(?:, which .*)?$`),
+		m => ({grant: {...named(namesIn(m[1])), any: countOf(m[2])}}),
+	],
+	[/^you learn ([a-z][a-z' -]{2,30}?) and (?:an?|one|two) cantrips?\b/, m => ({grant: {[m[1]]: true}})],
+	[/^you (?:also )?learn (?:the )?([a-z][a-z' -]{2,30}?) language$/, m => ({grant: {[m[1]]: true}})],
+];
+
+/** "You know the Light cantrip" */
+const IS_MAGIC = /\b(?:cantrips?|spells?|how to)\b/;
+
+function readLanguages (text) {
+	for (const [form, read] of LANGUAGES) {
+		const match = form.exec(text);
+		if (match && !IS_MAGIC.test(match[1])) return [{kind: "language", ...read(match)}];
+	}
+	return null;
+}
+
+const PICKS_SKILL = new RegExp(`^choose ${COUNT} of the following skills: (.{5,300})$`);
+const HAS_PICKED_SKILL = /^you (?:gain|have) proficiency (?:in|with) (?:that|the chosen) skill$/;
+const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} of your skill proficiencies(?: with which you lack expertise)?$`);
+const HAS_PICKED_EXPERTISE = /^you (?:gain|have) expertise (?:in|with) (?:that|the chosen|those) skills?$/;
+/** What a sentence lets the player choose, for the next sentence: {skills} or {expertise}, or null. */
+function readPick (text) {
+	const [, count, list] = PICKS_SKILL.exec(text) || [];
+	if (count) {
+		const skills = ofList(list, countOf(count));
+		return skills && {skills};
+	}
+	const [, number] = PICKS_EXPERTISE.exec(text) || [];
+	return number ? {expertise: countOf(number)} : null;
+}
+
 /** "If you already have this proficiency, you gain ... instead" */
 const IF_KNOWN = /^if you (?:already have (?:it|(?:this|that|the|one of these|either of these|either|these)(?: [a-z]+)?(?: proficienc(?:y|ies))?)|are already proficient (?:in|with) (?:it|(?:this|that) (?:skill|tool)|either)), (?=you )/;
 /** "If you are already proficient with smith's tools, you ...": only for this one */
@@ -256,6 +305,8 @@ function readBlock ({lines, above}, {className, level}, out) {
 	const grants = [];
 	const expertise = [];
 	let last = [];
+	let picked = null; // what the sentence before lets the player choose
+	let anyExpertise = 0;
 	for (const line of lines) {
 		const words = addressed(usual(line), className);
 		if (isLater(words, level)) {
@@ -263,7 +314,17 @@ function readBlock ({lines, above}, {className, level}, out) {
 			continue;
 		}
 		const text = words.replace(LEAD, "").replace(LEAD, "").replace(ALREADY, "");
-		const found = readSentence(text);
+		const before = picked;
+		picked = readPick(text);
+		if (picked) continue;
+		if (before?.expertise && HAS_PICKED_EXPERTISE.test(text)) {
+			anyExpertise += before.expertise;
+			continue;
+		}
+		const isPicked = before?.skills && HAS_PICKED_SKILL.test(text);
+		// A choice for something else: what follows can depend on it.
+		if (before && !isPicked) break;
+		const found = isPicked ? [{kind: "skill", grant: before.skills, isPicked}] : readLanguages(text) || readSentence(text);
 		if (found) {
 			grants.push(...found);
 			last = found;
@@ -279,15 +340,19 @@ function readBlock ({lines, above}, {className, level}, out) {
 	}
 	out.grants.push(...grants);
 	out.expertise.push(...expertise);
+	if (anyExpertise) out.anyExpertise = (out.anyExpertise || 0) + anyExpertise;
 }
 
 const cache = new WeakMap();
 /**
- * {grants: [{kind, grant, instead?}], expertise}. `kind` is skill, tool, armor, weapon, save or weaponName, and `grant`
- * has the form of 5etools, for example {arcana: true} or {choose: {from, count}}. Two forms are of this module:
+ * {grants: [{kind, grant, instead?}], expertise, anyExpertise?}. `kind` is skill, language, tool, armor, weapon, save or
+ * weaponName, and `grant` has the form of 5etools, for example {arcana: true} or {choose: {from, count}}. Two forms are
+ * of this module:
  * - {ofClass: "fighter", count, also?}: skills from the list of this class, or the skill `also`
  * - `weaponName` can be a weapon or another word, so the caller has to look for it in the data
- * `instead` is what the character gets for each named proficiency that it has already. `expertise` has names of skills.
+ * `isPicked`: the sentence before has the choice.
+ * `instead` is what the character gets for each named proficiency that it has already. `expertise` has names of skills,
+ * and `anyExpertise` is a number of skills that the player chooses for it.
  */
 export function textProficiencies (ent) {
 	let hit = cache.get(ent);

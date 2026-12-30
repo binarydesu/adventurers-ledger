@@ -21,6 +21,9 @@
 - 2024 rules: marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow. A mark names the attacker and its end. Players set marks on their sheet with "+ Effect", and the DM sets them in the initiative with "Conditions". A mark is a reminder: it changes no numbers and does not end by itself at a turn. A rest or the end of the fight removes it.
 - 2024 rules: the DM can switch off weapon mastery for a whole party, in the settings of the party under "Variants of the rules". The sheets and the builder then show no masteries, and Nick has no effect. The choices of the players stay stored.
 - Builder: a warning when a feat or an option needs something that the character does not have: another feat, a class feature, a background, a pact, another option, or a level in a class. The lists mark such entries before you choose. You can still choose them. This works for both rules versions, for partner content and for homebrew. What the app cannot check, for example a spell or a campaign, gives no warning.
+- Sheet: in the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a speed that counts only for a time. The open feature names these values. This works for both rules versions, for partner content and for homebrew.
+- Sheet: more values from the text of features, feats, traits and options count: bonuses to initiative, saving throws and armor class, resistances and immunities of auras, languages, speeds, hit points for each level, and one skill or Expertise of your choice. A character that you made before can have a new open choice, for example for Thieves' Cant (2024) or Primal Lore.
+- Sheet: the number of attacks with a pact weapon stands beside the number of attacks.
 
 **Changed**
 
@@ -46,6 +49,7 @@
 - Companions: the attack bonus, the damage and the save DC of a companion come from the character too, such as "your spell attack modifier", "1d8 + PB" or "1d6 + 4 + the spell's level". You can roll these attacks from the card. An attack with a part that is not clear stays a text.
 - Attacks of companions and beast forms: extra damage under a condition, such as "if the target is prone", has its own line with the condition. Before, each hit added it. If the damage can have one of several types, the attack no longer names the first or the last of them only.
 - Stat blocks: a long text for the hit points is no longer cut. Homebrew that writes a fixed number as a text has this number in the lists too.
+- Spells that a species or a feat prepares with free uses, such as the ones of a dragonmark, are on the sheet with their counter.
 - Class features: a saving throw proficiency from a feature counts, such as Slippery Mind, Diamond Soul or Iron Mind. Before, the sheet showed the save without the proficiency bonus.
 - Class features: skills, tools, armor and weapons that only the text of a feature gives count, for example of the Arcana Domain, the Way of Mercy or the War Domain. If the text lets you choose, the builder asks. A character that you made before can have such an open choice. This also works for homebrew and partner content.
 - 2024 rules: a shield adds to the armor class only if you have training with shields. A magic bonus of the shield stays.

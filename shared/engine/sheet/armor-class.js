@@ -1,7 +1,7 @@
 // The armor class: worn armor, the features that replace it, natural armor, and what adds to each of them. The highest
 // way counts, and the sheet shows the others too.
 import {AC_FORMULAS, NATURAL_ARMOR_TRAITS, NO_ARMOR_ITEMS, matchesRule} from "../curated.js";
-import {isArmor, isShield, itemBonus, itemTypeCode} from "../items.js";
+import {isArmor, isShield, isWeapon, itemBonus, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
 import {sum} from "../numbers.js";
 import {lc} from "../../util.js";
@@ -70,6 +70,23 @@ function unarmoredWays ({mod, withUses, textEffects, ruleset}, shield) {
 	return ways;
 }
 
+/** Whether a character has a melee weapon in each hand. A weapon that needs both hands is not one of them. */
+function hasTwoWeapons (equipped) {
+	const melee = equipped.filter(({item}) => isWeapon(item) && itemTypeCode(item) !== "R" && !propertyCodes(item).includes("2H"));
+	return !equipped.some(({item}) => isShield(item)) && sum(melee.map(({entry}) => Number(entry.qty) || 1)) > 1;
+}
+
+/** A check for the rules with a bonus to the armor class: what the character has to wear or to hold for one. */
+function effectCheck ({inventory}, armor) {
+	const equipped = inventory.filter(i => i.entry.equipped);
+	const kind = armor && ARMOR_KINDS[itemTypeCode(armor.item)];
+	return ({requiresArmor, requiresWeapon}, inArmor) => {
+		if (requiresArmor && (!inArmor || (requiresArmor !== true && requiresArmor !== kind))) return false;
+		if (requiresWeapon === "two") return hasTwoWeapons(equipped);
+		return !requiresWeapon || equipped.some(({item}) => isWeapon(item) && ruleNames(item).includes(requiresWeapon));
+	};
+}
+
 function armorWarnings ({armor, shield}, forbiddenBy, {prof, ruleset}) {
 	const warnings = [];
 	if (forbiddenBy) warnings.push({key: "warn.armorForbidden", params: {name: forbiddenBy.name, item: armor.item.name}});
@@ -90,7 +107,8 @@ export function armorClass (facts) {
 	const instead = armor ? natural.shells.find(shell => shell.wornArmor) : null;
 
 	const always = gear.bonus + natural.bonus + modifier("ac");
-	const fromEffects = inArmor => sum(effects.filter(e => e.rule.ac && (inArmor || !e.rule.requiresArmor)).map(e => e.rule.ac));
+	const counts = effectCheck(facts, armor);
+	const fromEffects = inArmor => sum(effects.filter(({rule}) => rule.ac && counts(rule, inArmor)).map(e => e.rule.ac));
 	const withBonuses = (ways, inArmor) => ways.map(({label, value}) => ({label, value: value + always + fromEffects(inArmor)}));
 
 	let ways = armor ? [{label: armor.item.name, value: wornArmorValue(armor, facts)}] : unarmoredWays(facts, shield);

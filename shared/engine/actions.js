@@ -536,3 +536,8 @@ export const addAction = (char, id, type) => withOwn(char, own => ({
 	hidden: own.hidden.filter(key => key !== `${id}||${type}`),
 	added: [...own.added.filter(a => a.feature !== id || a.type !== type), {feature: id, type}],
 }));
+
+/** How many attacks the Attack action has, as a text. Some features add attacks only for the weapon of a pact. */
+export const attackCount = ({attacksPerAction, attacksWithPact}, t) => (attacksWithPact
+	? t("sheet.attacksWithPact", {n: attacksPerAction, pact: attacksWithPact})
+	: t("sheet.attacksPerAction", {n: attacksPerAction}));

@@ -218,6 +218,39 @@ test("one origin with two usages for one spell makes one row", () => {
 	assert.deepEqual(marks(rows[0]), {name: "Testling", type: "species", usage: ["always", "longRest"]});
 });
 
+/** The spells of a species with these `additionalSpells`: the rows of the sheet and the counters. */
+function speciesSpells (block, {ruleset = "2024", char = wizard3} = {}) {
+	const races = new Map(idx.races).set("testling|tst", {...idx.races.get("testling|tst"), additionalSpells: [{ability: "wis", ...block}]});
+	const copy = {...idx, races};
+	const result = evaluate(char({ruleset, species: {key: "testling|tst"}}), copy);
+	const {boxes, other} = spellBoxes(result, copy);
+	const rows = rowsOf([...boxes.flatMap(b => b.groups), ...(other?.groups || [])]).filter(r => r.from?.type === "species");
+	return {result, usage: Object.fromEntries(rows.map(r => [r.key, r.usage.map(u => u.id)])), counters: result.sheet.resources.map(r => r.name)};
+}
+
+test("a prepared spell with free uses inside the prepared list stays prepared and has a counter", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const {usage, counters} = speciesSpells({prepared: {_: {daily: {"1e": ["veil|tst", "bolt|tst"]}}, 3: {rest: {1: ["mend wounds|tst"]}}, 9: {daily: {1: ["burst|tst"]}}}}, {ruleset});
+		assert.deepEqual(usage, {"veil|tst": ["always", "longRest"], "bolt|tst": ["always", "longRest"], "mend wounds|tst": ["always", "shortRest"]});
+		assert.deepEqual(counters.filter(n => /Veil|Bolt|Mend/.test(n)).length, 3);
+	}
+});
+
+test("a character without a spellcasting class gets the free uses of a prepared list too", () => {
+	const fighter = extra => ({...newCharacter({ruleset: "2024"}), abilities: {base: SCORES}, levels: levels("fighter|tst", 1), ...extra});
+	assert.deepEqual(speciesSpells({prepared: {_: {daily: {1: ["veil|tst"]}}}}, {char: fighter}).usage, {"veil|tst": ["always", "longRest"]});
+});
+
+test("a known spell with free uses has these uses, and a spell at will in a prepared list is at will", () => {
+	assert.deepEqual(speciesSpells({known: {1: {rest: {1: ["veil|tst"]}}}}).usage, {"veil|tst": ["shortRest"]});
+	assert.deepEqual(speciesSpells({prepared: {_: {will: ["veil|tst"]}}}).usage, {"veil|tst": ["always", "will"]});
+});
+
+test("the choice of a prepared spell with a free use is one Decision", () => {
+	const {result} = speciesSpells({prepared: {_: {daily: {1: [{choose: "level=1", count: 1}]}}}});
+	assert.equal(result.choices.filter(c => c.kind === "spell" && c.origin?.type === "species").length, 1);
+});
+
 test("a granted spell shows its own numbers only when they differ from the numbers of the box", () => {
 	const result = evaluate(priest3({inventory: [RING, WAND]}), idx);
 	const {boxes} = spellBoxes(result, idx);

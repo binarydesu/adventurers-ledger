@@ -5,6 +5,9 @@ import {lc} from "../../util.js";
 
 const SPEED_KINDS = ["walk", "burrow", "climb", "fly", "swim"];
 
+/** The rules of a species without the bonus to the armor class, which natural-armor.js reads. */
+const withoutArmorClass = rules => rules.filter(rule => !rule.ac);
+
 export class LastingValues {
 	/** `modes` is the ModePicks of the character. */
 	constructor ({modes}) {
@@ -76,13 +79,13 @@ export class LastingValues {
 	}
 
 	/** Resistances, immunities, senses and speeds that stand only in the text of an entry. A field of the data counts first. */
-	addFromText (ent, classKey) {
+	addFromText (ent, classKey, {isSpecies = false} = {}) {
 		if (this.readTexts.has(ent)) return;
 		this.readTexts.add(ent);
 		// With a pick, the text of a Mode counts without its other options.
 		const picked = this.modes.pickedIn(ent, classKey);
 		const option = picked?.parts.blocks.get(picked.mode.value);
-		if (option) this.addFromText(option, classKey);
+		if (option) this.addFromText(option, classKey, {isSpecies});
 		const source = picked ? picked.parts.common : ent;
 
 		const {senses, speeds, walk, rules, armorClass, ...defenses} = fixedValues(source);
@@ -93,13 +96,13 @@ export class LastingValues {
 			for (const sense of senses.filter(s => !source[s.sense])) this.#addTextSense(sense);
 		}
 		this.textSpeeds.push(...speeds);
-		const all = [...(walk ? [{speed: walk}] : []), ...rules];
-		if (all.length || armorClass) this.textEffects.push({name: source.name, rules: all, armorClass, classKey});
+		const all = [...(walk ? [{speed: walk}] : []), ...(isSpecies ? withoutArmorClass(rules) : rules)];
+		if (all.length || armorClass) this.textEffects.push({name: source.name, rules: all, armorClass, classKey, ...(isSpecies ? {isSpecies} : {})});
 	}
 
-	/** Hit points that stand only in the text of a trait of the species. The data has fields for its other values. */
+	/** Bonuses that stand only in the text of a trait of the species. The data has fields for its other values. */
 	addTraitText (trait) {
-		const {rules} = fixedValues(trait);
+		const rules = withoutArmorClass(fixedValues(trait).rules);
 		if (rules.length) this.textEffects.push({name: trait.name, rules, isSpecies: true});
 	}
 

@@ -32,8 +32,8 @@ export function createCollectors (rules) {
 	const grants = new Grants({rules, decisions, proficiencies, values});
 	const featQueue = new FeatQueue({rules, decisions, classes});
 	const optionPools = new OptionPools();
-	const filled = {rules, notes, decisions, features, increases, grants, spells, featQueue, optionPools};
-	const options = new OptionalFeatures({...filled, values});
+	const filled = {rules, notes, decisions, features, increases, grants, values, spells, featQueue, optionPools};
+	const options = new OptionalFeatures(filled);
 	const feats = new Feats(filled);
 	return {rules, notes, decisions, classes, features, modes, values, proficiencies, increases, spells, grants, featQueue, optionPools, options, feats};
 }

@@ -115,6 +115,7 @@ All editions have the features on this page. What only one edition has is in its
   - Proficiency dice: the sheet shows and rolls a die in the place of the proficiency bonus.
   - No weapon mastery (2024 rules): the sheets and the builder show no masteries. The choices of the players stay stored.
 - A banner above the sheet names the parts of a character that the app does not apply.
+- In the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a speed for a time. The open feature names these values.
 - The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
 - The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.

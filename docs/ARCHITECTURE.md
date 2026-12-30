@@ -65,7 +65,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
   of classes and subclasses, it reads only resistances, immunities, senses, speeds, hit points for each level and
   formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
-  armor class, the text wins over a row of `curated.js`.
+  armor class, the text wins over a row of `curated.js`. `text-effects.js` has the sentences for bonuses to initiative,
+  saving throws and armor class. Feats, traits and options use the same readers.
+- `only-text.js` finds the values that stand only in the text of a feature. It calculates the character with and without
+  the feature. A value that `promises.js` finds in the text, and that changes nothing on the sheet, is only text. The tab
+  "Features" does this work in small steps after it is on the screen.
 - `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
   the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the

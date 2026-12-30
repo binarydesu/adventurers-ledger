@@ -2,7 +2,8 @@
 // backgrounds, feats, optional features and features of classes have the same fields.
 import {displayName, slug, lc} from "../../util.js";
 import {ruleNames, isWeapon} from "../items.js";
-import {EXPERTISE_FEATURES} from "../curated.js";
+import {EXPERTISE_FEATURES, matchesRule} from "../curated.js";
+import {fixedValues} from "../text-grants.js";
 import {textProficiencies} from "../text-proficiencies.js";
 import {describeProfObject} from "../proficiency-words.js";
 import {readWeaponFilter} from "../weapon-proficiency.js";
@@ -17,6 +18,16 @@ const PROFICIENCIES = [
 const DEFENSES = [["resist", ""], ["immune", ":imm"], ["conditionImmune", ":cimm"]];
 /** Keys of a grant that are no name of a proficiency. */
 const NO_NAMES = ["any", "anySkill", "other"];
+
+/** The ids of the Decisions of one text. Each kind that the app learned to read later has its own numbers, so old Answers stay. */
+function textIds (idPrefix) {
+	const next = {text: 0, textLanguage: 0, textPick: 0};
+	return (kind, isPicked) => {
+		const field = isPicked ? "textPick" : "text";
+		const group = kind === "language" ? "textLanguage" : field;
+		return `${idPrefix}:${group}${next[group]++}`;
+	};
+}
 
 export class Grants {
 	/** The collectors that it fills: `decisions`, `proficiencies` and `values` (LastingValues). */
@@ -65,12 +76,13 @@ export class Grants {
 	 * of the feature.
 	 */
 	addFromText (ent, idPrefix, origin, cls) {
-		const {grants, expertise} = textProficiencies(ent);
+		const {grants, expertise, anyExpertise} = textProficiencies(ent);
 		const hasField = kind => PROFICIENCIES.some(([k, field]) => k === kind && ent[field]?.length);
 		const isInExpertisePool = EXPERTISE_FEATURES.some(rule => rule.grantsProficiency && lc(rule.feature) === lc(ent.name));
-		grants.forEach(({kind, grant, instead}, i) => {
+		const idOf = textIds(idPrefix);
+		grants.forEach(({kind, grant, instead, isPicked}) => {
+			const id = idOf(kind, isPicked);
 			if (hasField(kind) || (kind === "skill" && isInExpertisePool)) return;
-			const id = `${idPrefix}:text${i}`;
 			if (kind === "weaponName") {
 				this.#addWeaponNames(grant, origin);
 				return;
@@ -80,12 +92,30 @@ export class Grants {
 			this.addProficiencies(kind, [this.#usualGrant(kind, Object.fromEntries(Object.entries(grant).filter(isNew)), cls)], id, origin);
 			known.forEach((_, n) => this.addProficiencies(kind, [this.#usualGrant(kind, instead, cls)], n ? `${id}:${n}` : id, origin));
 		});
-		if (!ent.expertise?.length) for (const name of expertise) this.proficiencies.addSkill(name, 2);
+		if (ent.expertise?.length) return;
+		for (const name of expertise) this.proficiencies.addSkill(name, 2);
+		const about = {name: ent.name, cls: lc(cls?.name), ruleset: this.rules.ruleset, origin: "class"};
+		const isInTable = EXPERTISE_FEATURES.some(rule => matchesRule(rule, about));
+		if (anyExpertise && !isInTable) this.proficiencies.expertise.push({count: anyExpertise, origin});
+	}
+
+	/** A resistance to one damage type that the text lets the player choose for good. A field of the data counts first. */
+	addResistanceFromText (ent, idPrefix, origin) {
+		const from = fixedValues(ent).resistOneOf;
+		if (from && !ent.resist?.length) this.#addDefenses("resist", [{choose: {from}}], `${idPrefix}:text`, origin);
+	}
+
+	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree. */
+	#knownLanguages (grant) {
+		const names = new Set([...this.rules.idx.languages.values()].map(language => lc(language.name)));
+		const known = Object.entries(grant).filter(([name, value]) => value !== true || names.has(name));
+		return Object.fromEntries(known);
 	}
 
 	/** The grant of a text in the form of the data: with the skills of a class, and without the saving throws that are known. */
 	#usualGrant (kind, grant, cls) {
 		if (grant.ofClass) return this.#skillsOfClass(grant, cls);
+		if (kind === "language") return this.#knownLanguages(grant);
 		if (kind !== "save" || !grant.choose) return grant;
 		const from = grant.choose.from.filter(name => !this.proficiencies.has("save", name));
 		return from.length ? {choose: {...grant.choose, from}} : {};

@@ -7,8 +7,8 @@ const MAX_ROUND = 100;
 
 export class Feats {
 	/** It reads `featQueue`, and it fills the other collectors. */
-	constructor ({rules, notes, decisions, features, increases, grants, spells, optionPools, featQueue}) {
-		Object.assign(this, {rules, notes, decisions, features, increases, grants, spells, optionPools, featQueue});
+	constructor ({rules, notes, decisions, features, increases, grants, values, spells, optionPools, featQueue}) {
+		Object.assign(this, {rules, notes, decisions, features, increases, grants, values, spells, optionPools, featQueue});
 		this.masteries = 0; // the kinds of weapons for Weapon Mastery that feats add
 		this.read = []; // the entries of the queue, see Qualification. One with a feat also has `feat` and its `feature`.
 	}
@@ -44,6 +44,7 @@ export class Feats {
 		const isResilient = lc(feat.name) === "resilient";
 		const saves = ability ? [{[ability]: true}] : null;
 		this.grants.add(isResilient ? {...feat, savingThrowProficiencies: saves} : feat, idPrefix, origin);
+		this.values.addFromText(feat);
 		this.featQueue.chooseByLevel(feat, idPrefix, origin, entry.level, progression => progressionAt(progression, level));
 		this.spells.add(feat.additionalSpells, idPrefix, origin, {inherited: ability, entries: feat.entries});
 		this.optionPools.open(feat, `feat|${slug(entry.originId)}`, level, origin);

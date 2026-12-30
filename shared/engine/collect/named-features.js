@@ -72,6 +72,8 @@ function curatedEffects (named, ruleset) {
 	return found.filter(effect => effect.named);
 }
 
+/** The fields of a rule that the table and the text of one feature give only once. */
+const ONCE = ["speed", "initiative", "saveBonus", "ac"];
 const givesHitPoints = rule => Boolean(rule.hpPerLevel || rule.hpPerClassLevel || rule.hpFlat);
 
 /**
@@ -82,17 +84,14 @@ export function featureEffects (named, texts, classes, ruleset) {
 	// Hit points in the text count before the ones of curated.js.
 	const withHitPoints = new Set(texts.filter(({rules}) => rules.some(givesHitPoints)).map(({name}) => lc(name)));
 	const curated = curatedEffects(named, ruleset).filter(({rule, named: {name}}) => !givesHitPoints(rule) || !withHitPoints.has(lc(name)));
-	const withSpeed = new Set(curated.filter(e => e.rule.speed && e.named.origin === "class").map(e => lc(e.named.name)));
-	// A speed that curated.js or the class table has already does not count again.
-	const isKnown = ({name, classKey}) => {
-		if (!classKey) return false;
-		if (withSpeed.has(lc(name))) return true;
-		return /^unarmored movement/i.test(name) && Boolean(unarmoredMovement(classes.entryOf(classKey), classes.levelOf(classKey)));
-	};
-	const fromTexts = texts.filter(text => !isKnown(text)).flatMap(({name, rules, classKey, isSpecies}) => {
+	// What curated.js or the class table has already does not count again.
+	const isInTable = ({name}, rule) => curated.some(e => lc(e.named.name) === lc(name) && ONCE.some(field => e.rule[field] && rule[field]));
+	const isOfClassTable = ({name, classKey}) => Boolean(classKey) && /^unarmored movement/i.test(name)
+		&& Boolean(unarmoredMovement(classes.entryOf(classKey), classes.levelOf(classKey)));
+	const fromTexts = texts.filter(text => !isOfClassTable(text)).flatMap(({name, rules, classKey, isSpecies}) => {
 		const origin = isSpecies ? "species" : "optionalfeature";
 		const named = {name, origin: classKey ? "class" : origin, cls: null, classKey: classKey || null};
-		return rules.map(rule => ({rule, named}));
+		return rules.filter(rule => !isInTable(named, rule)).map(rule => ({rule, named}));
 	});
 	return [...curated, ...fromTexts];
 }

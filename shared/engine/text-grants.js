@@ -3,7 +3,8 @@
 // classes. This module reads a small set of fixed sentences. A sentence with another form gives nothing: a missing bonus
 // is better than a wrong one. `textGrants` reads optional features, `fixedValues` the features of classes and subclasses.
 import {allTexts, MAX_SENTENCE, sentences} from "./feature-text.js";
-import {PICKS_SOME} from "./pick-words.js";
+import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
+import {effectOf} from "./text-effects.js";
 import {ABILITIES, CONDITIONS, DAMAGE_TYPES, SKILLS, lc} from "../util.js";
 
 const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
@@ -97,6 +98,17 @@ function read (lines) {
 	return out;
 }
 
+/** Adds the bonuses and the speeds that `fixedValues` reads. It knows whether they depend on a time or a choice. */
+function withFixedValues (first, ent) {
+	const {rules, speeds} = fixedValues(ent);
+	const hasInitiative = first.rules?.some(({initiative}) => initiative);
+	const bonuses = rules.filter(({initiative, saveBonus, ac}) => (initiative && !hasInitiative) || saveBonus || ac);
+	const likeWalking = speeds.filter(({mode, feet}) => feet === null && !first.speeds?.includes(mode)).map(({mode}) => mode);
+	if (bonuses.length) first.rules = [...(first.rules || []), ...bonuses];
+	if (likeWalking.length) first.speeds = [...(first.speeds || []), ...likeWalking];
+	return first;
+}
+
 const cache = new WeakMap();
 /**
  * {first, again, times}: what the first pick gives, what each further pick adds, and how often a player can take the
@@ -119,7 +131,7 @@ export function textGrants (ent) {
 		more.push(rest.charAt(0).toUpperCase() + rest.slice(1), ...inner.slice(1));
 		times = /multiple|more/i.test(m[1]) ? 8 : 2;
 	}
-	const first = read(own);
+	const first = withFixedValues(read(own), ent);
 	const again = read(more);
 	// "a new tool each time", "its benefit for a new skill proficiency each time": the same as the first pick.
 	if (/\beach time\b/i.test(more[0] || "") && !Object.keys(again).length) Object.assign(again, first);
@@ -151,9 +163,15 @@ const SENSES = new RegExp(`^you (?:have|gain) ${RANGE}(?: and ${RANGE})?$`, "i")
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, its range increases by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+/** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
+const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
+const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
+const CANNOT_BE = /^you can['’]t be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
+/** The player sees this advantage in the text. It does not bind the value behind it. */
+const ALWAYS_ADVANTAGE = /^you have advantage on [a-z ]*saving throws(?: against [a-z ,]{1,60})?$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
 const HOW_FAST = "(?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)";
 const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? ${HOW_FAST}(?: and can hover)?$`, "i");
@@ -163,6 +181,8 @@ const NAMED_LEVEL = "(?:an?|another) ([a-z' -]{2,30}) level|a level in the ([a-z
 /** "Your hit point maximum increases by 3, and it increases by 1 again whenever you gain a level in this class" */
 const HIT_POINTS = new RegExp(`^your hit points? maximum (?:also )?increases by (\\d+)(?: points?)?,? and (?:it )?increases by (\\d+) (?:again )?`
 	+ `(?:whenever|each time|every time) you gain (?:a level( in this class)?|${NAMED_LEVEL})$`, "i");
+/** "Your hit point maximum increases by 1 per mystic level" */
+const HIT_POINTS_PER_LEVEL = /^your hit points? maximum increases by (\d+) (?:per|for (?:each|every)) (?:([a-z' -]{2,30}) )?level$/i;
 const HIT_POINTS_OF_LEVEL = /^your hit points? maximum increases by an amount equal to (twice )?your (?:([a-z' -]{2,30}) )?level$/i;
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
 const NO_ARMOR = "(?:(?:while|when) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
@@ -173,6 +193,18 @@ const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, your (?:base )?(?:ac|a
 
 /** "You can't use a shield and gain this benefit", behind the sentence with the armor class. */
 const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?:still )?(?:gain|have) (?:the|this|these) benefits?\b/i;
+
+/** The character is always in its own aura, so a value for "you and your allies" is one for the character. */
+const AURA = new RegExp("^(?:[^.;]{1,200}; )?you and (?:your allies (.+) while in (?:your|the) aura(?: of [a-z]+)?"
+	+ "|(?:any )?friendly creatures within \\d+ feet of you (.+?)(?: while (?:you are|you['’]re) conscious)?)$", "i");
+/** What happens to somebody else in the aura is no limit for the character. */
+const ALLY_ENTERS = /^if an? (?:[a-z]+ )?(?:ally|creature) enters the aura\b/i;
+
+/** The types of a list such as "fire, cold, and acid", or null when one of the words is no type. */
+function damageTypes (text) {
+	const types = lc(text).split(/,\s*(?:(?:and|or) )?|\s+(?:and|or)\s+/).map(x => x.replace(/ damage$/, "").trim());
+	return types.every(x => DAMAGE.has(x)) ? types : null;
+}
 
 /** "disease, poison damage, and the poisoned condition" as {immune, conditionImmune}, or null. "Poison" alone is both. */
 function immunities (text) {
@@ -190,18 +222,21 @@ function immunities (text) {
 /** [form of a clause, (match, out, clause) => false when the clause gives nothing after all]. The first form that fits counts. */
 const VALUES = [
 	[RESISTANCE, (m, out) => {
-		const types = lc(m[1]).split(/,\s*(?:and )?|\s+and\s+/).map(x => x.replace(/ damage$/, "").trim());
-		if (!types.every(x => DAMAGE.has(x))) return false;
-		out.resist.push(...types);
+		const types = damageTypes(m[1]);
+		if (types) out.resist.push(...types);
+		return Boolean(types);
+	}],
+	[LIMITED_RESISTANCE, (m, out) => {
+		const types = damageTypes(m[1]);
+		if (types) out.resist.push(`${types.join(", ")} from ${lc(m[2])}`);
+		return Boolean(types);
+	}],
+	[SPELL_RESISTANCE, (m, out) => {
+		out.resist.push("damage from spells");
 		return true;
 	}],
-	[IMMUNITY, (m, out) => {
-		const found = immunities(m[1]);
-		if (!found) return false;
-		out.immune.push(...found.immune);
-		out.conditionImmune.push(...found.conditionImmune);
-		return true;
-	}],
+	[IMMUNITY, readImmunity],
+	[CANNOT_BE, readImmunity],
 	[SENSES, readSenses],
 	[GRANTED_SENSE, readSenses],
 	[WIDER_SENSE, (m, out) => {
@@ -223,6 +258,7 @@ const VALUES = [
 		const [, first, more, ofThisClass, ...names] = m;
 		return addHitPoints(out, {more: Number(more), first: Number(first), className: ofThisClass ? out.of.className : names.find(Boolean)});
 	}],
+	[HIT_POINTS_PER_LEVEL, (m, out) => addHitPoints(out, {more: Number(m[1]), className: m[2]})],
 	[HIT_POINTS_OF_LEVEL, (m, out) => addHitPoints(out, {more: m[1] ? 2 : 1, className: m[2]})],
 	[ARMOR_CLASS, (m, out) => {
 		const [, noShield, base, ...abilities] = m;
@@ -243,11 +279,25 @@ function addHitPoints (out, {more, first, className = "character"}) {
 	return true;
 }
 
+function readImmunity (m, out) {
+	const found = immunities(m[1]);
+	if (!found) return false;
+	out.immune.push(...found.immune);
+	out.conditionImmune.push(...found.conditionImmune);
+	return true;
+}
+
 /** The senses of a match: a name and a range, one or two times. */
 function readSenses (m, out, clause) {
 	if (/\b(?:while|when|if)\b/i.test(clause)) return false;
 	for (let i = 1; i < m.length; i += 2) if (m[i]) out.senses.push({sense: lc(m[i]), feet: Number(m[i + 1])});
 	return true;
+}
+
+function readEffect (sentence, out) {
+	const effect = effectOf(sentence);
+	if (effect) out.rules.push(effect);
+	return Boolean(effect);
 }
 
 /** Reads "you have ..., and you gain ...". True when the sentence gives a value. */
@@ -258,16 +308,24 @@ function readValue (text, out) {
 	const hasOwnTail = /^your?\b/i.test(tail);
 	if (hasOwnTail && LIMITED_CLAUSE.test(tail)) return false;
 	const [form, read] = VALUES.find(([expr]) => expr.test(head)) || [];
-	const isValue = form ? read(form.exec(head), out, head) : hasOwnTail && PROTECTED.test(head);
+	const isValue = form ? read(form.exec(head), out, head) : readEffect(head, out) || (hasOwnTail && (PROTECTED.test(head) || ALWAYS_ADVANTAGE.test(head)));
 	if (isValue && hasOwnTail) readValue(tail, out);
 	return isValue;
 }
 
-/** A sentence without the words before its value, such as "At 6th level, in addition, ". */
-function bodyOf (line, isOnlyEntry) {
+/** Some books speak of the character by its class: "the paladin gains". */
+function addressed (body, className) {
+	const gains = `the ${className} gains `;
+	return className && lc(body).startsWith(gains) ? `you gain ${body.slice(gains.length)}` : body;
+}
+
+/** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
+function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
 	const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
-	return {body, fromLevel: at ? Number(at[1]) : 0};
+	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
+	const value = ofAllies || ofCreatures;
+	return {body: value ? `you ${value}` : addressed(body, className), fromLevel: at ? Number(at[1]) : 0};
 }
 
 /** What a sentence without a value starts. It changes `state`, which counts for all that comes after it. */
@@ -279,7 +337,7 @@ function readState (line, body, state) {
 		return;
 	}
 	if (STARTS.test(rest)) state.time = true;
-	if (CHOICE.test(rest)) state.choice = true;
+	if (CHOICE.test(rest) || PICKED_ONCE.test(rest) || OPENS_PARTS.test(rest)) state.choice = true;
 }
 
 /** What a value or a feature depends on, or null: an action or a state, a choice, or no armor. */
@@ -303,10 +361,12 @@ function readEntries (entries, state, out, level, depth) {
 	const now = {...state};
 	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
 	// A very long sentence has no known form, and it can say anything.
-	if (texts.flat().some(line => line.length > MAX_SENTENCE || LIMITS.test(line))) now.time = true;
+	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line)))) now.time = true;
 	entries.forEach((e, i) => {
 		for (const line of texts[i]) {
-			const {body, fromLevel} = bodyOf(line, entries.length === 1);
+			// A named part with a price is one that the player buys.
+			if (depth && /^cost: /i.test(line)) now.choice = true;
+			const {body, fromLevel} = bodyOf(line, entries.length === 1, out.of.className);
 			if (out.armorClass && SHIELD_ENDS_IT.test(body)) out.armorClass.shield = false;
 			const isValue = !limitOf(now) && fromLevel <= level && readValue(body, out);
 			if (!isValue) readState(line, body, now);
@@ -327,23 +387,43 @@ function readEntries (entries, state, out, level, depth) {
 	});
 }
 
+const CHOOSES_TYPE = /^(?:you )?choose one of (?:the following|those|these)(?: damage)? types(?: of damage)?: ([a-z, ]{5,120})\.$/i;
+const HAS_CHOSEN_TYPE = /^you (?:have|gain) resistance to (?:that|the chosen) (?:damage type|type of damage)(?:\.|, and when(?:ever)? )/i;
+/** The player can choose another type later, or the choice depends on something. */
+const CAN_CHANGE = /\b(?:changes?|different|another|replaces?|whenever|finish|until|start of)\b/i;
+
+/** The damage types of which the player chooses one for good, as a list, or null. The next sentence gives the resistance. */
+function chosenResistance (entries) {
+	const lines = entries.flatMap(e => (typeof e === "string" ? sentences(e) : []));
+	const at = lines.findIndex(line => CHOOSES_TYPE.test(line));
+	if (at < 0 || !HAS_CHOSEN_TYPE.test(lines[at + 1] || "") || lines.some(line => CAN_CHANGE.test(line))) return null;
+	if (lines.slice(0, at).some(line => STARTS.test(line.replace(HARMLESS, "")))) return null;
+	return damageTypes(CHOOSES_TYPE.exec(lines[at])[1]);
+}
+
 const fixedCache = new WeakMap();
 /**
  * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?,
- * ofSpecies?}], speeds: [{mode, feet}], walk, rules, armorClass, bound, picks}. `rules` are hit points in the form of
- * FLAT_EFFECTS, and `armorClass` is {base, abilities, shield} for a character without armor. `more` counts instead of `feet` for a character that has the
- * sense already. `feet` null is a speed equal to the walking speed. `walk` is added to it. A value that depends on an
- * action, a time, a state or a choice gives nothing. `bound` has the features that the text names after such words, with
- * "time", "choice" or "unarmored" (no armor is the only condition). `picks` has the ones of which the player takes only
- * some.
+ * ofSpecies?}], speeds: [{mode, feet}], walk, rules, armorClass, bound, picks}. `rules` are hit points and the bonuses of
+ * text-effects.js in the form of FLAT_EFFECTS, and `armorClass` is {base, abilities, shield} for a character without
+ * armor. `more` counts instead of `feet` for a character that has the sense already. `feet` null is a speed equal to the
+ * walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a choice gives nothing.
+ * `bound` has the features that the text names after such words, with "time", "choice" or "unarmored" (no armor is the
+ * only condition). `picks` has the ones of which the player takes only some. `resistOneOf` are the damage types of which
+ * the player chooses one for good, or null.
  */
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
 	if (hit) return hit;
-	hit = {resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null, bound: new Map(), picks: new Set()};
+	const values = {resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null};
+	hit = {...values, bound: new Map(), picks: new Set()};
 	// `of` is only for the forms that need the class or the level of the feature.
 	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
-	if (Array.isArray(ent.entries)) readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
+	hit.resistOneOf = null;
+	if (Array.isArray(ent.entries)) {
+		readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
+		hit.resistOneOf = chosenResistance(ent.entries);
+	}
 	delete hit.of;
 	fixedCache.set(ent, hit);
 	return hit;
