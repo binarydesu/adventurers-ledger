@@ -16,17 +16,35 @@ function textOf (id, ent, origin, cls = null) {
 	return {id, name, origin, classKey, entries, feature, classes: at => (cls ? [{key: classKey, cls, level: at}] : [])};
 }
 
-/** {texts, findItem} for the data of a folder and for homebrew in the form of `buildCompendium`. */
+/** The features that one character can have: all of a class, of a class with a subclass, and of a species. */
+function groupsOf (features, traits) {
+	const groups = new Map();
+	const add = (id, one) => groups.set(id, [...(groups.get(id) || []), one]);
+	for (const one of traits) add(one.id.slice(0, one.id.lastIndexOf(`: ${one.name}`)), one);
+	const ofClass = features.filter(({ent}) => !ent.subclassShortName);
+	for (const {one} of ofClass) add(`class ${one.classKey}`, one);
+	for (const {one, ent} of features.filter(({ent: {subclassShortName}}) => subclassShortName)) {
+		add(`class ${one.classKey}, ${lc(`${ent.subclassShortName}|${ent.subclassSource}`)}`, one);
+	}
+	return [...groups].map(([id, own]) => {
+		const {classKey} = own[0];
+		return {id, named: id.includes(", ") && classKey ? [...(groups.get(`class ${classKey}`) || []), ...own] : own};
+	});
+}
+
+/** {texts, groups, spells, findItem} for the data of a folder and for homebrew in the form of `buildCompendium`. */
 export async function featureTexts (dir, homebrew = []) {
 	const {json} = await buildCompendium(new DataLoader({dir}), homebrew);
 	const idx = createIndex(JSON.parse(json));
-	const ofClasses = [...idx.classFeatures, ...idx.subclassFeatures].map(([key, ent]) => (
-		textOf(`feature ${key}`, ent, "class", idx.classes.get(lc(`${ent.className}|${ent.classSource || "PHB"}`)))
+	const isText = ({name, entries}) => typeof name === "string" && Array.isArray(entries);
+	const features = [...idx.classFeatures, ...idx.subclassFeatures].filter(([, ent]) => isText(ent)).map(([key, ent]) => (
+		{ent, one: textOf(`feature ${key}`, ent, "class", idx.classes.get(lc(`${ent.className}|${ent.classSource || "PHB"}`)))}
 	));
 	const alone = KINDS.flatMap(([kind, origin]) => [...idx[kind]].map(([key, ent]) => textOf(`${origin} ${key}`, ent, origin)));
 	const traits = OWNERS.flatMap(([kind, origin]) => [...idx[kind]].flatMap(([key, ent]) => (
 		(ent.entries || []).filter(entry => entry?.name).map(trait => textOf(`${origin} ${key}: ${trait.name}`, trait, origin))
 	)));
-	const texts = [...ofClasses, ...alone, ...traits].filter(({name, entries}) => typeof name === "string" && Array.isArray(entries));
-	return {texts, findItem: (name, source) => getAnyItem(idx, entKey(name, source))};
+	const readable = traits.filter(isText);
+	const texts = [...features.map(({one}) => one), ...alone.filter(isText), ...readable];
+	return {texts, groups: groupsOf(features, readable), spells: [...idx.spells].map(([key, given]) => ({id: `spell ${key}`, given})), findItem: (name, source) => getAnyItem(idx, entKey(name, source))};
 }
