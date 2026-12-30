@@ -35,10 +35,13 @@ Date.now = () => 1.7e12;
 
 async function load (root) {
 	const from = file => import(path.join(root, file));
+	// Up to version 0.11.0, sheet-template.js also had the fields of the official sheet.
+	const fields = "shared/pdf/sheet-fields.js";
 	const modules = await Promise.all([
 		"server/data/loader.js", "server/data/compendium.js", "shared/engine/data-index.js", "shared/engine/evaluate.js",
 		"shared/engine/decisions.js", "shared/engine/random-character.js", "shared/engine/randomize.js", "shared/character.js",
 		"shared/pdf/sheet-pdf.js", "shared/pdf/sheet-template.js", "shared/foundry/export.js", "shared/foundry/import.js",
+		...(fs.existsSync(path.join(root, fields)) ? [fields] : []),
 	].map(from));
 	const texts = await from("client/src/i18n/en.js");
 	const words = texts.default;
