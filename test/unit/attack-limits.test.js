@@ -42,6 +42,10 @@ test("words behind the damage that are no condition change nothing", () => {
 		"When you hit with them, you deal {@damage 1d6} slashing damage to the target.",
 		"When you hit with them, you deal {@damage 1d6} slashing damage to a creature, and if it is a fiend, it falls.",
 		"They deal {@damage 1d6} slashing damage if you hit.",
+		"They deal {@damage 1d6} piercing or slashing damage, as appropriate to the natural weapon you chose.",
+		"When you hit with them, you deal {@damage 1d6} slashing damage, then you regain hit points equal to the damage you dealt.",
+		"If you hit, you deal piercing damage equal to {@damage 1d6} + your Strength modifier if using your left claw or slashing damage if using your right one.",
+		"They deal {@damage 1d6} slashing damage on a hit if it's empty.",
 		"They deal {@damage 1d6} slashing damage on a hit; only a fiend feels no pain.",
 	]) assert.deepEqual(read(text), ["1d6"], text);
 });

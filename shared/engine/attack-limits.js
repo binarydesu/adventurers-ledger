@@ -17,11 +17,13 @@ export const isNotOwn = lines => lines.some(line => WEAPON_OF_ANOTHER.test(line)
 /** The target of every attack: "to the target", "to a creature you hit", but not "to a creature that is prone" */
 const ANY_TARGET = "(?:(?:(?:the|that|your|an?|each|any) )?(?:target|creature|enemy|foe|opponent)s?(?: (?:that )?you hit)?|it|them)"
 	+ "(?=[.,;:]|$| (?:and|on|instead|in|with)\\b)";
-/** Such a condition is true for each hit, or the player decides. */
-const NO_CONDITION = "(?:you|it|they|the attack|the strike) hits?\\b|you (?:choose|want|wish|like)\\b";
+/** Such a condition is true for each hit, or the player decides: "if using your bite", "if it's empty" about a hand */
+const NO_CONDITION = "(?:you|it|they|the attack|the strike) hits?\\b|you (?:choose|want|wish|like)\\b|(?:you are |you're )?using\\b|it's empty\\b";
+/** "as appropriate to the natural weapon", "you regain hit points equal to the damage": these words name no target. */
+const NO_TARGET = "(?<!\\b(?:appropriate|equal|according))";
 const LIMIT = new RegExp([
 	// "to plants only", "against undead"
-	` (?:to|against) (?!${ANY_TARGET})`,
+	`${NO_TARGET} (?:to|against) (?!${ANY_TARGET})`,
 	// "if it is a fiend", "or 2d12 piercing damage if the target is prone", "but you can't use it unless you are a dragon"
 	` (?:if (?!${NO_CONDITION})|unless|only)\\b`,
 ].join("|"), "i");
