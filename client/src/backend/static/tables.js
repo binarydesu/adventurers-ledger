@@ -503,6 +503,8 @@ export class Tables {
 	}
 
 	#ask (place, method, path, body, ms = ANSWER_MS) {
+		// The connection can end between the start of a sync and its question. Nobody would answer then.
+		if (place.channel.closed) return Promise.reject(closed());
 		return new Promise((resolve, reject) => {
 			const n = ++this.#count;
 			const end = fn => value => {

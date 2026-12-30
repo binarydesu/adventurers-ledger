@@ -543,6 +543,24 @@ test("after two errors at the start of a connection, an event comes once", async
 	assert.deepEqual(events.map(e => e.label), ["Once"]);
 });
 
+test("a connection that ends just before a sync asks the table does not hold the next damage up", async t => {
+	const {net, gm, player, party, hero} = await table(t);
+	const {step} = player.ledger;
+	// The first step of the sync is over, and the connection ends before the question goes out.
+	player.ledger.step = async function (fn) {
+		delete player.ledger.step;
+		const result = await step.call(this, fn);
+		net.lines.at(-1).close();
+		await new Promise(resolve => setTimeout(resolve, 20));
+		return result;
+	};
+	player.tables.sync(party.id, hero.id).catch(() => {});
+	await until(() => net.lines.at(-1).closed, "the end of the connection");
+	await until(() => !net.lines.at(-1).closed && player.tables.state(party.id) === "online", "the next connection");
+	await change(gm, hero.id, d => ({...d, state: {...d.state, hp: {...d.state.hp, current: 3}}}));
+	await until(async () => (await load(player, hero.id)).data.state.hp.current === 3, "the damage at the player");
+});
+
 test("a picture whose request fails comes with the next look at the party, and a new one with its event", async t => {
 	const {gm, open, player, party, base, invite, hero} = await table(t);
 	const portraits = ["QUJD", "QUJE"].map(part => `data:image/png;base64,${part.repeat(100)}`);
