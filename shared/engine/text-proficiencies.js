@@ -1,0 +1,285 @@
+// The proficiencies that a feature of a class or a subclass gives only in its text, such as "You gain proficiency in
+// Wisdom saving throws." The result has the grants of 5etools, so the same code adds them as the ones of a field. A text
+// that this module does not know completely gives nothing: a missing proficiency is better than a wrong one.
+import {READING, blocksOf} from "./feature-text.js";
+import {ASKS, LISTS_OPTIONS, PICKED_ONCE} from "./pick-words.js";
+import {LIMITS, numberOf} from "./text-grants.js";
+import {ABILITIES, SKILLS, lc} from "../util.js";
+
+const COUNT = "(an?|one|another|two|three|four|five|a different|any one|any two)";
+const COUNTS = new Map([["a", 1], ["an", 1], ["another", 1], ["a different", 1], ["any one", 1], ["any two", 2]]);
+const countOf = word => COUNTS.get(word) ?? numberOf(word);
+
+const ABILITY_NAMES = new Map(["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"].map((name, i) => [name, ABILITIES[i]]));
+const TOOL = /^(?:[a-z]+(?:s'|'s) (?:tools|supplies|utensils)|(?:disguise|forgery|herbalism|poisoner's|navigator's) (?:kit|tools)|(?:land|water) vehicles|vehicles \((?:land|water)\))$/;
+const TOOL_GROUPS = new Map([
+	["artisan's tool", "anyArtisansTool"], ["musical instrument", "anyMusicalInstrument"], ["gaming set", "anyGamingSet"], ["tool", "anyTool"],
+]);
+const WEAPON_PROPERTIES = "(two-handed|heavy|light|finesse|reach|thrown|loading|versatile)";
+
+// ---------- One thing or a list of them ----------
+
+/** "arcana, history, or religion" as names. */
+const namesIn = text => text.replace(/^(?:either|both) /, "").split(/,\s*(?:(?:and|or) )?|\s+(?:and|or)\s+/)
+	.map(name => name.replace(/^(?:the|either|or|and) |^an? (?=[a-z']+ kit$)/, "").replace(/ skills?$/, "").trim()).filter(Boolean);
+const named = names => Object.fromEntries(names.map(name => [name, true]));
+const choose = (from, count = 1) => ({choose: {from, count}});
+const isSkill = name => Boolean(SKILLS[name]);
+const CHOSEN = / ?(?:\(your choice\)|of your choice)$/;
+
+/** The saving throws of "wisdom and charisma saving throws", or null for another text. */
+function readSaves (text) {
+	if (/^all saving throws$/.test(text)) return {save: named(ABILITIES)};
+	if (/^(?:one|another) saving throw of your choice$/.test(text)) return {save: choose(ABILITIES)};
+	const [, picked] = /^one saving throw of your choice: (.{5,90})$/.exec(text) || [];
+	if (picked) return readSaves(`${picked} saving throws`);
+	const [, list] = /^(.{4,90}) (?:saving throws?|saves)(?: ?\(your choice\)| of your choice)?$/.exec(text) || [];
+	const names = list ? namesIn(list) : [];
+	if (!names.length || !names.every(name => ABILITY_NAMES.has(name))) return null;
+	const saves = names.map(name => ABILITY_NAMES.get(name));
+	return {save: / or /.test(list) ? choose(saves) : named(saves)};
+}
+
+const OF_CLASS = "(?:from )?(?:the )?(?:(?:class )?skills|(?:class )?skill list|list of (?:class )?skills) available to (?:an? )?([a-z -]{3,30}?)s?";
+/** [text, match => the grant of skills or null]. */
+const SKILL_CHOICES = [
+	[new RegExp(`^${COUNT} (?:other |additional |more )?skills? of your choice$`), m => ({any: countOf(m[1])})],
+	[
+		new RegExp(`^${COUNT} (?:other |additional |more )?skills? of your choice ${OF_CLASS}(?: (?:at|as) (?:level 1|1st level))?$`),
+		m => ({ofClass: m[2], count: countOf(m[1])}),
+	],
+	[
+		new RegExp(`^the ([a-z ]{5,20}) skill or ${COUNT} skills? of your choice ${OF_CLASS}(?: at (?:level 1|1st level))?$`),
+		m => (isSkill(m[1]) ? {ofClass: m[3], count: countOf(m[2]), also: m[1]} : null),
+	],
+	[
+		new RegExp(`^(?:your choice of )?${COUNT} (?:of )?(?:the following|these) skills(?: of your choice)?:? (.{5,300})$`),
+		m => ofList(m[2], countOf(m[1])),
+	],
+	[
+		new RegExp(`^(?:your choice of )?${COUNT} skills?(?: of your choice)? from (?:among )?(?:the following(?: list| skills)?: )?(.{5,300})$`),
+		m => ofList(m[2], countOf(m[1])),
+	],
+];
+function ofList (text, count) {
+	const names = namesIn(text.replace(CHOSEN, ""));
+	return names.length > count && names.every(isSkill) ? choose(names, count) : null;
+}
+
+function readSkillChoice (text) {
+	for (const [form, read] of SKILL_CHOICES) {
+		const m = form.exec(text);
+		if (m) return read(m);
+	}
+	return / or /.test(text) ? ofList(text.replace(/^your choice of (?:the )?/, ""), 1) : null;
+}
+
+const WEAPONS_WITHOUT = new RegExp(`^all (?:(melee|ranged) )?(simple|martial) weapons that (?:don't have|lack) `
+	+ `the ${WEAPON_PROPERTIES}(?: or ${WEAPON_PROPERTIES})? property$`);
+const WEAPONS_WITH = new RegExp(`^(?:all )?(simple|martial) weapons that have the ${WEAPON_PROPERTIES}(?: or ${WEAPON_PROPERTIES})? property$`);
+const filterText = (types, properties = []) => (
+	[`type=${types.map(type => `${type} weapon`).join(";")}`, ...(properties.length ? [`property=${properties.join(";")}`] : [])].join("|")
+);
+const weaponFilter = (types, properties) => ({all: {fromFilter: filterText(types, properties)}});
+/** "one type of one-handed melee weapon of your choice", "two martial weapons of your choice" */
+const WEAPON_CHOICE = new RegExp(`^${COUNT} (?:(?:types?|kinds?) of )?(one-handed )?(?:(simple|martial) )?(?:(melee|ranged) )?weapons? of your choice$`);
+/** A group of weapons that is no category, such as "martial ranged weapons", or null. */
+function readWeaponGroup (text) {
+	const plain = /^(?:all )?(?:(simple|martial) (melee|ranged)|(melee|ranged) (simple|martial)) weapons$/.exec(text);
+	if (plain) return weaponFilter(plain.slice(1).filter(Boolean));
+	const without = WEAPONS_WITHOUT.exec(text);
+	if (without) return weaponFilter([without[2], without[1]].filter(Boolean), without.slice(3).filter(Boolean).map(name => `!${name}`));
+	const withThem = WEAPONS_WITH.exec(text);
+	if (withThem) return weaponFilter([withThem[1]], withThem.slice(2).filter(Boolean));
+	const [found, count, oneHanded, category, range] = WEAPON_CHOICE.exec(text) || [];
+	if (!found) return null;
+	const types = [...(category ? [category] : ["simple", "martial"]), ...(range ? [range] : [])];
+	return {choose: {fromFilter: filterText(types, oneHanded ? ["!two-handed"] : []), count: countOf(count)}};
+}
+
+const TOOL_CHOICE = new RegExp(`^${COUNT} (?:other |additional )?(?:(?:types?|sets?|kinds?) of )?`
+	+ `(artisan's tool|musical instrument|gaming set|tool)s?(?: of your choice)?$`);
+/** What one name of a list gives as {kind, grant}, or null. */
+function readName (name) {
+	if (isSkill(name)) return {kind: "skill", grant: {[name]: true}};
+	const [, category] = /^(?:all )?(simple|martial) weapons$/.exec(name) || [];
+	if (category) return {kind: "weapon", grant: {[category]: true}};
+	const [, armor] = /^(light|medium|heavy) armor$/.exec(name) || [];
+	if (armor) return {kind: "armor", grant: {[armor]: true}};
+	if (/^all armor$/.test(name)) return {kind: "armor", grant: {light: true, medium: true, heavy: true}};
+	const weapons = readWeaponGroup(name);
+	if (weapons) return {kind: "weapon", grant: weapons};
+	if (/^shields?$/.test(name)) return {kind: "armor", grant: {shield: true}};
+	if (TOOL.test(name)) return {kind: "tool", grant: {[name]: true}};
+	const group = TOOL_CHOICE.exec(name);
+	if (group && /your choice|^one other|^another/.test(name)) return {kind: "tool", grant: {[TOOL_GROUPS.get(group[2])]: countOf(group[1])}};
+	// Only the data knows whether it is a weapon, so `Grants` looks there.
+	return /^[a-z][a-z -]{2,30}$/.test(name) ? {kind: "weaponName", grant: {[name]: true}} : null;
+}
+
+/** A list such as "medium armor, shields, and martial weapons" as [{kind, grant}], or null. */
+function readList (text) {
+	const tools = /^your choice of (.{5,120})$/.exec(text);
+	const names = namesIn(tools ? tools[1] : text);
+	if (/ or /.test(text)) return tools && names.every(name => TOOL.test(name)) ? [{kind: "tool", grant: choose(names)}] : null;
+	const found = names.map(readName);
+	// A name alone is no weapon for sure: "proficiency with it".
+	return found.every(Boolean) ? found : null;
+}
+
+/** What stands behind "proficiency in" or "proficiency with", as [{kind, grant}], or null. */
+function readObject (text) {
+	const saves = readSaves(text);
+	if (saves) return [{kind: "save", grant: saves.save}];
+	const skills = readSkillChoice(text);
+	if (skills) return [{kind: "skill", grant: skills}];
+	const weapons = readWeaponGroup(text);
+	return weapons ? [{kind: "weapon", grant: weapons}] : readList(text);
+}
+
+// ---------- One sentence ----------
+
+const LEVEL = "(?:the )?(?:\\d+(?:st|nd|rd|th) level|level \\d+)";
+const AT_CHOICE = `when you (?:choose|select|join|adopt|take|enter|reach|gain) [a-z' ]{1,60}?(?: at ${LEVEL})?`;
+/** Words before the value that change nothing: "At 6th level, ", "When you choose this domain at 1st level, ". */
+const LEAD = new RegExp([
+	`^(?:also )?(?:starting |beginning )?(?:at|from|by) ${LEVEL}(?: ${AT_CHOICE},|,| (?=you ))`, `^${AT_CHOICE},`, `^upon choosing [a-z' ]{1,60},`,
+	"^(?:in addition|additionally|also|moreover|furthermore|trained for [a-z]+),", "^you learn [a-z ,]{3,90}, and(?= you )",
+].map(form => `${form} ?`).join("|"));
+const ALREADY = /,? if you (?:don't|do not|didn't|did not|aren't|are not) (?:already )?(?:have (?:it|them|this proficiency|these proficiencies)|proficient(?: (?:in|with) (?:it|them))?)(?: already| before)?$/;
+const GIVES = /^(?:you (?:also |now |instead |then )*(?:gain|have|choose to gain)|[a-z][a-z' -]{2,100} (?:grants?|gives?) you|[a-z][a-z' -]{2,60} causes you to gain) (?=(?:saving throw )?(?:proficiency|proficiencies|training) )/;
+/** Where the next proficiency of the same sentence starts. */
+const NEXT = /,? and (?:you (?:also )?(?:gain|have) )?(?=(?:proficiency |training )?(?:in|with) )/;
+const OBJECT = /^(?:(?:proficiency|proficiencies|training) )?(?:in|with) (.+)$/;
+/** Something else that the sentence also gives. */
+const REST = /,? and (?:you|your)\b.*$/;
+const BOUND = /\b(?:while|until|unless|when|whenever|during|only|if|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/;
+/** "medium and heavy armor", "simple and martial weapons" */
+const SHORT_LIST = /\b(light|medium|simple|martial)(?:,| and|, and) (?=(?:(?:light|medium|heavy|simple|martial),? (?:and )?)*(?:light|medium|heavy|simple|martial) (armor|(?:ranged |melee )?weapons))/g;
+const SHORT_TOOLS = /\b(disguise|forgery|herbalism|poisoner's|land|water)(?: kit)?,? and (?=(?:disguise|forgery|herbalism|poisoner's|land|water) (kit|vehicles)\b)/g;
+const ONE_MORE_SAVE = /^(you (?:also |now |instead )*(?:gain|have)) saving throw proficiency (?:in|with) one ability in which you lack it$/;
+/** The usual words for a sentence. Homebrew says "proficient" and "armour" and means the same. */
+const usual = line => lc(line)
+	.replace(/armour/g, "armor")
+	.replace(/\bkits\b/g, "kit")
+	.replace(SHORT_LIST, "$1 $2, ")
+	.replace(SHORT_TOOLS, "$1 $2, ")
+	.replace(/[.:]$/, "")
+	.replace(/^you (also |now )?(?:become|are) proficient (?=in |with )/, "you $1gain proficiency ")
+	.replace(/^you gain (an? [^,]{3,60}), and you have proficiency with (?:it|them)$/, "you gain proficiency with $1")
+	.replace(ONE_MORE_SAVE, "$1 proficiency in one saving throw of your choice");
+
+/** "When the cleric chooses this domain, he or she gains": old books speak of the character by its class. */
+function addressed (text, className) {
+	const name = lc(className).split(" ").at(-1);
+	if (!name || !text.includes(`the ${name} `)) return text;
+	return text
+		.replace(`when the ${name} chooses `, "when you choose ")
+		.replace(new RegExp(`\\b(?:he or she|the ${name}) gains (?=proficiency )`, "g"), "you gain ");
+}
+
+/** The proficiencies of a sentence as [{kind, grant}], or null. `text` has no words before "you". */
+function readSentence (text) {
+	const start = GIVES.exec(text);
+	if (!start) return null;
+	const found = [];
+	for (const part of text.slice(start[0].length).split(NEXT)) {
+		if (BOUND.test(part)) return null;
+		const rest = REST.exec(part)?.[0] || "";
+		const [, object] = OBJECT.exec(part.slice(0, part.length - rest.length)) || [];
+		const list = object ? readObject(object) : null;
+		if (!list) return null;
+		found.push(...list);
+	}
+	return found;
+}
+
+/** "If you already have this proficiency, you gain ... instead" */
+const IF_KNOWN = /^if you (?:already have (?:it|(?:this|that|the|one of these|either of these|either|these)(?: [a-z]+)?(?: proficienc(?:y|ies))?)|are already proficient (?:in|with) (?:it|(?:this|that) (?:skill|tool)|either)), (?=you )/;
+/** "If you are already proficient with smith's tools, you ...": only for this one */
+const IF_KNOWN_NAME = /^if you(?:'re| are| were) already proficient (?:in|with) (?:the )?([a-z' ]{3,40}?)(?: skill| saving throws)?,? (?=you )/;
+/** What only counts for a character with both proficiencies. The number of the known ones says it already. */
+const IF_BOTH = / \(or (?:with|in) two [^)]{1,90} if you have both\)$/;
+/** "Performance, or if you already have it, you gain ...": two sentences in one. */
+const SECOND = /, or (?=if you already have it, )/;
+
+/** Adds what the sentence gives instead to the grants before it. False for another sentence. */
+function readInstead (text, last) {
+	const start = IF_KNOWN.exec(text) || IF_KNOWN_NAME.exec(text);
+	const [first, ...more] = (start && readSentence(text.slice(start[0].length).replace(IF_BOTH, "").replace(/ instead$/, ""))) || [];
+	if (!first || more.length) return false;
+	const name = start[1] && (ABILITY_NAMES.get(start[1]) || start[1]);
+	const known = last.filter(({kind, grant}) => kind === first.kind && (!name || grant[name]));
+	for (const one of known) one.instead = first.grant;
+	return known.length > 0;
+}
+
+const namedSkills = grants => grants.filter(({kind}) => kind === "skill").flatMap(({grant}) => Object.keys(grant)).filter(isSkill);
+
+const DOUBLED = /^your proficiency bonus is doubled for (?:any|all|every) ability checks? (?:that )?you make (?:that uses?|using|with) (.{3,90})$/;
+const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{3,90})$/;
+const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?)$|^(?:it|them)$/;
+/** The skills with Expertise: a list of names, or "same" for the ones of the sentence before. */
+function readExpertise (text) {
+	const [, object] = DOUBLED.exec(text) || EXPERT.exec(text) || [];
+	if (!object) return null;
+	if (SAME.test(object)) return "same";
+	const names = namesIn(object);
+	return !/ or /.test(object) && names.every(isSkill) ? names : null;
+}
+
+// ---------- The complete text ----------
+
+/** After such words, a value can depend on an action, a time or a rest. */
+const STARTS = /\bas an? (?:[a-z]+ )?(?:action|reaction)\b|\b(?:bonus|magic) action\b|\b(?:until|while|during|lasts?|expend|spend|transform)\b|\bfor (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?\b|\b(?:when|whenever|each time|after) you (?:finish|complete|take) a\b/;
+const isOption = line => [ASKS, LISTS_OPTIONS, PICKED_ONCE].some(form => form.test(line));
+const READ = {
+	...READING.uses,
+	wording: line => line.split(SECOND).map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part)),
+	blockName: name => name,
+};
+
+function readBlock ({lines, above}, className, out) {
+	const isStarted = line => STARTS.test(lc(line)) || isOption(line);
+	if (above.some(isStarted)) return;
+	const grants = [];
+	const expertise = [];
+	let last = [];
+	for (const line of lines) {
+		const text = addressed(usual(line), className).replace(LEAD, "").replace(LEAD, "").replace(ALREADY, "");
+		const found = readSentence(text);
+		if (found) {
+			grants.push(...found);
+			last = found;
+			continue;
+		}
+		if (last.length && readInstead(text, last)) continue;
+		// "This benefit lasts until ..." limits all that stands before it.
+		if (LIMITS.test(line)) return;
+		const expert = readExpertise(text);
+		if (expert) expertise.push(...(expert === "same" ? namedSkills(last) : expert));
+		// What follows can depend on this sentence, and what stands before it does not.
+		else if (isStarted(line)) break;
+	}
+	out.grants.push(...grants);
+	out.expertise.push(...expertise);
+}
+
+const cache = new WeakMap();
+/**
+ * {grants: [{kind, grant, instead?}], expertise}. `kind` is skill, tool, armor, weapon, save or weaponName, and `grant`
+ * has the form of 5etools, for example {arcana: true} or {choose: {from, count}}. Two forms are of this module:
+ * - {ofClass: "fighter", count, also?}: skills from the list of this class, or the skill `also`
+ * - `weaponName` can be a weapon or another word, so the caller has to look for it in the data
+ * `instead` is what the character gets for each named proficiency that it has already. `expertise` has names of skills.
+ */
+export function textProficiencies (ent) {
+	let hit = cache.get(ent);
+	if (hit) return hit;
+	hit = {grants: [], expertise: []};
+	if (Array.isArray(ent.entries)) {
+		for (const block of blocksOf(null, ent.entries, READ, entry => entry.type === "options")) readBlock(block, ent.className, hit);
+	}
+	cache.set(ent, hit);
+	return hit;
+}

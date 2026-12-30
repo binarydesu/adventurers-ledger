@@ -72,12 +72,16 @@ function curatedEffects (named, ruleset) {
 	return found.filter(effect => effect.named);
 }
 
+const givesHitPoints = rule => Boolean(rule.hpPerLevel || rule.hpPerClassLevel || rule.hpFlat);
+
 /**
  * All effects on the numbers of the sheet: the ones of curated.js for the named features, and then the ones that stand
  * only in the text of a feature. `texts` are {name, rules, classKey?}.
  */
 export function featureEffects (named, texts, classes, ruleset) {
-	const curated = curatedEffects(named, ruleset);
+	// Hit points in the text count before the ones of curated.js.
+	const withHitPoints = new Set(texts.filter(({rules}) => rules.some(givesHitPoints)).map(({name}) => lc(name)));
+	const curated = curatedEffects(named, ruleset).filter(({rule, named: {name}}) => !givesHitPoints(rule) || !withHitPoints.has(lc(name)));
 	const withSpeed = new Set(curated.filter(e => e.rule.speed && e.named.origin === "class").map(e => lc(e.named.name)));
 	// A speed that curated.js or the class table has already does not count again.
 	const isKnown = ({name, classKey}) => {
@@ -85,8 +89,9 @@ export function featureEffects (named, texts, classes, ruleset) {
 		if (withSpeed.has(lc(name))) return true;
 		return /^unarmored movement/i.test(name) && Boolean(unarmoredMovement(classes.entryOf(classKey), classes.levelOf(classKey)));
 	};
-	const fromTexts = texts.filter(text => !isKnown(text)).flatMap(({name, rules, classKey}) => {
-		const named = {name, origin: classKey ? "class" : "optionalfeature", cls: null, classKey: classKey || null};
+	const fromTexts = texts.filter(text => !isKnown(text)).flatMap(({name, rules, classKey, isSpecies}) => {
+		const origin = isSpecies ? "species" : "optionalfeature";
+		const named = {name, origin: classKey ? "class" : origin, cls: null, classKey: classKey || null};
 		return rules.map(rule => ({rule, named}));
 	});
 	return [...curated, ...fromTexts];

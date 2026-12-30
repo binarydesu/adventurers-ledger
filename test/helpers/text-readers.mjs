@@ -1,4 +1,5 @@
 // All readers of texts behind one table, for the comparison of two commits and for the check of slow patterns.
+import fs from "node:fs";
 import path from "node:path";
 
 const LEVELS = [1, 5, 11, 20];
@@ -37,6 +38,8 @@ export const READERS = {
 		const {times, ...grants} = m.textGrants(one.feature);
 		return [grants, times > 1 ? times : null, m.fixedValues(one.feature)];
 	},
+	// An older commit can lack this module.
+	"text-proficiencies": (m, one) => m.textProficiencies?.(one.feature) ?? null,
 	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries)],
 	"mastery-rules": (m, one) => {
 		const idx = {itemMasteries: new Map([["gift|xphb", one]])};
@@ -48,10 +51,11 @@ export const READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list",
+	"natural-armor", "spell-list", "text-proficiencies",
 ];
 
 /** The functions of the readers in the working copy or the older commit below `root`. */
 export async function loadReaders (root) {
-	return Object.assign({}, ...await Promise.all(MODULES.map(name => import(path.join(root, `shared/engine/${name}.js`)))));
+	const files = MODULES.map(name => path.join(root, `shared/engine/${name}.js`)).filter(file => fs.existsSync(file));
+	return Object.assign({}, ...await Promise.all(files.map(file => import(file))));
 }

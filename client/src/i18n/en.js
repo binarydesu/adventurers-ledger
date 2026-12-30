@@ -932,6 +932,7 @@ export default {
 	"warn.armorProficiency": "Not proficient with {item}: disadvantage on STR/DEX rolls and no spellcasting.",
 	"warn.armorForbidden": "{name}: you cannot wear armor. {item} does not count for the armor class.",
 	"warn.shieldProficiency": "Not proficient with shields.",
+	"warn.shieldNoTraining": "No training with shields: the shield gives no armor class.",
 	"warn.data": "{name}: {text}",
 	"finding.title": "Data check: {name}",
 	"finding.intro": "The app cannot read or apply these parts of the data. Everything else works. Correct the file and upload it again, or tell the authors.",

@@ -28,6 +28,8 @@ function plain (value) {
 }
 
 const isEmpty = value => value == null || value === "" || value === 0 || (typeof value === "object" && Object.values(value).every(isEmpty));
+/** A new field without a value is no difference. A number counts, also 0. */
+const isNoValue = value => typeof value !== "number" && isEmpty(value);
 const short = value => String(JSON.stringify(value)).slice(0, 200);
 
 const temp = shortLivedDir("ledger-readers-");
@@ -42,7 +44,7 @@ for (const [reader, read] of Object.entries(READERS).filter(([name]) => !args.on
 	for (const one of texts) {
 		const [was, is] = [before, after].map(m => plain(read(m, one, findItem)));
 		if (!isEmpty(is)) filled++;
-		const found = differences(was, is, {max: PLACES});
+		const found = differences(was, is, {max: Infinity}).filter(([, a, b]) => !isNoValue(a) || !isNoValue(b)).slice(0, PLACES);
 		if (!found.length) continue;
 		different++;
 		if (shown++ >= Number(args.max)) continue;

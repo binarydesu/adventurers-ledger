@@ -2,9 +2,9 @@
 // recharge: "short", "short1" (one use on a short rest, all on a long rest), "long", "day" or "none". The play state
 // stores the spent uses under the id, so the form of an id must not change (docs/adr/0003-ids-of-counters.md).
 // `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
-import {slug, stripTags, lc} from "../util.js";
+import {displayName, slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
-import {FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
+import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
 import {itemLabel} from "./items.js";
 import {textUses} from "./text-uses.js";
 
@@ -171,24 +171,35 @@ function ruleCounter (feature, rule, {classes, inventory, mod, pb, totalLevel}) 
 	};
 }
 
-/** The maximum and the recharge of the uses that the text of a feature gives (`uses`, from text-uses.js). */
-const valuesOf = (uses, {mod, pb}) => ({
-	max: uses.count || (uses.pb ? pb : Math.max(uses.min, mod[uses.ability] || 0)),
-	recharge: uses.recharge,
-});
+/** The number of uses that the text of a feature gives. `cls` is the class of the feature with its level, if it has one. */
+function maxOf ({count, steps = [], pb: isPb, ability, levelOf, plus = 0, factor = 1, min = 0}, {mod, pb, totalLevel}, cls) {
+	if (count) return steps.reduce((max, [level, more]) => ((cls?.level || totalLevel) >= level ? more : max), count);
+	if (levelOf && levelOf !== "character" && levelOf !== lc(cls?.cls?.name)) return 0;
+	const level = levelOf === "character" ? totalLevel : cls?.level;
+	const value = isPb ? pb : levelOf ? level : mod[ability] || 0;
+	return Math.max(min, plus + factor * value, 0);
+}
 
-/** The counter of a feature with its uses in the text. */
-function textCounter (feature, uses, values) {
-	const {name, classKey} = feature;
+/** The maximum and the recharge of the uses that the text of a feature gives (`uses`, from text-uses.js). */
+const valuesOf = (uses, values, cls) => ({max: maxOf(uses, values, cls), recharge: uses.recharge});
+
+/** The counter of a feature with its uses in the text. `isOneOf`: the feature has a counter for each of its parts. */
+function textCounter (feature, uses, {classes, ...values}, isOneOf) {
+	const {classKey} = feature;
+	// Dice with a name are known by it: the features that spend them say "Psionic Energy Die".
+	const name = uses.label ? displayName(uses.label) : feature.name;
 	const part = uses.part || feature.part;
 	return {
-		id: `res:${slug(name)}:${classKey || feature.origin}`,
-		name: uses.part ? `${name}: ${uses.part}` : name,
-		...valuesOf(uses, values),
-		origin: {type: feature.origin, name: feature.of || name, ...(part ? {part} : {}), ...(classKey ? {classKey} : {})},
+		id: `res:${slug(name)}:${classKey || feature.origin}${isOneOf ? `:${slug(uses.part)}` : ""}`,
+		name: uses.part && !uses.label ? `${name}: ${uses.part}` : name,
+		...valuesOf(uses, values, classes.find(c => c.key === classKey)),
+		origin: {type: feature.origin, name: feature.of || feature.name, ...(part ? {part} : {}), ...(classKey ? {classKey} : {})},
 		owner: classKey || "",
 	};
 }
+
+/** Whether the blocks of a feature are the options of a Mode. Without a pick, the character has none of them. */
+const isOfMode = ({name}) => FEATURE_MODES.some(({feature, also = []}) => [feature, ...also].some(one => lc(one) === lc(name)));
 
 /** Whether a granted spell with the origin `from` can be one of the text of a feature. All traits of a species have one origin. */
 function isFrom ({classKey, origin, feature}, from) {
@@ -288,11 +299,11 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			const counter = ruleCounter(feature, rule, {classes, inventory, ...values});
 			// Several books have a trait with the same name and other uses. So the text of a trait wins over the rule, also
 			// when another trait changes the uses.
-			list.add(uses && origin !== "class" ? {...counter, ...valuesOf(uses, values)} : counter);
+			list.add(uses && !uses.parts && origin !== "class" ? {...counter, ...valuesOf(uses, values)} : counter);
 		}
 		// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-		else if (uses && !uses.isChanged && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells)) {
-			list.add(textCounter(feature, uses, values));
+		else if (uses && !uses.isChanged && !(uses.parts && isOfMode(feature)) && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells)) {
+			for (const one of uses.parts || [uses]) list.add(textCounter(feature, one, {classes, ...values}, Boolean(uses.parts)));
 		}
 	}
 	for (const group of free) list.add(spellCounter(group));

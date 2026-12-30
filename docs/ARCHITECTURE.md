@@ -63,8 +63,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
   skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
-  of classes and subclasses, it reads only resistances, immunities, senses and speeds that are always on. A value after an
-  action, a time, a state or a choice gives nothing.
+  of classes and subclasses, it reads only resistances, immunities, senses, speeds, hit points for each level and
+  formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
+  armor class, the text wins over a row of `curated.js`.
+- `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
+  the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the
   references to the end.
   Such a feature is `nested`. When the text binds it to a form or a pick, it has a `state` and changes no number.
@@ -73,7 +76,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
   not in use, so that a rest gives their uses back.
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
-  clear gives no counter.
+  clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
+  Each of these parts has a counter with its name at the end of the id.
 - `counters.js` has all sources of the counters, such as rages and the charges of a wand. `buildCounters` gets plain
   values and returns the list for `sheet.resources`. `counterOwner` says what the id of a counter belongs to. ADR 0003
   tells why these ids must stay the same. The module also says how many uses are left, and it is the only one that

@@ -40,7 +40,7 @@ test("the counters from the text agree with the Foundry files", opts, async () =
 	assert.ok(seen.same > seen.none.length, `${seen.same} counters agree, ${seen.none.length} are missing:\n${seen.none.join("\n")}`);
 });
 
-test("the Psionic Energy Dice of the 2024 rules are the numbers of the table in the text", opts, async () => {
+test("the Psionic Energy Dice are the numbers of the text, in both rules", opts, async () => {
 	const idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));
 	const counters = (ruleset, cls, sub, level) => evaluate({...newCharacter({ruleset}), levels: Array.from({length: level}, () => ({class: cls, hp: null})), subclasses: {[cls]: `${cls}|${sub}`}}, idx).sheet.resources;
 	for (const [cls, sub] of [["fighter|xphb", "psi warrior|xphb"], ["rogue|xphb", "soulknife|xphb"]]) {
@@ -52,6 +52,11 @@ test("the Psionic Energy Dice of the 2024 rules are the numbers of the table in 
 			assert.deepEqual(counters("2024", cls, sub, level).filter(c => /psionic energy/i.test(c.name)).map(c => [c.id, c.max, c.recharge]), [[`res:psionic-energy-dice:${cls}`, want, "short1"]], `${cls} ${level}`);
 		}
 	}
-	assert.deepEqual(counters("2014", "fighter|phb", "psi warrior|tce", 7).map(c => c.id), ["second-wind", "action-surge", "telekinetic-movement", "psi-powered-leap"].map(id => `res:${id}:fighter|phb`));
-	assert.deepEqual(counters("2014", "rogue|phb", "soulknife|tce", 13).map(c => c.id), ["res:psychic-veil:rogue|phb"]);
+	assert.deepEqual(counters("2014", "fighter|phb", "psi warrior|tce", 7).map(c => c.id), ["second-wind", "action-surge", "psionic-energy-dice", "telekinetic-movement", "psi-powered-leap"].map(id => `res:${id}:fighter|phb`));
+	assert.deepEqual(counters("2014", "rogue|phb", "soulknife|tce", 13).map(c => c.id), ["res:psionic-energy-dice:rogue|phb", "res:psychic-veil:rogue|phb"]);
+	// The text of 2014 says twice the proficiency bonus, and a long rest.
+	for (const [cls, sub] of [["fighter|phb", "psi warrior|tce"], ["rogue|phb", "soulknife|tce"]]) {
+		const dice = level => counters("2014", cls, sub, level).filter(c => c.name === "Psionic Energy Dice").map(c => [c.max, c.recharge]);
+		assert.deepEqual([3, 5, 9, 13, 17].map(dice), [4, 6, 8, 10, 12].map(max => [[max, "long"]]), cls);
+	}
 });

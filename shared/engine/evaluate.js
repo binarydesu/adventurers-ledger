@@ -10,7 +10,6 @@ import {actionSources} from "./collect/action-sources.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
-import {rulesOfFeatures} from "./collect/curated-proficiencies.js";
 import {readInventory} from "./collect/inventory.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
@@ -155,7 +154,6 @@ export function evaluate (char, idx, opts = {}) {
 
 	const withUses = namedFeatures(features.all, modes, classes);
 	const named = withUses.filter(n => !n.feature.state);
-	for (const rule of rulesOfFeatures(named, ruleset)) proficiencies.grantRule(rule);
 	const effects = featureEffects(named, values.textEffects, classes, ruleset);
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
