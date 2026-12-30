@@ -133,8 +133,8 @@ export function textGrants (ent) {
 /** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
 const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you reach) (\d+)(?:st|nd|rd|th) level, /i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
-/** Not a state of the character: how the feature starts, and a limit that belongs to its own sentence only. */
-const HARMLESS = /\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
+/** Not a state of the character: "you don't choose a separate species", how the feature starts, and a limit that belongs to its own sentence only. */
+const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** The player takes only some of the features that come after it. */

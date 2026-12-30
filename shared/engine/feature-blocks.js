@@ -12,7 +12,13 @@ const MAX_SENTENCE = 400;
 /** A block with such a name describes the weapon of the feature around it. */
 const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|melee|ranged|propert(?:y|ies)|traits?|activation|range)$/i;
 /** The player took one of these options for good, and the text does not say which. */
-export const PICK = /\b(?:choose|choice of) (?:one|two|an?)\b|\bone of the following\b/i;
+export const PICK = new RegExp([
+	"\\b(?:choose|choice of) (?:one|two|an?)\\b", "\\bone of the following\\b",
+	// "Choose the fist, the crown, or the eye"
+	"\\bchoose (?:the|your) [^.]{1,80},? or ",
+	// "You get 2 enhancements", but not "you get 2 ki points"
+	"\\byou get (?:\\d|two|three) (?!feet\\b|(?:[a-z]+ )?(?:hit )?points?\\b)[a-z]+s\\b",
+].join("|"), "i");
 
 const plain = text => sentences(text).filter(line => line.length <= MAX_SENTENCE).flatMap(plainAttack);
 

@@ -88,21 +88,17 @@ export const NAMED_ATTACK = new RegExp(
 
 /** A weapon that is no unarmed strike: "a natural weapon", "a Bite attack that you may use in place of any weapon attack" */
 export const IS_WEAPON = /(?<!\bits )\bnatural (?:melee )?weapons?\b|\battack that you (?:may|can) use in place of any weapon attack\b/i;
-const FOR_ROLLS = "for (?:the|their|your) attack and damage rolls";
+const FOR_ROLLS = "for (?:(?:the|their|your|its) )?attack and damage rolls";
 /** The weapon always uses this ability. */
 const OWN_ABILITY = [
 	// "You add your Constitution modifier, instead of your Strength modifier, to the attack and damage rolls"
 	`\\byou add your (?<ability>${ABILITY}) modifier(?:, instead of your strength modifier,)? to the attack and damage rolls\\b`,
+	// "You use your Constitution modifier, in place of Strength, for the attack and damage rolls"
+	`\\byou use your (?<ability>${ABILITY})(?: modifier)?,? (?:instead of|in place of|rather than) (?:your )?strength(?: modifier)?,? ${FOR_ROLLS}`,
 	// "that deal 1d6 slashing damage and use your Dexterity for their attack and damage rolls"
 	`\\band use (?:your )?(?<ability>${ABILITY})(?: modifier)? ${FOR_ROLLS}`,
 ].map(form => new RegExp(form, "i"));
 const REACH = "a reach of (?<reach>\\d{1,2}) feet";
-/** "It has a reach of 10 feet." */
-export const OWN_REACH = new RegExp(`\\b(?:has|have) ${REACH}`, "i");
-/** "You can make unarmed strikes with it against targets up to 10 feet away from you" */
-export const TARGET_REACH = /\bunarmed strikes? against targets? up to (?<reach>\d{1,2}) feet away\b/i;
-/** "It has the finesse and reach properties" */
-export const REACH_PROPERTY = /\bthe (?:[a-z-]+,? (?:and )?)*reach(?:,? (?:and )?[a-z-]+)* propert(?:y|ies)\b/i;
 const WEAPON = `(?:(?<weapon>your ${WORDS})|it|they|th(?:is|ese) (?:(?:manifested )?attacks?|natural weapons?))`;
 export const WEAPON_DAMAGE = [
 	// "Your claws deal", "This attack has a reach of 10 feet and deals"
@@ -150,10 +146,16 @@ const NOUN = [
 	new RegExp(`\\buse your (?<weapon>${WORDS}) to make (?:an )?unarmed strikes?\\b`, "i"),
 ];
 
-/** "The damage type is slashing or piercing, as you choose", "This damage can be piercing or slashing damage" */
-const TYPE_BESIDE = new RegExp(`\\b(?:damage type|type of damage|this damage)\\b[^.]*?\\b(?<type>${TYPES})\\b`, "i");
+const TYPE_BESIDE = [
+	// "The damage type is slashing or piercing, as you choose", "This damage can be piercing or slashing damage"
+	"\\b(?:damage type|type of damage|this damage)\\b[^.]*?",
+	// "Choose whether the damage is piercing or slashing"
+	"\\bwhether the damage is ",
+	// "Your claws deal slashing damage"
+	`^your ${WORDS} deals? `,
+].map(start => new RegExp(`${start}\\b(?<type>${TYPES})\\b`, "i"));
 /** The damage type in another sentence. Without one, it is the type of an unarmed strike. */
-export const typeBeside = lines => lines.map(line => TYPE_BESIDE.exec(line)?.groups.type).find(Boolean) || "bludgeoning";
+export const typeBeside = lines => lines.flatMap(line => TYPE_BESIDE.map(form => form.exec(line)?.groups.type)).find(Boolean) || "bludgeoning";
 
 /** "You can use your bonus action to make an unarmed strike" names no weapon. */
 const IS_ACTION = /\b(?:action|reaction)$/i;

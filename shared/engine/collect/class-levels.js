@@ -2,7 +2,7 @@
 import {progressionAt, slug, stripTags, summarizeEntries, lc} from "../../util.js";
 import {OPTIONAL_FEATURE_REPLACES} from "../curated.js";
 import {classKey, getClassFeature} from "../data-index.js";
-import {boundByState} from "../feature-refs.js";
+import {boundByState, collectRefs, stateOf} from "../feature-refs.js";
 import {averageHp} from "../hit-points.js";
 import {meleeOnlyMastery} from "../items.js";
 import {meetsRequirement, multiclassRequirement} from "../multiclass.js";
@@ -64,6 +64,7 @@ export class ClassLevels {
 		this.subclasses = new Map(); // class key -> SubclassFeatures
 		this.hitPoints = []; // {level, classKey, faces, value, rolled} for each level
 		this.masteries = new Map(); // class key -> {count, meleeOnly}: the kinds of weapons for Weapon Mastery
+		this.named = new Set(); // the entries of the data that only the text of another feature of a class names
 		this.isMulticlass = false;
 	}
 
@@ -160,10 +161,38 @@ export class ClassLevels {
 			if (!isOptional(feat) && replaced.has(lc(feat.name))) continue;
 			if (isOptional(feat) && !this.#wantsOptional(feat, idOf(feat), isOwn(feat), origin)) continue;
 			add(feat);
+			this.#addNamed(feat, cls, {idPrefix, origin, isOwn, idOf});
 			this.gains.chooseOptions(feat, `${idPrefix}:fo`, origin, ref => {
 				const picked = getClassFeature(idx, ref);
 				if (picked) add(picked, boundByState(feat, ref));
 			});
+		}
+	}
+
+	/**
+	 * Adds the features of a class that only the text of `feat` names, and what these name. The player decides about an
+	 * optional one. A feature that the text binds to a state or to a choice stays a part of the text.
+	 */
+	#addNamed (feat, cls, at) {
+		const {idx, allowsSource} = this.rules;
+		const {idPrefix, origin, isOwn, idOf} = at;
+		const inTable = entry => (cls.classFeatures || []).some(uid => getClassFeature(idx, uidOf(uid)) === entry);
+		const refs = collectRefs(feat.entries, {skipOptions: true}).filter(({type}) => type === "refClassFeature");
+		for (const {ref} of refs) {
+			const named = getClassFeature(idx, ref);
+			if (!named || this.named.has(named) || inTable(named) || Number(named.level) > origin.level) continue;
+			this.named.add(named);
+			if (named.isClassFeatureVariant) {
+				const isUsed = (isOwn(named) || allowsSource(named.source)) && this.#wantsOptional(named, idOf(named), isOwn(named), origin);
+				if (isUsed) this.gains.add(named, origin, {classKey: origin.classKey}, idPrefix, boundByState(feat, ref));
+				continue;
+			}
+			if (stateOf(feat, ref)) continue;
+			this.gains.add(named, origin, {classKey: origin.classKey, hiddenInList: true, nested: true}, idPrefix);
+			this.gains.chooseOptions(named, `${idPrefix}:fo`, origin, picked => {
+				this.gains.add(getClassFeature(idx, picked), origin, {classKey: origin.classKey}, idPrefix, boundByState(named, picked));
+			});
+			this.#addNamed(named, cls, at);
 		}
 	}
 

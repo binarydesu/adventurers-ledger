@@ -443,3 +443,14 @@ test("the reach can stand in the words for the target", () => {
 	const [arm] = read("Your long arm is a natural weapon you can use to make unarmed strikes against targets up to 10 feet away from you. If you hit with it, you deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier.");
 	assert.equal(arm.reach, 10);
 });
+
+test("the reach of another paragraph, and a weapon that the text does not describe in full", () => {
+	const part = (name, ...entries) => ({type: "entries", name, entries});
+	const [bite] = read("While in your moss form, you gain these traits.", part("Moss Bite", "You can use an unarmed strike to bite a creature, dealing {@damage 1d8} piercing damage on a hit."), part("Moss Reach", "The range of your unarmed strikes increases by 5 feet."));
+	assert.deepEqual([bite.die, bite.reach], ["1d8", 10]);
+	assert.deepEqual(read("Your claws are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal slashing damage equal to {@damage 1d4} + your Strength modifier. At 5th level, the claws gain a +1 bonus to their attack and damage rolls."), []);
+	const [thorn] = read("Your thorns are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal piercing damage equal to {@damage 1d6} + your Strength modifier.", "You use your Constitution modifier, in place of Strength, for the attack and damage rolls.");
+	assert.equal(thorn.ability, "con");
+	const [maw] = read("Your maw is a natural weapon. Choose whether the damage is piercing or slashing. It deals {@damage 1d6} + your Strength modifier damage.");
+	assert.equal(maw?.type, "piercing");
+});

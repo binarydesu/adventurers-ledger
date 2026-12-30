@@ -26,7 +26,8 @@ const DAMAGE = [
 ];
 /** "You can add your Intelligence modifier, instead of Strength or Dexterity, to the attack and damage rolls." */
 const OWN_ABILITY = [
-	new RegExp(`\\byou (?<can>can )?(?:add|use) your ${ABILITY} modifier\\b[^.]{0,80}\\b(?:attack and damage|attack rolls and damage) rolls\\b`, "i"),
+	// "You use your Charisma instead of your Strength for attack and damage rolls"
+	new RegExp(`\\byou (?<can>can )?(?:add|use) your ${ABILITY}(?: modifier)?\\b[^.]{0,80}\\b(?:attack and damage|attack rolls and damage) rolls\\b`, "i"),
 ];
 /** "a melee weapon with which you are proficient", "a simple melee weapon for you" */
 const IS_PROFICIENT = /\b(?:with which you are|you are|you're|you have) proficien(?:t|cy)\b|\bweapon for you\b|\bfor you, /i;
@@ -135,7 +136,8 @@ function readSpecial ({name, lines}) {
 	const special = findForm(lines, [SPECIAL])?.groups;
 	const damage = findForm(lines, [SPECIAL_DAMAGE])?.groups;
 	const own = readAbility(lines, [SPECIAL_ABILITY]);
-	if (!special || !damage || !own) return null;
+	const later = damage && laterDice(lines.filter(line => IS_ABOUT_DAMAGE.test(line) && !GROWS_WITH_CLASS.test(line)), fullDie(damage.die));
+	if (!special || !later || !own) return null;
 	return {
 		special: {
 			name,
@@ -143,6 +145,7 @@ function readSpecial ({name, lines}) {
 			die: fullDie(damage.die),
 			type: lc(damage.type),
 			column: findForm(lines, [GROWS_WITH_CLASS])?.[1] || null,
+			later,
 			isRanged: lc(special.reach) === "ranged",
 			isSpell: lc(special.kind) === "spell",
 			feet: Number(special.feet),
@@ -198,6 +201,9 @@ function optionOf ({feature}) {
 	while (origin?.from && !origin.classKey) origin = origin.from;
 	return feature?.origin?.type === "optionalfeature" && origin.classKey ? {optionOf: origin.classKey} : {};
 }
+
+/** The key of the class that gives a named feature, also through its list of optional features, or undefined. */
+export const classKeyOf = named => named.classKey || optionOf(named).optionOf;
 
 /**
  * The attacks that the texts of the named features give: [{feature, classKey, …}] with one of these:

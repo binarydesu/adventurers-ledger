@@ -11,8 +11,8 @@ function partsBeside (rows) {
 }
 
 /** Gives the attack of a row, as {attack, attackWith}, or {} for a row that does not attack. */
-function attackReader (rows, {attacks, inventory, idx, mod, picked}) {
-	const facts = attackFacts(attacks, inventory, idx, mod);
+function attackReader (rows, {attacks, inventory, idx, mod, ruleset, picked}) {
+	const facts = attackFacts(attacks, inventory, idx, {mod, ruleset});
 	const othersOf = partsBeside(rows);
 	// The attacks that only this row makes, such as fangs that strike with a bonus action. The row can have the name of the weapon.
 	const isOwn = (attack, row) => attack.action === row.type && [attack.feature, attack.name].some(name => lc(name) === lc(row.name));
@@ -33,7 +33,7 @@ export function actionRows ({char, idx, mod, ruleset, actionSources, inventory: 
 	const {features, expand} = actionSources;
 	const spells = spellActions({sheet: {spellcasting}, pools}, idx);
 	const {rows, more} = actionList([...features, ...actionItems(inventory, ruleset)], char.actionList, expand, spells);
-	const attackOf = attackReader([...rows, ...more], {attacks, inventory: carried, idx, mod, picked: char.actionList?.weapons});
+	const attackOf = attackReader([...rows, ...more], {attacks, inventory: carried, idx, mod, ruleset, picked: char.actionList?.weapons});
 	// The attack of a feature stands among the weapons, so the feature needs no second row in the same group.
 	const isWeaponRow = row => row.type === "action" && !row.manual && attacks.some(a => a.ofFeature && a.isOption && a.feature === row.name);
 	const complete = list => list

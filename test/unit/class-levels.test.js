@@ -118,3 +118,32 @@ test("a subclass gives the features that its texts name, each at its own level",
 	third.classLevels.addByFinalLevel();
 	assert.deepEqual(third.notes.list.filter(n => n.params?.name).map(n => [n.params.name, n.params.code]), [["Between", "time"], ["Early", "early"]]);
 });
+
+test("a class gives the features that only the text of another one names, for both rules", () => {
+	const ref = name => ({type: "refClassFeature", classFeature: `${name}|Drake|HB|1`});
+	const ofDrake = (name, entries, more = {}) => ({name, source: "HB", className: "Drake", classSource: "HB", level: 1, entries, ...more});
+	const own = createIndex({
+		sources: [{id: "HB", edition: "2014"}],
+		class: [{name: "Drake", source: "HB", hd: {faces: 8}, startingProficiencies: {}, classFeatures: ["Kin|Drake|HB|1", "Listed|Drake|HB|1", "Oath|Drake|HB|1"]}],
+		classFeature: [
+			ofDrake("Kin", ["This class is a species, so you don't choose a separate species when you choose this class.", ref("Scales"), ref("Listed"), ref("Kin")]),
+			ofDrake("Scales", ["You have resistance to fire damage.", ref("Gills"), {type: "options", count: 1, entries: [ref("Wing"), ref("Fin")]}]),
+			ofDrake("Gills", ["You have resistance to cold damage."]), ofDrake("Wing", ["Nothing."]), ofDrake("Fin", ["Nothing."]), ofDrake("Listed", ["Nothing."]),
+			ofDrake("Oath", ["When you use your oath, you choose one of these effects.", ref("Glow"), ref("Harness")]),
+			ofDrake("Glow", ["You have resistance to acid damage."]), ofDrake("Harness", ["You take a rest."], {isClassFeatureVariant: true}),
+		],
+	});
+	for (const ruleset of ["2014", "2024"]) {
+		const read = choices => {
+			const all = collectorsFor({ruleset, levels: [{class: "drake|hb", hp: null}], choices}, own);
+			new ClassLevels(all).addAll();
+			return all;
+		};
+		const plain = read({});
+		assert.deepEqual(namesOf(plain), ["Kin", "Scales", "Gills", "Listed", "Oath"], ruleset);
+		assert.deepEqual([...plain.values.resist], ["fire", "cold"], "the player picks the glow at the table");
+		assert.deepEqual(plain.decisions.choices.map(c => c.id), ["L1:fo:scales", "L1:ocf:harness"]);
+		const chosen = read({"L1:fo:scales": ["Fin|Drake|HB|1"], "L1:ocf:harness": 1});
+		assert.deepEqual(namesOf(chosen), ["Kin", "Scales", "Fin", "Gills", "Listed", "Oath", "Harness"]);
+	}
+});

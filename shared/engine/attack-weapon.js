@@ -3,8 +3,8 @@
 import {lc} from "../util.js";
 
 /** The words of the rules, with the codes of the data. */
-const PROPERTY_CODES = {finesse: "F", light: "L", thrown: "T", reach: "R", heavy: "H", "two-handed": "2H", loading: "LD", reload: "RLD"};
-const PROPERTY_WORD = "(?:finesse|light|thrown|reach|heavy|two-handed|loading|reload)";
+const PROPERTY_CODES = {finesse: "F", light: "L", thrown: "T", reach: "R", heavy: "H", "two-handed": "2H", loading: "LD", reload: "RLD", versatile: "V"};
+const PROPERTY_WORD = "(?:finesse|light|thrown|reach|heavy|two-handed|loading|reload|versatile)";
 /** "a weapon you are holding", "a weapon that you're proficient with" */
 const HELD = "(?: (?:that )?(?:you are|you're) (?:holding|wielding|proficient with))?";
 /** "a weapon that has the light property", "weapons that have thrown", "a weapon with the light or finesse property" */
@@ -23,6 +23,8 @@ const WEAPON_OR_STRIKE = [
 ];
 /** "with the same weapon", "with the opposite end of the weapon" */
 const SAME_WEAPON = /^(?:the same|that|that same) weapon$|^the opposite (?<end>end) of (?:the|that|your) weapon$/;
+/** "wielding a reach weapon", "with a ranged weapon that doesn't have two-handed": what the text says about "that weapon". */
+const FIRST_WEAPON = /\b(?:with|using|wield|wielding|hold|holding) (an? (?:[a-z-]+ (?:or [a-z-]+ )?){0,2}weapon(?: (?:that|with)\b[^,.;:()]*)?)/g;
 /** "a weapon that has the heavy and reach properties" */
 const LONG_WEAPON = /\bthe heavy and reach properties\b/;
 /** In the text of an item: "with it", "with this magic weapon" */
@@ -66,6 +68,12 @@ function ofSameWeapon (weapons, words, line, {texts, namesOf, isWeaponName}) {
 	return weapons.filter(attack => namesOf(attack).some(isInList) || (LONG_WEAPON.test(list) && isLong(attack)));
 }
 
+/** The groups of ANY_WEAPON for the weapon that the text names before "that weapon", if they say more than "a weapon", or null. */
+function firstWeapon (texts) {
+	const phrases = texts.flat().flatMap(text => [...text.matchAll(FIRST_WEAPON)]).map(([, words]) => ANY_WEAPON.exec(words)?.groups);
+	return phrases.find(groups => groups && (groups.adjective || groups.property || groups.oneHand || groups.kind)) || null;
+}
+
 /** The attacks with a name of the text: "bite", "bite or claw". "Claws" also means "Sharp Claws". */
 function ofNames (attacks, words, {namesOf}) {
 	if (NATURAL_WEAPON.test(words)) return attacks.filter(attack => attack.natural);
@@ -101,7 +109,7 @@ function ofWeaponOrStrike (attacks, {kind, group, limb}, facts) {
  * weapon, `isSimple(attack)` says whether it is a simple weapon, and `isWeaponName` whether a word is the name of a
  * weapon in the data.
  */
-export function allowedAttacks ({line, kind, strike, words}, facts) {
+export function allowedAttacks ({line, kind, strike, ofWeapon, words}, facts) {
 	const {known, itemId} = facts;
 	const usual = known.filter(a => !a.isOption);
 	const name = NAMED.exec(words || "")?.groups.name;
@@ -111,7 +119,8 @@ export function allowedAttacks ({line, kind, strike, words}, facts) {
 		return words ? ofNames(strikes, name || words, facts) : strikes;
 	}
 	const fitting = usual.filter(ofKind(kind));
-	if (!words) return fitting;
+	// In the rules of 2024, a weapon attack is an attack with a weapon. In 2014, an unarmed strike can be one too.
+	if (!words) return ofWeapon && facts.ruleset === "2024" ? fitting.filter(a => !isStrike(a)) : fitting;
 	// In the text of an item, "the weapon" is this item.
 	const isItem = itemId && THIS_ITEM.test(words);
 	const any = isItem ? null : ANY_WEAPON.exec(words)?.groups;
@@ -119,7 +128,12 @@ export function allowedAttacks ({line, kind, strike, words}, facts) {
 	const both = WEAPON_OR_STRIKE.map(form => form.exec(words)?.groups).find(Boolean);
 	if (both) return ofWeaponOrStrike(fitting, both, facts);
 	const weapons = fitting.filter(a => !isStrike(a));
-	if (SAME_WEAPON.test(words)) return ofSameWeapon(weapons.filter(ofKind(kind || "melee")), words, line, facts);
+	if (SAME_WEAPON.test(words)) {
+		const first = firstWeapon([line, ...facts.texts]);
+		const usualKind = first?.kind || (/\branged (?:weapon )?attack\b/.test(line) ? "ranged" : "melee");
+		const same = ofSameWeapon(weapons.filter(ofKind(kind || usualKind)), words, line, facts);
+		return first ? ofRules(same, first, facts) : same;
+	}
 	if (isItem) return weapons.filter(a => a.id === itemId);
 	return name ? ofNames(fitting, name, facts) : [];
 }

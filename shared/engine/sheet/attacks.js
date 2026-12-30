@@ -6,7 +6,7 @@ import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
 import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
-import {featureWeapons} from "../feature-weapons.js";
+import {classKeyOf, featureWeapons} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {dieAtLevel} from "../level-dice.js";
 import {naturalWeapons} from "../natural-weapons.js";
@@ -195,32 +195,42 @@ function naturalAttack (facts, style, weapon) {
 	};
 }
 
+/** The named features, each with the level of the class that gives it. A die grows with this level, and not with the one of the character. */
+function withLevels ({classes}, named) {
+	return named.map(one => {
+		const level = classes.find(({key}) => key === classKeyOf(one))?.level;
+		return level ? {...one, level} : one;
+	});
+}
+
 /** The unarmed strike with the highest damage. A feature can give a die that goes with its own ability only. */
 function bestStrike (facts, style) {
-	const {mod, named, withUses, classes} = facts;
-	const valueOf = ({ability, die}) => (die ? averageOf(die) : 1) + mod[ability];
+	const {mod, pb, named, withUses, classes} = facts;
+	const valueOf = ({ability, die, hasProficiency}) => (die ? averageOf(die) : 1) + mod[ability] + (hasProficiency ? pb : 0);
 	// The text of a natural weapon is about the row of this weapon.
-	const withWeapon = new Set(naturalWeapons(named, facts.totalLevel).map(weapon => weapon.feature));
+	const withWeapon = new Set(naturalWeapons(withLevels(facts, named), facts.totalLevel).map(weapon => weapon.feature));
 	const texts = withUses.filter(n => !withWeapon.has(n.name));
-	const better = betterStrikes(texts, classes, style, facts.totalLevel)
+	const better = betterStrikes(withLevels(facts, texts), classes, style, facts.totalLevel)
 		.flatMap(({abilities, ...strike}) => abilities.map(ability => ({...strike, ability})));
 	return [strikeValues(facts, style), ...better].reduce((best, next) => (valueOf(next) > valueOf(best) ? next : best));
 }
 
 function unarmedStrike (facts, style) {
-	const {mod} = facts;
+	const {mod, pb} = facts;
 	const strike = bestStrike(facts, style);
-	const {ability, die, type} = strike;
+	const {ability, die, type, reach = 0, hasProficiency} = strike;
+	const bonus = mod[ability] + style.damage + (hasProficiency ? pb : 0);
 	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, strike);
 	return {
 		...bodyAttack(facts, style, forAttack),
 		...ofDamage,
 		id: "unarmed",
 		name: "Unarmed Strike",
-		damage: strikeDamage(die, mod[ability] + style.damage),
+		damage: strikeDamage(die, bonus),
+		reach: Math.max(reach, style.reach),
 		damageType: type && type !== "bludgeoning" ? type : "B",
 		// What the damage adds to a die, for a feature that gives this strike another die.
-		bonus: mod[ability] + style.damage,
+		bonus,
 		unarmed: true,
 	};
 }
@@ -259,11 +269,12 @@ function attackWithoutWeapon (facts, style, {special, classKey}) {
 	const {ability, isSpell, isRanged, feet, isFromElsewhere} = special;
 	const toHit = isSpell ? mod[ability] + pb + modifier("spellAttack") + d20Penalty : mod[ability] + pb + style.toHit;
 	const column = special.column && columnDie(classes.filter(c => c.key === classKey), special.column);
+	const grown = dieAtLevel(special.later || [], classOf(facts, {classKey})?.level || facts.totalLevel);
 	return {
 		...bodyAttack(facts, style, ability),
 		toHit,
 		...rollField(facts, "toHitDice", toHit, {bonus: pb, times: 1}),
-		damage: withMod(column || special.die, mod[ability] + style.damage),
+		damage: withMod(column || grown || special.die, mod[ability] + style.damage),
 		damageType: special.type,
 		...(isSpell ? {isSpell} : {}),
 		...(isFromElsewhere ? {isFromElsewhere} : {}),
@@ -327,7 +338,7 @@ function weaponsAtTable (atTable, named, findItem) {
 /** The attacks that the texts of features and traits give: created weapons, and then natural weapons. */
 function attacksOfFeatures (facts, style) {
 	const {named, atTable, idx, totalLevel} = facts;
-	const naturals = naturalWeapons(named, totalLevel);
+	const naturals = naturalWeapons(withLevels(facts, named), totalLevel);
 	// One text can have the words of both. Then it is a natural weapon.
 	const isNatural = ({name, feature}) => naturals.some(n => lc(n.name) === lc(name) || n.feature === feature);
 	const findItem = (name, source) => getAnyItem(idx, entKey(name, source));

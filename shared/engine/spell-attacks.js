@@ -27,7 +27,7 @@ const DIE = "(?<die>\\d{0,2}d\\d{1,3})";
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
 const MODIFIER = `(?:\\+|plus) your (?:(?<ability>${ABILITY})(?: ability)?|(?<casting>spellcasting(?: ability)?)) modifier`;
 /** More damage behind the known words is not clear: "1d8 fire damage plus 1d8 cold damage", "1d4 fire damage for each level" */
-const END = "(?! (?:\\+|plus\\b|and \\d|for each\\b|per\\b))";
+const END = "(?! (?:\\+|plus\\b|and \\d|for each\\b|per\\b|to (?:one|an?) (?:of your |ally\\b)))";
 const HIT = [
 	// "deals radiant damage equal to 1d8 + your Wisdom modifier"
 	`${TYPE} damage equal to ${DIE}(?: ${MODIFIER})?${END}`,
@@ -36,8 +36,8 @@ const HIT = [
 	// "takes 1d8 radiant damage plus your Wisdom modifier"
 	`${DIE} ${TYPE} damage ${MODIFIER}`,
 ].map(damage => new RegExp(`\\b(?:deals?|dealing|takes?|taking) ${damage}`));
-/** "At 10th level, you can add your Wisdom modifier to this damage" */
-const MORE_LATER = /\badd your [a-z ]{1,40} modifier to (?:this|the) damage\b/;
+/** "At 10th level, you can add your Wisdom modifier to this damage", "The number of damage dice increases by 1 for each point" */
+const MORE_LATER = /\badd your [a-z ]{1,40} modifier to (?:this|the) damage\b|\bnumber of (?:damage )?dice\b[^.]*\bincreases? by\b/;
 /** "Constitution is your spellcasting ability for it", "using Charisma as your spellcasting ability" */
 const CASTING_ABILITY = new RegExp(`\\b(?<ability>${ABILITY}) (?:is|as) (?:your|the) spellcasting ability\\b`);
 
@@ -55,6 +55,8 @@ const attackAt = lines => lines.findIndex(line => {
 
 /** "a ranged spell attack that you can use with the Attack action", "when you use the attack action, you can make" */
 const OF_ATTACK_ACTION = /\b(?:with|use|take|part of) the attack action\b/;
+/** "Immediately after you take the Attack action, you can make …", "when you hit with a melee attack": this takes no action of its own. */
+const BESIDE_ATTACK = /\b(?:after you (?:take|use) the attack action\b|(?:when|after) you hit\b)[^,]{0,60},/;
 /** "As part of the bonus action to start it, you may make …" */
 const PART_OF = /\bas (?:a )?part of (?:the|a|this|that|your) (?<name>bonus action|reaction|action)\b/;
 /** "Make a melee spell attack against the target": without a distance, the target can be anywhere, such as in an aura. */
@@ -80,6 +82,9 @@ function rangeOf (lines, at, isRanged) {
 	const isFromElsewhere = (RANGE.test(behind) ? [behind] : [last, line]).some(text => FROM_ELSEWHERE.test(text));
 	return feet ? {feet, isFromElsewhere} : null;
 }
+
+/** Whether the attack belongs to another one and takes no action. The list has no place for its values. */
+const isBesideAttack = line => BESIDE_ATTACK.test(line) && !typesOfText(line).some(type => ACTION_TYPES.includes(type));
 
 /** The action of the attack: the nearest sentence up to the attack that names one. Without one, it is an action. */
 function actionOf (sentences) {
@@ -113,7 +118,7 @@ export function readSpellAttack (block, above = []) {
 	const hit = groupsIn(lines.slice(at, at + SENTENCES_TO_HIT), HIT);
 	const range = rangeOf(lines, at, isRanged);
 	const later = hit && laterDice(lines.slice(at), fullDie(hit.die));
-	if (!range || !later || OWN_BONUS.test(lines[at]) || lines.some(line => MORE_LATER.test(line))) return null;
+	if (!range || !later || OWN_BONUS.test(lines[at]) || isBesideAttack(lines[at]) || lines.some(line => MORE_LATER.test(line))) return null;
 	const ability = groupsIn(lines, [CASTING_ABILITY])?.ability || hit.ability;
 	return {
 		ability: ability ? abilityOf(ability) : null,

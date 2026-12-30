@@ -274,3 +274,21 @@ test("a better die for strikes and natural weapons is one of the unarmed strike"
 	const {attacks} = sheetWith(["You can roll a {@dice d6} in place of the normal damage of your unarmed strikes or natural weapons."]);
 	assert.deepEqual(attacks.map(a => [a.name, a.damage]), [["Unarmed Strike", "1d6+1"]]);
 });
+
+test("a better strike: growth, empty hands, abilities and bonuses in more words", () => {
+	const of = (level, entries, style = {}) => betterStrikes([{name: "Fists", entries, feature: {}}], [], style, level)[0];
+	const base = "You can roll a {@dice d4} in place of the normal damage of your unarmed strike.";
+	const dies = (entries, ...levels) => levels.map(level => of(level, entries).die);
+	assert.deepEqual(dies([base, "This increases to {@dice 1d6} at 11th level and {@dice 1d8} at 18th level."], 1, 11, 18), ["1d4", "1d6", "1d8"]);
+	assert.deepEqual(dies([base, "When you reach 11th level in this class, you can roll a {@dice d8} in place of the normal damage of your unarmed strike."], 10, 11), ["1d4", "1d8"]);
+	const orEmpty = [base, "At 6th level, the damage die increases to a {@dice d6}, or a {@dice d8} when you aren't wielding any weapons or a shield."];
+	assert.deepEqual([5, 6].map(level => of(level, orEmpty, {hasEmptyHands: true}).die), ["1d4", "1d8"]);
+	assert.equal(of(6, orEmpty).die, "1d6");
+	assert.deepEqual(of(1, [base, "Your unarmed strikes count as having the finesse weapon property."]).abilities, ["str", "dex"]);
+	assert.deepEqual(of(1, [base, "You use your Constitution modifier, in place of Strength, for the attack and damage rolls."]).abilities, ["con"]);
+	assert.deepEqual(of(1, [base, "You can use your Wisdom modifier instead of Strength for Athletics checks."]).abilities, ["str"]);
+	assert.equal(of(1, [`${base} You can add your proficiency bonus to your damage roll.`]).hasProficiency, true);
+	assert.equal(of(1, [base, "Your reach with unarmed strikes increases by 5 feet."]).reach, 10);
+	assert.equal(of(3, ["You get 2 enhancements, and you can swap them.", {type: "entries", name: "Iron Fist", entries: ["Your unarmed attacks deal {@damage 1d6} damage."]}]), undefined, "nobody knows whether the player took it");
+	assert.equal(betterStrikes([{name: "Fists", level: 3, entries: [base, "This increases to {@dice 1d6} at 11th level."], feature: {}}], [], {}, 14)[0].die, "1d4", "the level of the class counts");
+});

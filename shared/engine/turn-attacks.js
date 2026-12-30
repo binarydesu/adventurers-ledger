@@ -4,6 +4,7 @@
 import {attackIn} from "./attack-sentence.js";
 import {allowedAttacks} from "./attack-weapon.js";
 import {averageOf, withMod} from "./damage-text.js";
+import {ABILITY} from "./ability-words.js";
 import {findForm} from "./feature-blocks.js";
 import {isWeapon, propertyCodes} from "./items.js";
 import {fullDie} from "./level-dice.js";
@@ -38,11 +39,16 @@ const NOT_MORE = "(?!(?:an?|one) (?:extra|additional|bonus)|(?:its|the|your) (?:
 const OTHER_DAMAGE = new RegExp([
 	`\\b(?:(?:attack|strike|weapon|it)s? (?:only )?deals?|you (?:can )?deal) ${NOT_MORE}[^.]*\\bdamage\\b`,
 	// "The beam deals 1d6 radiant damage", "the creature takes damage equal to 2d10"
-	`\\bthe [a-z' ]{1,30} (?:deals?|takes?) ${NOT_MORE}[^.]*\\d*d\\d`,
+	`\\bthe [a-z' -]{1,40} (?:deals?|takes?) ${NOT_MORE}[^.]*\\d*d\\d`,
 	// "use Dexterity for these unarmed strikes, which deal 1d4 bludgeoning damage"
 	"\\bstrikes?,? (?:which|that) deals? [^.]*\\d*d\\d",
 	"\\binstead of (?:its|the|your) (?:normal|usual) damage\\b",
 	"\\binstead of (?:rolling|dealing) damage\\b",
+	// "dealing poison damage equal to your level"
+	"\\bdealing [a-z]+ damage equal to your\\b",
+	"\\binstead of (?:adding )?(?:your|the) ability modifier\\b",
+	// "This attack uses your Charisma modifier for the attack and damage roll"
+	`\\buses? your (?:${ABILITY})(?: modifier)? for (?:the|its|this) attack\\b`,
 	"\\bdouble the\\b",
 	"\\bhalf (?:the |its )?(?:normal )?damage\\b",
 	"\\bno damage\\b",
@@ -52,8 +58,20 @@ const OTHER_DAMAGE = new RegExp([
 const NO_ABILITY = /\b(?:don't|do not|doesn't|does not|without) add(?:ing)?\b[^.]*\bmodifier\b[^.]*\bdamage\b/;
 /** "Make an attack with it", "with this weapon": the weapon of the feature itself, if it gives one */
 const OWN_WEAPON = /^(?:it|them|(?:this|the) weapon)$/;
-/** "You must use the Grapple option": no damage */
-const NO_HIT = /\b(?:grapple|shove) option\b/;
+const NO_HIT = new RegExp([
+	// "You must use the Grapple option", "choosing an option other than Damage"
+	"\\b(?:grapple|shove) option\\b", "\\boption other than (?:the )?damage\\b",
+	// "If your roll is higher, the attack misses": the roll only stops an attack.
+	"\\b(?:higher|exceeds?|greater|beats?|equal to or)\\b[^.]*\\b(?:attack|it|spell) "
+		+ "(?:misses|is (?:deflected|parried|negated|blocked)|has no effect|fails)\\b",
+].join("|"));
+/** "without using your reaction", "instead of using your bonus action", "no reaction required": the attack takes no such action. */
+const NOT_USED = /\b(?:without|instead of) (?:using|taking) (?:a|your) (?:reaction|bonus action)\b|\bno (?:reaction|bonus action) (?:is )?required\b/g;
+/** The text gives the strike a die in words that no form knows: "Your unarmed strikes deal a d6", "a d6 in place of" */
+const UNREAD_DIE = new RegExp([
+	"\\bunarmed strikes?\\b[^.]*\\b(?:deals?|damage)\\b[^.]*\\d*d\\d",
+	"\\d*d\\d[^.]*\\b(?:in place of|instead of) (?:the |your )?(?:normal |usual )?(?:damage|unarmed)",
+].join("|"));
 /** "That extra attack must be made with a light weapon" */
 const MUST_USE = /\b(?:attack|it) must be made with (?<words>an? [a-z' -]{1,60}weapon)\b/;
 /** A sentence behind the action that makes the attack: "If you do, make one attack", "Make one melee attack against it." */
@@ -121,11 +139,15 @@ function attacksFor (attack, about, row, facts) {
 	const ofFeature = OWN_WEAPON.test(attack.words) ? facts.known.filter(a => a.feature === row.name) : [];
 	const found = ofFeature.length ? ofFeature : allowedAttacks({...attack, words: must || attack.words}, facts);
 	const withOwnDie = own ? found.map(a => withDie(a, own.groups.die, typeIn(own.input))) : found;
+	const hasDie = attack => /d\d/.test(attack.damage || "");
+	const isUnread = facts.texts.flat().some(text => UNREAD_DIE.test(text));
+	if (isUnread && !own) return withOwnDie.filter(a => !(a.unarmed || a.asStrike) || hasDie(a));
 	return about.some(text => NO_ABILITY.test(text)) ? withOwnDie.map(a => withoutAbility(a, facts.mod)) : withOwnDie;
 }
 
 /** Whether a sentence is about this action: "You take a reaction and teleport. You can then make one melee attack." */
-function isAbout (action, line, lineBefore = "") {
+function isAbout (action, sentence, before = "") {
+	const [line, lineBefore] = [sentence, before].map(text => text.replace(NOT_USED, ""));
 	if (action.test(line)) return true;
 	return action.test(lineBefore) && !OF_ANOTHER_ACTION.test(lineBefore) && GOES_ON.test(line) && !LATER.test(line);
 }
@@ -147,8 +169,8 @@ export function turnAttacks (row, facts, others = new Set()) {
 	return [];
 }
 
-/** What `turnAttacks` needs to know: the attacks, the ability modifiers, and the names of the weapons. */
-export function attackFacts (attacks, inventory, idx, mod) {
+/** What `turnAttacks` needs to know: the attacks, the ability modifiers, the rules, and the names of the weapons. */
+export function attackFacts (attacks, inventory, idx, {mod, ruleset}) {
 	const items = new Map(inventory.map(({entry, item}) => [entry.id, item]));
 	const baseName = item => lc(item.baseItem).split("|")[0];
 	const isFirearm = item => Boolean(item.firearm) || propertyCodes(item).includes("AF");
@@ -158,6 +180,7 @@ export function attackFacts (attacks, inventory, idx, mod) {
 		// A weapon that only its own bonus action uses is no weapon for other features.
 		known: attacks.filter(a => !a.action),
 		mod,
+		ruleset,
 		namesOf: ({id}) => (items.has(id) ? namesOf(items.get(id)) : []),
 		isSimple: ({id}) => items.get(id)?.weaponCategory === "simple",
 		isWeaponName: word => (names ||= new Set([...idx.baseitems.values()].filter(isWeapon).map(item => lc(item.name)))).has(word),

@@ -1,12 +1,13 @@
 // The features that improve the unarmed strike of the character, such as "Your unarmed strikes deal 1d6 ...". They stand
 // only in the text. The module reads sentences of a fixed form and never the name of a feature.
 import {ABILITY, abilityOf} from "./ability-words.js";
+import {longerReach} from "./attack-reach.js";
 import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
 import {averageOf} from "./damage-text.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
 import {dieAtLevel, emptyHandsDie, fullDie, laterParagraphs} from "./level-dice.js";
-import {isOnlyForDamage, otherAbilityIn} from "./natural-weapon-forms.js";
+import {isOnlyForDamage, otherAbilityIn, ownAbilityIn} from "./natural-weapon-forms.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
@@ -46,11 +47,13 @@ const BETTER_STRIKES = [
 ].map(form => new RegExp(form, "i"));
 
 /** "This die changes as you gain monk levels, as shown in the Martial Arts column of the Monk table." */
-const CHANGES_WITH_CLASS = /\bdie changes as you gain (?:[a-z]+ )?levels\b(?:, as shown in the (?<column>[a-z' ]{1,40}) column\b)?/i;
+const CHANGES_WITH_CLASS = /\b(?:(?:die|damage|this) )?(?:changes|increases) as you gain (?:[a-z' ]{1,30} )?levels\b(?:, as shown in the (?<column>[a-z' ]{1,40}) column\b)?/i;
 const WITH_DEXTERITY = new RegExp([
 	// "You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes."
 	"\\b(?:use|using) (?:your )?dexterity (?:modifier )?(?:instead of|in place of) (?:your )?strength (?:modifier )?"
 		+ "for the attack and damage rolls of your unarmed strikes?\\b",
+	// "Your unarmed strikes count as having the finesse property."
+	"\\bcounts? as having the finesse (?:weapon )?property\\b",
 	// "You can use Strength or Dexterity for their attack and damage rolls."
 	"\\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:the|their) attack and damage rolls\\b",
 	// "You can use your Dexterity modifier rather than your Strength modifier, as if they were finesse weapons."
@@ -63,7 +66,7 @@ const OF_AN_EFFECT = /\bspell slot on this\b/i;
 /** The die of an unarmed strike in the sentences of a block, from the one with the known form on. */
 function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
 	const {die, column} = findForm([line], BETTER_STRIKES).groups;
-	const larger = hasEmptyHands ? emptyHandsDie(rest) : null;
+	const larger = hasEmptyHands ? emptyHandsDie(rest, level) : null;
 	const grown = dieAtLevel(laterParagraphs(rest), level);
 	const change = grown ? null : findForm(rest, [CHANGES_WITH_CLASS])?.groups;
 	// The die in the text is then only the one of the first level.
@@ -72,37 +75,58 @@ function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
 	return best || die || columnDie(classes, column);
 }
 
+/** "You can use your Wisdom modifier for Athletics checks", "with this blade": such a sentence is not about the strike. */
+const OF_ANOTHER_ROLL = /\bchecks?\b|\bsav(?:e|ing throw)s?\b|\b(?:blade|sword|spell)s?\b/i;
+/** "You add your proficiency bonus to the damage dealt", "roll a d6 … and add your proficiency bonus to the damage" */
+const WITH_PROFICIENCY = /\badd your proficiency bonus to (?:the|your) damage\b/i;
+
+/** The abilities that the player can use for a strike. `all` are the sentences of the whole feature. */
+function abilitiesOfStrike ({column, ability, both}, all) {
+	const first = abilityOf(ability || "strength");
+	const lines = all.filter(line => !OF_ANOTHER_ROLL.test(line));
+	const own = ownAbilityIn(lines);
+	if (own && own !== "strength") return [abilityOf(own)];
+	const other = column ? null : otherAbilityIn(lines);
+	const canUseDexterity = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
+	return [...new Set([first, ...(canUseDexterity ? ["dex"] : []), ...(other ? [abilityOf(other)] : [])])];
+}
+
 /** The better unarmed strike that a block gives for good, or null. */
-function readStrike ({lines, above}, facts) {
+function readStrike ({lines, above}, all, facts) {
 	const at = lines.findIndex(line => BETTER_STRIKES.some(form => form.test(line)));
 	if (at < 0) return null;
 	const before = [...above, ...lines.slice(0, at)];
 	const isOpen = before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "") || lines.some(line => OF_AN_EFFECT.test(line));
 	const die = isOpen ? null : strikeDie(lines.slice(at), facts);
 	if (!die) return null;
-	const {column, ability, both, type} = findForm([lines[at]], BETTER_STRIKES).groups;
-	const first = abilityOf(ability || "strength");
-	const other = column ? null : otherAbilityIn(lines);
-	const canUseDexterity = both || (!column && lines.some(line => WITH_DEXTERITY.test(line)));
+	const form = findForm([lines[at]], BETTER_STRIKES).groups;
+	const abilities = abilitiesOfStrike(form, all);
+	const reach = longerReach(all);
 	return {
 		die: fullDie(die),
-		...(isOnlyForDamage(first, lines) ? {isForDamage: true} : {}),
-		abilities: [...new Set([first, ...(canUseDexterity ? ["dex"] : []), ...(other ? [abilityOf(other)] : [])])],
-		type: type ? lc(type) : null,
+		...(isOnlyForDamage(abilities[0], all) ? {isForDamage: true} : {}),
+		...(lines.some(line => WITH_PROFICIENCY.test(line)) ? {hasProficiency: true} : {}),
+		...(reach ? {reach} : {}),
+		abilities,
+		type: form.type ? lc(form.type) : null,
 	};
 }
 
 /**
- * Better unarmed strikes: [{die, abilities, type}]. `abilities` are the ones that the player can use, and `type` is the
+ * Better unarmed strikes: [{die, abilities, type, isForDamage?, hasProficiency?, reach?}]. `abilities` are the ones that the player can use, and `type` is the
  * type of the damage or null. With `isForDamage`, the ability counts only for the damage, and not for the attack roll.
+ * With `hasProficiency`, the damage gets the proficiency bonus too.
  * `isArmored`: the character wears armor or a shield. A feature that counts only without armor gives nothing with it.
- * `level` is the level of the character, because a die can grow with it.
+ * `level` is the level of the character, because a die can grow with it. A feature can have the `level` of its class.
  */
 export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false}, level = 1) {
 	const counts = state => !state || (state === "unarmored" && !isArmored);
 	return named
 		.filter(({entries, feature}) => Array.isArray(entries) && counts(feature?.state))
-		.flatMap(({entries}) => blocksOf("", entries))
-		.map(block => readStrike(block, {classes, hasEmptyHands, level}))
+		.flatMap(({entries, level: ofClass = level}) => {
+			const blocks = blocksOf("", entries);
+			const all = blocks.flatMap(block => block.lines);
+			return blocks.map(block => readStrike(block, all, {classes, hasEmptyHands, level: ofClass}));
+		})
 		.filter(Boolean);
 }

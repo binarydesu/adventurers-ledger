@@ -240,3 +240,42 @@ test("an attack without the ability modifier says so, for the export", () => {
 	const shown = turnAttacks(row, {...FACTS, known, mod: {str: 3, dex: -1}}).map(a => [a.damage, a.damageAbility]);
 	assert.deepEqual(shown, [["1d8", null], ["1d6-1", undefined], ["1d6+1", null]]);
 });
+
+test("a weapon attack is no unarmed strike in the rules of 2024, and it can be one in 2014", () => {
+	const options = (text, ruleset) => turnAttacks({type: "bonus", entries: [text]}, {...FACTS, ruleset}).map(a => a.id);
+	const weaponAttack = "You can make one melee weapon attack as a bonus action.";
+	assert.deepEqual(options(weaponAttack, "2014"), [...MELEE, ...BODY]);
+	assert.deepEqual(options(weaponAttack, "2024"), MELEE);
+	const anyAttack = "You can make one melee attack as a bonus action.";
+	assert.deepEqual(options(anyAttack, "2024"), [...MELEE, ...BODY]);
+	assert.deepEqual(options("You can make one melee attack, using a weapon or an Unarmed Strike, as a bonus action.", "2024"), [...MELEE, ...BODY]);
+});
+
+test("\"that weapon\" is the one that the text describes before", () => {
+	const bonus = text => ids(text, "bonus");
+	assert.deepEqual(bonus("While you are wielding a finesse weapon, you can make one attack with that weapon as a bonus action."), ["i5"]);
+	assert.deepEqual(bonus("When you attack with a ranged weapon that doesn't have the two-handed property, you can use a bonus action to make two attacks with that weapon."), ["i4"]);
+	assert.deepEqual(bonus("When you make a ranged weapon attack, you can make one extra attack using that weapon as a bonus action."), ["i4", "i5", "feature:mind blades"]);
+	assert.deepEqual(bonus("As a bonus action, you can use your heavy weapon to make an attack."), ["i2"]);
+	assert.deepEqual(bonus("You are holding a versatile weapon. You can make one attack with that same weapon as a bonus action."), []);
+});
+
+test("a roll that only stops an attack, an attack of an ally, and an action that is not used give no values", () => {
+	for (const text of [
+		"As a reaction, make an attack roll with your weapon. If your roll is higher than the attack roll, the attack misses.",
+		"You can use your reaction to make an unarmed strike, choosing an option other than Damage.",
+		"As a reaction you can shout and grant one ally the opportunity to make an attack.",
+		"Allies that hear you may make a weapon attack as a reaction.",
+		"You can make an opportunity attack without using your reaction.",
+		"You can use your reaction to make an unarmed strike, dealing poison damage equal to your level.",
+		"You can use your reaction to make a melee attack. The butt of a two-handed bow deals 1d8 bludgeoning damage.",
+		"You can use your reaction to make a melee attack. This attack uses your Charisma modifier for the attack and damage roll.",
+	]) assert.deepEqual(ids(text), [], text);
+});
+
+test("a strike whose text gives a die in unknown words does not show the damage without a die", () => {
+	const text = ["Your unarmed strikes deal damage as if they had a d6.", "You can make one unarmed strike as a bonus action."];
+	assert.deepEqual(ids(text, "bonus"), ["natural:horns"]);
+	const known = [weapon("unarmed", "Unarmed Strike", "1d6+3", {unarmed: true, bonus: 3})];
+	assert.deepEqual(turnAttacks({type: "bonus", entries: text}, {...FACTS, known}).map(a => a.damage), ["1d6+3"], "the sheet knows the die");
+});

@@ -15,7 +15,7 @@ const FORMS = [
 	// "make an opportunity attack", "make one melee opportunity attack", "make an attack of opportunity"
 	`make ${COUNT} (?:melee )?(?<opportunity>opportunity attack|attack of opportunity)\\b`,
 	// "make one melee weapon attack", but not "make an attack action"
-	`make ${COUNT} ${KIND}(?:weapon )?attacks?(?: rolls?)?\\b(?! (?:action|or damage))`,
+	`make ${COUNT} ${KIND}(?<ofWeapon>weapon )?attacks?(?: rolls?)?\\b(?! (?:action|or damage))`,
 	// "make one bite attack", "make one bite or claw attack", "make one natural weapon attack"
 	`make ${COUNT} (?<own>[a-z' -]{1,40}?) attacks?\\b(?! (?:action|or damage))`,
 	// "attack with a weapon", "attack once with either your bite or your claws"
@@ -24,6 +24,9 @@ const FORMS = [
 	// "use your reaction to attack that creature"
 	"(?<=\\bto )attack (?:that|the) (?:triggering )?(?:creature|attacker|target|enemy|foe)\\b",
 ].map(form => new RegExp(`\\b${form}`, "g"));
+
+/** "use your heavy weapon to make an attack" */
+const USE_WEAPON = /\buse (?<words>(?:your|an?) [a-z' -]{1,40}weapon) to $/;
 
 /** "with a weapon", up to the words that say when or whom. */
 const PHRASE_END = " (?:as|against|at|on|before|after|immediately|when|if|during|provided|to|for|later|in place) ";
@@ -59,22 +62,23 @@ function sameWeapon (before, attack, words) {
 
 /** The words for the weapon of an attack. "That weapon" is the one from before, if the text says there what it is. */
 function wordsOfWeapon (before, attack, after) {
-	const words = weaponWords(after);
+	const words = weaponWords(after) || USE_WEAPON.exec(before)?.groups.words;
 	return words && !THE_WEAPON.test(words) ? words : sameWeapon(before, attack, words) || words;
 }
 
-/** The first attack of a sentence that the character makes: {line, kind, strike, special, words}, or null. */
+/** The first attack of a sentence that the character makes: {line, kind, strike, ofWeapon, special, words}, or null. */
 export function attackIn (sentence) {
 	const line = sentence.replace(DIFFERENT, "");
 	for (const form of FORMS) {
 		const match = [...line.matchAll(form)].find(({index}) => isOwnAttack(line.slice(0, index)));
 		if (!match) continue;
-		const {kind, strike, own, opportunity, special} = match.groups || {};
+		const {kind, strike, own, opportunity, ofWeapon, special} = match.groups || {};
 		const [before, after] = [line.slice(0, match.index), line.slice(match.index + match[0].length).replace(UNLESS, "")];
 		return {
 			line,
 			kind: kind || (opportunity || IN_REACH.test(after) ? "melee" : null),
 			strike: Boolean(strike),
+			ofWeapon: Boolean(ofWeapon),
 			special: Boolean(special),
 			words: own ? `your ${own}` : wordsOfWeapon(before, match[0], after),
 		};

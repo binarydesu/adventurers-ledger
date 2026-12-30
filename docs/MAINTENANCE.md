@@ -74,6 +74,7 @@ Attacks have the most rules that stand only in a text. Each module knows one kin
 | `spell-attacks.js` | Spell attacks that a feature gives without a spell |
 | `attack-words.js` | The different words for the same thing, such as "do damage" and "deal damage". The modules for weapons of the body and of features then see one form. |
 | `level-dice.js` | The dice that grow with the level or with empty hands |
+| `attack-reach.js` | How far an unarmed strike or a natural weapon reaches |
 | `attack-action.js`, `attack-time.js` | The action that an attack takes, and the time for which it exists |
 
 `sheet/attacks.js` makes the rows of the attacks from them, and `sheet/action-rows.js` puts them into the action list. A sentence without a known form gives nothing: a missing attack is better than a wrong one. To add a form, look first if `attack-words.js` can turn it into a known form. If not, write its example sentence above the pattern, and add a test with this sentence.

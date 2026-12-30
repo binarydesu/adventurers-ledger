@@ -169,3 +169,11 @@ test("an option without an ability uses the one of the class with its list, or o
 test("a spell attack with a bonus of its own gives nothing", () => {
 	assert.equal(facts("As an action, make a ranged spell attack with a +2 bonus against a creature within 60 feet of you.", "On a hit, it takes 1d8 cold damage."), null);
 });
+
+test("damage to an ally, dice that a score adds, and an attack without an action", () => {
+	const ray = "make a ranged spell attack against a creature within 60 feet of you";
+	const read = (...lines) => readSpellAttack(lines);
+	assert.equal(read(`As an action, you can ${ray}, and you can deal 1d4 cold damage to one of your allies.`, "On a hit, the target takes 2d10 cold damage.").die, "2d10");
+	assert.equal(read(`As an action, you can ${ray}.`, "On a hit, it takes 2d8 cold damage.", "The number of damage dice increases by 1 for each point of your Strength modifier."), null);
+	assert.equal(read(`Immediately after you take the Attack action on your turn, you can ${ray}.`, "On a hit, it takes 1d8 cold damage."), null);
+});

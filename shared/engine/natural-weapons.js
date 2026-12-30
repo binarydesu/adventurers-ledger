@@ -3,12 +3,14 @@
 import {stripTags, lc} from "../util.js";
 import {abilityOf} from "./ability-words.js";
 import {attackAction} from "./attack-action.js";
+import {longerReach, reachIn} from "./attack-reach.js";
 import {timeOf} from "./attack-time.js";
 import {plainAttack} from "./attack-words.js";
 import {averageOf} from "./damage-text.js";
+import {blocksOf} from "./feature-blocks.js";
 import {dieAtLevel, emptyHandsDie, fullDie, laterDice, laterParagraphs} from "./level-dice.js";
 import {
-	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_REACH, PLAIN_NAME, REACH_PROPERTY, STRIKES, TARGET_REACH, WEAPON_DAMAGE, WORDS,
+	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
 	abilitiesOf, attackNameIn, isBareStrike, isOnlyForDamage, nounIn, ownAbilityIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {SPELL_ATTACK} from "./spell-attacks.js";
@@ -16,7 +18,6 @@ import {sentences} from "./text-grants.js";
 
 const MAX_DEPTH = 4;
 const MAX_NAME = 80;
-const LONG_REACH = 10;
 /** A longer sentence has no known form. */
 const MAX_SENTENCE = 400;
 
@@ -83,32 +84,32 @@ function nameOf ({weapon = ""}, {name, noun, attackName, isOwn, isOneOfMany, isF
 /** "You can use your Strength or Dexterity modifier for your attack and damage rolls" */
 const EITHER_ABILITY = /\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:your|the|their) attack and damage rolls\b/i;
 
-/** The reach that the sentences give the only weapon of a paragraph, or null. */
-function reachIn (lines) {
-	const feet = lines.map(line => (OWN_REACH.exec(line) || TARGET_REACH.exec(line))?.groups.reach).find(Boolean);
-	return feet || (lines.some(line => REACH_PROPERTY.test(line)) ? LONG_REACH : null);
-}
+/** "The claws gain a +1 bonus to their attack and damage rolls": the values without the bonus would be wrong. */
+const OWN_BONUS = /\+\d bonus to (?:its|their|your|the) attack and damage rolls\b/i;
 
 /** The weapon of one hit, or null. `next` is the place of the sentence with the next hit. `paragraph` comes from `readParagraph`. */
 function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
 	const known = [...before, ...lines.slice(0, hit.at + 1)];
 	if (!isThere(known, level)) return null;
-	const emptyHands = emptyHandsDie(lines.slice(hit.at, next));
+	const emptyHands = emptyHandsDie(lines.slice(hit.at, next), level);
 	const later = laterDice(lines.slice(hit.at, next), hit.die ? fullDie(hit.die) : null);
 	if (!later) return null;
 	const rest = [...lines.slice(hit.at + 1), ...after];
 	const when = timeOf(known, rest, feature);
 	// The player takes an option for good only once. For a time, each of them can come.
-	if (!when && known.some(line => OPTIONS.test(line))) return null;
+	const isOption = known.some(line => OPTIONS.test(line));
+	if (!when && isOption) return null;
 	const isBare = isBareStrike({weapon: hit.weapon || "", line: lines[hit.at], lines, noun});
 	// A better unarmed strike is no weapon of its own, unless it is there only for a time.
 	if (isBare && !when) return null;
 	const shown = isBare ? name : nameOf(hit, {...paragraph, name, isForATime: when !== null});
-	if (!shown) return null;
+	// "Choose one of the following natural weapons" with one text for all of them: nobody knows which one the player took.
+	if (!shown || (isOption && shown === feature)) return null;
+	if (lines.some(line => OWN_BONUS.test(line))) return null;
 	const action = attackAction(known, rest);
 	const reach = hit.reach || (isOneOfMany ? null : reachIn(lines));
-	const own = ownAbilityIn([...lines, ...before]);
+	const own = ownAbilityIn([...lines, ...before, ...(isOneOfMany ? [] : after)]);
 	const abilities = own && own !== "strength" ? {ability: abilityOf(own)} : abilitiesOf(hit, lines);
 	const isForDamage = isOnlyForDamage(abilities.ability, [...lines, ...before]);
 	// "1d6 + your Wisdom modifier, and you can use Strength or Dexterity for the damage rolls" contradicts itself.
@@ -212,7 +213,8 @@ function withUpgrades (weapons) {
 }
 
 /**
- * The natural weapons of the named features at a character level:
+ * The natural weapons of the named features. `level` is the one of the character, and a feature can have the `level` of its
+ * class:
  * [{name, die, emptyHands?, type, ability, unarmed, orAbility?, isForDamage?, when?, action?, reach?, extra?, feature}].
  * - `emptyHands`: the larger die of a strike with empty hands.
  * - `unarmed`: the character makes unarmed strikes with it.
@@ -225,8 +227,12 @@ function withUpgrades (weapons) {
  */
 export function naturalWeapons (named, level = 1) {
 	const about = named.filter(({entries}) => IS_ABOUT_WEAPON.test(JSON.stringify(entries)));
-	const weaponsOfFeature = ({name, classKey, entries}) => withOwnNames(readEntries({name, feature: name, level}, entries, [], 0))
-		.map(weapon => ({...atLevel(weapon, level), name: String(weapon.name).slice(0, MAX_NAME), feature: name, classKey}));
+	const weaponsOfFeature = ({name, classKey, entries, level: ofClass = level}) => {
+		const longer = longerReach(blocksOf(name, entries).flatMap(block => block.lines));
+		return withOwnNames(readEntries({name, feature: name, level: ofClass}, entries, [], 0)).map(weapon => ({
+			...(longer ? {reach: longer} : {}), ...atLevel(weapon, ofClass), name: String(weapon.name).slice(0, MAX_NAME), feature: name, classKey,
+		}));
+	};
 	const all = withUpgrades(about.flatMap(weaponsOfFeature));
 	const found = new Map();
 	// When two features give the same weapon, the one that is always there counts.
