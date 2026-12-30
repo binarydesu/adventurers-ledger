@@ -290,7 +290,9 @@ export async function shareLoot (table, item) {
 	await treasury(dm).getByRole("button", {name: "Add loot"}).click();
 	const row = page => treasury(page).locator("tr", {hasText: item});
 	for (const page of players) await expect(row(page)).toBeVisible();
-	await Promise.all([players[0], players[2]].map(page => row(page).getByRole("button", {name: "Claim", exact: true}).click({noWaitAfter: true})));
+	// The buttons are there before the clicks: the claim of one player takes the button of the other one away.
+	const claims = await Promise.all([players[0], players[2]].map(page => row(page).getByRole("button", {name: "Claim", exact: true}).elementHandle()));
+	await Promise.all(claims.map(button => button.evaluate(x => x.click())));
 	for (const page of [dm, ...players]) await expect(row(page)).toHaveCount(0);
 	await dm.getByRole("button", {name: "Split coins evenly"}).click();
 	await dm.getByRole("dialog").getByRole("button", {name: "Split coins evenly"}).click();
@@ -343,6 +345,9 @@ export async function loadAll (browser, brew, file, options) {
 	return page;
 }
 
+/** What a page shows and what its connections did, for the message of a failed test. */
+const stateOf = async page => `${page.url()}\n${await page.locator("body").innerText()}\n${(await page.evaluate(() => globalThis.peerLog || [])).slice(-60).join("\n")}`;
+
 /** The DM saves all to a file and goes on in another browser. The players leave the old table and join the new one. */
 export async function moveDm (browser, table, file) {
 	const {dm, players, name, brew} = table;
@@ -354,7 +359,11 @@ export async function moveDm (browser, table, file) {
 	expect(link).not.toBe(table.link);
 	await Promise.all(players.map(async (page, i) => {
 		await page.goto(link);
-		await page.getByTestId("older-link").getByRole("link", {name: `Open ${name}`}).click();
+		const older = page.getByTestId("older-link").getByRole("link", {name: `Open ${name}`});
+		await older.waitFor({timeout: 60_000}).catch(async () => {
+			throw new Error(`Player ${i + 1} does not read what to do.\n${await stateOf(page)}\nThe DM:\n${await stateOf(next)}`);
+		});
+		await older.click();
 		await page.getByRole("button", {name: "More", exact: true}).click();
 		await page.getByRole("button", {name: "Leave party"}).click();
 		await page.getByRole("dialog").getByRole("button", {name: "Leave party"}).click();
