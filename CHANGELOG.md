@@ -18,6 +18,8 @@
 
 **Changed**
 
+- Filters: the books have the same short names as in the lists, such as PHB'24. The full name shows when you point at a book.
+- Builder lists: a line at the top names the columns and stays in view. In the list of classes, "variant of" is gone from the rows and stands in the facts of the class.
 - Level-up: the buttons "Level up" and "Done" are always in view.
 - Pages without a server: the page "Roster" asks for a new file 7 days after the first change that no file has. Before, it asked 30 days after the last file, also without a change. The button now saves at once. A DM without a character gets it too.
 - Hosted edition, on a phone: the menu at the top is one row. "Game data" and "Night mode" stand in the menu "More pages", as in the server edition.

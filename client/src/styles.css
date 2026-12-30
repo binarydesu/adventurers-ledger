@@ -268,18 +268,25 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld__list { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); display: flex; flex-direction: column; max-height: 70vh; }
 .ld__filters { padding: 6px; border-bottom: 1px solid var(--c-border); display: flex; gap: 6px; flex-wrap: wrap; }
 .ld__filters input[type=search] { flex: 1; min-width: 120px; }
-.ld__rows { overflow-y: auto; }
-.ld__row { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--c-border-row); cursor: pointer; }
+/* The header and the rows share their columns. */
+.ld__rows { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-auto-rows: max-content; column-gap: 8px; overflow-y: auto; scroll-padding-top: 28px; }
+.ld__rows--value { grid-template-columns: minmax(0, 1fr) max-content max-content; }
+.ld__row, .ld__head { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--c-border-row); }
+.ld__row { cursor: pointer; }
+.ld__head { position: sticky; top: 0; z-index: 1; background: var(--c-bg-alt); border-bottom-color: var(--c-border); color: var(--c-muted); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .ld__row:hover { background: var(--c-stripe); }
 .ld__row.selected { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); }
 .ld__row.chosen .ld__name::after { content: " \2713"; color: var(--c-success-text); font-weight: 700; }
 /* The text beside the name gets shorter first, and the sources of all rows are in one column. */
+.ld__main { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .ld__name { flex: 0 1 auto; min-width: 0; }
 /* The note has only the room that the name leaves, so it is cut before the name takes a second line. */
 .ld__meta { flex: 1 1 0; text-align: right; min-width: 0; overflow: hidden; color: var(--c-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.ld__row .src-badge { flex: none; margin-left: auto; min-width: 42px; text-align: right; }
+.ld__value { text-align: right; color: var(--c-muted); font-size: 12px; white-space: nowrap; }
+.ld__head .ld__value { font-size: inherit; }
+.ld__row .src-badge, .ld__head .src-badge { min-width: 42px; text-align: right; font-size: 11px; }
 .ld__detail { min-width: 0; }
-.ld__empty { padding: 12px; color: var(--c-muted); }
+.ld__empty { grid-column: 1 / -1; padding: 12px; color: var(--c-muted); }
 .src-badge { font-size: 11px; color: var(--c-muted); white-space: nowrap; }
 .src-badge--brew { color: var(--c-brew); }
 .src-badge--ua { color: var(--c-ua); }
