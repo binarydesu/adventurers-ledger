@@ -67,8 +67,9 @@ const OF_AN_EFFECT = /\bspell slot on this\b/i;
 function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
 	const {die, column} = findForm([line], BETTER_STRIKES).groups;
 	const larger = hasEmptyHands ? emptyHandsDie(rest, level) : null;
-	const grown = dieAtLevel(laterParagraphs(rest), level);
-	const change = grown ? null : findForm(rest, [CHANGES_WITH_CLASS])?.groups;
+	const later = laterParagraphs(rest);
+	const grown = dieAtLevel(later, level);
+	const change = later.length ? null : findForm(rest, [CHANGES_WITH_CLASS])?.groups;
 	// The die in the text is then only the one of the first level.
 	if (change) return change.column ? columnDie(classes, change.column) : null;
 	const [best] = [larger, grown].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));

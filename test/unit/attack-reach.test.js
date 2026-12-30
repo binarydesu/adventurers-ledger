@@ -20,6 +20,8 @@ test("a longer reach counts only when it is there with each attack", () => {
 		["While you glow, your reach is 5 feet greater than normal.", null],
 		["In this form, your reach is 5 feet greater than normal.", 10],
 		["Your reach increases by 5ft.", 10],
+		["Your reach with unarmed attacks increases to 10 feet.", 10],
+		["Your reach with melee weapons, unarmed strikes, and your hands to hold things and ropes increases by 5 feet.", 10],
 		["Your reach is increased by 5 feet when making unarmed strikes.", 10],
 		["Your reach with whips, unarmed strikes and hooks increases by 5 feet.", 10],
 		["The range of your unarmed strikes increases by 5 feet.", 10],

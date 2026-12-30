@@ -63,13 +63,17 @@ const NO_HIT = new RegExp([
 	"\\b(?:grapple|shove) option\\b", "\\boption other than (?:the )?damage\\b",
 	// "If your roll is higher, the attack misses": the roll only stops an attack.
 	"\\b(?:higher|exceeds?|greater|beats?|equal to or)\\b[^.]*\\b(?:attack|it|spell) "
-		+ "(?:misses|is (?:deflected|parried|negated|blocked)|has no effect|fails)\\b",
+		+ "(?:automatically )?(?:misses|is (?:deflected|parried|negated|blocked)|has no effect|fails)\\b",
+	// "If you succeed, the spell has no effect", "make a weapon attack against the projectile"
+	"\\bthe spell has no effect\\b", "\\battacks? (?:roll )?(?:with [a-z' ]{1,40} )?against the (?:[a-z]+'s )?(?:spell|projectile|missile)\\b",
 ].join("|"));
 /** "without using your reaction", "instead of using your bonus action", "no reaction required": the attack takes no such action. */
-const NOT_USED = /\b(?:without|instead of) (?:using|taking) (?:a|your) (?:reaction|bonus action)\b|\bno (?:reaction|bonus action) (?:is )?required\b/g;
+const NOT_USED = /\b(?:without|instead of) (?:using|taking|spending|expending) (?:a|your) (?:reaction|bonus action)\b|\bno (?:reaction|bonus action) (?:is )?required\b/g;
 /** The text gives the strike a die in words that no form knows: "Your unarmed strikes deal a d6", "a d6 in place of" */
 const UNREAD_DIE = new RegExp([
 	"\\bunarmed strikes?\\b[^.]*\\b(?:deals?|damage)\\b[^.]*\\d*d\\d",
+	// "Your unarmed strike uses a d4 for damage", "unarmed strikes use the following damage dice", "deal damage equal to your Song Die"
+	"\\bunarmed strikes? uses? (?:an? \\d*d\\d|the following damage dice)", "\\bunarmed strikes? deals? damage equal to [^.]*\\bdie\\b",
 	"\\d*d\\d[^.]*\\b(?:in place of|instead of) (?:the |your )?(?:normal |usual )?(?:damage|unarmed)",
 ].join("|"));
 /** "That extra attack must be made with a light weapon" */
@@ -141,8 +145,8 @@ function attacksFor (attack, about, row, facts) {
 	const withOwnDie = own ? found.map(a => withDie(a, own.groups.die, typeIn(own.input))) : found;
 	const hasDie = attack => /d\d/.test(attack.damage || "");
 	const isUnread = facts.texts.flat().some(text => UNREAD_DIE.test(text));
-	if (isUnread && !own) return withOwnDie.filter(a => !(a.unarmed || a.asStrike) || hasDie(a));
-	return about.some(text => NO_ABILITY.test(text)) ? withOwnDie.map(a => withoutAbility(a, facts.mod)) : withOwnDie;
+	const values = about.some(text => NO_ABILITY.test(text)) ? withOwnDie.map(a => withoutAbility(a, facts.mod)) : withOwnDie;
+	return isUnread && !own ? values.filter(a => !(a.unarmed || a.asStrike) || hasDie(a)) : values;
 }
 
 /** Whether a sentence is about this action: "You take a reaction and teleport. You can then make one melee attack." */

@@ -25,6 +25,9 @@ const FORMS = [
 	"(?<=\\bto )attack (?:that|the) (?:triggering )?(?:creature|attacker|target|enemy|foe)\\b",
 ].map(form => new RegExp(`\\b${form}`, "g"));
 
+/** "make one weapon attack or an unarmed strike", "a weapon attack or bite attack" */
+const OR_STRIKE = /^ or (?:an? |one |your )?(?:(?<strike>unarmed strike)|(?<limb>(?!spell\b|ranged\b|melee\b)[a-z]{1,20}) attack)\b/;
+
 /** "use your heavy weapon to make an attack" */
 const USE_WEAPON = /\buse (?<words>(?:your|an?) [a-z' -]{1,40}weapon) to $/;
 
@@ -33,6 +36,8 @@ const PHRASE_END = " (?:as|against|at|on|before|after|immediately|when|if|during
 const WITH = new RegExp(`\\b(?:with|using) ((?:(?!${PHRASE_END})[^.,;:()])+)`, "g");
 /** What follows "with" or "using" and says nothing about the weapon. */
 const NO_WEAPON = /^(?:(?:dis)?advantage|proficiency|(?:its|your|their) movement|(?:a|an|your|this|that|the same) (?:bonus action|reaction)|a [+-]?\d+ )/;
+/** "while you are wielding a reach weapon" */
+const WIELDED = /\b(?:wielding|holding) (an? [a-z' -]{1,40}?weapon)\b/;
 const THE_WEAPON = /^(?:the|that|the same|that same) weapon$/;
 /** "at disadvantage unless made with a light weapon" is no condition for the attack. */
 const UNLESS = /\bunless\b.*/;
@@ -55,8 +60,9 @@ const isSpecial = words => hasProperty(words) || (/^(?:an?|your) /.test(words ||
 
 /** "When you hit with a light weapon, you can make another attack": the first weapon counts for both, if it is a special one. */
 function sameWeapon (before, attack, words) {
-	const isSame = /\banother\b/.test(attack) || THE_WEAPON.test(words || "");
-	const first = isSame ? weaponWords(before) : null;
+	const isNamed = THE_WEAPON.test(words || "");
+	const isSame = isNamed || /\banother\b/.test(attack);
+	const first = isSame ? weaponWords(before) || (isNamed ? WIELDED.exec(before)?.[1] : null) : null;
 	return isSpecial(first) ? first : null;
 }
 
@@ -66,7 +72,13 @@ function wordsOfWeapon (before, attack, after) {
 	return words && !THE_WEAPON.test(words) ? words : sameWeapon(before, attack, words) || words;
 }
 
-/** The first attack of a sentence that the character makes: {line, kind, strike, ofWeapon, special, words}, or null. */
+/** The strike that the text allows beside a weapon attack: "unarmed strike", the name of a natural weapon, or null. */
+function orStrikeIn (after) {
+	const {strike, limb} = OR_STRIKE.exec(after)?.groups || {};
+	return strike || limb || null;
+}
+
+/** The first attack of a sentence that the character makes: {line, kind, strike, ofWeapon, orStrike, special, words}, or null. */
 export function attackIn (sentence) {
 	const line = sentence.replace(DIFFERENT, "");
 	for (const form of FORMS) {
@@ -79,6 +91,7 @@ export function attackIn (sentence) {
 			kind: kind || (opportunity || IN_REACH.test(after) ? "melee" : null),
 			strike: Boolean(strike),
 			ofWeapon: Boolean(ofWeapon),
+			orStrike: ofWeapon ? orStrikeIn(after) : null,
 			special: Boolean(special),
 			words: own ? `your ${own}` : wordsOfWeapon(before, match[0], after),
 		};

@@ -31,7 +31,8 @@ const SAME = [
 	[",? and (?:are|is|counts?) (?:considered |as )?(?:to be )?magical\\b[^.]*", ""],
 	// "instead of the bludgeoning damage normal for an unarmed strike", "rather than its usual damage"
 	[
-		",? (?:instead of|rather than) (?:the |its |their |your )?(?:(?:normal|usual) (?:1 )?(?:bludgeoning )?damage|(?:1 )?bludgeoning damage(?: normal)?)",
+		",? (?:instead of|rather than) (?:the |its |their |your )?"
+			+ "(?:(?:normal|usual) (?:1 )?(?:bludgeoning )?damage|(?:1 )?bludgeoning damage(?: normal)?|damage normal)",
 		", instead of the normal damage",
 	],
 	// "in place of normal damage for unarmed strikes"

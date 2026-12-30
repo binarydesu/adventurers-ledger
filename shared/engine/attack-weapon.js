@@ -24,7 +24,9 @@ const WEAPON_OR_STRIKE = [
 /** "with the same weapon", "with the opposite end of the weapon" */
 const SAME_WEAPON = /^(?:the same|that|that same) weapon$|^the opposite (?<end>end) of (?:the|that|your) weapon$/;
 /** "wielding a reach weapon", "with a ranged weapon that doesn't have two-handed": what the text says about "that weapon". */
-const FIRST_WEAPON = /\b(?:with|using|wield|wielding|hold|holding) (an? (?:[a-z-]+ (?:or [a-z-]+ )?){0,2}weapon(?: (?:that|with)\b[^,.;:()]*)?)/g;
+const FIRST_WEAPON = /\b(?:with|using|have|wield|wielding|hold|holding) (an? (?:[a-z-]+ (?:or [a-z-]+ )?){0,2}weapon(?: (?:that|with(?! both hands))\b(?:[^,.;:()]*?\bproperty\b|[^,.;:()]*))?)/g;
+/** "a weapon integrated that has": a word between the weapon and its property */
+const INTEGRATED = /(?<=\bweapon) [a-z]+ed(?= that has\b)/g;
 /** "a weapon that has the heavy and reach properties" */
 const LONG_WEAPON = /\bthe heavy and reach properties\b/;
 /** In the text of an item: "with it", "with this magic weapon" */
@@ -70,7 +72,8 @@ function ofSameWeapon (weapons, words, line, {texts, namesOf, isWeaponName}) {
 
 /** The groups of ANY_WEAPON for the weapon that the text names before "that weapon", if they say more than "a weapon", or null. */
 function firstWeapon (texts) {
-	const phrases = texts.flat().flatMap(text => [...text.matchAll(FIRST_WEAPON)]).map(([, words]) => ANY_WEAPON.exec(words)?.groups);
+	const lines = texts.flat().map(text => text.replace(INTEGRATED, ""));
+	const phrases = lines.flatMap(text => [...text.matchAll(FIRST_WEAPON)]).map(([, words]) => ANY_WEAPON.exec(words)?.groups);
 	return phrases.find(groups => groups && (groups.adjective || groups.property || groups.oneHand || groups.kind)) || null;
 }
 
@@ -104,12 +107,19 @@ function ofWeaponOrStrike (attacks, {kind, group, limb}, facts) {
 	return all.filter(ofKind(kind));
 }
 
+/** In the rules of 2024, a weapon attack is an attack with a weapon. In 2014, an unarmed strike can be one too. */
+function ofWeaponAttack (attacks, orStrike, facts) {
+	if (facts.ruleset !== "2024" || orStrike === "unarmed strike") return attacks;
+	const strikes = orStrike ? ofNames(attacks.filter(isStrike), orStrike, facts) : [];
+	return attacks.filter(attack => !isStrike(attack) || strikes.includes(attack));
+}
+
 /**
  * The attacks that a sentence allows. `known` has the attacks of the sheet, `namesOf(attack)` gives the names of its
  * weapon, `isSimple(attack)` says whether it is a simple weapon, and `isWeaponName` whether a word is the name of a
  * weapon in the data.
  */
-export function allowedAttacks ({line, kind, strike, ofWeapon, words}, facts) {
+export function allowedAttacks ({line, kind, strike, ofWeapon, orStrike, words}, facts) {
 	const {known, itemId} = facts;
 	const usual = known.filter(a => !a.isOption);
 	const name = NAMED.exec(words || "")?.groups.name;
@@ -119,8 +129,7 @@ export function allowedAttacks ({line, kind, strike, ofWeapon, words}, facts) {
 		return words ? ofNames(strikes, name || words, facts) : strikes;
 	}
 	const fitting = usual.filter(ofKind(kind));
-	// In the rules of 2024, a weapon attack is an attack with a weapon. In 2014, an unarmed strike can be one too.
-	if (!words) return ofWeapon && facts.ruleset === "2024" ? fitting.filter(a => !isStrike(a)) : fitting;
+	if (!words) return ofWeapon ? ofWeaponAttack(fitting, orStrike, facts) : fitting;
 	// In the text of an item, "the weapon" is this item.
 	const isItem = itemId && THIS_ITEM.test(words);
 	const any = isItem ? null : ANY_WEAPON.exec(words)?.groups;

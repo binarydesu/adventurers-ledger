@@ -263,6 +263,11 @@ test("other words for empty hands, also for a weapon of the body", () => {
 	assert.deepEqual([inForm(), inForm({equipped: ["longsword|tst"]})], ["1d8+1", "1d6+1"]);
 });
 
+test("a weapon of a feature with a very long reach", () => {
+	const text = "This arm of smoke counts as a simple melee weapon. It has the finesse and light properties, as well as 15 feet of reach. It deals {@damage 1d8} psychic damage on a hit.";
+	for (const ruleset of ["2014", "2024"]) assert.equal(sheetWith([text], {ruleset}).attacks[0].reach, 15, ruleset);
+});
+
 test("a die that changes in a way that the text does not give is no better strike", () => {
 	assert.deepEqual(strikes("Your unarmed strikes deal {@damage 1d4} damage on a hit. This die changes as you gain levels, as a dancer of your level."), []);
 	const column = "Your unarmed strikes deal {@damage 1d4} damage on a hit. This die changes as you gain Sage levels, as shown in the Song Die column of the Sage table.";
@@ -287,6 +292,10 @@ test("a better strike: growth, empty hands, abilities and bonuses in more words"
 	assert.deepEqual(of(1, [base, "Your unarmed strikes count as having the finesse weapon property."]).abilities, ["str", "dex"]);
 	assert.deepEqual(of(1, [base, "You use your Constitution modifier, in place of Strength, for the attack and damage rolls."]).abilities, ["con"]);
 	assert.deepEqual(of(1, [base, "You can use your Wisdom modifier instead of Strength for Athletics checks."]).abilities, ["str"]);
+	const classLevels = "Your unarmed strike damage die changes as you gain levels in this class. At 6th level, it increases to {@dice 1d6}, and at 14th level, it increases to {@dice 1d8}.";
+	const mask = "While wearing this mask, you can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes, and your unarmed strikes deal {@damage 1d4} bludgeoning damage on a hit.";
+	assert.deepEqual(dies([mask, classLevels], 1, 6, 14), ["1d4", "1d6", "1d8"]);
+	assert.equal(of(1, ["On a hit, your unarmed strikes deal {@damage 1d4} + your Strength modifier bludgeoning damage, instead of the damage normal for an unarmed strike."]).die, "1d4");
 	assert.equal(of(1, [`${base} You can add your proficiency bonus to your damage roll.`]).hasProficiency, true);
 	assert.equal(of(1, [base, "Your reach with unarmed strikes increases by 5 feet."]).reach, 10);
 	assert.equal(of(3, ["You get 2 enhancements, and you can swap them.", {type: "entries", name: "Iron Fist", entries: ["Your unarmed attacks deal {@damage 1d6} damage."]}]), undefined, "nobody knows whether the player took it");

@@ -439,6 +439,13 @@ test("a weapon under a condition of clothes, one without a die, and one that is 
 	assert.deepEqual([form.die, form.orAbility, Boolean(form.when)], ["1d6", "con", true]);
 });
 
+test("the reach of one of several weapons, and an ability in another point of the list", () => {
+	const several = "These are natural weapons. Your claws deal {@damage 1d4} slashing damage. Your maw deals {@damage 1d8} piercing damage, and your tail deals {@damage 1d6} bludgeoning damage and has the reach property.";
+	assert.deepEqual(read(several).map(w => [w.name, w.reach]), [["Claws", undefined], ["Maw", undefined], ["Tail", 10]]);
+	const items = ["Your unarmed strikes deal {@damage 1d10} bludgeoning damage.", "You use your Constitution modifier, in place of Strength, for the attack and damage rolls of your unarmed strikes."];
+	assert.deepEqual(read("You turn to stone, granting you the following benefits for 1 minute:", {type: "list", items}).map(w => [w.die, w.ability]), [["1d10", "con"]]);
+});
+
 test("the reach can stand in the words for the target", () => {
 	const [arm] = read("Your long arm is a natural weapon you can use to make unarmed strikes against targets up to 10 feet away from you. If you hit with it, you deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier.");
 	assert.equal(arm.reach, 10);

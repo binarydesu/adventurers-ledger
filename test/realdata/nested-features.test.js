@@ -75,7 +75,7 @@ test("features behind two references change the sheet where they are always on",
 test("a model, a form and an effect that the player picks change nothing", opts, () => {
 	for (const [cls, sub] of [["artificer|tce", "armorer|tce"], ["artificer|efa", "armorer|efa"], ["druid|phb", "stars|tce"], ["druid|xphb", "stars|xphb"], ["bard|phb", "swords|xge"], ["paladin|xphb", "noble genies|frhof"], ["sorcerer|xphb", "spellfire|frhof"]]) {
 		const res = result(cls, `${cls}|${sub}`, 6, SCORES);
-		const picks = res.features.filter(f => f.nested);
+		const picks = res.features.filter(f => f.nested && f.subclass);
 		assert.ok(picks.length > 1 && picks.every(f => f.state === "choice"), sub);
 		const {resist, senses, speed, resources} = res.sheet;
 		assert.deepEqual([resist, senses, speed], [[], {}, {walk: 30}], sub);

@@ -12,18 +12,21 @@ const OWN_REACH = [
 	`\\bas well as ${FEET} of reach\\b`,
 	// "You can make unarmed strikes with it against targets up to 10 feet away from you"
 	`\\bunarmed strikes?(?: with it)? against targets? up to ${FEET} away\\b`,
-	// "Your reach with unarmed strikes increases to 10 feet"
-	`\\byour reach (?:with|for) [^.]*unarmed strikes?[^.]* (?:increases to|becomes|is) ${FEET}(?! (?:greater|longer|more))`,
 ].map(form => new RegExp(form, "i"));
 /** "It has the finesse and reach properties" */
 const REACH_PROPERTY = /\bthe (?:[a-z-]+,? (?:and )?)*reach(?:,? (?:and )?[a-z-]+)* propert(?:y|ies)\b/i;
 
+/** "Your reach with unarmed strikes increases to 10 feet": the whole reach */
+const STRIKE_REACH = [
+	`\\byour reach (?:with|for) [^.]*unarmed (?:strike|attack)s?[^.]* (?:increases to|becomes|is) ${FEET}(?! (?:greater|longer|more))`,
+].map(form => new RegExp(form, "i"));
+
 /** Feet that add to the reach of the character. */
 const LONGER_REACH = [
 	// "Your reach is 5 feet greater than normal"
-	`\\byour reach (?:with [^.]{1,60} )?is ${FEET} (?:greater|longer) than normal\\b`,
+	`\\byour reach (?:with [^.]{1,100} )?is ${FEET} (?:greater|longer) than normal\\b`,
 	// "Your reach increases by 5 feet", "your reach is increased by 5 feet when making unarmed strikes"
-	`\\byour reach (?:with [^.]{1,60} )?(?:increases|is increased) by ${FEET}`,
+	`\\byour reach (?:with [^.]{1,100} )?(?:increases|is increased) by ${FEET}`,
 	// "The range of your unarmed strikes increases by 5 feet"
 	`\\bthe (?:range|reach) of your unarmed strikes (?:increases|is increased) by ${FEET}`,
 ].map(form => new RegExp(form, "i"));
@@ -34,13 +37,14 @@ const feetIn = (lines, forms) => lines.map(line => forms.map(form => form.exec(l
 
 /** The reach that the sentences give the only weapon of a paragraph, or null. */
 export function reachIn (lines) {
-	const feet = feetIn(lines, OWN_REACH);
+	const feet = feetIn(lines, [...OWN_REACH, ...STRIKE_REACH]);
 	if (feet) return Number(feet);
 	return lines.some(line => REACH_PROPERTY.test(line)) ? LONG_REACH : null;
 }
 
 /** The longer reach that a feature gives the strikes of the character in any of its sentences, or null. */
 export function longerReach (lines) {
-	const more = feetIn(lines.filter(line => !FOR_A_MOMENT.test(line)), LONGER_REACH);
-	return more ? NORMAL_REACH + Number(more) : null;
+	const lasting = lines.filter(line => !FOR_A_MOMENT.test(line));
+	const more = feetIn(lasting, LONGER_REACH);
+	return more ? NORMAL_REACH + Number(more) : Number(feetIn(lasting, STRIKE_REACH)) || null;
 }

@@ -84,11 +84,14 @@ function nameOf ({weapon = ""}, {name, noun, attackName, isOwn, isOneOfMany, isF
 /** "You can use your Strength or Dexterity modifier for your attack and damage rolls" */
 const EITHER_ABILITY = /\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:your|the|their) attack and damage rolls\b/i;
 
+/** "… for the attack and damage rolls of your unarmed strikes": this counts for every strike of the feature. */
+const OF_YOUR_STRIKES = /\brolls of your unarmed strikes\b/i;
+
 /** "The claws gain a +1 bonus to their attack and damage rolls": the values without the bonus would be wrong. */
 const OWN_BONUS = /\+\d bonus to (?:its|their|your|the) attack and damage rolls\b/i;
 
 /** The weapon of one hit, or null. `next` is the place of the sentence with the next hit. `paragraph` comes from `readParagraph`. */
-function weaponOf (hit, next, {name, feature, level}, paragraph) {
+function weaponOf (hit, next, {name, feature, level, strikeAbility}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
 	const known = [...before, ...lines.slice(0, hit.at + 1)];
 	if (!isThere(known, level)) return null;
@@ -108,8 +111,8 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	if (!shown || (isOption && shown === feature)) return null;
 	if (lines.some(line => OWN_BONUS.test(line))) return null;
 	const action = attackAction(known, rest);
-	const reach = hit.reach || (isOneOfMany ? null : reachIn(lines));
-	const own = ownAbilityIn([...lines, ...before, ...(isOneOfMany ? [] : after)]);
+	const reach = hit.reach || reachIn(isOneOfMany ? [lines[hit.at]] : lines);
+	const own = ownAbilityIn([...lines, ...before, ...(isOneOfMany ? [] : after)]) || (unarmed ? strikeAbility : null);
 	const abilities = own && own !== "strength" ? {ability: abilityOf(own)} : abilitiesOf(hit, lines);
 	const isForDamage = isOnlyForDamage(abilities.ability, [...lines, ...before]);
 	// "1d6 + your Wisdom modifier, and you can use Strength or Dexterity for the damage rolls" contradicts itself.
@@ -228,8 +231,10 @@ function withUpgrades (weapons) {
 export function naturalWeapons (named, level = 1) {
 	const about = named.filter(({entries}) => IS_ABOUT_WEAPON.test(JSON.stringify(entries)));
 	const weaponsOfFeature = ({name, classKey, entries, level: ofClass = level}) => {
-		const longer = longerReach(blocksOf(name, entries).flatMap(block => block.lines));
-		return withOwnNames(readEntries({name, feature: name, level: ofClass}, entries, [], 0)).map(weapon => ({
+		const all = blocksOf(name, entries).flatMap(block => block.lines);
+		const longer = longerReach(all);
+		const strikeAbility = ownAbilityIn(all.filter(line => OF_YOUR_STRIKES.test(line)));
+		return withOwnNames(readEntries({name, feature: name, level: ofClass, strikeAbility}, entries, [], 0)).map(weapon => ({
 			...(longer ? {reach: longer} : {}), ...atLevel(weapon, ofClass), name: String(weapon.name).slice(0, MAX_NAME), feature: name, classKey,
 		}));
 	};

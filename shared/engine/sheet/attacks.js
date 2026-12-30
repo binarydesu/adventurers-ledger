@@ -111,7 +111,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 		damageType: item.dmgType || null,
 		...(active && item.extraDamage ? {extra: item.extraDamage} : {}),
 		range: item.range || null,
-		reach: isRanged ? null : style.reach + (properties.includes("R") ? 5 : 0),
+		reach: isRanged ? null : Math.max(style.reach + (properties.includes("R") ? 5 : 0), item.reach || 0),
 		properties,
 		...(isMonk && style.martialArts ? {monk: true} : {}),
 		mastery: masteryOf(item, facts),

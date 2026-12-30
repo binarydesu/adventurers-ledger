@@ -3,6 +3,7 @@
 // form, like natural-weapons.js, and never the name of a feature.
 import {ABILITY as ABILITIES, abilityOf} from "./ability-words.js";
 import {attackAction} from "./attack-action.js";
+import {reachIn} from "./attack-reach.js";
 import {timeOf} from "./attack-time.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
 import {fullDie, laterDice} from "./level-dice.js";
@@ -115,6 +116,7 @@ function readWeapon ({name, lines, above}, shared) {
 	const later = damage && laterIn(lines, fullDie(damage.die), name);
 	if (!later) return null;
 	const range = rangeIn(lines);
+	const reach = reachIn(lines);
 	return {
 		item: {
 			name,
@@ -124,6 +126,8 @@ function readWeapon ({name, lines, above}, shared) {
 			dmgType: lc(damage.type),
 			property: propertiesIn(lines),
 			...(range ? {range} : {}),
+			// The property "reach" stands for 10 feet.
+			...(reach > 10 ? {reach} : {}),
 		},
 		later,
 		own: readAbility(all) || shared,

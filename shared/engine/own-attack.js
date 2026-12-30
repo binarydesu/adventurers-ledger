@@ -18,8 +18,12 @@ const OF_ANOTHER = /\b(?:can|may|must|when|whenever|if|while|until|instead|rathe
 /** Words of the list above that mean the target here: "move up to your speed toward it and make one attack" */
 const HARMLESS = /\b(?:toward|towards|to|against|near|beside|behind|at|from|on|of|reach) (?:it|them)\b|\btake the damage instead\b|\bbefore the (?:triggering )?attack (?:roll|deals damage)\b/g;
 
+/** "You and friendly creatures within 10 feet of you can": the character is one of them. */
+const YOU_AND_OTHERS = /^you and [^,;:]{1,80}? (?=(?:can|may) )/;
+
 /** Whether the character itself makes the attack behind these words, and not only under a condition. */
 export function isOwnAttack (before) {
-	const way = YOU_CAN.exec(before)?.groups.way;
-	return way === undefined ? COMMAND.test(before) : !OF_ANOTHER.test(way.replace(HARMLESS, ""));
+	const line = before.replace(YOU_AND_OTHERS, "you ");
+	const way = YOU_CAN.exec(line)?.groups.way;
+	return way === undefined ? COMMAND.test(line) : !OF_ANOTHER.test(way.replace(HARMLESS, ""));
 }
