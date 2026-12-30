@@ -24,6 +24,7 @@ import {ownDefenses} from "./own-defenses.js";
 import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
 import {activeSpellEffects} from "./spell-effects.js";
+import {areMasteriesOff} from "./mastery-rules.js";
 import {pickMasteries} from "./weapon-mastery.js";
 
 /** How many times the engine reads the Pools that late feats open. */
@@ -58,7 +59,7 @@ function readState ({char, idx, ruleset}) {
 
 /** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
 function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, classMasteries, named) {
-	const {idx, ruleset, allowsSource} = rules;
+	const {idx, ruleset, variants, allowsSource} = rules;
 	const addPool = def => decisions.addPool(def);
 	const expertise = pickExpertise({
 		named,
@@ -71,6 +72,7 @@ function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, 
 	return pickMasteries({
 		idx,
 		ruleset,
+		isOff: areMasteriesOff(ruleset, variants),
 		prof: proficiencies,
 		shares: [...classMasteries.values()],
 		more: feats.masteries,

@@ -52,6 +52,9 @@ repository.
   the DM have a star.
 - The name is "effect" in every text. "Buff" is not a second name for it.
 - "Ignore conditions" counts for one roll.
+- The name of a weapon mastery in the row of an attack is plain text, not a button with a frame. A click opens the rule.
+- A mark of a weapon mastery, such as Vex, is a reminder with the attacker and the end. It stands in a group "Effects", apart
+  from the conditions. Topple uses the condition Prone.
 - The pick of an armor model is a part of the play state. It is no open decision.
 - The inventory has no groups for equipped and other items, because a click on the shield would move its row away.
 
@@ -75,6 +78,7 @@ repository.
   the stranger is.
 - A value that changed here without a connection and also on the server waits. The DM selects which one counts.
 - The size of the group does not change the number of monsters by itself.
+- The DM switches weapon mastery on or off for the whole party, not for one character. The default is on.
 
 ## Pages without a server
 

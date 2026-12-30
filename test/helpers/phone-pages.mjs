@@ -403,7 +403,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	const effects = page.getByRole("dialog");
 	await expect(effects.getByRole("button", {name: "Add Guidance"})).toBeVisible();
+	await effects.getByRole("textbox", {name: "Attacker"}).fill(`Goblin ${LONG}`);
 	await check("effects dialog");
+	await effects.getByRole("button", {name: "Add Test Mark"}).click();
+	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	await effects.getByRole("button", {name: "Add Bless"}).click();
 	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	await effects.getByRole("button", {name: "New effect"}).click();
@@ -605,6 +608,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const marks = page.getByRole("dialog", {name: `Conditions: ${monster}`});
 	await marks.getByRole("button", {name: `Entangled ${LONG}`, exact: true}).click();
 	await marks.getByRole("button", {name: "Test Wobble", exact: true}).click();
+	await marks.getByRole("button", {name: "Test Mark", exact: true}).click();
 	await check("initiative, conditions");
 	await marks.getByRole("button", {name: "Done"}).click();
 	await check("initiative with conditions");

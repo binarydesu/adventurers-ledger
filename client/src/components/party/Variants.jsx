@@ -1,21 +1,23 @@
 // The variants of the rules in the settings of a party, and their names.
 import {SKILL_VARIANTS} from "@shared/engine/curated.js";
 import {variantsIn} from "@shared/engine/skills.js";
-import {VARIANTS} from "@shared/variants.js";
+import {VARIANTS, variantKinds} from "@shared/variants.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 
 const valueName = (t, kind, value) => (kind === "skills" ? SKILL_VARIANTS[value].name : t(`variant.${kind}.${value}`));
 
 /** The names of the variants that a party plays, for the head of its page. */
-export const variantNames = (t, variants) => Object.entries(variants || {}).map(([kind, value]) => valueName(t, kind, value));
+export const variantNames = (t, {variants, ruleset}) => variantKinds(ruleset)
+	.filter(kind => variants?.[kind])
+	.map(kind => valueName(t, kind, variants[kind]));
 
-/** One list for each kind. A book shows only when the data has it, or when the party plays it already. */
-export function VariantFields ({variants, onChange}) {
+/** One list for each kind that the version of the rules has. A book shows only when the data has it, or when the party plays it already. */
+export function VariantFields ({variants, ruleset, onChange}) {
 	const t = useT();
 	const {idx} = useApp();
 	const inData = variantsIn(idx?.skills);
-	const kinds = Object.keys(VARIANTS)
+	const kinds = variantKinds(ruleset)
 		.map(kind => [kind, VARIANTS[kind].filter(v => kind !== "skills" || inData.includes(v) || variants?.skills === v)])
 		.filter(([, values]) => values.length);
 	if (!kinds.length) return null;

@@ -4,6 +4,7 @@ import {CHECK_LIMIT} from "./engine/concentration.js";
 import {counterOwner} from "./engine/counters.js";
 import {cleanSpellEffects} from "./engine/spell-effects.js";
 import {MAX_XP} from "./leveling.js";
+import {marksField} from "./mastery-marks.js";
 import {ID_RE, LIMITS, ValidationError, int, isInherited, isObj, key, moreValues, requiredStr} from "./validation.js";
 
 /** The value of a Mode: the name of an option as `slug` writes it. */
@@ -169,12 +170,14 @@ export function validateState (s, owner = null) {
 	if (isObj(st.hitDiceUsed)) out.hitDiceUsed = checkHitDice(st.hitDiceUsed);
 	if (Array.isArray(st.slotsUsed)) out.slotsUsed = out.slotsUsed.map((_, i) => int(st.slotsUsed[i], 0, 20, `state.slotsUsed[${i}]`));
 	out.pactUsed = int(st.pactUsed, 0, 10, "state.pactUsed");
-	// Some fields are only there for a character that uses them: spellPoints, modes, xp, scoreChange and spellEffects.
+	// Some fields are only there for a character that uses them: spellPoints, modes, xp, scoreChange,
+	// masteryMarks and spellEffects.
 	if (isObj(st.spellPoints)) out.spellPoints = checkSpellPoints(st.spellPoints);
 	if (isObj(st.resourcesUsed)) out.resourcesUsed = checkCounters(st.resourcesUsed);
 	const modes = isObj(st.modes) ? checkModes(st.modes) : null;
 	if (modes) out.modes = modes;
 	if (Array.isArray(st.conditions)) out.conditions = checkConditions(st.conditions);
+	Object.assign(out, marksField(st.masteryMarks));
 	out.exhaustion = int(st.exhaustion, 0, 10, "state.exhaustion");
 	out.concentration = key(st.concentration, "state.concentration");
 	out.inspiration = st.inspiration === true;

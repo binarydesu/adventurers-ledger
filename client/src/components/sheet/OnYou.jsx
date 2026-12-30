@@ -8,10 +8,12 @@ import {useT} from "../../i18n/index.js";
 import {IntField, Modal} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {ConditionChips} from "./Conditions.jsx";
+import {markName, markText, masteryPopover} from "./MasteryMarks.jsx";
 import {EffectDialogs, activeEffects, effectText} from "./Effects.jsx";
 import {setConcentration} from "@shared/engine/concentration.js";
 import {conditionName, conditionTone} from "@shared/engine/conditions.js";
 import {exhaustionLoss} from "@shared/engine/curated.js";
+import {masteryTone} from "@shared/engine/mastery-rules.js";
 import {effectTone, exhaustionName} from "@shared/engine/roll-mods.js";
 
 /** What the conditions change now: name -> text, such as "disadvantage on attack rolls, ability checks". */
@@ -152,6 +154,17 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 		key: `effect ${e.id}`, tone: effectTone(e.changes), name: e.name, text: effectText(t, e.changes), mark: e.own ? <ConcentrationMark /> : null,
 		onEnd: setState && e.end, endLabel: t("effects.endOf", {name: e.name})
 	});
+	for (const mark of st.masteryMarks || []) {
+		const name = markName(idx, mark);
+		const rule = masteryPopover(idx, mark.mastery);
+		marks.push({
+			key: `mastery ${mark.id}`, tone: masteryTone(mark.mastery), name, text: markText(t, mark),
+			onOpen: rule ? () => setPopover(rule) : null, openLabel: `${t("common.details")}: ${name}`,
+			onEnd: change(s => {
+				s.masteryMarks = s.masteryMarks.filter(m => m.id !== mark.id);
+			}), endLabel: t("marks.endOf", {name, text: markText(t, mark)})
+		});
+	}
 	for (const key of st.conditions || []) {
 		const entity = idx.conditions.get(key);
 		const name = conditionName(idx, key);
@@ -206,7 +219,8 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 				aria-label={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")} title={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")}
 				onClick={() => fold(!small)}>{small ? "▾" : "▴"}</button> : null}
 		</div> : null}
-		{dialog === "effect" ? <EffectDialogs char={char} sheet={sheet} idx={idx} update={update} setState={setState} onClose={() => setDialog(null)} /> : null}
+		{dialog === "effect" ? <EffectDialogs char={char} sheet={sheet} idx={idx} policy={policy} update={update} setState={setState}
+			onClose={() => setDialog(null)} /> : null}
 		{dialog === "condition" ? <ConditionPicker char={char} sheet={sheet} policy={policy} setState={setState} onClose={() => setDialog(null)} /> : null}
 	</div>;
 }

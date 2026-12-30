@@ -83,6 +83,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   shares its uses has one.
 - `shared/variants.js` has the kinds and values of the variants of the rules that a party can play. `evaluate` gets them as
   `sourcePolicy.variants`. `skills.js`, `proficiency.js`, `more-abilities.js`, `rest.js` and `spell-points.js` have the rules.
+- `mastery-rules.js` reads the values of a weapon mastery from its text: the damage on a miss, the saving throw and the end
+  of an effect that lasts. A text that is not clear gives no value. `weapon-mastery.js` has the choices of the player.
+  `areMasteriesOff` says if the variant of the party switches them off. `shared/mastery-marks.js` changes the marks of a character
+  (`state.masteryMarks`) and of a combatant (`masteryMarks`). `server/initiative-view.js` gives the players only the shown
+  name of an attacker.
 - `spell-points.js` has the variant "spell points": the pool and the costs from the spell slots, and the only functions
   that change `state.spellPoints`. `state.slotsUsed` does not change with the variant, so the slots come back after it.
 - `species.js` finds a species that the player builds from a list of traits. The engine then opens the Pool

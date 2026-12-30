@@ -44,6 +44,10 @@ _Avoid_: game master, GM
 A change of the standard rules, for example the skills of a book or spell points. The **DM** chooses the variants of a party, and they count for all characters of the party.
 _Avoid_: setting, rules version (this is 2014 or 2024)
 
+**Mark**:
+A reminder of a weapon mastery on a character or a monster, for example Vex. It names the attacker and its end, and it changes no numbers.
+_Avoid_: condition, effect (the heading of the group in the app keeps this word)
+
 **Counter**:
 A limited number of uses that a character spends and gets back, for example rages, the charges of a wand or the free use of a spell. Spell slots and hit dice are no **Counters**.
 _Avoid_: resource (the heading in the app and the stored field names keep this word)
