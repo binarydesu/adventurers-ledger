@@ -9,12 +9,13 @@ repository.
 ## Project
 
 - The project says openly how it uses AI. The history of the commits stays as it is.
-- The static edition is a prototype until one real game evening without lost data.
+- The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
 - Before 1.0, only four new parts still come: the safer way to keep the characters, weapon mastery, the check of the
   2014 rules and a better builder and level-up. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
-- The game evening before 1.0 uses the static edition, as a page of a 5etools site.
+- The game evenings before 1.0 use the static edition, as a page of a 5etools site. There are two, at least one week apart,
+  with an update of the page between them, and one practice of the change of the browser of the DM.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
   browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
