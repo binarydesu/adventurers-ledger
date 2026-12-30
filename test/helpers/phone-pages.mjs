@@ -216,6 +216,13 @@ export const DIALOGS = {
 	"ui.jsx common.delete": "delete a clock",
 };
 
+/** Loads the file of a character on the page for a new one. The roster has file fields too, and it can still be there for a moment. */
+async function loadCharacter (page, app, name, doc) {
+	await page.goto(`${app}#/new`);
+	await expect(page.getByRole("heading", {name: "Create a character"})).toBeVisible();
+	await page.locator("input[type=file]").setInputFiles(json(name, doc));
+}
+
 /** The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. */
 export async function walkDialogs (page, check, app) {
 	const dialog = page.getByRole("dialog").last();
@@ -228,8 +235,7 @@ export async function walkDialogs (page, check, app) {
 		await expect(page.getByRole("dialog")).toHaveCount(0);
 	};
 	const upload = async doc => {
-		await page.goto(`${app}#/new`);
-		await page.locator("input[type=file]").setInputFiles(json("character", doc));
+		await loadCharacter(page, app, "character", doc);
 		await expect(page.locator(".sheet-name")).toHaveText(doc.name);
 		return page.url().replace(/\/sheet.*$/, "");
 	};
@@ -479,8 +485,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await expect(page.locator(".action-bar")).toBeVisible();
 		await check(`builder, ${step}`);
 	}
-	await page.goto(`${app}#/new`);
-	await page.locator("input[type=file]").setInputFiles(json("plated", plated));
+	await loadCharacter(page, app, "plated", plated);
 	await expect(page.locator(".sheet-name")).toHaveText(plated.name);
 	await page.getByRole("tab", {name: "Features"}).click();
 	const model = page.getByTestId("mode").getByRole("combobox");
