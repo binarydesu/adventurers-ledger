@@ -42,7 +42,9 @@ export function initiativeViews (sidekicks) {
 				return {
 					id: c.id, kind: c.kind, name: shown.name, token: shown.token, init: c.init, conditions: c.conditions, status, ...marks,
 					// Without access, nothing says that this is a sidekick.
-					...(c.sidekick && sidekicks.mayUse(party, c.npcId, userId) ? {sidekickId: c.npcId, hp: c.hp, hpMax: c.hpMax, ...(c.tempHp ? {tempHp: c.tempHp} : {})} : {}),
+					...(c.sidekick && sidekicks.mayUse(party, c.npcId, userId)
+						? {sidekickId: c.npcId, hp: c.hp, hpMax: c.hpMax, ...(c.tempHp ? {tempHp: c.tempHp} : {})}
+						: {}),
 				};
 			}),
 		};

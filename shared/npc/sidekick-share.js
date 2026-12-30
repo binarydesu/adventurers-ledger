@@ -32,7 +32,8 @@ export function playerStat (npc) {
 /** What the DM and the players both get of a sidekick. `stat` is the stat block that this person may see. */
 const card = ({id, version}, entry, stat, {name, token}) => ({
 	id, version: version + entry.version, name, token,
-	ac: stat.ac, hp: sidekickHp(entry.hp, stat.hp), hpMax: stat.hp, ...(entry.tempHp ? {tempHp: entry.tempHp} : {}), init: stat.initiative, sidekick: stat.sidekick,
+	ac: stat.ac, hp: sidekickHp(entry.hp, stat.hp), hpMax: stat.hp, ...(entry.tempHp ? {tempHp: entry.tempHp} : {}),
+	init: stat.initiative, sidekick: stat.sidekick,
 });
 
 /** The card of the DM: {id, version, name, playersName, token, ac, hp, hpMax, tempHp, init, sidekick: {name, level}, sharedWith}. */
