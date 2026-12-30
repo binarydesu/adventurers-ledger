@@ -4,24 +4,22 @@
 import {betterStrikes} from "./better-strikes.js";
 import {naturalWeapons} from "./natural-weapons.js";
 import {nounIn} from "./natural-weapon-forms.js";
-import {numberOf, sentences} from "./text-grants.js";
+import {READING, sentences, sentencesOf} from "./feature-text.js";
+import {ASKS} from "./pick-words.js";
+import {numberOf} from "./text-grants.js";
 
 const MAX_DEPTH = 3;
 const MAX_OPTIONS = 40;
-/** A longer sentence has no known form. */
-const MAX_SENTENCE = 400;
 /** The words of a text option that has no name. */
 const NAME_WORDS = 6;
 
-/** "Choose one of the following options:", "You gain two traits of your choice from the options below." */
-const PICK = /\b(?:choose|choice|gain|select|pick|take|have)\b[^.]*?\b(?<count>one|two|three|four)\b[a-z' ]{0,60} (?:of|from) the (?:following|options)\b/i;
 /** The player can choose again later, so the choice does not belong to the build. */
 const NOT_FOR_GOOD = /\b(?:each|every) time\b|\bwhenever\b|\brests?\b|\buntil\b|\bminutes?\b|\bhours?\b|\bas an? (?:bonus )?action\b/i;
 
 /** The sentence that asks: how many options the player takes, or 0. */
 function pickCount (text) {
-	const sentence = sentences(text).find(line => line.length <= MAX_SENTENCE && PICK.test(line));
-	return sentence && !NOT_FOR_GOOD.test(sentence) ? numberOf(PICK.exec(sentence).groups.count) : 0;
+	const sentence = sentencesOf(text, READING.asWritten).find(line => ASKS.test(line));
+	return sentence && !NOT_FOR_GOOD.test(sentence) ? numberOf(ASKS.exec(sentence).groups.count) : 0;
 }
 
 /** The first words of a text, as the name of an option that has none. */

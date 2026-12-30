@@ -4,21 +4,19 @@
 import {attackIn} from "./attack-sentence.js";
 import {allowedAttacks} from "./attack-weapon.js";
 import {averageOf, withMod} from "./damage-text.js";
+import {DIE as PLAIN_DIE, TYPES} from "./damage-words.js";
 import {ABILITY} from "./ability-words.js";
-import {findForm} from "./feature-blocks.js";
+import {blocksOf, findForm, READING} from "./feature-text.js";
 import {isWeapon, propertyCodes} from "./items.js";
 import {fullDie} from "./level-dice.js";
-import {sentences} from "./text-grants.js";
-import {DAMAGE_TYPES, lc} from "../util.js";
+import {lc} from "../util.js";
 
 /** "While electrified, the target takes 1d4 lightning damage at the start of each of its turns": not the damage of the attack. */
 const LATER_DAMAGE = /\bat the (?:start|end) of (?:each of )?(?:its|their|your|the)\b/;
-const MAX_DEPTH = 8;
-const MAX_SENTENCE = 600;
 
 const ACTIONS = {bonus: /\bbonus action\b/, reaction: /\breaction\b/};
 
-const DIE = "(?:an? )?(?<die>\\d{0,2}d\\d{1,3})\\b";
+const DIE = `(?:an? )?${PLAIN_DIE}\\b`;
 /** "The damage die for this attack is a d4", "the attack's damage die is a d4" */
 const OWN_DIE = [
 	`\\bdamage die (?:for|of) (?:this|that|the) (?:bonus |extra |additional )?attack (?:is|becomes) ${DIE}`,
@@ -31,7 +29,7 @@ const STRIKE_DIE = [
 	`\\byou (?:can|may) (?:roll|use) ${DIE} in place of (?:the )?normal damage\\b`,
 ].map(form => new RegExp(form));
 /** "and it deals bludgeoning damage", in the sentence with the die */
-const OWN_TYPE = new RegExp(`\\bdeals? (${DAMAGE_TYPES.join("|")}) damage\\b`);
+const OWN_TYPE = new RegExp(`\\bdeals? (${TYPES}) damage\\b`);
 /** Values that differ from the ones of the weapon in a way that the module does not read. */
 const OTHER_WEAPON = /\b(?:different|other|another) weapon\b|\bother hand\b(?! is free)/;
 /** Not "one extra die of damage", "its normal damage", or "before the attack deals damage" */
@@ -84,19 +82,10 @@ const GOES_ON = /^(?:(?:if|when) (?:you do|(?:the|that|this) (?:triggering )?att
 const OF_ANOTHER_ACTION = /\b(?:its|their|his|her) (?:reaction|bonus action)\b/;
 const LATER = /\battack action\b|\bnext\b|\bfor the duration\b/;
 
-const plain = text => sentences(text).map(line => lc(line).replace(/’/g, "'").replace(/\s+/g, " ")).filter(line => line.length <= MAX_SENTENCE);
 /** The texts of a row, each as its sentences. A block with a row of its own is not one of them. */
 function textsOf (entries, others) {
-	const texts = [];
-	const walk = (node, depth) => {
-		if (node == null || depth > MAX_DEPTH) return;
-		if (typeof node === "string") return void texts.push(plain(node));
-		if (Array.isArray(node)) return node.forEach(child => walk(child, depth));
-		if (typeof node !== "object" || (node.name && others.has(lc(node.name).replace(/[.:]\s*$/, "")))) return;
-		walk(node.entries ?? node.items ?? node.entry, depth + 1);
-	};
-	walk(entries, 0);
-	return texts;
+	const hasOwnRow = ({name}) => name && others.has(lc(name).replace(/[.:]\s*$/, ""));
+	return blocksOf("", entries, READING.turns, hasOwnRow).flatMap(block => block.texts);
 }
 
 /** The attack with another die, and with another damage type where the text gives one. */

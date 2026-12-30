@@ -1,9 +1,10 @@
 // The rules of the Spells tab: casting times, the usage of a granted spell, the spells of items, the level groups
 // of the boxes, and the spells that a character could prepare after a long rest. The results hold ids and
 // numbers. The client turns them into text. The data is untrusted, so every field is checked.
-import {ABILITIES, displayName, stripTags} from "../util.js";
+import {ABILITIES, displayName} from "../util.js";
 import {canRitual} from "./casting.js";
 import {chargeId} from "./counters.js";
+import {plainTexts} from "./feature-text.js";
 
 // -------------------------------------------------------------------------------------------------
 // Casting time
@@ -219,13 +220,6 @@ export function spellBoxes (result, idx) {
 
 const ONE_PER_LONG_REST = /long rest[^.]{0,80}?\breplace one spell on your list\b/i;
 
-/** The texts of the entries of a feature. */
-function texts (node, out = [], depth = 0) {
-	if (typeof node === "string") out.push(stripTags(node));
-	else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) texts(child, out, depth + 1);
-	return out;
-}
-
 const USES_SLOTS = /\b(?:using|use) (?:any )?spell slots you have\b|\bif you have spell slots\b[^.]*\byou can cast\b[^.]*\bwith them\b/i;
 
 /**
@@ -233,7 +227,7 @@ const USES_SLOTS = /\b(?:using|use) (?:any )?spell slots you have\b|\bif you hav
  * use. The sentence has the words "using any spell slots you have". The data has no field for this. The text counts
  * for every spell of the entry with a free use.
  */
-export const allowsSlots = entries => texts(entries).some(text => USES_SLOTS.test(text));
+export const allowsSlots = entries => plainTexts(entries).some(text => USES_SLOTS.test(text));
 
 /** The first entry or feature with this name, also one that is nested in the entries of a feature. */
 function namedEntry (node, name, depth = 0) {
@@ -255,7 +249,7 @@ export function ritualRule (ruleset, features) {
 	if (ruleset === "2024") return namedEntry(features, "Ritual Adept") ? "book" : "listed";
 	const text = namedEntry(features, "Ritual Casting");
 	if (!text) return null;
-	return /spellbook/i.test(texts(text.entries).join(" ")) ? "book" : "listed";
+	return /spellbook/i.test(plainTexts(text.entries).join(" ")) ? "book" : "listed";
 }
 
 /**
@@ -268,7 +262,7 @@ export function prepareRule (src, features) {
 	// The 2014 wizard has no field for the change. A class that prepares from a spellbook changes on a long rest.
 	const longRest = src.preparedSpellsChange === "restLong" || (!src.preparedSpellsChange && Array.isArray(src.spellsKnownProgressionFixed));
 	if (!longRest) return null;
-	return (features || []).some(f => ONE_PER_LONG_REST.test(texts(f?.entries).join(" "))) ? "one" : "all";
+	return (features || []).some(f => ONE_PER_LONG_REST.test(plainTexts(f?.entries).join(" "))) ? "one" : "all";
 }
 
 /**

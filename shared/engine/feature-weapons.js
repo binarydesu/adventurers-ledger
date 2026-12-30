@@ -6,16 +6,16 @@ import {attackAction} from "./attack-action.js";
 import {isLimited, OF_ANOTHER, wordsBehind} from "./attack-limits.js";
 import {reachIn} from "./attack-reach.js";
 import {timeOf} from "./attack-time.js";
-import {PICK, blocksOf, findForm} from "./feature-blocks.js";
+import {DIE, TYPE} from "./damage-words.js";
+import {blocksOf, findForm, READING} from "./feature-text.js";
 import {fullDie, laterDice} from "./level-dice.js";
+import {PICKED_ONCE} from "./pick-words.js";
 import {readSpellAttack, upgradedDie} from "./spell-attacks.js";
-import {DAMAGE_TYPES, lc} from "../util.js";
+import {lc} from "../util.js";
 
 const MAX_NAME = 80;
 const MAX_WEAPONS = 12;
 
-const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
-const DIE = "(?<die>\\d{0,2}d\\d{1,3})";
 const ABILITY = `(?<ability>${ABILITIES})`;
 
 // "It counts as a simple melee weapon for you", "This magic blade is a simple melee weapon with the finesse property."
@@ -183,7 +183,7 @@ function readLimbs ({name, lines}) {
 function withUpgrade (weapon, named) {
 	const {item, special} = weapon;
 	if (!item && !special) return weapon;
-	const blocks = named.filter(({entries}) => Array.isArray(entries)).flatMap(({name, entries}) => blocksOf(name, entries));
+	const blocks = named.filter(({entries}) => Array.isArray(entries)).flatMap(({name, entries}) => blocksOf(name, entries, READING.weapons));
 	const lines = blocks.flatMap(block => block.lines);
 	if (special) return {...weapon, special: {...special, die: upgradedDie(special.name, special.die, lines)}};
 	const dmg1 = upgradedDie(item.name, item.dmg1, lines);
@@ -203,7 +203,7 @@ function sharedAbility ({classKey, feature}, named) {
 	if (!feature?.nested || !classKey) return null;
 	const isParent = n => n.classKey === classKey && !n.feature?.nested && /special weapon/i.test(JSON.stringify(n.entries ?? ""));
 	const parent = named.find(isParent);
-	return parent ? readAbility(blocksOf(parent.name, parent.entries).flatMap(b => b.lines)) : null;
+	return parent ? readAbility(blocksOf(parent.name, parent.entries, READING.weapons).flatMap(b => b.lines)) : null;
 }
 
 const isOfAnother = block => OF_ANOTHER.test(block.lines.join(" "));
@@ -211,7 +211,7 @@ const isOfAnother = block => OF_ANOTHER.test(block.lines.join(" "));
 /** The names of the features that create a weapon whose damage counts only under a condition. `featureWeapons` leaves it out. */
 export function limitedCreations (named) {
 	const isLeftOut = block => !isOfAnother(block) && weaponIn(block)?.isLimited;
-	return named.filter(({name, entries}) => Array.isArray(entries) && blocksOf(name, entries).some(isLeftOut)).map(({name}) => name);
+	return named.filter(({name, entries}) => Array.isArray(entries) && blocksOf(name, entries, READING.weapons).some(isLeftOut)).map(({name}) => name);
 }
 
 /** The class whose list has an optional feature, as {optionOf}. An option can open a list of its own. */
@@ -241,8 +241,8 @@ export function featureWeapons (named, findItem, all = named) {
 	for (const one of named) {
 		if (!Array.isArray(one.entries)) continue;
 		const shared = sharedAbility(one, named);
-		for (const block of blocksOf(one.name, one.entries)) {
-			const isOption = block.above.some(line => PICK.test(line)) && !block.above.some(line => PICK_AGAIN.test(line));
+		for (const block of blocksOf(one.name, one.entries, READING.weapons)) {
+			const isOption = block.above.some(line => PICKED_ONCE.test(line)) && !block.above.some(line => PICK_AGAIN.test(line));
 			if (isOption || isOfAnother(block)) continue;
 			const weapon = itemWeapon(block, findItem) || readSpecial(block) || readLimbs(block) || readWeapon(block, shared)
 				|| readSpell(block, one.name);

@@ -5,14 +5,13 @@
 import {stripTags, lc} from "../util.js";
 import {timeKey} from "./attack-time.js";
 import {countersNamed} from "./counters.js";
-import {PLAIN_PART} from "./text-uses.js";
+import {allTexts, lowerWords, MAX_DEPTH, NOT_ABOUT_FEATURE, PLAIN_PART} from "./feature-text.js";
 import {spellRolls} from "./casting.js";
 import {castingTimes, spellBoxes} from "./spell-list.js";
 
 /** "other" is for the rows that a player adds, such as Action Surge. The text never gives it. */
 export const ACTION_TYPES = ["action", "bonus", "reaction", "other"];
 
-const MAX_DEPTH = 8;
 const MAX_PARTS = 60;
 const MAX_TEXT = 8000;
 /** How much text in front of a phrase decides whether it counts. */
@@ -91,15 +90,15 @@ const NO_REPLACE = [
 ];
 const replacesAttack = sentence => REPLACES.some(rx => rx.test(sentence)) && !NO_REPLACE.some(rx => rx.test(sentence));
 
-/** Blocks whose text describes something else: random effects, sidebars, stat blocks and lists of options. */
-const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "refOptionalfeature"]);
+/** Blocks whose text describes something else, and the options of a list. */
+const SKIPPED = new Set([...NOT_ABOUT_FEATURE, "refOptionalfeature"]);
 const REFS = new Set(["refClassFeature", "refSubclassFeature"]);
 
 const partName = name => stripTags(String(name)).replace(/\s*[.:]\s*$/, "").trim();
 
 /** The types that one paragraph gives. */
 export function typesOfText (text) {
-	const plain = lc(stripTags(text).slice(0, MAX_TEXT)).replace(/’/g, "'").replace(/\s+/g, " ");
+	const plain = lowerWords(stripTags(text).slice(0, MAX_TEXT));
 	const counts = match => {
 		const before = plain.slice(Math.max(0, match.index - LOOK_BACK), match.index);
 		return !NOT_A_GRANT.some(rx => rx.test(before));
@@ -401,12 +400,6 @@ const SHARED_POOLS = new Map([
 ]);
 const SPENDS = new Map([...SHARED_POOLS].map(([name, term]) => [name, new RegExp(`\\b(?:expend|spend|use|using|transform)\\b[^.]{0,60}\\b${term}`)]));
 
-const textOf = (node, out = [], depth = 0) => {
-	if (typeof node === "string") out.push(node);
-	else if (node && typeof node === "object" && depth < MAX_DEPTH) for (const child of Object.values(node)) textOf(child, out, depth + 1);
-	return out;
-};
-
 /** The uses of a spell outside the spell slots, as castChoices pays them: charges of its item and free uses. */
 function spellResources (spell, resources) {
 	const {charges = [], freeUses = []} = spell.row;
@@ -418,7 +411,7 @@ export function rowResources (row, resources) {
 	if (row.spell) return spellResources(row.spell, resources);
 	if (row.chargeIds) return row.chargeIds.filter(id => resources.some(r => r.id === id));
 	if (row.origin?.type === "item") return [];
-	const text = lc(stripTags(textOf(row.entries).join(" ").slice(0, MAX_TEXT)));
+	const text = lc(stripTags(allTexts(row.entries).join(" ").slice(0, MAX_TEXT)));
 	const pools = [...SPENDS].map(([pool, spends]) => [countersNamed(resources, pool), spends]).filter(([found, spends]) => found.length && spends.test(text));
 	const used = new Set([...countersNamed(resources, row.name), ...countersNamed(resources, row.from), ...pools.flatMap(([found]) => found)]);
 	return resources.filter(r => used.has(r)).map(r => r.id);

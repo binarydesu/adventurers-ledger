@@ -62,6 +62,8 @@ A rule can come from three places. Look in this order:
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
 3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixedValues` in `text-grants.js` reads resistances, immunities, senses and speeds that are always on. If one is missing, look at the sentence there first.
 
+All readers get their sentences from `feature-text.js`. It goes through the entries, takes the tags away, puts the sentence into the usual words and limits the depth and the length. `READING` in this module has the settings of each reader. `natural-weapons.js`, `text-grants.js` and `actions.js` go through the entries on their own, because the order of the paragraphs or a reference counts there. They use the same limits. `damage-words.js`, `ability-words.js` and `pick-words.js` have the parts of the patterns that several readers need.
+
 Attacks have the most rules that stand only in a text. Each module knows one kind of sentence:
 
 | Module | What it reads |
@@ -78,7 +80,7 @@ Attacks have the most rules that stand only in a text. Each module knows one kin
 | `attack-reach.js` | How far an unarmed strike or a natural weapon reaches |
 | `attack-action.js`, `attack-time.js` | The action that an attack takes, and the time for which it exists |
 
-`sheet/attacks.js` makes the rows of the attacks from them, and `sheet/action-rows.js` puts them into the action list. A sentence without a known form gives nothing: a missing attack is better than a wrong one. To add a form, look first if `attack-words.js` can turn it into a known form. If not, write its example sentence above the pattern, and add a test with this sentence.
+`sheet/attacks.js` makes the rows of the attacks from them, and `sheet/action-rows.js` puts them into the action list. A sentence without a known form gives nothing: a missing attack is better than a wrong one. To add a form, look first if `attack-words.js` can turn it into a known form. If not, write its example sentence above the pattern, and add a test with this sentence. Then run `node scripts/compare-readers.mjs origin/main` with `FIVETOOLS_DIR`. It shows each other text that the new form changes.
 
 ### Words of the 5etools data
 

@@ -11,7 +11,8 @@ import {canCompute, computedValue, hitDie, hitDiceCount, valueKeys, valueOf} fro
 import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp, missingSpells, sidekickCasting} from "./sidekick-data.js";
 import {getClassFeature} from "../engine/data-index.js";
 import {spellFitsRuleset} from "../engine/sources.js";
-import {numberOf, sentences} from "../engine/text-grants.js";
+import {sentences} from "../engine/feature-text.js";
+import {numberOf} from "../engine/text-grants.js";
 
 const ABILITY_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 const SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"];

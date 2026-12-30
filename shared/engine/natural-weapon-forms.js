@@ -1,11 +1,11 @@
 // The words with which the books and homebrew describe a natural weapon. natural-weapons.js walks through the texts, and
 // this module knows the sentences: what a hit deals, what the weapon is called, and which ability it uses.
 import {ABILITY, abilityOf} from "./ability-words.js";
-import {DAMAGE_TYPES} from "../util.js";
+import {DIE as PLAIN_DIE, TYPES} from "./damage-words.js";
 
 export const WORDS = "[a-z' ]{1,60}?";
-const DIE = "(?<die>\\d{0,2}d\\d{1,3})(?: points of)?";
-const TYPES = DAMAGE_TYPES.join("|");
+/** "1d6 points of damage" */
+const DIE = `${PLAIN_DIE}(?: points of)?`;
 /** "Bludgeoning, piercing, or slashing damage (your choice)" is bludgeoning in the row. */
 const TYPE = `(?<type>${TYPES})(?:(?:, or |, | or )(?:${TYPES}))*`;
 const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: modifier)?(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b(?! modifier\\b)`;

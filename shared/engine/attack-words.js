@@ -1,16 +1,14 @@
 // One form for the many ways in which books and homebrew write about an attack. "Your unarmed attacks now do 1d6 magical
 // slashing damage on hit." means "Your unarmed strikes deal 1d6 slashing damage on a hit." The modules that read
 // weapons of the body and of features then need one pattern for the sentence and not one for each way to write it.
-import {DAMAGE_TYPES} from "../util.js";
+import {DICE, TYPES} from "./damage-words.js";
 
-const DIE = "\\d{0,2}d\\d{1,3}";
-const TYPES = `(?:${DAMAGE_TYPES.join("|")})`;
-const DAMAGE_START = `(?=(?:an? )?(?:${DIE}|magical|damage|${TYPES})\\b)`;
+const DAMAGE_START = `(?=(?:an? )?(?:${DICE}|magical|damage|${TYPES})\\b)`;
 
 /** [what a text says, what it means]. The order counts, because each line gets the text of the one before it. */
 const SAME = [
 	// "[[/r 1d6]]" is a roll in a text from Foundry.
-	[`\\[\\[/(?:r|roll|damage) (${DIE})[^\\]]{0,40}\\]\\]`, "$1"],
+	[`\\[\\[/(?:r|roll|damage) (${DICE})[^\\]]{0,40}\\]\\]`, "$1"],
 	// a curly apostrophe
 	["’", "'"],
 	// "your unarmed attacks"
@@ -44,7 +42,7 @@ const SAME = [
 	["\\bin place of your unarmed strike(?: or natural weapon)? damage\\b", "in place of the normal damage of your unarmed strike"],
 	// "The damage die for your unarmed strike increases to 1d6"
 	[
-		`\\bthe damage(?: di(?:e|ce))? (?:for|of) your unarmed strikes? (?:now )?(?:becomes?|is|are|increases? to|changes? to) (?:an? )?(${DIE})`,
+		`\\bthe damage(?: di(?:e|ce))? (?:for|of) your unarmed strikes? (?:now )?(?:becomes?|is|are|increases? to|changes? to) (?:an? )?(${DICE})`,
 		"the damage die of your unarmed strikes becomes a $1",
 	],
 ].map(([words, meaning]) => [new RegExp(words, "gi"), meaning]);
