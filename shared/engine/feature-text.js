@@ -30,7 +30,6 @@ export const lowerWords = text => lc(plainSigns(text));
 
 /** Entries that are not about the feature: random effects, sidebars and stat blocks. */
 export const NOT_ABOUT_FEATURE = ["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline"];
-const READ_TYPES = [undefined, "entries", "section", "list", "item", "options"];
 
 /** A block with such a name describes the weapon of the feature around it. */
 const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|melee|ranged|propert(?:y|ies)|traits?|activation|range)$/i;
@@ -41,14 +40,12 @@ export const PLAIN_PART = /^(?:number of uses|uses?|using .+|activation|duration
  * How a reader takes a text:
  * - `tooLong`: what happens to a sentence over the limit: "drop", or "keep" for a reader that looks at the length itself
  * - `wording(sentence)`: the sentence in the usual words, as a list, because one sentence can have two in it
- * - `reads(type)`: whether an entry of this type counts
  * - `blockName(name, type, around)`: the name of the block that a named entry opens, or undefined when it opens none.
  *   `around` is the name of the block around it.
  */
 const AS_WRITTEN = {
 	tooLong: "drop",
 	wording: sentence => [sentence],
-	reads: () => true,
 	blockName: () => undefined,
 };
 
@@ -56,7 +53,6 @@ const AS_WRITTEN = {
 const FOR_WEAPONS = {
 	...AS_WRITTEN,
 	wording: plainAttack,
-	reads: type => READ_TYPES.includes(type),
 	blockName (name, type, around) {
 		if (type === "list") return undefined;
 		return PLAIN_NAME.test(name) ? around : name;
@@ -76,7 +72,6 @@ const FOR_TURNS = {...AS_WRITTEN, wording: sentence => [lc(sentence)]};
 const FOR_USES = {
 	...AS_WRITTEN,
 	wording: sentence => [lc(sentence).replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish")],
-	reads: type => !NOT_ABOUT_FEATURE.includes(type),
 	blockName: name => (PLAIN_PART.test(name) ? null : name.trim().slice(0, NAME_LENGTH)),
 };
 
@@ -104,7 +99,7 @@ const nameOf = ({name}) => (typeof name === "string" ? stripTags(name).replace(/
  * `leavesOut(entry)` says which entries do not count. `reading` is one of READING.
  */
 export function blocksOf (name, entries, reading, leavesOut = () => false) {
-	const {reads, blockName} = reading;
+	const {blockName} = reading;
 	const blocks = [];
 	const open = (ownName, above) => {
 		const block = {name: ownName, texts: [], lines: [], raw: [], above, items: []};
@@ -123,7 +118,7 @@ export function blocksOf (name, entries, reading, leavesOut = () => false) {
 		if (Array.isArray(node)) return node.forEach(child => walk(child, block, depth));
 		if (typeof node !== "object" || leavesOut(node)) return;
 		if (node.type === "statblock" && node.tag === "item") block.items.push(node);
-		if (!reads(node.type)) return;
+		if (NOT_ABOUT_FEATURE.includes(node.type)) return;
 		const ownName = nameOf(node) ? blockName(nameOf(node), node.type, block.name) : undefined;
 		const inner = ownName === undefined ? block : open(ownName, [...block.above, ...block.lines]);
 		walk(node.entries ?? node.items ?? node.entry, inner, depth + 1);
