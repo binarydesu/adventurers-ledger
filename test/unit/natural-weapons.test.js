@@ -443,7 +443,7 @@ test("the reach of one of several weapons, and an ability in another point of th
 	const several = "These are natural weapons. Your claws deal {@damage 1d4} slashing damage. Your maw deals {@damage 1d8} piercing damage, and your tail deals {@damage 1d6} bludgeoning damage and has the reach property.";
 	assert.deepEqual(read(several).map(w => [w.name, w.reach]), [["Claws", undefined], ["Maw", undefined], ["Tail", 10]]);
 	const items = ["Your unarmed strikes deal {@damage 1d10} bludgeoning damage.", "You use your Constitution modifier, in place of Strength, for the attack and damage rolls of your unarmed strikes."];
-	assert.deepEqual(read("You turn to stone, granting you the following benefits for 1 minute:", {type: "list", items}).map(w => [w.die, w.ability]), [["1d10", "con"]]);
+	assert.deepEqual(read("You turn to stone, granting you the following benefits for 1 minute:", {type: "list", items}).map(w => [w.die, w.ability, w.isForDamage]), [["1d10", "con", undefined]], "for the attack roll too");
 });
 
 test("the reach can stand in the words for the target", () => {

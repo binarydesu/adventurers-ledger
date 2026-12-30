@@ -114,7 +114,7 @@ function weaponOf (hit, next, {name, feature, level, strikeAbility}, paragraph) 
 	const reach = hit.reach || reachIn(isOneOfMany ? [lines[hit.at]] : lines);
 	const own = ownAbilityIn([...lines, ...before, ...(isOneOfMany ? [] : after)]) || (unarmed ? strikeAbility : null);
 	const abilities = own && own !== "strength" ? {ability: abilityOf(own)} : abilitiesOf(hit, lines);
-	const isForDamage = isOnlyForDamage(abilities.ability, [...lines, ...before]);
+	const isForDamage = !(own && own === strikeAbility) && isOnlyForDamage(abilities.ability, [...lines, ...before]);
 	// "1d6 + your Wisdom modifier, and you can use Strength or Dexterity for the damage rolls" contradicts itself.
 	if (!own && !isForDamage && abilities.ability !== "str" && lines.some(line => EITHER_ABILITY.test(line))) return null;
 	return {
