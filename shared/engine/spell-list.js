@@ -4,7 +4,7 @@
 import {ABILITIES, displayName} from "../util.js";
 import {canRitual} from "./casting.js";
 import {chargeId} from "./counters.js";
-import {plainTexts} from "./feature-text.js";
+import {allTexts, plainTexts, READING, sentencesOf} from "./feature-text.js";
 
 // -------------------------------------------------------------------------------------------------
 // Casting time
@@ -227,7 +227,7 @@ const USES_SLOTS = /\b(?:using|use) (?:any )?spell slots you have\b|\bif you hav
  * use. The sentence has the words "using any spell slots you have". The data has no field for this. The text counts
  * for every spell of the entry with a free use.
  */
-export const allowsSlots = entries => plainTexts(entries).some(text => USES_SLOTS.test(text));
+export const allowsSlots = entries => allTexts(entries).flatMap(text => sentencesOf(text, READING.asWritten)).some(line => USES_SLOTS.test(line));
 
 /** The first entry or feature with this name, also one that is nested in the entries of a feature. */
 function namedEntry (node, name, depth = 0) {

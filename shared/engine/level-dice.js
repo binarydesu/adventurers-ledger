@@ -4,7 +4,7 @@
 export const fullDie = die => (/^d/i.test(die) ? `1${die}` : die);
 
 /** A die that grows with the level: "The die becomes 1d8 at 5th level and 1d10 at 11th level." */
-const GROWS = /\b(?:increases?|becomes?|grows?|changes?)\b/i;
+const GROWS = /\b(?:increases?|increasing|becomes?|grows?|changes?)\b/i;
 /** "The d6 becomes a d8", "their d6 damage die becomes a d8": the first die is the old one. */
 const OLD_DIE = /\b(?:the|this|their|its|your) \d{0,2}d\d{1,3} (?:damage die )?(?=increases?|becomes?|grows?|changes?)/gi;
 /** "If your heart is dark, the die increases to a 1d8", "When both hands are free, …" This is no growth with the level. */

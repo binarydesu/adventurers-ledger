@@ -1,4 +1,5 @@
 // All readers of texts behind one table, for the comparison of two commits and for the check of slow patterns.
+import fs from "node:fs";
 import path from "node:path";
 
 const LEVELS = [1, 5, 11, 20];
@@ -21,23 +22,57 @@ const FACTS = {
 	isSimple: ({name}) => name === "dagger",
 	isWeaponName: word => WEAPONS.has(word),
 };
+const DEFAULT_ATTUNEMENT = 3;
+const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
+const SCHOOLS = [..."ACDEVINT"];
 const STYLE = {isArmored: false, hasEmptyHands: true};
 
 /** What a row of the action list allows. */
 const rowValues = (m, row) => ({type: row.type, name: row.name, attacks: m.turnAttacks(row, FACTS), special: m.specialAttack(row, ATTACKS)});
 
-/** For each reader, what it gives for one text of `featureTexts`. `m` has the modules of `loadReaders`. */
+/** The features that the sheet names, because their attack has no row. An older commit can have fewer of these functions. */
+const notes = (m, named) => ["limitedWeapons", "limitedCreations", "limitedStrikes"].map(name => m[name]?.(named, 20) || []);
+
+/** For each reader that takes all features of a character, what it gives. `m` has the modules of `loadReaders`. */
+export const GROUP_READERS = {
+	"natural-weapons": (m, named) => LEVELS.map(level => m.naturalWeapons(named, level)),
+	"better-strikes": (m, named) => LEVELS.map(level => m.betterStrikes(named, named[0].classes(level), STYLE, level)),
+	"feature-weapons": (m, named, findItem) => m.featureWeapons(named, findItem),
+	"text-uses": (m, named) => [...m.textUses(named).values()],
+	"attack-notes": notes,
+	"attunement": (m, named) => m.attunementLimit(named) - DEFAULT_ATTUNEMENT,
+	"class-spells": (m, named) => {
+		const rituals = m.ritualRule("2014", named.map(({feature}) => feature));
+		const halved = SCHOOLS.filter(school => m.copyCost({level: 1, school}, named, named[0].classKey).gp < m.COPY_PER_LEVEL.gp);
+		return [rituals, m.prepareRule({preparedSpellsChange: "restLong"}, named) === "one", halved];
+	},
+};
+
+/** A class of one level that gives only the text, for the reader of the sidekicks. */
+function sidekickLevel (m, {name, entries}) {
+	const cls = {name: "Helper", source: "HB", classFeatures: ["Gift|Helper|HB|1"], cantripProgression: [2]};
+	const {notes: hints, decisions} = m.levelPlan({classFeatures: {get: () => ({name, level: 1, entries})}}, cls, 1);
+	return [hints, decisions];
+}
+
+const NO_BOOKS = {items: new Map(), sourceById: new Map()};
+
+/** For each reader, what it gives for one text of `featureTexts`. */
 export const READERS = {
-	"natural-weapons": (m, one) => LEVELS.map(level => m.naturalWeapons([one], level)),
-	"better-strikes": (m, one) => LEVELS.map(level => m.betterStrikes([one], one.classes(level), STYLE, level)),
-	"feature-weapons": (m, one, findItem) => m.featureWeapons([one], findItem),
+	...Object.fromEntries(Object.entries(GROUP_READERS).map(([name, read]) => [name, (m, one, findItem) => read(m, [one], findItem)])),
 	"weapon-options": (m, one) => m.weaponOptions(one),
-	"text-uses": (m, one) => [...m.textUses([one]).values()],
 	"text-grants": (m, one) => {
 		const {times, ...grants} = m.textGrants(one.feature);
 		return [grants, times > 1 ? times : null, m.fixedValues(one.feature)];
 	},
-	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries)],
+	// An older commit can lack this module.
+	"text-proficiencies": (m, one) => m.textProficiencies?.({...one.feature, className: one.classes(1)[0]?.cls.name}) ?? null,
+	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries) || null],
+	"ability-maximum": (m, one) => ABILITIES.map(ability => m.abilityMaximum(one.entries, ability, 2)).map(max => (Number.isFinite(max) ? max : null)),
+	"scrolls": (m, one) => Object.values(m.scrollNumbers(NO_BOOKS, "2014", one)),
+	"sidekicks": (m, one) => sidekickLevel(m, one),
+	"wild-shape": (m, one) => m.parseWildShapeTable(one.entries),
+	"melee-mastery": (m, one) => m.meleeOnlyMastery(one),
 	"mastery-rules": (m, one) => {
 		const idx = {itemMasteries: new Map([["gift|xphb", one]])};
 		const [{missDamage, save}] = m.masteryRules(idx, {mastery: ["Gift|XPHB"]}, {abilityMod: 3, pb: 2});
@@ -46,12 +81,19 @@ export const READERS = {
 	"actions": (m, one) => m.featureActions([one.feature]).map(row => rowValues(m, row)),
 };
 
+/** For each reader of the text of a spell, what it gives. */
+export const SPELL_READERS = {
+	"spell-rolls": (m, spell) => [0, 2].map(higher => m.spellRolls(spell, {slotLevel: spell.level + higher, characterLevel: 11, abilityMod: 3}).rolls),
+};
+
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list",
-];
+	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies",
+].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */
 export async function loadReaders (root) {
-	return Object.assign({}, ...await Promise.all(MODULES.map(name => import(path.join(root, `shared/engine/${name}.js`)))));
+	// An older commit can lack a module.
+	const files = [...MODULES, "shared/npc/sidekick.js"].map(file => path.join(root, file)).filter(file => fs.existsSync(file));
+	return Object.assign({}, ...await Promise.all(files.map(file => import(file))));
 }

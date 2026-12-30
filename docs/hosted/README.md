@@ -61,7 +61,7 @@ You are responsible for the data that you connect.
 
 The characters and the parties of the DM are only in your browser. If you clear its data, they are gone. Safari can also delete them when you do not open the page for 7 days.
 
-- "Save all to a file" is on the pages "Roster" and "Game data". It saves all characters, the parties that you run as the DM, your NPCs, your roll tables, your homebrew, your settings and the address of the rules data. The rules data itself is not in the file, and a login of the address is not in it either. The page "Roster" has a button that saves at once when there is no file yet, or when a change is not in a file for 7 days. Do not give the file to your players: it has your secrets as the DM.
+- "Save all to a file" is on the pages "Roster" and "Game data". It saves all characters, the parties that you run as the DM, your NPCs, your roll tables, your homebrew, your settings and the address of the rules data. The rules data itself is not in the file, and a login of the address is not in it either. The page "Roster" has a button that saves at once when there is no file yet, or when a change is not in a file for 7 days. In Safari without an app icon, it comes after one day, because Safari can delete the data after 7 days. Do not give the file to your players: it has your secrets as the DM.
 - "Load from a file" reads this file. In a new browser, it is on the first page. The page then shows the address of the rules data from the file, and you decide whether the app uses it. If your rules data is from a ZIP file, choose the ZIP file again. On the page "Roster", it also reads the file of one character and an actor file of Foundry VTT.
 - "How to keep them safe" shows the ways to make a loss less likely:
   - The app asks the browser to keep the data, also when the storage of the device is nearly full. The window shows the answer. Chrome and Safari decide on their own, and Firefox asks you.
@@ -70,7 +70,7 @@ The characters and the parties of the DM are only in your browser. If you clear 
 
 No browser gives a guarantee. Only a file on another device is safe when you clear the data of the browser or lose the device.
 
-To move to another browser, save the file, open the page there and load the file.
+To move to another browser, save the file, open the page there and load the file. If you run a party as the DM, see [Bring back a party from a file](#bring-back-a-party-from-a-file).
 
 ## Without a connection
 
@@ -124,12 +124,16 @@ The browsers find each other through the public broker of PeerJS and then talk d
 
 ### Bring back a party from a file
 
+Use these steps also when you, as the DM, move to another browser or device.
+
 The file has the name, the allowed books, the rule for levels, the treasury, the prepared loot, the encounters, the notes, the clocks and the hit points of the sidekicks of each party. It does not have the characters of the players, their keys, the rolls and the initiative. If the party is still in the browser, the newer one stays. The file also has your roll tables, and your NPCs with their private notes.
 
 1. The DM loads the file with "Load from a file". A character of the DM joins the party again by hand.
 2. The DM opens the table and sends the new invite link to the players.
 3. Each player selects "More" and then "Leave party" on the page of the party. The character stays.
 4. Each player opens the new link and joins again.
+
+Step 3 is necessary. The new table does not have the keys of the players, so the app refuses the join before it and says what to do. The app never leaves a party by itself, because another DM must not take the place of your DM.
 
 ## What this edition cannot do
 

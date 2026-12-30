@@ -2,6 +2,7 @@
 // Run: npm run build:hosted && npm run test:hosted
 import fs from "node:fs/promises";
 import path from "node:path";
+import {execFileSync} from "node:child_process";
 import {test, expect} from "@playwright/test";
 import {writeZip} from "../../scripts/zip.mjs";
 import {fixtureFiles} from "../fixtures/make-fixtures.mjs";
@@ -68,9 +69,12 @@ test.describe("one browser with an address", () => {
 		for (const f of await fs.readdir(built)) expect(await fs.readFile(path.join(built, f), "utf8"), f).not.toMatch(/5etools-mirror|TheGiddyLimit/);
 		expect(new Set(requests.map(u => u.origin)).size, "no request to another host before the choice").toBe(1);
 		const {version} = JSON.parse(await fs.readFile(path.resolve(import.meta.dirname, "../../package.json"), "utf8"));
-		await expect(page.getByRole("contentinfo")).toContainText(`Adventurer's Ledger ${version}`);
+		// The build of a test is no release, so the line also names the commit.
+		const commit = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {cwd: import.meta.dirname, encoding: "utf8"}).trim();
+		const shown = `${version} (${commit})`;
+		await expect(page.getByRole("contentinfo")).toContainText(`Adventurer's Ledger ${shown}`);
 		const form = new URL(await page.getByRole("link", {name: "Report a problem"}).getAttribute("href"));
-		expect(Object.fromEntries(form.searchParams)).toEqual({template: "problem.yml", version, edition: "hosted"});
+		expect(Object.fromEntries(form.searchParams)).toEqual({template: "problem.yml", version: shown, edition: "hosted"});
 		// Only a build with the data of an operator has this page (scripts/legal-page.mjs).
 		const legal = (await page.request.get(new URL("legal.html", page.url()).href)).ok();
 		await expect(page.getByRole("link", {name: /^(Legal notice|Privacy)/})).toHaveCount(legal ? 2 : 0);

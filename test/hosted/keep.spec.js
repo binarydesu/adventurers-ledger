@@ -197,10 +197,20 @@ test("an iPhone gets the steps for the home screen, and the app with the icon do
 	await expect(dialog).toContainText("Add to Home Screen");
 	await expect(dialog).toContainText("This browser cannot do this.");
 	await check("keep the characters safe, iPhone");
+	await dialog.getByRole("button", {name: "Close"}).last().click();
+	// Safari can delete the data after 7 days, so the file is due after one day.
+	await page.evaluate(() => {
+		localStorage.setItem("ledger.savedAt", JSON.stringify("2026-01-01"));
+		localStorage.setItem("ledger.unsavedSince", JSON.stringify(new Date(Date.now() - 2 * 86_400_000).toISOString()));
+	});
+	await page.reload();
+	const due = page.locator(".roster-title__due");
+	await expect(due).toBeVisible();
 	await page.evaluate(() => localStorage.setItem("test.icon", "1"));
 	await page.reload();
 	await expect(page.getByTestId("local-backup")).toBeVisible();
 	await expect(page.getByTestId("local-backup")).not.toContainText("7 days");
+	await expect(due).toHaveCount(0);
 	await openDialog(page);
 	await expect(dialog.locator("li")).toHaveCount(0);
 	await done();

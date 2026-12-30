@@ -70,6 +70,9 @@ export function readInvitedParty (p) {
 	return {name: text(p.name), ruleset: p.ruleset, sourcePolicy: readPolicy(p.sourcePolicy), variants: readVariants(p.variants)};
 }
 
+/** The id of an invited party, or null. The app of an older DM does not send it. Only the backend uses it, not the pages. */
+export const readInvitedId = p => (isObj(p) && isId(p.id) ? p.id : null);
+
 /** The version of a character at the table, or an error. */
 export function readVersion (answer) {
 	const version = whole(answer?.version, 0, Number.MAX_SAFE_INTEGER);

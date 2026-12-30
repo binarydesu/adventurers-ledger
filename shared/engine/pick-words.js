@@ -27,3 +27,13 @@ export const LISTS_OPTIONS = new RegExp([
 
 /** What stands in a list below such words can be an option. "When you choose this path" says only when the feature comes. */
 export const MAY_LIST_OPTIONS = /\b(?<!\bwhen you )(?:choose|chosen|choice|one of the following)\b/i;
+
+/** Each part below such words is one of several, or it is for something else than the character. */
+export const OPENS_PARTS = new RegExp([
+	"\\b(?:depending|depends?|dependent|based) (?:on|upon) (?:the|your|which)\\b", "\\bdetermined by (?:the|your)\\b",
+	"\\b(?:select|choose|choosing|chosen|choice|pick)\\b[^.]{0,120}\\bbelow\\b",
+	"\\bchoose (?:the|an?|your) (?:type|form|kind)\\b",
+	"\\byou (?:learn|gain|get|know) (?:one|two|three|four) (?![^.]{0,60}\\b(?:languages?|skills?|cantrips?|spells?|tools?|weapons?|sets?|instruments?)\\b)"
+	+ "[a-z' -]{3,60} of your choice\\b",
+	"\\b(?:effects|options|benefits) (?:that )?you can (?:give|grant|add|apply)\\b",
+].join("|"), "i");

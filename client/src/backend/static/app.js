@@ -107,7 +107,7 @@ export class LedgerApp {
 		const [, notices] = NOTICES_RE.exec(pathname) || [];
 		if (notices && method === "POST") return {notices: await tables.takeNotices(notices)};
 		// Whether an invite leads to a party of this player.
-		if (method === "POST" && pathname === "/api/local/invite") return {partyId: await tables.findParty(parseInvite(body?.code)?.code)};
+		if (method === "POST" && pathname === "/api/local/invite") return this.#invite(tables, body?.code);
 		// The rules data of the DM behind an invite, for a player who has none yet.
 		if (method === "POST" && pathname === "/api/local/invite/source") return {source: await tables.sourceOf(body?.code)};
 		if (method === "POST" && pathname === "/api/local/invite/homebrew") return tables.brewsOf(body?.code, body?.ids);
@@ -120,6 +120,15 @@ export class LedgerApp {
 		else if (method === "POST") await (renew ? host.renew(partyId, {address: body?.address === true}) : host.setOpen(partyId, body?.open === true));
 		const invite = await host.invite(partyId);
 		return {role: "dm", invite, ...host.state(partyId), sharing: await host.shares(partyId)};
+	}
+
+	/** {partyId} of a party of this player, or else the party that knows an older link (tables.js `olderLink`). */
+	async #invite (tables, text) {
+		const invite = parseInvite(text);
+		if (!invite) return {partyId: null}; // the player still types
+		const partyId = await tables.findParty(invite.code);
+		const older = partyId ? null : await tables.olderLink(text);
+		return older ? {partyId, olderLink: older} : {partyId};
 	}
 
 	async #join (body) {

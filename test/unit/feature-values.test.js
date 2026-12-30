@@ -1,41 +1,11 @@
 // Resistances, immunities, senses and speeds that a feature of a class or a subclass always gives, and names only in its text.
-import {test, before} from "node:test";
+import {test} from "node:test";
 import assert from "node:assert/strict";
-import {fixtureIndex} from "../helpers/helpers.mjs";
+import {fixtureData, runKeeper as run} from "../helpers/keeper.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 
-let bundle;
-before(async () => {
-	bundle = (await fixtureIndex()).res.json;
-});
-
-const SUB = {className: "Keeper", classSource: "HB", subclassShortName: "Oak", subclassSource: "HB"};
-/** A feature of the class: its text, or an object with more fields. */
-const feature = (f, i) => ({name: `Feature ${i}`, source: "HB", className: "Keeper", classSource: "HB", level: 1, ...(Array.isArray(f) ? {entries: f} : typeof f === "object" ? f : {entries: [f]})});
-
-/**
- * The result for a character of an invented class. `features` are the features of the class, `sub` those of its
- * subclass, `parts` the features that only another feature names. A feature is a text, entries or an entry.
- */
-function run ({features = [], sub = [], parts = [], level = 6, species = {}, cls = {}, items = [], char = {}}) {
-	const data = JSON.parse(bundle);
-	const own = features.map(feature);
-	const subs = sub.map((f, i) => ({...feature(f, i), name: f.name || `Sub ${i}`, ...SUB}));
-	data.race.push({name: "Folk", source: "HB", size: ["M"], speed: 30, entries: [], ...species});
-	data.class.push({name: "Keeper", source: "HB", hd: {number: 1, faces: 8}, proficiency: ["str"], startingProficiencies: {}, ...cls,
-		classFeatures: [...own.map(f => `${f.name}|Keeper|HB|${f.level}`), ...[1, 3].map(n => ({classFeature: `Path|Keeper|HB|${n}`, gainSubclassFeature: true}))]});
-	data.classFeature.push(...own, ...[1, 3].map(level => feature({name: "Path", entries: [], level})));
-	data.item.push(...items.map((item, i) => ({name: `Item ${i}`, source: "HB", rarity: "rare", entries: ["Test."], ...item})));
-	data.subclass.push({name: "Oak", shortName: "Oak", source: "HB", className: "Keeper", classSource: "HB", subclassFeatures: subs.map(f => `${f.name}|Keeper|HB|Oak|HB|${f.level}`)});
-	data.subclassFeature.push(...subs, ...parts.map((f, i) => ({...feature(f, i), ...SUB})));
-	return evaluate({
-		...newCharacter({ruleset: "2024", name: "Values"}), species: {key: "folk|hb"}, levels: Array.from({length: level}, () => ({class: "keeper|hb", hp: null})),
-		inventory: items.map((item, i) => ({id: `i${i}`, ref: `item ${i}|hb`, qty: 1, equipped: true, attuned: true})),
-		subclasses: {"keeper|hb": "keeper|hb|oak|hb"}, ...char,
-	}, createIndex(data));
-}
 const sheet = opts => run(opts).sheet;
 /** What the sheet has after one feature with this text. */
 const after = (...entries) => {
@@ -175,12 +145,12 @@ test("a field of the data counts before the text", () => {
 
 test("a speed of curated.js and of the class table counts once", () => {
 	const plus = "Your speed increases by 10 feet.";
-	const barbarian = JSON.parse(bundle).classFeature.find(f => f.name === "Fast Movement");
+	const barbarian = fixtureData().classFeature.find(f => f.name === "Fast Movement");
 	assert.ok(barbarian, "the test data has the feature");
 	const table = {classTableGroups: [{colLabels: ["Unarmored Movement"], rows: Array.from({length: 20}, () => [{type: "bonusSpeed", value: 10}])}]};
 	assert.equal(sheet({features: [{name: "Unarmored Movement", entries: [plus]}], cls: table}).speed.walk, 40);
 	assert.equal(sheet({features: [{name: "Unarmored Movement", entries: [plus]}]}).speed.walk, 40, "without a table, the text counts");
-	const data = JSON.parse(bundle);
+	const data = fixtureData();
 	for (const f of data.classFeature) if (f.name === "Fast Movement") f.entries = [plus];
 	const char = {...newCharacter({ruleset: "2014", name: "Fast"}), species: {key: "testling|tst"}, levels: Array.from({length: 5}, () => ({class: "barbarian|ts1", hp: null}))};
 	assert.equal(evaluate(char, createIndex(data)).sheet.speed.walk - evaluate({...char, levels: char.levels.slice(1)}, createIndex(data)).sheet.speed.walk, 10);

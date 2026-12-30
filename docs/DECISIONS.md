@@ -9,12 +9,13 @@ repository.
 ## Project
 
 - The project says openly how it uses AI. The history of the commits stays as it is.
-- The static edition is a prototype until one real game evening without lost data.
+- The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
 - Before 1.0, only four new parts still come: the safer way to keep the characters, weapon mastery, the check of the
   2014 rules and a better builder and level-up. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
-- The game evening before 1.0 uses the static edition, as a page of a 5etools site.
+- The game evenings before 1.0 use the static edition, as a page of a 5etools site. There are two, at least one week apart,
+  with an update of the page between them, and one practice of the change of the browser of the DM.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
   browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
@@ -88,7 +89,8 @@ repository.
 - The characters stay in the database of the browser. In a 5etools site, the storage of the site gets only a copy: "Load
   State from File" replaces that storage without a question.
 - The app has no login for a cloud service. A folder that a cloud program copies does the same in Chrome and Edge.
-- The app asks for a new file 7 days after the first change that no file has.
+- The app asks for a new file 7 days after the first change that no file has. In Safari without an app icon, it asks after
+  one day, because Safari can delete the data of a page after 7 days.
 - The app does not store the finished rules data when a file did not load or when broken homebrew stayed out.
 
 ## Builder and level-up
@@ -98,3 +100,5 @@ repository.
   the app only shows a note.
 - The hit points of a level are the average or a roll. There is no maximum for each level and no own formula.
 - A missing requirement for a second class is a warning. It does not stop the player.
+- A missing prerequisite of a feat or an option is a warning too. What the data does not have and what the app cannot
+  check gives no warning, because a wrong warning is worse than a missing one.

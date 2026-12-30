@@ -1,6 +1,7 @@
 // Whether a character meets the prerequisites of a feat or an optional feature. `shared/prerequisite.js` has their text.
 
 import {lc} from "../util.js";
+import {hasWords} from "./held.js";
 
 const EPIC_BOON_LEVEL = 19;
 
@@ -27,8 +28,7 @@ function speciesIs (species, wanted) {
 	const name = lc(wanted).trim();
 	if (!name) return true;
 	if (name === "small race") return species.size === "S";
-	const words = text => ` ${lc(text).split(/[^\p{L}\p{N}'’-]+/u).join(" ")} `;
-	return [species.name, ...species.countsAs].some(n => words(n).includes(words(name)));
+	return [species.name, ...species.countsAs].some(own => hasWords(own, name));
 }
 
 const allAtLeast = (wanted, scores) => Object.entries(wanted).every(([ability, score]) => (scores?.[ability] ?? 0) >= score);
@@ -39,27 +39,54 @@ function castsSpells (sheet, {spellcasting}) {
 	return Boolean(spellcasting) && sheet.ruleset === "2014" && sheet.spellcasting?.other?.length > 0;
 }
 
-/** Armor and weapon categories. Another kind of proficiency passes. */
+const listOf = value => (Array.isArray(value) ? value : [value]);
+
+/** Armor and weapon categories. One name of a list is enough. Another kind of proficiency passes. */
 function hasProficiencies (sheet, wanted) {
-	return Object.entries(wanted).every(([kind, value]) => {
-		if (kind === "armor") return sheet.proficiencies?.armor?.includes(String(value).toLowerCase());
-		if (kind === "weapon") return sheet.proficiencies?.weapons?.includes(String(value).toLowerCase());
-		return true;
-	});
+	const {armor, weapons} = sheet.proficiencies || {};
+	const own = {__proto__: null, armor, weapon: weapons, weaponGroup: weapons};
+	return Object.entries(wanted).every(([kind, value]) => !(kind in own) || listOf(value).some(name => own[kind]?.includes(lc(name))));
+}
+
+/** A category alone, or with a number: {category: "O", count: 2}. */
+const hasCategory = (held, wanted) => held.countOfCategory(wanted?.category ?? wanted) >= (wanted?.count ?? 1);
+
+/**
+ * The prerequisites that ask for something that the character has or not. One entry of a list is enough, except for
+ * the categories that must not be there.
+ */
+const MISSING = {
+	__proto__: null,
+	feat: (held, uid) => held.lacksFeat(uid),
+	optionalfeature: (held, uid) => held.lacksOption(uid),
+	pact: (held, name) => held.lacksPact(name),
+	feature: (held, name) => held.lacksFeature(name),
+	background: (held, background) => Boolean(background?.name ?? background) && held.lacksBackground(background.name ?? background),
+	level: (held, level) => typeof level === "object" && held.lacksClassLevel(level),
+	featCategory: (held, wanted) => !hasCategory(held, wanted),
+};
+
+function hasAll (held, prerequisite) {
+	if (listOf(prerequisite.exclusiveFeatCategory ?? []).some(category => hasCategory(held, category))) return false;
+	return Object.keys(MISSING).every(kind => prerequisite[kind] == null || !listOf(prerequisite[kind]).every(wanted => MISSING[kind](held, wanted)));
 }
 
 /**
  * Check 5etools feat/optional-feature prerequisites against a computed sheet. Unknown prerequisite types pass.
- * `scores` are the ability scores that count: those before the feat, or those of the sheet.
+ * `scores` are the ability scores that count: those before the feat, or those of the sheet. `held` is what the character
+ * has at this point. Without it, only the values of the sheet count.
+ * @param {object[]|undefined} prereqs
+ * @param {object} sheet
+ * @param {{level?: number, scores?: object, held?: import("./held.js").Held}} [at]
  */
-export function prereqMetBySheet (prereqs, sheet, level, scores = sheet.scores) {
+export function prereqMetBySheet (prereqs, sheet, {level = sheet.totalLevel, scores = sheet.scores, held = null} = {}) {
 	if (!Array.isArray(prereqs) || !prereqs.length) return true;
 	return prereqs.some(p => {
-		if (p.level && (level ?? sheet.totalLevel) < levelOf(p)) return false;
+		if (p.level && level < levelOf(p)) return false;
 		if (p.ability && !p.ability.some(wanted => allAtLeast(wanted, scores))) return false;
 		if ((p.spellcasting || p.spellcasting2020 || p.spellcastingFeature) && !castsSpells(sheet, p)) return false;
 		if (p.proficiency && !p.proficiency.some(wanted => hasProficiencies(sheet, wanted))) return false;
 		if (p.race && sheet.species && !p.race.some(race => speciesIs(sheet.species, race.name))) return false;
-		return true;
+		return !held || hasAll(held, p);
 	});
 }

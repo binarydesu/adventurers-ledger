@@ -18,7 +18,7 @@ All editions have the features on this page. What only one edition has is in its
 - Any start level from 1 to 20, and characters with more than one class. The step "Class" has a level for each class.
 - 2014 rules: another skill or tool, when two of species, background and start class give the same one.
 - The text of the rule at each decision, if the data has one.
-- The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites.
+- The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites. A sign marks feats and options with other prerequisites that the character does not meet.
 - A dice button on every decision picks a random valid option. One click fills all open decisions.
 - Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`).
 - Custom background by the 2014 or the 2024 rules.
@@ -143,7 +143,7 @@ These rules apply from version 1.0 on. The numbers before 1.0 have no promise, b
 |---|---|---|
 | Node.js | 22, 24 and 26 | At each change, all unit and server tests |
 | Chrome and Edge | Chromium 161 | At each change, all browser tests of all editions |
-| Firefox | 162 | At each change, the hosted edition, and all pages of all editions in the sizes of a phone and a tablet |
+| Firefox | 162 | At each change, the hosted edition, the static edition, and all pages of the server edition in the sizes of a phone and a tablet |
 | Safari, and all browsers of an iPhone | WebKit 27.2 | The same tests as Firefox. WebKit on Linux is close to Safari, but it is not Safari. |
 | 5etools | 2.42.1 | A person starts the tests with real data before each release |
 | Foundry VTT | 14.371 with `dnd5e` 6.1.2 | A person imports characters when the export changes, see [FOUNDRY.md](FOUNDRY.md) |

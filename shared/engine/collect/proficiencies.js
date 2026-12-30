@@ -54,20 +54,16 @@ export class Proficiencies {
 		}
 	}
 
+	/** Whether the character has a skill, a tool or a saving throw. */
+	has (kind, name) {
+		if (kind === "skill") return this.skills.has(this.rules.skills.find(name));
+		return (kind === "tool" ? this.tools : this.saves).has(name);
+	}
+
 	/** The higher level counts. */
 	addSkill (name, level = 1) {
 		const skill = this.rules.skills.find(name);
 		if (skill) this.skills.set(skill, Math.max(this.skills.get(skill) || 0, level));
-	}
-
-	/** Adds what an entry of FEATURE_PROFICIENCIES gives. */
-	grantRule ({armor = [], weapons = [], weaponNames = [], tools = [], skills = [], expertise = []}) {
-		for (const name of armor) this.grant("armor", name);
-		for (const name of weapons) this.grant("weapon", name);
-		for (const name of weaponNames) this.weaponNames.add(lc(name));
-		for (const name of tools) this.grant("tool", name);
-		for (const name of skills) this.grant("skill", name);
-		for (const name of expertise) this.addSkill(name, 2);
 	}
 
 	#addSource (key, from = {}) {

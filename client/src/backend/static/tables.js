@@ -10,7 +10,7 @@ import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
 import {newId} from "../../../../server/store.js";
-import {readAccess, readAnswer, readCharacter, readEvent, readInvitedParty, readParty, readSourceOffer, readVersion} from "./answers.js";
+import {readAccess, readAnswer, readCharacter, readEvent, readInvitedId, readInvitedParty, readParty, readSourceOffer, readVersion} from "./answers.js";
 import {Channel, greetHost} from "./channel.js";
 
 const INVITE_RE = /(?:^|\/)([A-Z2-7]{26})\.([A-Z2-7]{26})$/i;
@@ -41,6 +41,10 @@ export function parseInvite (text) {
 export const isInvite = text => parseInvite(text) !== null;
 
 const closed = () => new ApiError(503, "table_closed", "The table of the DM is not open now");
+const olderLinkKnown = () => new ApiError(400, "invalid", "You know this party already, from an older invite link. If your DM moved to another browser "
+	+ "or loaded the party from a file: open the party, select \"More\" and then \"Leave party\", and open the new link again. Your character stays. "
+	+ "Do this only when the link comes from your DM.");
+const youAreDm = () => new ApiError(400, "invalid", "You are the DM of this party");
 const shared = data => ({...withoutPrivate(data), journal: []});
 
 /** What the table says about the changes of this player: {field, kept, rule, lost, value}. Only plain values are for the page. */
@@ -277,9 +281,45 @@ export class Tables {
 		return {party: answer.party};
 	}
 
+	/**
+	 * The party of this browser that the invite names, although its table has another address: {id, name}, or null. The DM
+	 * moved to another browser, or loaded a file there. Such a table cannot prove that it has the key of this player.
+	 */
+	async olderLink (text) {
+		const invite = parseInvite(text);
+		if (!invite || !(await this.ledger.step(() => this.store.tables.all().length))) return null;
+		const id = await this.#askInvite(text, ask => this.#invitedId(ask)).catch(() => null); // a closed table says it on the join
+		return this.ledger.step(() => {
+			const table = id && this.store.tables.get(id);
+			return table && table.code !== invite.code ? {id, name: table.party.name} : null;
+		});
+	}
+
+	/** The id of the party behind an invite, or null when the app of the DM is too old to say it. */
+	async #invitedId (ask) {
+		try {
+			const {party} = await ask("/table/party") || {};
+			return readInvitedId(party);
+		} catch (e) {
+			if (e.status === 404) return null;
+			throw e;
+		}
+	}
+
+	/** What this browser alone can refuse, before the table takes the character. */
+	async #checkInvited (place, code) {
+		const id = await this.#invitedId(path => this.#ask(place, "POST", path));
+		await this.ledger.step(() => {
+			if (id && this.store.parties.get(id)) throw youAreDm();
+			const table = id && this.store.tables.get(id);
+			if (table && table.code !== code) throw olderLinkKnown();
+		});
+	}
+
 	/** Send the character to the table, and note what the table has. */
 	async #admit (place, partyId, characterId, code) {
 		const doc = await this.#own(characterId);
+		if (code) await this.#checkInvited(place, code);
 		if (doc.partyId && doc.partyId !== partyId) throw new ApiError(400, "invalid", "Character is already in another party");
 		// A table with an older version drops the new fields without a word. A sync finds out what it knows.
 		const mine = withoutNewFields(shared(doc.data));
@@ -290,7 +330,7 @@ export class Tables {
 		if (partyId && party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
 		await this.ledger.step(async () => {
 			// A party of this browser with the same id would get mixed up with the one of the table.
-			if (this.store.parties.get(party.id)) throw new ApiError(400, "invalid", "You are the DM of this party");
+			if (this.store.parties.get(party.id)) throw youAreDm();
 			const now = this.store.characters.get(characterId);
 			if (!now) throw new ApiError(404, "not_found", "Character not found");
 			const table = this.store.tables.get(party.id) || {id: party.id, characters: {}};

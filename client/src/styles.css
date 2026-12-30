@@ -1274,6 +1274,7 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .tag-optional { background: var(--c-bg-alt); color: var(--c-text); border: 1px solid var(--c-border); }
 .choice__help { font-size: 13px; margin: 2px 0 6px; }
 .choice__help p { margin: 0 0 4px; }
+.unmet-sign { margin-left: 5px; }
 .choice--optional { border-style: dashed; }
 .choice__options { margin: 6px 0 2px; display: grid; gap: 3px; }
 .choice__options > div { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 8px; font-size: 13px; padding: 2px 6px; border-radius: 3px; }

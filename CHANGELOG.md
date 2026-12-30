@@ -4,6 +4,8 @@
 
 **New**
 
+- Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
+- The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.
 - Builder, 2014 rules: when two of your species, background and start class give the same skill or tool, you choose another one, as the Player's Handbook says. With the 2024 rules, a note names the double skill or tool.
 - Builder and level-up: each decision has the text of its rule. On a wide screen, the level-up shows it beside the decisions.
@@ -15,9 +17,12 @@
 - 2024 rules: the row of an attack shows the rule of its weapon mastery. A click on the name, such as Graze, opens the rule below the row. For a mastery with a value, the row also has the damage on a miss or the saving throw with its DC. This works for homebrew masteries too, if their text is clear.
 - 2024 rules: marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow. A mark names the attacker and its end. Players set marks on their sheet with "+ Effect", and the DM sets them in the initiative with "Conditions". A mark is a reminder: it changes no numbers and does not end by itself at a turn. A rest or the end of the fight removes it.
 - 2024 rules: the DM can switch off weapon mastery for a whole party, in the settings of the party under "Variants of the rules". The sheets and the builder then show no masteries, and Nick has no effect. The choices of the players stay stored.
+- Builder: a warning when a feat or an option needs something that the character does not have: another feat, a class feature, a background, a pact, another option, or a level in a class. The lists mark such entries before you choose. You can still choose them. This works for both rules versions, for partner content and for homebrew. What the app cannot check, for example a spell or a campaign, gives no warning.
 
 **Changed**
 
+- "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
+- In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.
 - Filters: the books have the same short names as in the lists, such as PHB'24. The full name shows when you point at a book.
 - Builder lists: a line at the top names the columns and stays in view. In the list of classes, "variant of" is gone from the rows and stands in the facts of the class.
 - Level-up: the buttons "Level up" and "Done" are always in view.
@@ -34,6 +39,14 @@
 
 **Fixed**
 
+- Class features: a saving throw proficiency from a feature counts, such as Slippery Mind, Diamond Soul or Iron Mind. Before, the sheet showed the save without the proficiency bonus.
+- Class features: skills, tools, armor and weapons that only the text of a feature gives count, for example of the Arcana Domain, the Way of Mercy or the War Domain. If the text lets you choose, the builder asks. A character that you made before can have such an open choice. This also works for homebrew and partner content.
+- 2024 rules: a shield adds to the armor class only if you have training with shields. A magic bonus of the shield stays.
+- Armor class and hit points: a class feature with a formula in its text works with both rules and for homebrew, such as the Draconic Resilience of 2014 in a 2024 character. With several features named "Unarmored Defense", only the first one counts.
+- Hit points: a trait that adds hit points at each level counts, if its text says it in other words than the core book.
+- Resources: many features have a counter that had none, such as Portent, Arcane Ward, Tides of Chaos, Healing Light, Unwavering Mark and Divine Intervention. Pools of dice work too, and a feature with several parts has one counter for each part. The counter of Arcane Ward counts how often you make the ward, not its hit points.
+- 2014 rules: the Psi Warrior and the Soulknife have a counter for the Psionic Energy Dice.
+- The unarmed strike of a character with a Strength below 10 deals 1 plus the negative modifier, so 0, as both rules versions say. Before, it dealt 1.
 - Homebrew from a repository: "Load" also adds the files that a file names under `includes`, not only the ones under `dependencies`. A needed file that fails no longer stops the file that needs it. The page no longer reports official books as missing. When you add one file from your device or from an address, the page names the sources that it needs and you do not have.
 - Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
 - Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.

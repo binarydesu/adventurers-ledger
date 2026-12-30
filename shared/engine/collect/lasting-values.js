@@ -16,7 +16,7 @@ export class LastingValues {
 		this.speciesSenses = new Set(); // the names of the senses that the species gives
 		this.speed = {walk: 30}; // of the species: feet, or "walk" for one as fast as walking
 		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
-		this.textEffects = []; // {name, rules, armorClass?, unarmed?, classKey?} that a feature has only in its text
+		this.textEffects = []; // {name, rules, armorClass?, unarmed?, classKey?, isSpecies?} that a feature has only in its text
 		this.readTexts = new Set(); // the entries whose text has given its values
 	}
 
@@ -85,7 +85,7 @@ export class LastingValues {
 		if (option) this.addFromText(option, classKey);
 		const source = picked ? picked.parts.common : ent;
 
-		const {senses, speeds, walk, ...defenses} = fixedValues(source);
+		const {senses, speeds, walk, rules, armorClass, ...defenses} = fixedValues(source);
 		for (const kind of DEFENSE_KINDS.filter(field => !source[field]?.length)) {
 			for (const value of defenses[kind]) this[kind].add(value);
 		}
@@ -93,7 +93,14 @@ export class LastingValues {
 			for (const sense of senses.filter(s => !source[s.sense])) this.#addTextSense(sense);
 		}
 		this.textSpeeds.push(...speeds);
-		if (walk) this.textEffects.push({name: source.name, rules: [{speed: walk}], classKey});
+		const all = [...(walk ? [{speed: walk}] : []), ...rules];
+		if (all.length || armorClass) this.textEffects.push({name: source.name, rules: all, armorClass, classKey});
+	}
+
+	/** Hit points that stand only in the text of a trait of the species. The data has fields for its other values. */
+	addTraitText (trait) {
+		const {rules} = fixedValues(trait);
+		if (rules.length) this.textEffects.push({name: trait.name, rules, isSpecies: true});
 	}
 
 	/** `more` makes a sense wider that the character has, or that its species gives (`ofSpecies`). Else `feet` counts. */

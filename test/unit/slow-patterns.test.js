@@ -4,6 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {sampleOf} from "../helpers/pattern-sample.mjs";
 import {findSlowPattern} from "../helpers/slow-patterns.mjs";
+import {allowsSlots} from "../../shared/engine/spell-list.js";
 import {stripTags} from "../../shared/util.js";
 
 /** The slowest good pattern needs half a second for 20,000 characters, and the others a few milliseconds. */
@@ -31,6 +32,15 @@ test("a tag without an end takes no time, and a complete one keeps its text", ()
 	assert.equal(stripTags(open), open);
 	assert.ok(performance.now() - start < 500);
 	assert.equal(stripTags("Roll {@dice  1d6 } and {@b {@i two} words}{@b }."), "Roll 1d6  and two words.");
+});
+
+test("a very long paragraph takes no time in the check for spell slots, and a normal one counts", () => {
+	assert.equal(allowsSlots(["You can cast it once. You can also cast it using any spell slots you have of the appropriate level."]), true);
+	assert.equal(allowsSlots(["If you have spell slots of level 1 or higher, you can cast the spell with them."]), true);
+	const long = "if you have spell slots you can cast ".repeat(800);
+	const start = performance.now();
+	assert.equal(allowsSlots([long]), false);
+	assert.ok(performance.now() - start < 500);
 });
 
 test("the sample of a pattern fits it", () => {

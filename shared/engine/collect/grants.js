@@ -1,6 +1,9 @@
 // What an entry of the data gives in its fields: proficiencies, Expertise, resistances, immunities and senses. Species,
 // backgrounds, feats, optional features and features of classes have the same fields.
 import {displayName, slug, lc} from "../../util.js";
+import {ruleNames, isWeapon} from "../items.js";
+import {EXPERTISE_FEATURES} from "../curated.js";
+import {textProficiencies} from "../text-proficiencies.js";
 import {describeProfObject} from "../proficiency-words.js";
 import {readWeaponFilter} from "../weapon-proficiency.js";
 import {grantChoice, mixedOptions, skillOptions} from "./proficiency-options.js";
@@ -54,6 +57,54 @@ export class Grants {
 			else if (!NO_NAMES.includes(key) && (value === true || typeof value === "number")) {
 				this.#addNamed(kind, key, `${idPrefix}:${kind}`, origin, swaps);
 			}
+		}
+	}
+
+	/**
+	 * Adds the proficiencies that stand only in the text of a feature. A field of the data counts first. `cls` is the class
+	 * of the feature.
+	 */
+	addFromText (ent, idPrefix, origin, cls) {
+		const {grants, expertise} = textProficiencies(ent);
+		const hasField = kind => PROFICIENCIES.some(([k, field]) => k === kind && ent[field]?.length);
+		const isInExpertisePool = EXPERTISE_FEATURES.some(rule => rule.grantsProficiency && lc(rule.feature) === lc(ent.name));
+		grants.forEach(({kind, grant, instead}, i) => {
+			if (hasField(kind) || (kind === "skill" && isInExpertisePool)) return;
+			const id = `${idPrefix}:text${i}`;
+			if (kind === "weaponName") {
+				this.#addWeaponNames(grant, origin);
+				return;
+			}
+			const known = instead ? Object.keys(grant).filter(name => this.proficiencies.has(kind, name)) : [];
+			const isNew = ([name]) => !known.includes(name);
+			this.addProficiencies(kind, [this.#usualGrant(kind, Object.fromEntries(Object.entries(grant).filter(isNew)), cls)], id, origin);
+			known.forEach((_, n) => this.addProficiencies(kind, [this.#usualGrant(kind, instead, cls)], n ? `${id}:${n}` : id, origin));
+		});
+		if (!ent.expertise?.length) for (const name of expertise) this.proficiencies.addSkill(name, 2);
+	}
+
+	/** The grant of a text in the form of the data: with the skills of a class, and without the saving throws that are known. */
+	#usualGrant (kind, grant, cls) {
+		if (grant.ofClass) return this.#skillsOfClass(grant, cls);
+		if (kind !== "save" || !grant.choose) return grant;
+		const from = grant.choose.from.filter(name => !this.proficiencies.has("save", name));
+		return from.length ? {choose: {...grant.choose, from}} : {};
+	}
+
+	/** "Skills available to Fighters": the list of the class of the feature, or of another class with this name. */
+	#skillsOfClass ({ofClass, count, also}, cls) {
+		const isNamed = entry => lc(entry?.name) === ofClass;
+		const named = isNamed(cls) ? cls : [...this.rules.idx.classes.values()].find(isNamed);
+		const from = named?.startingProficiencies?.skills?.[0]?.choose?.from;
+		return from ? {choose: {from: [...new Set([...from, ...(also ? [also] : [])])], count}} : {any: count};
+	}
+
+	/** The names that are weapons of the data. */
+	#addWeaponNames (names, origin) {
+		for (const name of Object.keys(names)) {
+			const one = name.replace(/s$/, "");
+			const isKnown = [...this.rules.idx.baseitems.values()].some(item => isWeapon(item) && ruleNames(item).some(own => own === name || own === one));
+			if (isKnown || name === "firearms") this.proficiencies.grant("weapon", name, {origin});
 		}
 	}
 

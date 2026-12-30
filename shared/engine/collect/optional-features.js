@@ -16,6 +16,7 @@ export class OptionalFeatures {
 	constructor ({rules, notes, decisions, features, spells, increases, grants, values, featQueue, optionPools}) {
 		Object.assign(this, {rules, notes, decisions, features, spells, increases, grants, values, featQueue, optionPools});
 		this.taken = new Map(); // key of an optional feature -> how often the character has it
+		this.pools = []; // {decision, picks}: the Pools of the rules with the entries of the data that the player took
 	}
 
 	/** Whether the character can take an optional feature one more time. */
@@ -78,7 +79,9 @@ export class OptionalFeatures {
 			const options = this.#poolOptions(pool);
 			const shown = {id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name}, origin, types};
 			const value = this.decisions.addPool({...shown, limit, options});
-			for (const {of, key} of this.#picks(options, value)) {
+			const picks = this.#picks(options, value);
+			this.pools.push({decision: this.decisions.pools.at(-1), picks: picks.map(({of}) => of)});
+			for (const {of, key} of picks) {
 				const pick = this.#countPick(of, key);
 				if (!pick) continue;
 				const own = {type: "optionalfeature", name: pickName(of.name, pick), pool: name, from: origin};

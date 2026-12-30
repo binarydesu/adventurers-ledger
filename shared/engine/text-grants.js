@@ -66,7 +66,7 @@ const RULES = [
 	[/^your hit points? maximum increases by (\d+) instead of (\d+), and it increases by \1 each time you gain a level\.$/i, (m, out) => rule(out, {hpPerLevel: Number(m[1]) - Number(m[2])})],
 	[/^you add your proficiency(?: bonus)? to your initiative rolls\.$/i, (m, out) => rule(out, {initiative: c => c.pb})],
 	[/^(?:when|while) you (?:are not|aren't) wearing (?:any )?armor, your (?:ac|armor class|base armor class|base ac) (?:is equal to|is|equals) (\d+) (?:\+|plus) your (strength|dexterity|constitution) modifier\.$/i, (m, out) => {
-		out.armorClass = {base: Number(m[1]), ability: lc(m[2]).slice(0, 3)};
+		out.armorClass = {base: Number(m[1]), abilities: [lc(m[2]).slice(0, 3)], shield: true};
 	}],
 	[/^your unarmed strikes? deals? damage equal to (\d+d\d+) (?:\+|plus) your strength (or dexterity )?modifier\.$/i, (m, out) => {
 		out.unarmed = {die: m[1], dex: Boolean(m[2])};
@@ -142,6 +142,7 @@ const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wieldi
 const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
 const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
+export {LIMITS};
 /** What makes a second clause a condition of the first one. */
 const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
 
@@ -157,6 +158,21 @@ const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
 const HOW_FAST = "(?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)";
 const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? ${HOW_FAST}(?: and can hover)?$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
+
+const NAMED_LEVEL = "(?:an?|another) ([a-z' -]{2,30}) level|a level in the ([a-z' -]{2,30}) class";
+/** "Your hit point maximum increases by 3, and it increases by 1 again whenever you gain a level in this class" */
+const HIT_POINTS = new RegExp(`^your hit points? maximum (?:also )?increases by (\\d+)(?: points?)?,? and (?:it )?increases by (\\d+) (?:again )?`
+	+ `(?:whenever|each time|every time) you gain (?:a level( in this class)?|${NAMED_LEVEL})$`, "i");
+const HIT_POINTS_OF_LEVEL = /^your hit points? maximum increases by an amount equal to (twice )?your (?:([a-z' -]{2,30}) )?level$/i;
+const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
+const NO_ARMOR = "(?:(?:while|when) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
+const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:wielding|using) a|wield no) shield)?";
+/** "While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers" */
+const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes) (\\d+) (?:\\+|plus) `
+	+ `your ${ABILITY}(?: modifier)?(?: (?:and|\\+ your|plus your) ${ABILITY})?(?: modifiers?)?$`, "i");
+
+/** "You can't use a shield and gain this benefit", behind the sentence with the armor class. */
+const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?:still )?(?:gain|have) (?:the|this|these) benefits?\b/i;
 
 /** "disease, poison damage, and the poisoned condition" as {immune, conditionImmune}, or null. "Poison" alone is both. */
 function immunities (text) {
@@ -203,7 +219,29 @@ const VALUES = [
 		out.walk += Number(m[1]);
 		return true;
 	}],
+	[HIT_POINTS, (m, out) => {
+		const [, first, more, ofThisClass, ...names] = m;
+		return addHitPoints(out, {more: Number(more), first: Number(first), className: ofThisClass ? out.of.className : names.find(Boolean)});
+	}],
+	[HIT_POINTS_OF_LEVEL, (m, out) => addHitPoints(out, {more: m[1] ? 2 : 1, className: m[2]})],
+	[ARMOR_CLASS, (m, out) => {
+		const [, noShield, base, ...abilities] = m;
+		out.armorClass = {base: Number(base), abilities: abilities.filter(Boolean).map(name => lc(name).slice(0, 3)), shield: !noShield};
+		return true;
+	}],
 ];
+
+/**
+ * Adds `more` hit points for each level. `first` is the number for the level of the feature, when the text names it. False
+ * for the level of another class, and for the level of the character in a class feature: nobody knows when it came.
+ */
+function addHitPoints (out, {more, first, className = "character"}) {
+	const isOfClass = Boolean(out.of.className) && lc(className) === out.of.className;
+	if (!isOfClass && (lc(className) !== "character" || (out.of.className && first !== undefined))) return false;
+	const flat = first === undefined ? 0 : first - more * out.of.level;
+	out.rules.push({[isOfClass ? "hpPerClassLevel" : "hpPerLevel"]: more, ...(flat ? {hpFlat: flat} : {})});
+	return true;
+}
 
 /** The senses of a match: a name and a range, one or two times. */
 function readSenses (m, out, clause) {
@@ -269,6 +307,7 @@ function readEntries (entries, state, out, level, depth) {
 	entries.forEach((e, i) => {
 		for (const line of texts[i]) {
 			const {body, fromLevel} = bodyOf(line, entries.length === 1);
+			if (out.armorClass && SHIELD_ENDS_IT.test(body)) out.armorClass.shield = false;
 			const isValue = !limitOf(now) && fromLevel <= level && readValue(body, out);
 			if (!isValue) readState(line, body, now);
 		}
@@ -291,7 +330,8 @@ function readEntries (entries, state, out, level, depth) {
 const fixedCache = new WeakMap();
 /**
  * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?,
- * ofSpecies?}], speeds: [{mode, feet}], walk, bound, picks}. `more` counts instead of `feet` for a character that has the
+ * ofSpecies?}], speeds: [{mode, feet}], walk, rules, armorClass, bound, picks}. `rules` are hit points in the form of
+ * FLAT_EFFECTS, and `armorClass` is {base, abilities, shield} for a character without armor. `more` counts instead of `feet` for a character that has the
  * sense already. `feet` null is a speed equal to the walking speed. `walk` is added to it. A value that depends on an
  * action, a time, a state or a choice gives nothing. `bound` has the features that the text names after such words, with
  * "time", "choice" or "unarmored" (no armor is the only condition). `picks` has the ones of which the player takes only
@@ -300,8 +340,11 @@ const fixedCache = new WeakMap();
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
 	if (hit) return hit;
-	hit = {resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, bound: new Map(), picks: new Set()};
+	hit = {resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null, bound: new Map(), picks: new Set()};
+	// `of` is only for the forms that need the class or the level of the feature.
+	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
 	if (Array.isArray(ent.entries)) readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
+	delete hit.of;
 	fixedCache.set(ent, hit);
 	return hit;
 }

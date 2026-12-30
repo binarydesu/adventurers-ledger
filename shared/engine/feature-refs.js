@@ -23,6 +23,14 @@ export function collectRefs (entries, {skipOptions = false} = {}, out = []) {
 	return out;
 }
 
+/** The optional features that a text refers to, as names with a source: ["Pact of the Blade|PHB"]. */
+export function optionRefs (entries) {
+	if (Array.isArray(entries)) return entries.flatMap(optionRefs);
+	if (!isObj(entries)) return [];
+	if (entries.type === "refOptionalfeature") return [String(entries.optionalfeature)];
+	return [...optionRefs(entries.entries), ...optionRefs(entries.items)];
+}
+
 /** The "choose N of these" blocks in entries, as {count, entries}. */
 export function collectOptionBlocks (entries, out = []) {
 	if (Array.isArray(entries)) entries.forEach(e => collectOptionBlocks(e, out));
