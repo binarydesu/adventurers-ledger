@@ -35,7 +35,14 @@ function checkReader (read, good, bad) {
 
 test("natural weapons, 2014: another creature, a condition, and a weapon that is gone", () => {
 	checkReader(natural, "Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage.", [
+		"Your familiar's claws are natural weapons that deal {@damage 1d10} slashing damage.",
+		"The creature's bite is a natural weapon. On a hit, it deals {@damage 2d8} piercing damage.",
 		"The beast's horns are natural weapons. If it hits with them, the target takes {@damage 1d8} piercing damage.",
+		"Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage to plants only.",
+		"Your horns are natural melee weapons. When you hit with them, the target takes {@damage 1d6} piercing damage if it is a fiend.",
+		"Your bite is a natural weapon. On a hit, it deals {@damage 1d4} piercing damage, or {@damage 2d12} piercing damage if the target is prone.",
+		"You no longer have claws. Previously, your claws were natural weapons that deal {@damage 1d8} slashing damage.",
+		"Your tail is a natural weapon. It deals {@damage 1d6} bludgeoning damage, but you can't use it unless you are a dragon.",
 	]);
 });
 
@@ -43,6 +50,10 @@ test("natural weapons, 2024: another creature, a condition, and a weapon that is
 	const hit = "When you hit with them, the strike deals {@damage 1d6} plus your Strength modifier Slashing damage";
 	checkReader(natural, `You have claws that you can use to make Unarmed Strikes. ${hit}, instead of the normal damage of an Unarmed Strike.`, [
 		"Your companion has claws that it can use to make Unarmed Strikes. When it hits with them, the strike deals {@damage 1d6} plus your Strength modifier Slashing damage.",
+		`You have claws that you can use to make Unarmed Strikes. ${hit} if the target is a Construct.`,
+		`You have claws that you can use to make Unarmed Strikes. ${hit} against Constructs.`,
+		`You have claws that you can use to make Unarmed Strikes. ${hit} to objects.`,
+		`You no longer have claws that you can use to make Unarmed Strikes. ${hit}.`,
 	]);
 });
 
@@ -55,6 +66,7 @@ test("better unarmed strikes, 2014: some targets, some hits, and a condition", (
 		"If you are not wearing armor, your unarmed strikes deal {@damage 1d10} bludgeoning damage.",
 		"Your enemies believe your unarmed strikes deal {@damage 1d12} bludgeoning damage.",
 		"While you are below 0 degrees, your unarmed strikes deal {@damage 1d6} cold damage.",
+		"Your unarmed strikes deal {@damage 1d4} bludgeoning damage and {@damage 3d6} fire damage.",
 		"Your ally's unarmed strikes deal {@damage 1d6} bludgeoning damage.",
 		"Your unarmed strikes no longer deal {@damage 1d6} bludgeoning damage.",
 	]);
@@ -73,6 +85,9 @@ test("created weapons: another creature, a condition, and a weapon that is none,
 	const blade = "The blade counts as a simple melee weapon for you";
 	checkReader(created, `${blade}. It deals {@damage 1d8} fire damage on a hit.`, [
 		"The spirit fights for you. Your servant has a blade, which is a simple melee weapon that deals {@damage 1d8} fire damage on a hit.",
+		`${blade}. It deals {@damage 1d8} fire damage to undead only.`,
+		`${blade}. It deals {@damage 1d8} fire damage if the target is a fiend.`,
+		`${blade}. It deals {@damage 1d8} Fire damage against Fiends.`,
 	]);
 });
 

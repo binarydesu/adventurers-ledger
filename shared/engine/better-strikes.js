@@ -1,6 +1,7 @@
 // The features that improve the unarmed strike of the character, such as "Your unarmed strikes deal 1d6 ...". They stand
 // only in the text. The module reads sentences of a fixed form and never the name of a feature.
 import {ABILITY, abilityOf} from "./ability-words.js";
+import {isLimited, wordsBehind} from "./attack-limits.js";
 import {longerReach} from "./attack-reach.js";
 import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
@@ -21,7 +22,7 @@ const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) 
 /** "…, instead of the normal damage", or the end of the sentence. */
 const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's )?normal damage\\b|(?=\\.))";
 /** What can follow the damage: the end of the sentence, "on a hit", or another effect. */
-const STRIKE_END = "(?: on a hit)?(?:\\.|$|,? and |, instead of the normal damage\\b)";
+const STRIKE_END = "(?: on a hit)?(?:\\.|$|(?=,? and )|, instead of the normal damage\\b)";
 const BETTER_STRIKES = [
 	// "When you hit with your unarmed strike, you can deal piercing damage equal to 1d6 + your Strength modifier"
 	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${NOT_NORMAL}`,
@@ -94,8 +95,8 @@ function abilitiesOfStrike ({column, ability, both}, all) {
 
 /** The better unarmed strike that a block gives for good, or null. */
 function readStrike ({lines, above}, all, facts) {
-	const at = lines.findIndex(line => BETTER_STRIKES.some(form => form.test(line)));
-	if (at < 0) return null;
+	const at = lines.findIndex(line => findForm([line], BETTER_STRIKES));
+	if (at < 0 || isLimited(wordsBehind(findForm([lines[at]], BETTER_STRIKES)))) return null;
 	const before = [...above, ...lines.slice(0, at)];
 	const isOpen = before.some(line => hasCondition(line) || PICK.test(line)) || timeOf(before, [], "") || lines.some(line => OF_AN_EFFECT.test(line));
 	const die = isOpen ? null : strikeDie(lines.slice(at), facts);

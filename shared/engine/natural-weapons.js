@@ -3,11 +3,12 @@
 import {stripTags, lc} from "../util.js";
 import {abilityOf} from "./ability-words.js";
 import {attackAction} from "./attack-action.js";
+import {isLimited, isNotOwn, wordsBehind} from "./attack-limits.js";
 import {longerReach, reachIn} from "./attack-reach.js";
 import {timeOf} from "./attack-time.js";
 import {plainAttack} from "./attack-words.js";
 import {averageOf} from "./damage-text.js";
-import {blocksOf} from "./feature-blocks.js";
+import {blocksOf, findForm} from "./feature-blocks.js";
 import {dieAtLevel, emptyHandsDie, fullDie, laterDice, laterParagraphs} from "./level-dice.js";
 import {
 	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
@@ -44,6 +45,9 @@ const linesOf = text => sentences(String(text).replace(NO_PERIOD, ". ").replace(
 const isAboutStrike = line => IS_STRIKE.test(line) && !IS_NO_STRIKE.test(line);
 const isAboutWeapon = line => IS_WEAPON.test(line) || NAMED_ATTACK.test(line);
 
+/** Stands for a weapon whose damage counts only under a condition. */
+const LIMITED = Object.freeze({});
+
 /** Whether a character of this level has what the sentences describe. */
 const isThere = (lines, level) => lines.every(line => {
 	const later = LATER.exec(line);
@@ -51,15 +55,15 @@ const isThere = (lines, level) => lines.every(line => {
 });
 
 /**
- * What a hit deals in the sentences of a paragraph: [{at, weapon, die, type, …}], where `at` is the place of the
- * sentence. A second hit counts only when it names another weapon: "On a hit with your tail, you deal ..."
+ * What a hit deals in the sentences of a paragraph: [{at, behind, weapon, die, type, …}], where `at` is the place of the
+ * sentence, and `behind` has its words after the damage. A second hit counts only when it names another weapon: "On a hit with your tail, you deal ..."
  */
 function hitsIn (lines, forms) {
 	const hits = [];
 	for (const [at, line] of lines.entries()) {
 		const words = line.replace(TIME_FIRST, "");
-		const form = forms.find(expr => expr.test(words));
-		if (form) hits.push({at, ...form.exec(words).groups});
+		const match = findForm([words], forms);
+		if (match) hits.push({at, behind: wordsBehind(match), ...match.groups});
 	}
 	const names = hits.map(({weapon}) => weaponName(String(weapon || "").replace(/^your /i, "")));
 	const isOwn = (name, i) => i === 0 || (names[0] && name && names.indexOf(name) === i);
@@ -90,11 +94,12 @@ const OF_YOUR_STRIKES = /\brolls of your unarmed strikes\b/i;
 /** "The claws gain a +1 bonus to their attack and damage rolls": the values without the bonus would be wrong. */
 const OWN_BONUS = /\+\d bonus to (?:its|their|your|the) attack and damage rolls\b/i;
 
-/** The weapon of one hit, or null. `next` is the place of the sentence with the next hit. `paragraph` comes from `readParagraph`. */
+/** The weapon of one hit, `LIMITED`, or null. `next` is the place of the sentence with the next hit. `paragraph` comes from `readParagraph`. */
 function weaponOf (hit, next, {name, feature, level, strikeAbility}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
 	const known = [...before, ...lines.slice(0, hit.at + 1)];
-	if (!isThere(known, level)) return null;
+	if (!isThere(known, level) || isNotOwn(known)) return null;
+	if (isLimited(hit.behind)) return LIMITED;
 	const emptyHands = emptyHandsDie(lines.slice(hit.at, next), level);
 	const later = laterDice(lines.slice(hit.at, next), hit.die ? fullDie(hit.die) : null);
 	if (!later) return null;
@@ -215,6 +220,21 @@ function withUpgrades (weapons) {
 	return [...kept.values()];
 }
 
+/** What the texts of a feature give: its weapons, and `LIMITED` for each one that counts only under a condition. */
+function readFeature ({name, entries}, level) {
+	const all = blocksOf(name, entries).flatMap(block => block.lines);
+	const strikeAbility = ownAbilityIn(all.filter(line => OF_YOUR_STRIKES.test(line)));
+	return {all, found: readEntries({name, feature: name, level, strikeAbility}, entries, [], 0)};
+}
+
+const aboutWeapons = named => named.filter(({entries}) => IS_ABOUT_WEAPON.test(JSON.stringify(entries)));
+
+/** The names of the features with a natural weapon that `naturalWeapons` leaves out, because its damage counts only under a condition. */
+export function limitedWeapons (named, level = 1) {
+	const isLeftOut = ({level: ofClass = level, ...feature}) => readFeature(feature, ofClass).found.includes(LIMITED);
+	return aboutWeapons(named).filter(isLeftOut).map(({name}) => name);
+}
+
 /**
  * The natural weapons of the named features. `level` is the one of the character, and a feature can have the `level` of its
  * class:
@@ -229,16 +249,14 @@ function withUpgrades (weapons) {
  * - `feature`: the name of the feature with the text.
  */
 export function naturalWeapons (named, level = 1) {
-	const about = named.filter(({entries}) => IS_ABOUT_WEAPON.test(JSON.stringify(entries)));
 	const weaponsOfFeature = ({name, classKey, entries, level: ofClass = level}) => {
-		const all = blocksOf(name, entries).flatMap(block => block.lines);
+		const {all, found} = readFeature({name, entries}, ofClass);
 		const longer = longerReach(all);
-		const strikeAbility = ownAbilityIn(all.filter(line => OF_YOUR_STRIKES.test(line)));
-		return withOwnNames(readEntries({name, feature: name, level: ofClass, strikeAbility}, entries, [], 0)).map(weapon => ({
+		return withOwnNames(found.filter(weapon => weapon !== LIMITED)).map(weapon => ({
 			...(longer ? {reach: longer} : {}), ...atLevel(weapon, ofClass), name: String(weapon.name).slice(0, MAX_NAME), feature: name, classKey,
 		}));
 	};
-	const all = withUpgrades(about.flatMap(weaponsOfFeature));
+	const all = withUpgrades(aboutWeapons(named).flatMap(weaponsOfFeature));
 	const found = new Map();
 	// When two features give the same weapon, the one that is always there counts.
 	for (const weapon of [...all.filter(w => !w.when), ...all.filter(w => w.when)]) {

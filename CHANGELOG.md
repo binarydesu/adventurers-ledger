@@ -37,6 +37,7 @@
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.
 - Initiative: a change right after another one is no longer lost. When the DM ended a fight at the moment of a save, the monsters came back.
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. This also works for homebrew, with Dexterity or Constitution and with a die that grows with the level. A weapon that lasts only for a time waits behind one line that says when it is there, such as "While shifted". A character with several such times has the line "Situational".
+- Attacks from texts: the claws of a familiar or of another creature are no attack of the character. An attack whose damage counts only for some targets has no row, and the feature is in the list "Not applied by the app".
 - A trait or a feat that gives one of several natural weapons asks for it in the builder, and only this weapon has a row.
 - The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack.
 - The box "Actions" and the resources: traits of a species, feats and optional features have a counter for their uses, when only their text gives the number and the rest. This also works for partner content and homebrew. Before, only class features and a few traits had one.

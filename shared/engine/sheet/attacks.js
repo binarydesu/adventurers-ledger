@@ -6,10 +6,10 @@ import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
 import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
-import {classKeyOf, featureWeapons} from "../feature-weapons.js";
+import {classKeyOf, featureWeapons, limitedCreations} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {dieAtLevel} from "../level-dice.js";
-import {naturalWeapons} from "../natural-weapons.js";
+import {limitedWeapons, naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
@@ -355,6 +355,12 @@ function attacksOfFeatures (facts, style) {
 		...created.map(weapon => createdAttack(facts, style, weapon)).filter(Boolean),
 		...naturals.map(weapon => naturalAttack(facts, style, weapon)),
 	];
+}
+
+/** The names of the features whose attack has no row, because its damage counts only under a condition. */
+export function attacksWithLimit (facts) {
+	const named = withLevels(facts, facts.named);
+	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named)])];
 }
 
 /**

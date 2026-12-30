@@ -39,7 +39,8 @@ export const READERS = {
 	},
 	"mastery-rules": (m, one) => {
 		const idx = {itemMasteries: new Map([["gift|xphb", one]])};
-		return [m.masteryRules(idx, {mastery: ["Gift|XPHB"]}, {abilityMod: 3, pb: 2})[0], m.masteryEnd(one)];
+		const [{missDamage, save}] = m.masteryRules(idx, {mastery: ["Gift|XPHB"]}, {abilityMod: 3, pb: 2});
+		return [missDamage, save, m.masteryEnd(one)];
 	},
 	"actions": (m, one) => m.featureActions([one.feature]).map(row => rowValues(m, row)),
 };

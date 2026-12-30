@@ -74,6 +74,7 @@ Attacks have the most rules that stand only in a text. Each module knows one kin
 | `spell-attacks.js` | Spell attacks that a feature gives without a spell |
 | `attack-words.js` | The different words for the same thing, such as "do damage" and "deal damage". The modules for weapons of the body and of features then see one form. |
 | `level-dice.js` | The dice that grow with the level or with empty hands |
+| `attack-limits.js` | Whether the attack belongs to another creature, and whether its damage counts only for some targets |
 | `attack-reach.js` | How far an unarmed strike or a natural weapon reaches |
 | `attack-action.js`, `attack-time.js` | The action that an attack takes, and the time for which it exists |
 

@@ -12,7 +12,7 @@ import {effectValues, rollMods} from "../roll-mods.js";
 import {describeWeaponFilter} from "../weapon-proficiency.js";
 import {actionRows, markAttacksInRows} from "./action-rows.js";
 import {armorClass} from "./armor-class.js";
-import {attackRows} from "./attacks.js";
+import {attackRows, attacksWithLimit} from "./attacks.js";
 import {initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
 import {heldScrolls} from "./held-scrolls.js";
 import {attunement, carriedWeight, inventoryRows} from "./inventory.js";
@@ -170,6 +170,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	const inventory = inventoryRows(facts, {counters: resources, scrolls});
 
 	const attacks = attackRows(facts);
+	for (const name of attacksWithLimit(facts)) warn("warn.data", {name, code: "limit", field: "attacks", value: ""});
 	const actions = actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks});
 	return {
 		name: facts.char.name || "",

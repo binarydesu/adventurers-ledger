@@ -3,6 +3,7 @@
 // form, like natural-weapons.js, and never the name of a feature.
 import {ABILITY as ABILITIES, abilityOf} from "./ability-words.js";
 import {attackAction} from "./attack-action.js";
+import {isLimited, OF_ANOTHER, wordsBehind} from "./attack-limits.js";
 import {reachIn} from "./attack-reach.js";
 import {timeOf} from "./attack-time.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
@@ -65,8 +66,6 @@ const LONGER_REACH = /\byour reach for it is (\d{1,2}) feet greater than normal\
 
 /** The player can choose again and again, so all options count. */
 const PICK_AGAIN = /\b(?:each|every) time\b|\bwhenever\b/i;
-/** Somebody else attacks. */
-const OF_ANOTHER = /\b(?:your|the) (?:companion|familiar|dragon|beast|pet|construct|servant|turret|creature|homunculus)(?:'s)? (?:is|has|gains?|can|makes?|deals?)\b/i;
 
 const readAbility = (lines, exprs = OWN_ABILITY) => {
 	const {ability, can} = findForm(lines, exprs)?.groups || {};
@@ -108,12 +107,20 @@ function laterIn (lines, die, name) {
 	return laterDice(lines.slice(at).filter(isAbout), die);
 }
 
+/** The kind and the damage of the weapon of a block: {kind, damage, isLimited}, or null for a block without a weapon. */
+function weaponIn ({lines, above}) {
+	const kind = findForm(lines, [KIND]) || findForm(above, [KIND]);
+	const damage = kind && findForm(lines, DAMAGE);
+	return damage ? {kind: kind.groups, damage: damage.groups, isLimited: isLimited(wordsBehind(damage))} : null;
+}
+
 /** The weapon of a block as an item of the data, with the ability that its text gives, or null. */
-function readWeapon ({name, lines, above}, shared) {
-	const all = [...above, ...lines];
-	const kind = (findForm(lines, [KIND]) || findForm(above, [KIND]))?.groups;
-	const damage = kind && findForm(lines, DAMAGE)?.groups;
-	const later = damage && laterIn(lines, fullDie(damage.die), name);
+function readWeapon (block, shared) {
+	const {name, lines, above} = block;
+	const weapon = weaponIn(block);
+	if (!weapon || weapon.isLimited) return null;
+	const {kind, damage} = weapon;
+	const later = laterIn(lines, fullDie(damage.die), name);
 	if (!later) return null;
 	const range = rangeIn(lines);
 	const reach = reachIn(lines);
@@ -130,8 +137,8 @@ function readWeapon ({name, lines, above}, shared) {
 			...(reach > 10 ? {reach} : {}),
 		},
 		later,
-		own: readAbility(all) || shared,
-		proficient: IS_PROFICIENT.test(all.join(" ")),
+		own: readAbility([...above, ...lines]) || shared,
+		proficient: IS_PROFICIENT.test([...above, ...lines].join(" ")),
 	};
 }
 
@@ -199,6 +206,14 @@ function sharedAbility ({classKey, feature}, named) {
 	return parent ? readAbility(blocksOf(parent.name, parent.entries).flatMap(b => b.lines)) : null;
 }
 
+const isOfAnother = block => OF_ANOTHER.test(block.lines.join(" "));
+
+/** The names of the features that create a weapon whose damage counts only under a condition. `featureWeapons` leaves it out. */
+export function limitedCreations (named) {
+	const isLeftOut = block => !isOfAnother(block) && weaponIn(block)?.isLimited;
+	return named.filter(({name, entries}) => Array.isArray(entries) && blocksOf(name, entries).some(isLeftOut)).map(({name}) => name);
+}
+
 /** The class whose list has an optional feature, as {optionOf}. An option can open a list of its own. */
 function optionOf ({feature}) {
 	let origin = feature?.origin;
@@ -228,7 +243,7 @@ export function featureWeapons (named, findItem, all = named) {
 		const shared = sharedAbility(one, named);
 		for (const block of blocksOf(one.name, one.entries)) {
 			const isOption = block.above.some(line => PICK.test(line)) && !block.above.some(line => PICK_AGAIN.test(line));
-			if (isOption || OF_ANOTHER.test(block.lines.join(" "))) continue;
+			if (isOption || isOfAnother(block)) continue;
 			const weapon = itemWeapon(block, findItem) || readSpecial(block) || readLimbs(block) || readWeapon(block, shared)
 				|| readSpell(block, one.name);
 			const name = String((weapon?.item || weapon?.special || weapon?.limbs)?.name || "").slice(0, MAX_NAME);
