@@ -1,6 +1,6 @@
 # Version plan
 
-State: 2026-12-29. The current version is 0.11.0. The tested 5etools version is 2.42.1.
+State: 2026-12-30. The current version is 0.11.0. The tested 5etools version is 2.42.1.
 
 This page says how the versions get their numbers, how they follow the versions of 5etools, and what comes next. The
 owner decides on each release and its number.
@@ -84,18 +84,29 @@ the Ledger. A patch version of 5etools alone needs no check.
 |---|---|
 | Lost data, a security problem, or a 5etools version that breaks characters | As soon as the correction is tested |
 | Other corrections | Collect them. There is at most one release in two weeks. |
-| New functions | After 1.0. Until then, there are only corrections and the work for 1.0. |
+| New functions | The three parts [below](#the-last-new-functions-before-10). Then no new function until 1.0, only corrections. |
 
 The steps of a release are in [MAINTENANCE.md](MAINTENANCE.md#make-a-release).
 
 ## What comes next
 
-### 0.11.x: the evening and the devices
+### The last new functions before 1.0
 
-These two issues need people and real devices:
+The owner decided on 2026-12-30 that these three parts still come before 1.0:
+
+1. A safer way to keep the characters and the settings in the browser.
+2. Weapon mastery: the rule and its values in the row of the attack, marks on characters and monsters, and a switch for
+   the whole party.
+3. A check of the 2014 rules: classes, subclasses and species. What is missing gets added.
+
+After these parts, there is no new function until 1.0. There are only corrections.
+
+### Then: the devices and the evening
+
+These two issues need people and real devices. They come after the safer way to keep the characters, because they test it:
 
 - [#9](https://github.com/binarydesu/adventurers-ledger/issues/9): test the ways to keep the data on an iPhone, an Android phone and a computer
-- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play a game evening in the hosted edition
+- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play a game evening in the static edition, as a page of a 5etools site. The issue still names the hosted edition. This page counts.
 
 The corrections from these tests become patch versions. After the evening, the owner decides about the functions far
 from the core ([#13](https://github.com/binarydesu/adventurers-ledger/issues/13)).
