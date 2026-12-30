@@ -1,4 +1,5 @@
 // The HTTP part of fake-peer.js, for the servers of the browser tests.
+import {withAddress} from "../helpers/mdns.mjs";
 
 /** The broker of fake-peer.js: it passes the messages between the browsers on. */
 const peers = new Map();
@@ -7,7 +8,7 @@ export async function broker (req, res, id) {
 		let text = "";
 		for await (const chunk of req) text += chunk;
 		const to = peers.get(id);
-		to?.write(`data: ${text}\n\n`);
+		to?.write(`data: ${withAddress(text)}\n\n`);
 		res.writeHead(to ? 204 : 404);
 		return res.end();
 	}
