@@ -204,6 +204,8 @@ export const FLAT_EFFECTS = [
 	{feature: "Archery", origin: "any", rangedAttack: 2},
 	{feature: "Dueling", origin: "any", note: "dueling"},
 	{feature: "Thrown Weapon Fighting", origin: "any", thrownDamage: 2},
+	{feature: "Two-Weapon Fighting", origin: "any", offhandAbility: true},
+	{feature: "Long-Limbed", origin: "any", reach: 5},
 	{feature: "Alert", origin: "feat", ruleset: "2014", initiative: () => 5},
 	{feature: "Alert", origin: "feat", ruleset: "2024", initiative: c => c.pb},
 	{feature: "Tough", origin: "feat", hpPerLevel: 2},
@@ -273,6 +275,9 @@ export const EXTRA_ATTACK_FEATURES = {
 	"extra attack (3)": 4,
 	"three extra attacks": 4,
 };
+
+/** Class columns of partner content with a die for the unarmed strike. It counts in light armor too, and it does not allow Dexterity. */
+export const STRIKE_COLUMNS = ["fisticuffs"];
 
 /** Items whose AC bonus only applies without armor/shield. */
 export const NO_ARMOR_ITEMS = new Set(["bracers of defense"]);
