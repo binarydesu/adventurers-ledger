@@ -3,7 +3,7 @@ import {useRef, useState} from "react";
 import {put, del} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
-import {navigate} from "../../lib/router.js";
+import {navigateFrom} from "../../lib/router.js";
 import {refreshSummary} from "../../lib/character.js";
 import {Confirm} from "../ui.jsx";
 import {SourcePicker} from "../sources/SourcePicker.jsx";
@@ -65,9 +65,10 @@ export function PartySettings ({saved, onParty}) {
 	};
 	const remove = async () => {
 		setConfirm(false);
+		const from = window.location.hash;
 		try {
 			await del(`/api/parties/${id}`);
-			navigate("/parties");
+			navigateFrom(from, "/parties");
 		} catch (e) {
 			toast(e.message, "error");
 		}

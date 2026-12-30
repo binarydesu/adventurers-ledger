@@ -63,6 +63,11 @@ export function navigate (path) {
 	if (`#${path}` !== window.location.hash) window.location.hash = path;
 }
 
+/** Goes on to `path` after an answer of the server, unless the user left the page `from` (a hash) while it was on its way. */
+export function navigateFrom (from, path) {
+	if (window.location.hash === from) navigate(path);
+}
+
 /** The address of the page that shows. The one of the window can be further already: its event comes later. */
 let shown = typeof window === "undefined" ? "" : window.location.hash;
 let hold = null; // {hash, ask, wanted} while something on the page is not saved

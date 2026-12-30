@@ -2,7 +2,7 @@
 import {post} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
-import {navigate} from "../../lib/router.js";
+import {navigateFrom} from "../../lib/router.js";
 import {Confirm} from "../ui.jsx";
 
 /** `kick` is the member to remove, or null. `done` closes all three questions. */
@@ -22,9 +22,10 @@ export function PartyConfirms ({party, renewing, leaving, kick, done, setParty, 
 	};
 	const leave = async () => {
 		done.leaving();
+		const from = window.location.hash;
 		try {
 			for (const cid of party.myCharacters) await post(`/api/parties/${id}/leave`, {characterId: cid});
-			navigate("/parties");
+			navigateFrom(from, "/parties");
 		} catch (e) {
 			toast(e.message, "error");
 			load(); // some of the characters can be out already

@@ -84,6 +84,44 @@ test("the page of a party stays open when the server does not delete it", async 
 	await expect(page).toHaveURL(/#\/parties$/);
 });
 
+test("a late answer to a deleted or a left party does not take the user back from another page", async ({browser}) => {
+	const {tempPassword} = await api("POST", "/api/admin/users", {username: "leaver"});
+	const player = await browser.newPage();
+	for (const [url, data] of [["/api/login", {username: "leaver", password: tempPassword}], ["/api/account/password", {current: tempPassword, next: "leaver has a password"}]]) await api("POST", url, data, player);
+	const party = await newParty("Slow Party");
+	const char = await newChar("Leaver", {}, player);
+	await api("POST", "/api/parties/join", {code: party.inviteCode, characterId: char.id}, player);
+	/** Confirms on the page `p`, goes to the roster, and only then lets the answer of the server through. */
+	const goesAway = async (p, path, name) => {
+		let send;
+		const wait = new Promise(resolve => (send = resolve));
+		await p.route(url => url.pathname === path, async route => {
+			const response = await route.fetch();
+			await wait;
+			await route.fulfill({response});
+		}, {times: 1});
+		const answered = p.waitForResponse(res => new URL(res.url()).pathname === path);
+		await p.getByRole("dialog").getByRole("button", {name, exact: true}).click();
+		await expect(p.getByRole("dialog")).toHaveCount(0);
+		await p.goto("/#/");
+		await expect(p.getByText("Your characters")).toBeVisible();
+		send();
+		await (await answered).finished();
+		await p.waitForTimeout(300); // time for a wrong change of the page
+		await expect(p).toHaveURL(/#\/$/);
+	};
+
+	await player.goto(`/#/party/${party.id}`);
+	await player.getByRole("button", {name: "More", exact: true}).click();
+	await player.getByRole("button", {name: "Leave party"}).click();
+	await goesAway(player, `/api/parties/${party.id}/leave`, "Leave party");
+	await player.close();
+
+	await open(`/party/${party.id}/settings`);
+	await page.getByRole("button", {name: "Delete party"}).click();
+	await goesAway(page, `/api/parties/${party.id}`, "Delete");
+});
+
 test("a character that joined is in the party, also when the next request fails", async () => {
 	const party = await newParty("Quick Party");
 	const char = await newChar("Joiner");
