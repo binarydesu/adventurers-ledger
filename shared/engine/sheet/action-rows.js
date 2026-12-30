@@ -14,9 +14,10 @@ function partsBeside (rows) {
 function attackReader (rows, {attacks, inventory, idx, picked}) {
 	const facts = attackFacts(attacks, inventory, idx);
 	const othersOf = partsBeside(rows);
+	// The attacks that only this row makes, such as fangs that strike with a bonus action. The row can have the name of the weapon.
+	const isOwn = (attack, row) => attack.action === row.type && [attack.feature, attack.name].some(name => lc(name) === lc(row.name));
 	return row => {
-		// The attacks that only this row makes, such as fangs that strike with a bonus action.
-		const own = attacks.filter(a => a.action === row.type && a.feature === row.name);
+		const own = attacks.filter(attack => isOwn(attack, row));
 		const options = own.length ? own : turnAttacks(row, facts, othersOf(row));
 		if (options.length) return rowAttack(row, options, picked?.[row.id]);
 		const attack = specialAttack(row, attacks);

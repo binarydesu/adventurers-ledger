@@ -13,12 +13,12 @@ const MAX_SENTENCE = 600;
 
 const ACTIONS = {bonus: /\bbonus action\b/, reaction: /\breaction\b/};
 /** "one", "one additional", "another" */
-const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|additional|extra|special|bonus|more|final))*";
+const COUNT = "(?:an?|another|one|two|three|1|2|3)(?: (?:single|second|additional|extra|special|bonus|more|final))*";
 const KIND = "(?:(?<kind>melee or ranged|ranged or melee|melee|ranged) )?";
 /** What the character does. The sentence goes on after it, for example with the weapon. */
 const FORMS = [
 	// "make one unarmed strike"
-	`make ${COUNT} (?<strike>unarmed strikes?)\\b(?! to (?:shove|grapple))`,
+	`make ${COUNT} (?<strike>unarmed (?:strikes?|attacks?))\\b(?! to (?:shove|grapple))`,
 	// "make one bite attack"
 	`make ${COUNT} (?<own>bite|claws?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|tusks?|beak) attacks?\\b`,
 	// "make the special attack twice"
@@ -116,6 +116,12 @@ function sameProperty (before, attack) {
 	return adjective || property ? words : null;
 }
 
+/** The words for the weapon of an attack. "The weapon" is the one from before, if the text says there what it is. */
+function wordsOfWeapon (before, attack, after) {
+	const words = weaponWords(after);
+	return words && words !== "the weapon" ? words : sameProperty(before, attack) || words;
+}
+
 /** Whether the character itself makes the attack behind these words, and not only under a condition. */
 function isOwnAttack (before) {
 	const way = YOU_CAN.exec(before)?.[1];
@@ -133,7 +139,7 @@ function attackIn (line) {
 			kind: opportunity ? "melee" : kind || null,
 			strike: Boolean(strike),
 			special: Boolean(special),
-			words: own ? `your ${own}` : weaponWords(after) || sameProperty(before, match[0]),
+			words: own ? `your ${own}` : wordsOfWeapon(before, match[0], after),
 		};
 	}
 	return null;

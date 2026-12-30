@@ -124,9 +124,22 @@ test("another attack, the special attack of the feature itself, and a melee weap
 	assert.deepEqual(ids("You can make an attack with a Melee weapon or Unarmed Strike as a Bonus Action.", "bonus"), [...MELEE, ...BODY]);
 
 	assert.deepEqual(ids("When you hit with a light melee weapon, you can use your reaction to make another attack."), ["i5"]);
+	assert.deepEqual(ids("When you hit with a light melee weapon, you can use your reaction to make another attack with the weapon."), ["i5"]);
+	assert.deepEqual(ids("You can make a second unarmed strike as a bonus action.", "bonus"), ["unarmed", "natural:horns"]);
+	assert.deepEqual(ids("You can use a bonus action to make one unarmed attack.", "bonus"), ["unarmed", "natural:horns"]);
 
 	const known = KNOWN.map(a => (a.name === "Sun Ray" ? {...a, feature: "Ray of Dawn"} : a));
 	const special = name => turnAttacks({type: "bonus", name, entries: ["You can spend 1 point to make the special attack twice as a bonus action."]}, {...FACTS, known});
 	assert.deepEqual(special("Ray of Dawn").map(a => a.name), ["Sun Ray"]);
 	assert.deepEqual(special("Another Feature"), []);
+});
+
+test("a strike that takes a bonus action stands in one row, also when a part of the feature has the name of the weapon", () => {
+	const {char} = hero([]);
+	const maw = {type: "entries", name: "Moss Maw", entries: ["As a bonus action, you can use your moss maw to make an unarmed strike.", "If you hit with your moss maw, you deal piercing damage equal to {@damage 1d8} + your Strength modifier."]};
+	const feats = new Map(idx.feats).set("reply|hb", {name: "Reply", source: "HB", category: "O", entries: ["You are part of the moss.", maw]});
+	const {sheet} = evaluate(char, {...idx, feats});
+	const attack = sheet.attacks.find(a => a.name === "Moss maw");
+	const rows = sheet.actions.rows.filter(row => row.type === "bonus" && row.name === "Moss Maw");
+	assert.deepEqual([attack?.action, attack?.inRow, rows.map(row => row.attack?.damage)], ["bonus", true, ["1d8+3"]]);
 });
