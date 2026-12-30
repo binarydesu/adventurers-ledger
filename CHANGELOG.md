@@ -4,6 +4,7 @@
 
 **New**
 
+- Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
 - Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
 - The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.

@@ -266,7 +266,7 @@ test("the hit points stay from 0 to the maximum, and two changes at the same tim
 	const version = (await dm.req("GET", `/api/npcs/${made.id}`)).data.npc.version;
 	assert.equal(version, 1, "the form of the DM gets no conflict");
 	quiet();
-	for (const body of [{}, {kind: "set"}, {kind: "damage", n: -5}, {kind: "damage", n: 1.5}, {kind: "damage", n: "5"}, {kind: "set", n: 10000}, {kind: "toString", n: 1}, {kind: "temp", n: 5}, {n: 5}, {kind: "set", n: null}]) assert.equal((await bob.req("POST", S(made.id, "/hp"), body)).status, 400, JSON.stringify(body));
+	for (const body of [{}, {kind: "set"}, {kind: "damage", n: -5}, {kind: "damage", n: 1.5}, {kind: "damage", n: "5"}, {kind: "set", n: 10000}, {kind: "toString", n: 1}, {kind: "temp", n: 1000}, {n: 5}, {kind: "set", n: null}]) assert.equal((await bob.req("POST", S(made.id, "/hp"), body)).status, 400, JSON.stringify(body));
 	assert.equal((await bob.req("POST", S(made.id, "/hp"), {kind: "damage", n: 1, sharedWith: null, name: "Evil", npcId: "x"})).data.sidekick.name, "Hooded figure");
 	assert.deepEqual([(await list(dm))[0].hp, (await list(dm))[0].name], [19, "Mira the Mole"]);
 	assert.equal(bob.news().length, 1, "a refused change sends nothing");
@@ -593,4 +593,18 @@ test("the backup of the server keeps a sidekick in the list", async () => {
 	const {confirm} = (await dm.req("POST", "/api/admin/restore/preview", file)).data;
 	assert.equal((await dm.req("POST", `/api/admin/restore/apply?confirm=${confirm}`, file)).status, 200);
 	assert.deepEqual((await fight(bob)).combatants.map(c => [c.sidekickId, c.hp]), [[made.id, 15]]);
+});
+
+test("a sidekick takes temporary hit points, and damage takes them first", async () => {
+	const made = await make();
+	await share(made, "all");
+	const values = async client => (await list(client)).find(x => x.id === made.id);
+	await hit(bob, made, "temp", 6);
+	await hit(bob, made, "temp", 4);
+	assert.equal((await values(dm)).tempHp, 6);
+	await hit(dm, made, "damage", 8);
+	assert.deepEqual([(await values(bob)).hp, (await values(bob)).tempHp], [18, undefined]);
+	await dm.req("POST", S(made.id, "/hp"), {kind: "revert", hp: 2, tempHp: 6});
+	assert.deepEqual([(await values(dm)).hp, (await values(dm)).tempHp], [20, 6]);
+	assert.equal((await hit(bob, made, "setTemp", 1000)).status, 400);
 });

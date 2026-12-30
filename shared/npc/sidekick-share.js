@@ -1,8 +1,9 @@
 // A sidekick in a party: whom the DM shares it with, and its hit points. The players change the hit points, so both belong
 // to the party and not to the NPC. Else a change of a player would give the form of the DM an old version. A party stores
-//   sidekicks: [{npcId, sharedWith, hp, version}]
+//   sidekicks: [{npcId, sharedWith, hp, tempHp, version}]
 // `sharedWith` is null for nobody, "all" for each player, or the id of one user. `hp` is null while nothing is missing, so a
-// full sidekick stays full when a level raises the maximum. Pure functions, for the server, the table and the pages.
+// full sidekick stays full when a level raises the maximum. `tempHp` is only there while the sidekick has temporary
+// hit points. Pure functions, for the server, the table and the pages.
 import {copyStat} from "../monster-stat.js";
 import {NPC_LIMITS, npcStat} from "./npc.js";
 import {maskName, shownTo, tellsName} from "./npc-names.js";
@@ -11,13 +12,6 @@ export const EVERYBODY = "all";
 
 /** The hit points of now. A lower maximum also caps them, as for a character. Null when the NPC has no number. */
 export const sidekickHp = (hp, max) => (max == null ? null : Math.min(hp ?? max, max));
-
-/** The hit points after a change {kind: "damage" | "heal" | "set", n}, or null for one that is not valid. */
-export function changeHp (hp, max, {kind, n} = {}) {
-	if (!Number.isInteger(n) || n < 0 || n > 9999) return null;
-	const next = {damage: hp - n, heal: hp + n, set: n}[["damage", "heal", "set"].includes(kind) ? kind : ""];
-	return next === undefined ? null : Math.max(0, Math.min(max, next));
-}
 
 /**
  * The stat block of an NPC for a player. With a name for the players, no text has the real name or the name of the monster
@@ -38,10 +32,10 @@ export function playerStat (npc) {
 /** What the DM and the players both get of a sidekick. `stat` is the stat block that this person may see. */
 const card = ({id, version}, entry, stat, {name, token}) => ({
 	id, version: version + entry.version, name, token,
-	ac: stat.ac, hp: sidekickHp(entry.hp, stat.hp), hpMax: stat.hp, init: stat.initiative, sidekick: stat.sidekick,
+	ac: stat.ac, hp: sidekickHp(entry.hp, stat.hp), hpMax: stat.hp, ...(entry.tempHp ? {tempHp: entry.tempHp} : {}), init: stat.initiative, sidekick: stat.sidekick,
 });
 
-/** The card of the DM: {id, version, name, playersName, token, ac, hp, hpMax, init, sidekick: {name, level}, sharedWith}. */
+/** The card of the DM: {id, version, name, playersName, token, ac, hp, hpMax, tempHp, init, sidekick: {name, level}, sharedWith}. */
 export function dmCard (doc, entry) {
 	const {data} = doc;
 	const shown = card(doc, entry, npcStat(data), {name: data.name, token: data.token || null});
@@ -50,8 +44,8 @@ export function dmCard (doc, entry) {
 
 /** The values of a sidekick in the initiative. The list takes them from here each time, so there is one place for them. */
 export function sidekickFields (doc, entry) {
-	const {name, playersName, token, ac, hp, hpMax, init} = dmCard(doc, entry);
-	return {name, token, ac, hp, hpMax, initBonus: init, ...(playersName && playersName !== name ? {playersName} : {})};
+	const {name, playersName, token, ac, hp, hpMax, tempHp, init} = dmCard(doc, entry);
+	return {name, token, ac, hp, hpMax, ...(tempHp ? {tempHp} : {}), initBonus: init, ...(playersName && playersName !== name ? {playersName} : {})};
 }
 
 /** The name and the picture of a sidekick for a player: {name, token}. */

@@ -17,7 +17,8 @@ function ViewRow ({c, current, member}) {
 	const t = useT();
 	let what = t("init.player");
 	if (c.kind !== "pc") {
-		const hp = c.sidekickId && c.hpMax != null ? t("init.hpOf", {n: `${c.hp}/${c.hpMax}`}) : null;
+		const temp = c.tempHp ? ` +${c.tempHp} ${t("sheet.tempHpShort")}` : "";
+		const hp = c.sidekickId && c.hpMax != null ? `${t("init.hpOf", {n: `${c.hp}/${c.hpMax}`})}${temp}` : null;
 		what = [hp, c.status ? t(`party.status.${c.status}`) : null].filter(Boolean).join(" · ");
 	}
 	return <div className={`init-row init-row--view${current ? " current" : ""}`} aria-current={current ? "true" : undefined}>

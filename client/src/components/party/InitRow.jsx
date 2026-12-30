@@ -3,13 +3,17 @@ import {useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {currentHp} from "../../lib/hp-input.js";
 import {fmtMod} from "@shared/util.js";
+import {changeHp, MAX_TEMP_HP} from "@shared/hp-change.js";
 import {isRunning, moveCombatant, removeCombatant, setInits} from "@shared/initiative.js";
-import {DieIcon, Icon} from "../ui.jsx";
+import {DieIcon, Icon, IntField} from "../ui.jsx";
 import {HpField} from "../HpField.jsx";
 import {Token} from "../Token.jsx";
 import {bonusOf, hasStat, rollInit} from "./init-helpers.js";
 import {Conditions} from "./InitConditions.jsx";
 import {InitInput, nextOpenField} from "./InitInput.jsx";
+
+/** The name of the undo step for each kind of change of the hit points. */
+const HP_STEPS = {damage: "damage", heal: "heal", set: "hp", temp: "temp", setTemp: "temp"};
 
 /** The name, what kind of combatant it is, its numbers and what the players see of its name. */
 function RowName ({c, facts, onRead, onReveal}) {
@@ -88,13 +92,12 @@ export function CombatantRow ({c, i, init, party, member, change, sidekickHp, on
 		return setInits(now, Object.fromEntries(together.map(x => [x.id, value])));
 	}, step(value == null ? "noInit" : "init", {n: value}));
 	const hp = op => {
-		if (c.sidekick) {
-			if (!["damage", "heal", "set"].includes(op.kind) || op.n > 9999) return false;
-			return sidekickHp(c, op, step(op.kind === "set" ? "hp" : op.kind, {n: op.n}));
-		}
-		if (op.kind === "set") return patch({hp: op.n, hpMax: c.hpMax == null ? op.n : c.hpMax}, step("hp", {n: op.n}));
-		if (c.hpMax == null || op.kind === "temp") return false;
-		return patch({hp: op.kind === "damage" ? Math.max(0, c.hp - op.n) : Math.min(c.hpMax, c.hp + op.n)}, step(op.kind, {n: op.n}));
+		const name = step(HP_STEPS[op.kind], {n: op.n});
+		if (c.sidekick) return changeHp(c, c.hpMax, op) === null ? false : sidekickHp(c, op, name);
+		if (op.kind === "set") return patch({hp: op.n, hpMax: c.hpMax == null ? op.n : c.hpMax}, name);
+		if (c.hpMax == null) return false;
+		const next = changeHp(c, c.hpMax, op);
+		return next === null ? false : patch({hp: next.hp, tempHp: next.tempHp || undefined}, name);
 	};
 	const bonus = bonusOf(party, c, member);
 	const rollLabel = t("init.rollFor", {name: c.name});
@@ -113,7 +116,14 @@ export function CombatantRow ({c, i, init, party, member, change, sidekickHp, on
 			onClick={() => setOpen(!open)}>{"⋯"}</button>
 		<span className="init-row__hp">{hasHp ? <>
 			<HpField value={c.hp ?? ""} label={t("init.hpField", {name: c.name})} title={t("init.hpHint")} who={c.name} onApply={hp} />
-			{c.hpMax == null ? null : <span className="small muted">/ {c.hpMax}</span>}
+			{c.hpMax == null ? null : <>
+				<span className="small muted">/ {c.hpMax}</span>
+				<label className="hp-temp-field">
+					<span className="small muted">{t("sheet.tempHp")}</span>
+					<IntField className="hp-temp" min={0} max={MAX_TEMP_HP} value={c.tempHp || 0} aria-label={t("init.tempHpField", {name: c.name})}
+						onCommit={n => hp({kind: "setTemp", n})} />
+				</label>
+			</>}
 		</> : null}</span>
 		<RowTools c={c} i={i} count={init.combatants.length} change={change} patch={patch} step={step} onMark={onMark} />
 		<Conditions c={c} member={member} />

@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {EVERYBODY} from "@shared/npc/sidekick-share.js";
+import {changeHp} from "@shared/hp-change.js";
 import {HpBar} from "../HpBar.jsx";
 import {HpField} from "../HpField.jsx";
 import {MonsterModal, MonsterView} from "../MonsterStat.jsx";
@@ -31,13 +32,14 @@ function Row ({card, isDm, players, closed, sidekicks, onOpen}) {
 			{hpMax == null ? <span className="small muted">{t("side.noHp")}</span> : <>
 				<span className="crew-hp__field">
 					<HpField value={hp} who={name} label={t("init.hpField", {name})} title={t("init.hpHint")} disabled={closed} onApply={op => {
-						if (!["damage", "heal", "set"].includes(op.kind) || op.n > 9999) return false;
+						if (changeHp(card, hpMax, op) === null) return false;
 						sidekicks.changeHp(id, op);
 						return true;
 					}} />{" "}
 					<span className="small muted">/ {hpMax}</span>
+					{card.tempHp ? <span className="crew-hp__temp" title={t("party.tempHp")}>+{card.tempHp}</span> : null}
 				</span>
-				<HpBar cur={hp} max={hpMax} />
+				<HpBar cur={hp} max={hpMax} temp={card.tempHp} />
 			</>}
 		</div>
 		<dl className="crew-stats" style={{"--stats": 2}}>
