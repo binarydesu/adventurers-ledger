@@ -7,7 +7,7 @@ import {isLimited, isNotOwn, wordsBehind} from "./attack-limits.js";
 import {longerReach, reachIn} from "./attack-reach.js";
 import {timeOf} from "./attack-time.js";
 import {averageOf} from "./damage-text.js";
-import {blocksOf, findForm, READING, sentencesOf} from "./feature-text.js";
+import {blocksOf, findForm, MAX_DEPTH, MAX_SENTENCE, READING, sentencesOf} from "./feature-text.js";
 import {dieAtLevel, emptyHandsDie, fullDie, laterDice, laterParagraphs} from "./level-dice.js";
 import {
 	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
@@ -22,7 +22,7 @@ const MAX_NAME = 80;
 const LATER = /\b(?:(?:beginning|starting) at|at) (?:(\d{1,2})(?:st|nd|rd|th) level|level (\d{1,2}))\b|\byou reach\b/i;
 /** "While raging, your claws deal", "For the next minute your unarmed strikes deal": the damage has the known form behind the time. */
 const TIME_FIRST = /^(?:while|during|for|in) [^,.]{1,80}(?:, | (?=your unarmed strikes?\b))/i;
-const isShort = line => line.length <= READING.naturalWeapons.maxSentence;
+const isShort = line => line.length <= MAX_SENTENCE;
 
 /** Texts without these words have no natural weapon, so nobody needs to read their sentences. */
 const IS_ABOUT_WEAPON = new RegExp(`\\bunarmed (?:strike|attack)|\\bnatural (?:melee )?weapon|${NAMED_ATTACK.source}`, "i");
@@ -157,7 +157,7 @@ function listItems (list, named, before) {
 
 /** `above` are the sentences that stand before this block. */
 function readEntries (named, entries, above, depth) {
-	if (!Array.isArray(entries) || depth > READING.naturalWeapons.maxDepth) return [];
+	if (!Array.isArray(entries) || depth > MAX_DEPTH) return [];
 	const before = [...above];
 	return entries.flatMap((entry, i) => {
 		if (typeof entry === "string") {

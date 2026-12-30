@@ -8,6 +8,7 @@ import {stripTags, lc} from "../util.js";
 export const MAX_SENTENCE = 600;
 /** How deep an entry can stand in other entries. */
 export const MAX_DEPTH = 8;
+const MAX_BLOCKS = 60;
 const NAME_LENGTH = 60;
 
 /** The sentences of a text, without tags. */
@@ -34,8 +35,7 @@ const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
 
 /**
  * How a reader takes a text:
- * - `maxDepth`, `maxBlocks` and `maxSentence` are its limits
- * - `tooLong`: what happens to a longer sentence: "drop", "cut", or "keep" for a reader that looks at the length itself
+ * - `tooLong`: what happens to a sentence over the limit: "drop", "cut", or "keep" for a reader that looks at the length itself
  * - `mend(text)`: corrects a text before it is split into sentences
  * - `wording(sentence)`: the sentence in the usual words, as a list, because one sentence can have two in it
  * - `reads(type)`: whether an entry of this type counts
@@ -43,9 +43,6 @@ const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
  *   `around` is the name of the block around it.
  */
 const AS_WRITTEN = {
-	maxDepth: MAX_DEPTH,
-	maxBlocks: 60,
-	maxSentence: 400,
 	tooLong: "drop",
 	mend: text => text,
 	wording: sentence => [sentence],
@@ -56,8 +53,6 @@ const AS_WRITTEN = {
 /** For the weapons and the unarmed strikes of a feature. */
 const FOR_WEAPONS = {
 	...AS_WRITTEN,
-	maxDepth: 6,
-	maxBlocks: 40,
 	wording: plainAttack,
 	reads: type => READ_TYPES.includes(type),
 	blockName (name, type, around) {
@@ -69,19 +64,16 @@ const FOR_WEAPONS = {
 /** For natural weapons. A paragraph with a very long sentence gives nothing, so the reader must see it. */
 const FOR_NATURAL_WEAPONS = {
 	...FOR_WEAPONS,
-	maxDepth: 4,
 	tooLong: "keep",
 	mend: text => text.replace(NO_PERIOD, ". ").replace(NO_SPACE, ". "),
 };
 
 /** For the attack of a bonus action or a reaction. */
-const FOR_TURNS = {...AS_WRITTEN, maxSentence: MAX_SENTENCE, wording: sentence => [lowerWords(sentence)]};
+const FOR_TURNS = {...AS_WRITTEN, wording: sentence => [lowerWords(sentence)]};
 
 /** For the number of uses. */
 const FOR_USES = {
 	...AS_WRITTEN,
-	maxDepth: 4,
-	maxSentence: MAX_SENTENCE,
 	tooLong: "cut",
 	wording: sentence => [lowerWords(sentence).replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish")],
 	reads: type => !NOT_ABOUT_FEATURE.includes(type),
@@ -93,11 +85,11 @@ export const READING = {asWritten: AS_WRITTEN, weapons: FOR_WEAPONS, naturalWeap
 // ---------- From the entries to the sentences ----------
 
 /** The sentences of one text in the words of a reader. `reading` is one of READING. */
-export function sentencesOf (text, {mend, maxSentence, tooLong, wording}) {
+export function sentencesOf (text, {mend, tooLong, wording}) {
 	return sentences(mend(String(text))).flatMap(sentence => {
-		if (sentence.length <= maxSentence) return wording(sentence);
+		if (sentence.length <= MAX_SENTENCE) return wording(sentence);
 		if (tooLong === "drop") return [];
-		return tooLong === "cut" ? wording(sentence.slice(0, maxSentence)) : [sentence];
+		return tooLong === "cut" ? wording(sentence.slice(0, MAX_SENTENCE)) : [sentence];
 	});
 }
 
@@ -113,7 +105,7 @@ const nameOf = ({name}) => (typeof name === "string" ? stripTags(name).replace(/
  * `leavesOut(entry)` says which entries do not count. `reading` is one of READING.
  */
 export function blocksOf (name, entries, reading, leavesOut = () => false) {
-	const {maxDepth, maxBlocks, reads, blockName} = reading;
+	const {reads, blockName} = reading;
 	const blocks = [];
 	const open = (ownName, above) => {
 		const block = {name: ownName, texts: [], lines: [], raw: [], above, items: []};
@@ -127,7 +119,7 @@ export function blocksOf (name, entries, reading, leavesOut = () => false) {
 		block.raw.push(text);
 	};
 	const walk = (node, block, depth) => {
-		if (node == null || depth > maxDepth || blocks.length > maxBlocks) return;
+		if (node == null || depth > MAX_DEPTH || blocks.length > MAX_BLOCKS) return;
 		if (typeof node === "string") return void addText(block, node);
 		if (Array.isArray(node)) return node.forEach(child => walk(child, block, depth));
 		if (typeof node !== "object" || leavesOut(node)) return;
