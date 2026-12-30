@@ -66,7 +66,8 @@ test("an option that the player can take later gives no weapon, in the words of 
 	];
 	for (const text of texts) {
 		const read = entry => featureWeapons([{...named(text)[0], entries: [entry]}], () => null).length;
-		assert.deepEqual([read({type: "entries", name: "Light", entries: [text]}), read({type: "optfeature", name: "Light", entries: [text]})], [1, 0], text);
+		const light = {type: "optfeature", name: "Light", entries: [text]};
+		assert.deepEqual([read(light), read({type: "options", count: 1, entries: [light]})], [1, 0], text);
 	}
 });
 

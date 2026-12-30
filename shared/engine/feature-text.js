@@ -28,8 +28,8 @@ export const lowerWords = text => lc(plainSigns(text));
 
 // ---------- What each reader needs ----------
 
-/** Entries that are not about the feature: random effects, sidebars, stat blocks, and options that the player can take. */
-export const NOT_ABOUT_FEATURE = ["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "optfeature"];
+/** Entries that are not about the feature: random effects, sidebars and stat blocks. */
+export const NOT_ABOUT_FEATURE = ["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline"];
 
 /** A block with such a name describes the weapon of the feature around it. */
 const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|melee|ranged|propert(?:y|ies)|traits?|activation|range)$/i;
@@ -90,6 +90,12 @@ export function sentencesOf (text, {tooLong, wording}) {
 /** The name of an entry without the period or the colon at its end. */
 const nameOf = ({name}) => (typeof name === "string" ? stripTags(name).replace(/\s*[.:]\s*$/, "") : "");
 
+/** What stands in an entry. The player did not take all features of a list of options, and the text does not say which. */
+function childrenOf ({type, entries, items, entry}) {
+	const inner = entries ?? items ?? entry;
+	return type === "options" && Array.isArray(inner) ? inner.filter(child => child?.type !== "optfeature") : inner;
+}
+
 /**
  * The blocks of a text: [{name, texts, lines, raw, above, items}]. An entry without a name belongs to the block around it.
  * - `texts`: the sentences of each paragraph, and `lines` the same in one list
@@ -121,7 +127,7 @@ export function blocksOf (name, entries, reading, leavesOut = () => false) {
 		if (NOT_ABOUT_FEATURE.includes(node.type)) return;
 		const ownName = nameOf(node) ? blockName(nameOf(node), node.type, block.name) : undefined;
 		const inner = ownName === undefined ? block : open(ownName, [...block.above, ...block.lines]);
-		walk(node.entries ?? node.items ?? node.entry, inner, depth + 1);
+		walk(childrenOf(node), inner, depth + 1);
 	};
 	walk(entries, open(name, []), 0);
 	return blocks;
