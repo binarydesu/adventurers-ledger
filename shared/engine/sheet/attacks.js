@@ -159,8 +159,8 @@ function bodyAttack (facts, style, ability) {
 	};
 }
 
-/** A strike without a die deals 1 and the bonus, and never less than 1. */
-const strikeDamage = (die, bonus) => (die ? withMod(die, bonus) : String(Math.max(1, 1 + bonus)));
+/** A strike without a die deals 1 and the bonus. A penalty can take it to 0, but not below. */
+const strikeDamage = (die, bonus) => (die ? withMod(die, bonus) : String(Math.max(0, 1 + bonus)));
 
 /**
  * The ability and the die of a natural weapon. An unarmed strike with it can use what the character knows about unarmed

@@ -41,8 +41,11 @@ export const BREW = {
 		spell("Quick Misunderstanding of Everything", {time: [{number: 1, unit: "bonus"}], savingThrow: ["wisdom"]}),
 		spell("Word of Radiance and Radishes", {level: 0}),
 	],
-	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}, ...claws]}],
-	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
+	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, feats: [{any: 1}], entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}, ...claws]}],
+	feat: [
+		{name: `Alertness ${LONG}`, ...src, category: "G", entries},
+		{name: `Greater Alertness ${LONG}`, ...src, category: "G", prerequisite: [{feat: [`alertness ${LONG}|hblong`]}], entries},
+	],
 	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries: [...entries, {type: "table", caption: `Effects of the ${LONG}`, colLabels: ["d100", `Effect ${LONG}`, "More"], rows: [["01-50", `A long effect. ${LONG} `.repeat(4), LONG], ["51-00", LONG, "No more"]]}]}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
 	condition: [{name: `Entangled ${LONG}`, ...src, entries}],
 	monster: [{
@@ -60,6 +63,8 @@ const plated = {...newCharacter({ruleset: "2024", name: `Platina ${LONG}`}), ...
 const character = {
 	...newCharacter({ruleset: "2024", name: `Maximiliana ${LONG}`}),
 	species: {key: `halfling ${LONG.toLowerCase()}|hblong`},
+	// The builder says that the prerequisite is missing.
+	choices: {"species:feat:0": `greater alertness ${LONG.toLowerCase()}|hblong`},
 	abilities: {method: "manual", base: {str: 10, dex: 10, con: 14, int: 14, wis: 16, cha: 12}},
 	levels: ["priest|tst", "priest|tst", "priest|tst", "wizard|tst"].map(cls => ({class: cls, hp: null})),
 	subclasses: {"priest|tst": "priest|tst|dawn|tst"},

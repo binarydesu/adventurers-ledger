@@ -19,9 +19,11 @@ const listOf = v => (Array.isArray(v) ? v : [v]);
 const or = (v, text) => listOf(v).map(text).filter(Boolean).join(" or ");
 /** "thirsting blade|xphb" gives "Thirsting Blade", and "initiate|src|Initiate (Moon)" has its own text. */
 const nameOf = uid => {
-	const [name, , shown] = String(uid).split("|");
+	const [name, , shown] = stripTags(String(uid)).split("|");
 	return displayName((shown || name).split("#")[0]);
 };
+/** "Tome" gives "Pact of the Tome". Homebrew also has the full name, such as "Pact of the Wand" or "Pact of Alchemy". */
+export const pactName = pact => (/^pact\b/i.test(pact) ? String(pact) : `Pact of the ${pact}`);
 /** A category alone, or with a number: {category: "O", count: 2}. */
 const categoryOf = x => (typeof x === "object" && x ? `${x.count} ${featCategoryName(x.category)}` : featCategoryName(x));
 /** The text of a species, a background or a feat: a name, or an object with a text or a name. */
@@ -41,7 +43,7 @@ const isPlain = v => stripTags(String(v));
 const KINDS = {
 	__proto__: null,
 	level: v => (typeof v === "object" ? `${v.class?.name || ""} level ${v.level}`.trim() : `Level ${v}`),
-	pact: v => `Pact of the ${v}`,
+	pact: pactName,
 	patron: v => `${v} patron`,
 	spell: v => or(v, named),
 	feat: v => or(v, nameOf),

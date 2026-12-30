@@ -311,7 +311,7 @@ test("feat prerequisites: the sheet and the random character use one check", () 
 		const r = evaluate(char, own);
 		assert.ok(r.features.some(f => f.name === feat), `${species} has the feat ${feat}`);
 		const warned = r.warnings.some(w => w.key === "warn.featPrereq" && w.params.feat === feat);
-		assert.equal(prereqMetBySheet(NEEDS[feat], r.sheet, 1), !warned, `${species}, ${feat}: both answers`);
+		assert.equal(prereqMetBySheet(NEEDS[feat], r.sheet), !warned, `${species}, ${feat}: both answers`);
 		return !warned;
 	};
 	const table = {elf: ["elf", "lineage", "sea", "tagged"], orc: ["elf"], half: ["half"], small: ["tiny"], spell: ["caster"], unknown: Object.keys(RACES), nameless: Object.keys(RACES)};

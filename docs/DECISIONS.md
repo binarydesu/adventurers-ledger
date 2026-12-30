@@ -98,3 +98,5 @@ repository.
   the app only shows a note.
 - The hit points of a level are the average or a roll. There is no maximum for each level and no own formula.
 - A missing requirement for a second class is a warning. It does not stop the player.
+- A missing prerequisite of a feat or an option is a warning too. What the data does not have and what the app cannot
+  check gives no warning, because a wrong warning is worse than a missing one.

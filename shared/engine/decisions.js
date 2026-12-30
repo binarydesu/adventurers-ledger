@@ -223,8 +223,32 @@ function pickWithin (remaining, need, picked, caps, rand) {
 	return out;
 }
 
+/** The options of a Decision that the character qualifies for. Only feats and optional features have prerequisites. */
+function qualified ({options, unmet}) {
+	if (!unmet?.length) return options;
+	const missing = new Set(unmet);
+	return options.filter(o => !missing.has(o.value));
+}
+
+/** The options that `fill` can pick for a Choice. `taken` are the spells of the character, `gained` the new skills and so on. */
+function offeredOf (choice, taken, gained) {
+	const options = qualified(choice);
+	if (choice.kind === "spell") {
+		const allowed = new Set(freshOnly(options.map(o => o.value), asksFor(choice), taken));
+		return options.filter(o => allowed.has(o.value));
+	}
+	if (!gainKey(choice, "")) return options;
+	const fresh = options.filter(o => !choice.known?.some(k => k.value === o.value) && !gained.has(gainKey(choice, o.value)));
+	return fresh.filter(o => !o.more).length >= (choice.count || 1) ? fresh : options;
+}
+
+/** The most rounds of `fill`. Each round with a change answers at least a part of one Decision. */
+const MAX_ROUNDS = 100;
+
 /**
  * Fill open Decisions with random valid Answers. A Decision can unlock another one, so this repeats until none is open.
+ * A feat or an option whose prerequisites the character does not meet is never picked. When nothing else is left, the
+ * Decision stays open.
  * A spell, skill, tool or language that the character has is not picked again from another list.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
  * `opts`: `{ids, rand, sourcePolicy}`. Returns `{char, result}` like `answer`.
@@ -237,44 +261,43 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 	const only = ids ? new Set(ids) : null;
 	const more = moreAbilities(sourcePolicy?.variants);
 	for (const id of only || []) clear(char, idx, id, rand, more);
-	for (let round = 0; round < 12; ++round) {
+	for (let round = 0; round < MAX_ROUNDS; ++round) {
 		const res = run(char, idx, {sourcePolicy});
 		let changed = false;
 		const primary = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
 		const taken = spellsOf(res);
 		const gained = new Set(); // The skills, tools and languages of this round.
 		const options = new Set(); // The optional features of this round. The next round does not offer them again.
-		for (const c of res.choices) {
-			if (!c.missing || (only && !only.has(c.id))) continue;
+		const isOpen = d => d.missing && (!only || only.has(d.id));
+		// The other Decisions can depend on these, so they wait for the next round.
+		for (const c of res.choices.filter(d => isOpen(d) && PICK_TYPES.has(d.type))) {
 			if (c.id === "abilities") {
 				// The class may have been picked in this round: use its priorities, not the old ones.
 				const prio = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
 				char.abilities = fillScores(char.abilities || {}, prio, more, rand);
 				changed = true;
-			} else if (c.id === "species" || c.id === "background" || c.id === "class") {
-				if (fillPick(char, c.id, idx, sourcePolicy ?? char.sourcePolicy, rand)) changed = true;
-			} else {
-				let offered = c;
-				if (c.kind === "spell") {
-					const allowed = new Set(freshOnly(c.options.map(o => o.value), asksFor(c), taken));
-					offered = {...c, options: c.options.filter(o => allowed.has(o.value))};
-				} else if (gainKey(c, "")) {
-					const fresh = c.options.filter(o => !c.known?.some(k => k.value === o.value) && !gained.has(gainKey(c, o.value)));
-					if (fresh.filter(o => !o.more).length >= (c.count || 1)) offered = {...c, options: fresh};
-				}
-				const v = randomChoiceValue(offered, {...res, idx}, primary, rand);
-				if (v === undefined) continue;
-				if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
-				if (gainKey(c, "")) for (const value of [v].flat()) gained.add(gainKey(c, value));
-				if (c.storage === "subclasses") char.subclasses[c.id.slice("subclass:".length)] = v;
-				else char.choices[c.id] = v;
-				changed = true;
-			}
+			} else if (fillPick(char, c.id, idx, sourcePolicy ?? char.sourcePolicy, rand)) changed = true;
+		}
+		if (changed) continue;
+		// A feat can be the prerequisite of another one or rule it out, so they come one by one.
+		let hasNewFeat = false;
+		for (const c of res.choices) {
+			if (!isOpen(c) || PICK_TYPES.has(c.type) || (hasNewFeat && c.unmet)) continue;
+			const v = randomChoiceValue({...c, options: offeredOf(c, taken, gained)}, {...res, idx}, primary, rand);
+			if (v === undefined) continue;
+			if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
+			if (gainKey(c, "")) for (const value of [v].flat()) gained.add(gainKey(c, value));
+			if (c.storage === "subclasses") char.subclasses[c.id.slice("subclass:".length)] = v;
+			else char.choices[c.id] = v;
+			if (c.unmet && v?.mode !== "asi") hasNewFeat = true;
+			changed = true;
 		}
 		for (const p of res.pools) {
-			if (!p.missing || (only && !only.has(p.id))) continue;
-			const need = Math.min(p.limit, p.options.length) - p.value.length;
-			const left = p.options.map(o => o.value).filter(v => !p.value.includes(v) && !options.has(v));
+			if (!isOpen(p)) continue;
+			// One option can be the prerequisite of another one of the same Pool, so these come one by one.
+			const most = p.unmet?.length ? 1 : Infinity;
+			const need = Math.min(most, Math.min(p.limit, p.options.length) - p.value.length);
+			const left = qualified(p).map(o => o.value).filter(v => !p.value.includes(v) && !options.has(v));
 			const remaining = p.kind === "spell" ? freshOnly(left, need, taken) : left;
 			if (need <= 0 || !remaining.length) continue;
 			// A species with usual traits gets these. Random traits would make no typical member of the species.

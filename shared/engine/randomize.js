@@ -3,7 +3,7 @@
 
 import {ABILITIES, STANDARD_ARRAY, uniq, lc} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
-import {isEpicBoon, prereqMetBySheet} from "./prerequisites.js";
+import {isEpicBoon} from "./prerequisites.js";
 import {backgroundFits, fitsRuleset, makeSourceFilter} from "./sources.js";
 import {isOlderPrint, speciesFits} from "./species.js";
 import {MORE_SCORE, openAbilities, scoresFit, withScores} from "./more-abilities.js";
@@ -112,7 +112,7 @@ export function availableOptions (idx, ruleset, sourcePolicy) {
 	};
 }
 
-/** A random value for one choice descriptor. */
+/** A random value for one choice descriptor. Its options are only those that the character qualifies for. */
 export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 	switch (c.type) {
 		case "pick": {
@@ -130,8 +130,6 @@ export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 		case "entity": {
 			if (!c.options.length) return undefined;
 			if (c.kind === "feat" && res.idx) {
-				const ok = c.options.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level, c.scoresBefore));
-				if (ok.length) c = {...c, options: ok};
 				// The player can take another feat instead of an epic boon. A random character takes the epic boon.
 				const boons = isEpicBoon(c.origin?.feature) ? c.options.filter(o => res.idx.feats.get(o.value)?.category === "EB") : [];
 				if (boons.length) c = {...c, options: boons};
@@ -161,11 +159,7 @@ export function randomChoiceValue (c, res, primary, rand = cryptoRandInt) {
 				const second = primary.find(a => a !== target && scores[a] < 20) || "con";
 				return {mode: "asi", bonuses: {[target]: 1, [second]: 1}};
 			}
-			let feats = c.options.filter(o => o.value !== "asi");
-			if (res.idx) {
-				const ok = feats.filter(o => prereqMetBySheet(res.idx.feats.get(o.value)?.prerequisite, res.sheet, c.level, c.scoresBefore));
-				feats = ok;
-			}
+			const feats = c.options.filter(o => o.value !== "asi");
 			return feats.length ? {mode: "feat", feat: pickOne(feats, rand).value} : {mode: "asi", bonuses: {[primary[0]]: 2}};
 		}
 		default:

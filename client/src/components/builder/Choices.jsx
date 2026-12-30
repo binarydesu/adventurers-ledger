@@ -9,6 +9,7 @@ import {EntityView} from "../EntityView.jsx";
 import {CompareButton} from "../Compare.jsx";
 import {fitsCaps, answer, fill} from "@shared/engine/decisions.js";
 import {ruleOf} from "@shared/engine/rule-text.js";
+import {prerequisiteText} from "@shared/prerequisite.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../../lib/format.js";
@@ -28,26 +29,59 @@ function lookupEntity (idx, kind, key) {
 	return null;
 }
 
+/** The sign behind an option whose prerequisites the character does not meet. */
+const UNMET_SIGN = "⚠";
+
+function UnmetSign () {
+	const t = useT();
+	return <span className="unmet-sign text-warning" role="img" aria-label={t("choice.unmet.sign")} title={t("choice.unmet.sign")}>{UNMET_SIGN}</span>;
+}
+
+/** The same sign for a list of the browser, which takes only text. */
+const signOf = (decision, option) => (decision.unmet?.includes(option.value) ? ` ${UNMET_SIGN}` : "");
+
+/** What the sign means, as long as a list shows it. */
+function UnmetLegend ({unmet}) {
+	const t = useT();
+	return unmet?.length ? <p className="small muted">{UNMET_SIGN} {t("choice.unmet.legend")}</p> : null;
+}
+
+/** The chosen feats or optional features whose prerequisites the character does not meet, and what they need. */
+function UnmetNote ({decision}) {
+	const t = useT();
+	const {idx} = useApp();
+	const chosen = [decision.value?.feat ?? decision.value ?? []].flat();
+	const missing = (decision.unmet || []).filter(value => chosen.includes(value)).map(value => {
+		const option = decision.options.find(o => o.value === value);
+		const {kind, key} = option.entity;
+		return `${option.label} (${prerequisiteText(lookupEntity(idx, kind, key)?.prerequisite)})`;
+	});
+	return missing.length ? <p className="choice__help text-warning">{t("choice.unmet", {list: missing.join("; ")})}</p> : null;
+}
+
 /** Spells, feats or optional features in a sortable, filterable list (search, filters, details). */
-export function EntityPickList ({options, value, limit, onToggle, kind, hideButton}) {
+export function EntityPickList ({options, unmet, value, limit, onToggle, kind, hideButton}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const k = options.find(o => o.entity?.kind)?.entity.kind || kind;
 	const rows = useMemo(() => options.map(o => {
+		const sign = unmet?.includes(o.value) ? <UnmetSign /> : null;
 		const ent = lookupEntity(idx, o.entity?.kind || k, o.entity?.key || o.value);
 		if (!ent) return {
 			key: o.value, name: o.label, values: {source: o.source || ""}, cells: {name: optLabel(o, t), source: o.source || ""},
 			sort: {name: o.label, source: o.source || ""}
 		};
 		const row = k === "spell" ? spellRow(ent, o.value) : k === "feat" ? featRow(ent, o.value) : optionalFeatureRow(ent, o.value);
-		return {...row, cells: {...row.cells, name: <>{optLabel(o, t)}{o.hint ? <span className="small muted"> ({o.hint})</span> : null}</>}};
-	}), [options, idx, k, t]);
+		return {...row, cells: {...row.cells, name: <>{optLabel(o, t)}{sign}{o.hint ? <span className="small muted"> ({o.hint})</span> : null}</>}};
+	}), [options, unmet, idx, k, t]);
 	const filters = useMemo(() => (k === "spell" ? spellFilterDefs(rows, t) : k === "feat"
 		? featFilterDefs(rows, t)
 		: optionalFeatureFilterDefs(rows, t)), [rows, k, t]);
 	const columns = k === "spell" ? spellColumns(t) : k === "feat" ? featColumns(t) : optionalFeatureColumns(t);
 	const full = value.length >= limit;
-	return <FilterList rows={rows} columns={columns} filters={filters} hideButton={hideButton}
+	return <>
+		<UnmetLegend unmet={unmet} />
+		<FilterList rows={rows} columns={columns} filters={filters} hideButton={hideButton}
 		initialSort={k === "spell" ? "level" : "name"}
 		onShow={r => r.entity && setPopover(r.entity)}
 		renderDetail={r => (r.entity ? <EntityView kind={r.entity.kind} entity={r.entity.entity} /> : null)}
@@ -56,11 +90,12 @@ export function EntityPickList ({options, value, limit, onToggle, kind, hideButt
 			active: r => value.includes(r.key),
 			disabled: r => !value.includes(r.key) && full && limit > 1,
 			onClick: r => onToggle(r.key),
-		}} />;
+		}} />
+	</>;
 }
 
 /** The chosen entries as removable chips, then the list (folds away once the choice is complete). */
-function ChosenAndList ({options, value, limit, onToggle, kind, startOpen}) {
+function ChosenAndList ({options, unmet, value, limit, onToggle, kind, startOpen}) {
 	const t = useT();
 	const [open, setOpen] = useState(startOpen);
 	return <div>
@@ -77,7 +112,7 @@ function ChosenAndList ({options, value, limit, onToggle, kind, startOpen}) {
 				: t("filter.showList")}</button>
 		</div>
 		{open ? <div className="mt">
-			<EntityPickList options={options} value={value} limit={limit} onToggle={onToggle} kind={kind} hideButton={false} />
+			<EntityPickList options={options} unmet={unmet} value={value} limit={limit} onToggle={onToggle} kind={kind} hideButton={false} />
 		</div> : null}
 	</div>;
 }
@@ -103,8 +138,8 @@ function EntityChoice ({choice, onSet}) {
 	const lists = {subclass: idx.subclasses, subrace: idx.subraces, race: idx.races};
 	const lookup = key => (lists[choice.kind] || idx.feats).get(key);
 	if (choice.kind === "feat" && choice.options.length > LIST_THRESHOLD) {
-		return <ChosenAndList options={choice.options} value={current ? [current] : []} limit={1} kind="feat" startOpen={!current}
-			onToggle={v => onSet(v === current ? null : v)} />;
+		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={current ? [current] : []} limit={1} kind="feat"
+			startOpen={!current} onToggle={v => onSet(v === current ? null : v)} />;
 	}
 	const variants = (choice.kind === "race" || choice.kind === "subrace") && choice.options.length <= LIST_THRESHOLD;
 	const label = t(choice.labelKey, choice.params);
@@ -117,7 +152,9 @@ function EntityChoice ({choice, onSet}) {
 	return <div className="row wrap">
 		{variants ? chips() : <select value={current || ""} onChange={e => onSet(e.target.value || null)} aria-label={label}>
 			<option value="">{"—"}</option>
-			{choice.options.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}</option>)}
+			{choice.options.map(o => <option key={o.value} value={o.value}>
+				{optLabel(o, t)}{signOf(choice, o)}{o.source ? ` (${sourceText(idx, o.source)})` : ""}
+			</option>)}
 		</select>}
 		{current ? <button type="button" className="btn btn-xs" onClick={() => {
 			const ent = lookup(current);
@@ -163,7 +200,7 @@ function PickChoice ({choice, onSet}) {
 	const groups = optionGroups(choice.options, t);
 	const homebrew = choice.options.filter(o => o.group === "homebrew").length;
 	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
-		return <ChosenAndList options={choice.options} value={value} limit={count} kind={choice.kind} startOpen={value.length < count}
+		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={value} limit={count} kind={choice.kind} startOpen={value.length < count}
 			onToggle={v => {
 				if (value.includes(v)) onSet(value.filter(x => x !== v));
 				else if (count === 1) onSet([v]);
@@ -270,11 +307,11 @@ function AsiChoice ({choice, onSet}) {
 			})}>{t("choice.feat")}</button>
 		</div>
 		{v.mode === "feat" ? (feats.length > LIST_THRESHOLD
-			? <ChosenAndList options={feats} value={v.feat ? [v.feat] : []} limit={1} kind="feat" startOpen={!v.feat}
+			? <ChosenAndList options={feats} unmet={choice.unmet} value={v.feat ? [v.feat] : []} limit={1} kind="feat" startOpen={!v.feat}
 				onToggle={f => onSet({mode: "feat", feat: f === v.feat ? null : f})} />
 			: <select value={v.feat || ""} onChange={e => onSet({mode: "feat", feat: e.target.value || null})}>
 				<option value="">{"—"}</option>
-				{feats.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)} ({sourceText(idx, o.source)})</option>)}
+				{feats.map(o => <option key={o.value} value={o.value}>{optLabel(o, t)}{signOf(choice, o)} ({sourceText(idx, o.source)})</option>)}
 			</select>) : <div className="row">{[0, 1].map(i => <label key={i} className="row small">+1
 			<select value={picks[i] || ""} onChange={e => setPick(i, e.target.value)}>
 				<option value="">{"—"}</option>
@@ -390,6 +427,7 @@ export function ChoiceCard ({choice, way = null, rule = null, char, onChange, so
 		{way ? <AltChoice choice={way} onSet={v => onChange(answer(char, idx, way.id, v, {sourcePolicy}).char)} /> : null}
 		{body}
 		<KnownElsewhere choice={choice} />
+		<UnmetNote decision={choice} />
 		<OptionSummaries choice={choice} />
 		{choice.type === "entity" ? <EntitySummary choice={choice} /> : null}
 		<RuleFold rule={rule} />
@@ -472,12 +510,13 @@ export function PoolCard ({pool, rule = null, char, onChange, sourcePolicy}) {
 		})}
 			{emptyHint()}
 		</div>
+		<UnmetNote decision={pool} />
 		{open && pool.options.length && pool.kind === "mastery" ? <div className="mt">
 			<MasteryPicker pool={pool} onToggle={toggle} full={full} />
 		</div> : open && pool.options.length && (isSpell || pool.kind === "optionalfeature" || pool.kind === "feat")
 			&& pool.options.length > LIST_THRESHOLD ? <div
 			className="mt">
-			<EntityPickList options={pool.options} value={value} limit={pool.limit} kind={pool.kind} onToggle={toggle} />
+			<EntityPickList options={pool.options} unmet={pool.unmet} value={value} limit={pool.limit} kind={pool.kind} onToggle={toggle} />
 		</div> : open && pool.options.length ? <div className="mt">
 			{pool.options.length > 12
 				? <input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} className="mb" />
@@ -489,16 +528,17 @@ export function PoolCard ({pool, rule = null, char, onChange, sourcePolicy}) {
 						onClick={() => toggle(o.value)}>{optLabel(o, t)}</button>
 					<button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${o.label}`} onClick={() => showEntity(o)}>{"ⓘ"}</button>
 				</span>)}</div>
-			</div>) : <div className="chips">{shown.map(o => <span key={o.value} className="row" style={{gap: 0}}>
+			</div>) : <><UnmetLegend unmet={pool.unmet} /><div className="chips">{shown.map(o => <span key={o.value} className="row" style={{gap: 0}}>
 				<button type="button" className={`chip${value.includes(o.value) ? " on" : ""}`} disabled={!value.includes(o.value) && full}
 					onClick={() => toggle(o.value)} title={o.hint || ""}>
 					{optLabel(o, t)}
+					{pool.unmet?.includes(o.value) ? <UnmetSign /> : null}
 					{o.hint ? <span className="small muted"> ({o.hint})</span> : null}
 				</button>
 				{o.entity
 					? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${o.label}`} onClick={() => showEntity(o)}>{"ⓘ"}</button>
 					: null}
-			</span>)}</div>}
+			</span>)}</div></>}
 		</div> : null}
 		<RuleFold rule={rule} />
 	</div>;

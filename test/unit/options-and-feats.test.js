@@ -30,7 +30,7 @@ test("a feat of the queue gives its fields, and it knows its place among the inc
 	featQueue.add({key: null, originId: "c"});
 	feats.readQueue();
 	assert.deepEqual([[...proficiencies.saves], entry.partsBefore, entry.partsAfter, features.all.map(f => f.name)], [["wis"], 1, 2, ["Resilient"]]);
-	assert.deepEqual([feats.open.map(e => e.originId), feats.notes.list], [["c"], [{key: "warn.unknownFeat", params: {key: "lost|hb"}}]]);
+	assert.deepEqual([feats.read.map(e => [e.originId, e.feat?.name]), feats.notes.list], [[["a", "Resilient"], ["b", undefined], ["c", undefined]], [{key: "warn.unknownFeat", params: {key: "lost|hb"}}]]);
 });
 
 test("a Decision offers the feats up to its level, and always the stored one", () => {

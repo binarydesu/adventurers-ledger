@@ -18,7 +18,7 @@ All editions have the features on this page. What only one edition has is in its
 - Any start level from 1 to 20, and characters with more than one class. The step "Class" has a level for each class.
 - 2014 rules: another skill or tool, when two of species, background and start class give the same one.
 - The text of the rule at each decision, if the data has one.
-- The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites.
+- The builder shows each open decision and says what it is for. A live preview shows the result. Feat choices respect level prerequisites. A sign marks feats and options with other prerequisites that the character does not meet.
 - A dice button on every decision picks a random valid option. One click fills all open decisions.
 - Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`).
 - Custom background by the 2014 or the 2024 rules.

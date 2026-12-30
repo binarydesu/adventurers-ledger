@@ -21,7 +21,8 @@ const hero = (str, {choices = {}, ...more} = {}) => ({
 	levels: Array.from({length: 8}, () => ({class: "trainee|tst", hp: null})), choices: {[L4]: "needs might|tst", ...choices}, ...more,
 });
 const warned = char => evaluate(char, own).warnings.filter(w => w.key === "warn.featPrereq").map(w => w.params);
-const [PLAIN, HINT] = [[{feat: "Needs Might"}], [{feat: "Needs Might", item: true}]];
+const MIGHT = {feat: "Needs Might", needs: "Str 13"};
+const [PLAIN, HINT] = [[MIGHT], [{...MIGHT, item: true}]];
 
 test("the warning has the hint when the character has the score only with an item", () => {
 	const char = hero(12, {inventory: [TOME]});
@@ -44,7 +45,7 @@ test("a later increase and an active effect give no hint", () => {
 });
 
 test("no hint when something else is missing too", () => {
-	assert.deepEqual(warned(hero(12, {choices: {[L4]: "needs level|tst"}, inventory: [TOME]})), [{feat: "Needs Level"}]);
+	assert.deepEqual(warned(hero(12, {choices: {[L4]: "needs level|tst"}, inventory: [TOME]})), [{feat: "Needs Level", needs: "Level 9, Str 13"}]);
 });
 
 test("a custom modifier for the ability ends the warning", () => {
@@ -52,7 +53,7 @@ test("a custom modifier for the ability ends the warning", () => {
 });
 
 test("the text of the hint says what to do", () => {
-	assert.equal(t("warn.featPrereq", {feat: "Needs Might"}), "Prerequisites for Needs Might are not met.");
-	const text = t("warn.featPrereq.item", {feat: "Needs Might", item: true});
-	for (const part of [/^Prerequisites for Needs Might are not met\./, /Items do not count/, /custom modifier/, /twice/]) assert.match(text, part);
+	assert.equal(t("warn.featPrereq", MIGHT), "Prerequisites for Needs Might are not met: Str 13.");
+	const text = t("warn.featPrereq.item", {...MIGHT, item: true});
+	for (const part of [/^Prerequisites for Needs Might are not met: Str 13\./, /Items do not count/, /custom modifier/, /twice/]) assert.match(text, part);
 });
