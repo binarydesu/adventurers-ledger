@@ -2529,6 +2529,7 @@ export default {
 	"brew.loadFailed": "Could not load {name}: {message}",
 	"brew.depLoading": "Loading a file it needs first: {name}",
 	"brew.depMissing": "It needs the source {source}. You do not have it, and the repository does not list it.",
+	"brew.needsSources": "{name} needs these sources, which you do not have: {sources}. Add their files too.",
 	"brew.notJson": "The file is not valid JSON.",
 	"brew.tooLarge": "The file is too large for this server.",
 	"brew.deprecatedHint": "The authors marked this file as outdated. There may be a newer file.",

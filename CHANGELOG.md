@@ -47,7 +47,7 @@
 - Resources: many features have a counter that had none, such as Portent, Arcane Ward, Tides of Chaos, Healing Light, Unwavering Mark and Divine Intervention. Pools of dice work too, and a feature with several parts has one counter for each part. The counter of Arcane Ward counts how often you make the ward, not its hit points.
 - 2014 rules: the Psi Warrior and the Soulknife have a counter for the Psionic Energy Dice.
 - The unarmed strike of a character with a Strength below 10 deals 1 plus the negative modifier, so 0, as both rules versions say. Before, it dealt 1.
-- Homebrew from a repository: "Load" also adds the files that a file names under `includes`, not only the ones under `dependencies`. A needed file that fails no longer stops the file that needs it. The page no longer reports official books as missing.
+- Homebrew from a repository: "Load" also adds the files that a file names under `includes`, not only the ones under `dependencies`. A needed file that fails no longer stops the file that needs it. The page no longer reports official books as missing. When you add one file from your device or from an address, the page names the sources that it needs and you do not have.
 - Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
 - Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.

@@ -99,6 +99,19 @@ test.describe("the list of the files", () => {
 		}
 	});
 
+	test("homebrew: an uploaded file names the sources that it needs and that are missing", async () => {
+		const brew = {
+			_meta: {sources: [{json: "NEEDY", full: "Needy Upload"}], includes: {spell: ["SomeGuide"]}, dependencies: {monster: ["MM"]}},
+			feat: [{name: "Needy Feat", source: "NEEDY", entries: ["A test feat."]}],
+		};
+		await page.goto("/#/homebrew");
+		await page.locator("input[type=file]").setInputFiles({name: "Needy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(brew))});
+		await expect(page.getByText("Needy needs these sources, which you do not have: SomeGuide. Add their files too.")).toBeVisible();
+		const {homebrew} = await (await page.request.get("/api/homebrew")).json();
+		const {id} = homebrew.find(b => b.name === "Needy");
+		await page.request.delete(`/api/homebrew/${id}`, {headers: {"X-Requested-With": "ledger"}});
+	});
+
 	test("homebrew: select several files, switch them off and on, and delete them in one step", async () => {
 		// Own files for this test. The files of the tests above stay: later tests use them.
 		const headers = {"X-Requested-With": "ledger"};

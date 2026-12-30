@@ -6,6 +6,7 @@ import {useT} from "../i18n/index.js";
 import {DataBuilding, PageWait} from "../components/ui.jsx";
 import {HomebrewBrowser} from "../components/sources/HomebrewBrowser.jsx";
 import {HomebrewList} from "../components/sources/HomebrewList.jsx";
+import {MissingSources, needsOf} from "../components/sources/MissingSources.jsx";
 import {HOMEBREW_REPO} from "../lib/public-repos.js";
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -19,6 +20,7 @@ export function HomebrewPage () {
 	const [url, setUrl] = useState(() => String(storage.get("ledger.brewAddress", "")));
 	const [busy, setBusy] = useState(false);
 	const [tab, setTab] = useState("installed");
+	const [needs, setNeeds] = useState([]); // of the file that the user added last
 	const {load, error} = usePageLoad(useCallback(async () => setList((await get("/api/homebrew")).homebrew), []));
 	useEffect(() => {
 		load();
@@ -34,8 +36,10 @@ export function HomebrewPage () {
 	};
 	const upload = async (text, name) => {
 		setBusy(true);
+		setNeeds([]);
 		try {
 			const res = await store(text, name);
+			setNeeds([needsOf(res.homebrew.name, text)]);
 			toast(t("brew.uploaded", {name: res.homebrew.name, count: res.homebrew.count}), "success");
 		} catch (e) {
 			toast(e.message, "error");
@@ -97,6 +101,7 @@ export function HomebrewPage () {
 			</form>
 		</div>
 		<p className="small muted">{t("brew.urlHint")}</p></>}
+		<MissingSources needs={needs} installedSources={installedSources} onClose={() => setNeeds([])} />
 		<HomebrewList list={list} isAdmin={isAdmin} reload={load} />
 		</>}
 	</div>;

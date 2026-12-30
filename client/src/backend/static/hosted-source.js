@@ -212,6 +212,8 @@ export async function addBrew (file) {
 	if (clash) throw Object.assign(new Error(`${name}: "${clash.name}" has this source already`), {clash: true});
 	const text = JSON.stringify(checked.data);
 	known.push({id: await saveBrew({name, sources, text}), name, size: text.length, sources});
+	// The stored text has no `_meta.dependencies`, so the caller gets the one of the file.
+	return {name, text: await file.text()};
 }
 
 /** Store the homebrew files of the DM: [{name, text}]. A file whose source is there already is no problem. Returns the messages of the others. */
