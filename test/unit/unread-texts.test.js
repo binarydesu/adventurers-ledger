@@ -36,6 +36,17 @@ function checkReader (read, good, bad) {
 test("natural weapons, 2014: another creature, a condition, and a weapon that is gone", () => {
 	checkReader(natural, "Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage.", [
 		"Your familiar's claws are natural weapons that deal {@damage 1d10} slashing damage.",
+		"The spirit's claws are natural weapons that deal {@damage 1d10} slashing damage.",
+		"Your mount's hooves are natural weapons that deal {@damage 1d10} bludgeoning damage.",
+		"Your steed has hooves. Its hooves are natural weapons that deal {@damage 1d10} bludgeoning damage.",
+		"Each ally within 30 feet of you grows claws. Their claws are natural weapons that deal {@damage 1d10} slashing damage.",
+		"Your claws are no longer natural weapons. They deal {@damage 1d6} slashing damage.",
+		"Your claws would be natural weapons. They deal {@damage 1d6} slashing damage.",
+		"Your claws are natural weapons. They deal {@damage 1d6} slashing damage, provided that you wear no gloves.",
+		"Your claws are natural weapons. They deal {@damage 1d6} slashing damage as long as you wear no gloves.",
+		"Your claws are natural weapons. They deal {@damage 1d6} slashing damage when the target is prone.",
+		"Your claws are natural weapons. They deal {@damage 1d6} slashing damage as well as {@damage 1d6} fire damage.",
+		"Your claws are natural weapons. They deal {@damage 1d6} slashing damage together with {@damage 1d6} fire damage.",
 		"The creature's bite is a natural weapon. On a hit, it deals {@damage 2d8} piercing damage.",
 		"The beast's horns are natural weapons. If it hits with them, the target takes {@damage 1d8} piercing damage.",
 		"Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage to plants only.",
@@ -53,6 +64,9 @@ test("natural weapons, 2024: another creature, a condition, and a weapon that is
 		"Your companion has claws that it can use to make Unarmed Strikes. When it hits with them, the strike deals {@damage 1d6} plus your Strength modifier Slashing damage.",
 		`You have claws that you can use to make Unarmed Strikes. ${hit} if the target is a Construct.`,
 		`You have claws that you can use to make Unarmed Strikes. ${hit} against Constructs.`,
+		`You have claws that you can use to make Unarmed Strikes. ${hit} when the target is Prone.`,
+		`You have claws that you can use to make Unarmed Strikes. ${hit} as long as the target is Prone.`,
+		"Your spirit has claws that it can use to make Unarmed Strikes. When it hits with them, the strike deals {@damage 1d6} plus your Strength modifier Slashing damage.",
 		`You have claws that you can use to make Unarmed Strikes. ${hit} to objects.`,
 		`You have claws that you can use to make Unarmed Strikes. ${hit} plus Poison damage equal to your Proficiency Bonus.`,
 		`You no longer have claws that you can use to make Unarmed Strikes. ${hit}.`,
@@ -82,6 +96,7 @@ test("better unarmed strikes, 2014: some targets, some hits, and a condition", (
 		"While you are below 0 degrees, your unarmed strikes deal {@damage 1d6} cold damage.",
 		"Your unarmed strikes deal {@damage 1d4} bludgeoning damage and {@damage 3d6} fire damage.",
 		"Your ally's unarmed strikes deal {@damage 1d6} bludgeoning damage.",
+		"Your unarmed strikes deal {@damage 1d4} bludgeoning damage as well as {@damage 3d6} fire damage.",
 		"Your unarmed strikes no longer deal {@damage 1d6} bludgeoning damage.",
 	]);
 });

@@ -93,10 +93,16 @@ function abilitiesOfStrike ({column, ability, both}, all) {
 	return [...new Set([first, ...(canUseDexterity ? ["dex"] : []), ...(other ? [abilityOf(other)] : [])])];
 }
 
+/** The place of the sentence with a better strike, and whether its damage counts only under a condition: {at, isLeftOut}, or null. */
+function findStrike (lines) {
+	const at = lines.findIndex(line => findForm([line], BETTER_STRIKES));
+	return at < 0 ? null : {at, isLeftOut: isLimited(wordsBehind(findForm([lines[at]], BETTER_STRIKES)))};
+}
+
 /** The better unarmed strike that a block gives for good, or null. */
 function readStrike ({lines, above}, all, facts) {
-	const at = lines.findIndex(line => findForm([line], BETTER_STRIKES));
-	if (at < 0 || isLimited(wordsBehind(findForm([lines[at]], BETTER_STRIKES)))) return null;
+	const {at, isLeftOut} = findStrike(lines) || {isLeftOut: true};
+	if (isLeftOut) return null;
 	const before = [...above, ...lines.slice(0, at)];
 	const isOpen = before.some(line => hasCondition(line) || PICKED_ONCE.test(line)) || timeOf(before, [], "") || lines.some(line => OF_AN_EFFECT.test(line));
 	const die = isOpen ? null : strikeDie(lines.slice(at), facts);
@@ -131,4 +137,10 @@ export function betterStrikes (named, classes, {isArmored, hasEmptyHands = false
 			return blocks.map(block => readStrike(block, all, {classes, hasEmptyHands, level: ofClass}));
 		})
 		.filter(Boolean);
+}
+
+/** The names of the features with a better strike that `betterStrikes` leaves out, because its damage counts only under a condition. */
+export function limitedStrikes (named) {
+	const isLeftOut = ({lines}) => findStrike(lines)?.isLeftOut;
+	return named.filter(({entries}) => Array.isArray(entries) && blocksOf("", entries, READING.weapons).some(isLeftOut)).map(({name}) => name);
 }

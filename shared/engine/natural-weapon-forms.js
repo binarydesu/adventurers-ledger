@@ -80,7 +80,7 @@ export const IS_STRIKE = /\bunarmed (?:strikes?|attacks?)\b/i;
 /** "This attack is not an Unarmed Strike.", "It is not a weapon or an Unarmed Strike." */
 export const IS_NO_STRIKE = /\bnot (?:a weapon or )?an unarmed strike\b/i;
 
-const BODY_PART = "(?:bite|claws?|fangs?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|stinger|tusks?|beak|tentacle)";
+export const BODY_PART = "(?:bite|claws?|fangs?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|stinger|tusks?|beak|tentacle)";
 /** "You gain a bite attack", "you can make a claw attack", "a natural bite attack": the text calls the weapon an attack. */
 export const NAMED_ATTACK = new RegExp(
 	`\\byou (?:gain|have|possess|can make) an? (?:natural |melee )?(?<weapon>${BODY_PART}) attack\\b|\\bnatural (?<natural>${BODY_PART}) attack\\b`, "i",

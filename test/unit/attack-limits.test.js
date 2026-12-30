@@ -47,5 +47,44 @@ test("words behind the damage that are no condition change nothing", () => {
 		"If you hit, you deal piercing damage equal to {@damage 1d6} + your Strength modifier if using your left claw or slashing damage if using your right one.",
 		"They deal {@damage 1d6} slashing damage on a hit if it's empty.",
 		"They deal {@damage 1d6} slashing damage on a hit; only a fiend feels no pain.",
+		// A larger die, more to add, and targets that every hit has
+		"They deal {@damage 1d6} slashing damage, increasing to {@damage 1d8} at 5th level.",
+		"They deal {@damage 1d6} slashing damage in addition to your Strength modifier.",
+		"They deal {@damage 1d6} slashing damage to any creature they hit.",
+		"When you hit with them, you deal {@damage 1d6} slashing damage to one creature within reach.",
+		"When you hit with them, you deal {@damage 1d6} slashing damage to a target within 5 feet of you.",
+		"When you hit with them, you deal {@damage 1d6} slashing damage to a creature of your choice that you can see.",
 	]) assert.deepEqual(read(text), ["1d6"], text);
+});
+
+test("a larger die in the sentence of the damage counts from its level on", () => {
+	const text = "If you hit with them, you deal {@damage 1d4} slashing damage, increasing to {@damage 1d6} at 5th level and {@damage 1d8} at 11th level.";
+	const dieAt = level => naturalWeapons([{name: "Gift", entries: [`Your claws are natural weapons. ${text}`]}], level).map(weapon => weapon.die);
+	assert.deepEqual([1, 4, 5, 11].map(dieAt), [["1d4"], ["1d4"], ["1d6"], ["1d8"]]);
+});
+
+test("a sentence before the weapon that is about something else does not take the weapon away, with the words of both books", () => {
+	const before = [
+		"Your companion gains a +2 bonus to its armor class.", "Previously, you could not speak.", "You no longer have to eat.",
+		"Your familiar's bite is a natural weapon that deals {@damage 1d4} piercing damage.", "Your ally can stand up.",
+	];
+	const own = [
+		"Your claws are natural weapons. If you hit with them, you deal {@damage 1d6} slashing damage.",
+		"You have claws that you can use to make Unarmed Strikes. When you hit with them, the strike deals {@damage 1d6} plus your Strength modifier Slashing damage.",
+	];
+	for (const text of own) {
+		const dice = sentence => naturalWeapons([{name: "Gift", entries: [sentence, text]}]).map(weapon => weapon.die);
+		for (const sentence of before) assert.deepEqual(dice(sentence), ["1d6"], sentence);
+	}
+});
+
+test("the sheet names a better unarmed strike that it leaves out, with both rules", () => {
+	const texts = ["Your unarmed strikes deal {@damage 1d6} bludgeoning damage", "You can roll {@damage 1d6} in place of the normal damage of your Unarmed Strike"];
+	for (const ruleset of ["2014", "2024"]) {
+		for (const text of texts) {
+			assert.deepEqual(sheetWith(`${text}.`, ruleset).limits, [], text);
+			assert.deepEqual(sheetWith(`${text} against undead.`, ruleset).limits, [["Gift", "attacks"]], text);
+		}
+		assert.deepEqual(sheetWith("Your unarmed strikes deal {@damage 1d8} slashing damage and {@damage 1d8} fire damage.", ruleset).limits, [["Gift", "attacks"]]);
+	}
 });

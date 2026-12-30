@@ -10,7 +10,7 @@ import {averageOf} from "./damage-text.js";
 import {blocksOf, findForm, MAX_DEPTH, MAX_SENTENCE, READING, sentencesOf} from "./feature-text.js";
 import {dieAtLevel, emptyHandsDie, fullDie, laterDice, laterParagraphs} from "./level-dice.js";
 import {
-	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
+	BODY_PART, IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
 	abilitiesOf, attackNameIn, isBareStrike, isOnlyForDamage, nounIn, ownAbilityIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {LISTS_OPTIONS, MAY_LIST_OPTIONS} from "./pick-words.js";
@@ -31,6 +31,8 @@ const linesOf = text => sentencesOf(text, READING.naturalWeapons);
 
 const isAboutStrike = line => IS_STRIKE.test(line) && !IS_NO_STRIKE.test(line);
 const isAboutWeapon = line => IS_WEAPON.test(line) || NAMED_ATTACK.test(line);
+const HAS_BODY_PART = new RegExp(`\\b${BODY_PART}\\b`, "i");
+const namesWeapon = line => isAboutWeapon(line) || isAboutStrike(line) || HAS_BODY_PART.test(line);
 
 /** Stands for a weapon whose damage counts only under a condition. */
 const LIMITED = Object.freeze({});
@@ -85,7 +87,7 @@ const OWN_BONUS = /\+\d bonus to (?:its|their|your|the) attack and damage rolls\
 function weaponOf (hit, next, {name, feature, level, strikeAbility}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
 	const known = [...before, ...lines.slice(0, hit.at + 1)];
-	if (!isThere(known, level) || isNotOwn(known)) return null;
+	if (!isThere(known, level) || isNotOwn(known.filter(namesWeapon))) return null;
 	if (isLimited(hit.behind)) return LIMITED;
 	const emptyHands = emptyHandsDie(lines.slice(hit.at, next), level);
 	const later = laterDice(lines.slice(hit.at, next), hit.die ? fullDie(hit.die) : null);

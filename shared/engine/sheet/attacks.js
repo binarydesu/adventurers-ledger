@@ -1,6 +1,6 @@
 // The attacks: one row for each weapon in hand, for each weapon that a feature creates and for each natural weapon, and
 // the unarmed strike.
-import {betterStrikes} from "../better-strikes.js";
+import {betterStrikes, limitedStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
@@ -360,7 +360,7 @@ function attacksOfFeatures (facts, style) {
 /** The names of the features whose attack has no row, because its damage counts only under a condition. */
 export function attacksWithLimit (facts) {
 	const named = withLevels(facts, facts.named);
-	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named)])];
+	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named), ...limitedStrikes(withLevels(facts, facts.withUses))])];
 }
 
 /**

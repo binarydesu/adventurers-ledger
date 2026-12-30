@@ -957,7 +957,7 @@ export default {
 	"finding.skills.value": "{field}: the app cannot give it to \"{value}\", only to a skill.",
 	"finding.field": "The app does not know the field {field}.",
 	"finding.time": "{field}: it counts only for a time, so it is not on the sheet.",
-	"finding.limit": "{field}: the damage counts only under a condition, so it is not on the sheet.",
+	"finding.limit": "{field}: the damage has a condition or a part that the app does not know, so it is not on the sheet.",
 	"finding.early": "The character does not get this feature, because its level comes before the choice of the subclass.",
 	"finding.early.value": "The character does not get this feature, because its level ({value}) comes before the choice of the subclass.",
 	"finding.twice": "It is in more than one list, but it counts only once. Choose another option in one of the lists.",

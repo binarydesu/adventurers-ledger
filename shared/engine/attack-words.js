@@ -59,6 +59,8 @@ const TWO_IN_ONE = new RegExp([
 	",? and (?=you (?:can|may) (?:roll|use) (?:an? )?\\d{0,2}d\\d)",
 	// "Your horns deal …, while your tail deals …"
 	",? (?:while|and) (?=your [a-z' ]{1,60} deals?\\b)",
+	// "Your claws deal 1d4 slashing damage, increasing to 1d6 at 5th level"
+	`,? (?:and )?(?=increasing to (?:an? )?${DICE}\\b)`,
 ].join("|"), "i");
 
 /** A sentence in the usual words, as a list, because some of them are two sentences. */
