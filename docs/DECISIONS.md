@@ -35,7 +35,8 @@ repository.
   choice gives a warning.
 - The spells of items do not count for the prerequisite of a feat. A warning tells the player what to do.
 - The player adds resistances and immunities by hand if no rule of the data gives them always.
-- The values of counters come from the text of the rules, not from the files for Foundry VTT.
+- The values of counters come from the text of the rules, not from the files for Foundry VTT. The tests
+  with real data compare the counters with these files.
 - A counter with more spent uses than its maximum has 0 uses left. The stored value stays until somebody changes the
   counter or rests.
 - The app never gives ammunition back after a fight.

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {betterStrikes} from "../../shared/engine/better-strikes.js";
-import {attacksWithNaturalWeapon, naturalWeapons, specialAttack} from "../../shared/engine/natural-weapons.js";
+import {naturalWeapons, specialAttack} from "../../shared/engine/natural-weapons.js";
 import {attackRows, hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 
@@ -160,7 +160,6 @@ test("the words of an attack with a natural weapon", () => {
 		"As a bonus action, you can make an attack with your barbs to push a target.",
 	]) assert.equal(found(text), true, text);
 	for (const text of ["When you make an attack with your barbs, you shout.", "As a bonus action, you can make an attack with your sword."]) assert.equal(found(text), false, text);
-	assert.equal(attacksWithNaturalWeapon({origin: "class", entries: row("You can make one attack with your barbs.").entries}), false);
 });
 
 test("a hit with an unarmed strike still is a weapon when the text names one", () => {
