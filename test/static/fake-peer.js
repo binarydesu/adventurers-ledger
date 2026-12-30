@@ -70,8 +70,9 @@
 		}
 
 		async post (to, message) {
-			const res = await fetch(`/broker?id=${encodeURIComponent(to)}`, {method: "POST", body: JSON.stringify(message)});
-			if (!res.ok && message.description?.type === "offer") this.fail("peer-unavailable");
+			// Without a network the message is lost, as with the real broker. WebKit still hears the broker then.
+			const res = await fetch(`/broker?id=${encodeURIComponent(to)}`, {method: "POST", body: JSON.stringify(message)}).catch(() => null);
+			if (res && !res.ok && message.description?.type === "offer") this.fail("peer-unavailable");
 		}
 
 		fail (type) {
