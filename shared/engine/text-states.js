@@ -3,7 +3,7 @@
 // states from the text, with the same sentences that text-grants.js knows for lasting values. It also finds what the
 // player picks for it, for example one damage type. A sentence with another form gives nothing.
 import {sentenceValues} from "./text-grants.js";
-import {advantageOf} from "./text-advantage.js";
+import {advantageOf, rollsOf} from "./text-rolls.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
 import {DAMAGE_TYPES, SKILLS, displayName, lc, slug, stripTags} from "../util.js";
 
@@ -25,6 +25,7 @@ const A_TIME = new RegExp(`\\bfor (?:the next |up to |a duration of )?${COUNT} (
 const NO_STATE = [
 	/\b(?:again|regains?|can't (?:use|do)|expended)\b[^.]*\b(?:until|when|rest)\b/gi,
 	/\bonce you (?:use|have used)\b/gi,
+	/\buntil they\b[^.,]*/gi,
 	/\b(?:while|as long as|if|even (?:while|when|if)) [^.,]{0,30}\b(?:wearing|wielding|isn't active|incapacitated|conscious)\b[^.,]*/gi,
 ];
 const withoutLimits = line => NO_STATE.reduce((words, form) => words.replace(form, ""), line);
@@ -42,7 +43,8 @@ const IN_STATE = [
 	RAGING,
 	"(?:while|when|as long as) (?:you(?:'re| are) )?(?:in|within|using|under|wearing|wreathed in|surrounded by|transformed(?: by| using| with| into)?) "
 		+ `(?:this|that|the|your|these) ${SOMETHING}`,
-	"(?:while|when|as long as) (?:you(?:'re| are) )?(?:shifted|transformed|enlarged|manifested|in it|active|under this effect)",
+	"(?:while|when|as long as) (?:you(?:'re| are) )?(?:(?:shape-?)?shifted(?: with this (?:trait|feature))?|transformed"
+		+ "|enlarged|manifested|in it|active|under this effect)",
 	`(?:while|when|as long as) (?:it|they|(?:this|the|your|these) ${SOMETHING}) ${LASTING}`,
 	"(?:while|as long as) you (?:maintain|are maintaining) (?:your )?concentration on [^,.]{3,40}",
 	"while (?:you(?:'re| are) )?(?:maintaining concentration|concentrating) on [^,.]{3,40}",
@@ -176,7 +178,7 @@ function valuesOf (part) {
 	return TWICE_AS_FAST.test(part) ? {rules: [{speedTimes: 2}]} : sentenceValues(part);
 }
 
-const LISTS = ["skills", "resist", "immune", "conditionImmune", "senses", "speeds", "rules", "changes"];
+const LISTS = ["skills", "resist", "immune", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
 /** Adds the values of a sentence to the ones of a state. */
 function merge (into, more) {
 	for (const field of LISTS) if (more[field]?.length) into[field] = [...(into[field] || []), ...more[field]];
@@ -233,10 +235,24 @@ function timeOf (line) {
 /** The words that can name the state of another feature: "while in your Starry Form", "when you assume your Form of Dread" */
 const NAMES_STATE = /\b((?:while|during|until|as long as|duration of|if you are|when(?:ever)? you (?:use|activate|enter|assume|manifest|take on|transform)|transformed using)\b[^.;]{3,90})/i;
 
+/** "While Bloodied, you have Advantage on attack rolls." */
+const LEADING = /^((?:while|when|whenever|if|as long as|once|during|in) [^,]{3,120}), (?=your?\b)/i;
+/** From such words on, the text is about something that the player starts or uses up. */
+const STARTS_USE = /\b(?:as an? (?:[a-z]+ )?(?:action|reaction)|(?:use|take|using) (?:an?|your|this) (?:[a-z]+ )?(?:action|reaction)|expend(?:ing)?|spend(?:ing)?)\b|\b(?:while|when|if|until|unless|once|choose)\b/i;
+const ACTS = /\b(?:as an? (?:bonus |magic )?action|(?:use|take) (?:an?|your|the) (?:bonus |magic )?action to)\b/i;
+
+/** The changes and the notes of a sentence that count only under a condition: all of them are notes. */
+function onlyWhen ({changes, notes}, when) {
+	const start = when.charAt(0).toLowerCase() + when.slice(1);
+	const advantage = changes.length ? [{targets: changes.map(({target}) => target), kind: "advantage", condition: start}] : [];
+	return {changes: [], notes: [...advantage, ...notes.map(note => ({...note, condition: [note.condition, start].filter(Boolean).join(", ")}))]};
+}
+
 class Reader {
 	constructor ({name, entries, names, inner, isClass}) {
 		Object.assign(this, {name, entries, names, inner, isClass});
 		this.found = new Map(); // name of the state -> {name, values, options, ends, rests}
+		this.always = {changes: [], notes: []}; // the rolls that the text changes without a state
 		this.types = null; // the damage types of which the text lets the player choose one before it names the resistance
 	}
 
@@ -291,6 +307,8 @@ class Reader {
 			this.#add(found, {...now, time: now.time || (isInState ? "short" : null)});
 			return;
 		}
+		if (!(isInState || time || at.time || at.rests || at.option || at.acts || named)) this.#readRolls(line);
+		if (ACTS.test(line)) at.acts = true;
 		if (time) at.time = time;
 		if (named) at.of = named;
 		if (CHOICE.test(line)) at.isChoice = true;
@@ -298,6 +316,25 @@ class Reader {
 		const chooses = CHOOSES.map(form => form.exec(line)).find(Boolean);
 		const types = chooses && typesOf(chooses);
 		if (types) this.types = typeOptions(types.map(type => [type]));
+	}
+
+	/** What counts all the time for a roll, or what the player has to know at a roll. */
+	#readRolls (line) {
+		const text = plain(line);
+		const whole = rollsOf(text);
+		if (whole) {
+			merge(this.always, whole);
+			return;
+		}
+		const [start = "", when = ""] = LEADING.exec(text) || [];
+		const parts = text.slice(start.length).split(NEXT_PART).map(part => part.trim());
+		parts.forEach((part, i) => {
+			const before = parts.slice(0, i).join(", ");
+			// "All creatures nearby are happy and have advantage" is not about the character.
+			if (STARTS_USE.test(before) || (/^(?:have|gain|are)\b/i.test(part) && !/^your?\b/i.test(before))) return;
+			const rolls = rollsOf(withYou(part));
+			if (rolls) merge(this.always, when ? onlyWhen(rolls, when) : rolls);
+		});
 	}
 
 	#readRest (line, at) {
@@ -313,6 +350,7 @@ class Reader {
 		const isList = all.length > 1;
 		for (const entry of entries) {
 			if (typeof entry === "string") {
+				at.acts = false; // a new paragraph is about something else, but a list belongs to the paragraph before it
 				for (const line of sentences(entry).flatMap(sentence => sentence.split(OWN_STATE))) this.#readLine(line, at);
 				continue;
 			}
@@ -343,12 +381,19 @@ const withoutParents = options => options.filter(({value}) => !options.some(opti
  * counts at once. The player of a species or a feat chooses such options in the builder. `isActive`: all of the text is about the
  * state, as for a spell.
  */
-export function readStates ({name, entries}, {names = [], inner = () => null, isClass = false, isActive = false} = {}) {
+export const readStates = (feature, options) => readLasting(feature, options).states;
+
+/**
+ * The same with what counts outside of a state: {states, always}. `always` has the `changes` and the `notes` of `rollsOf`
+ * in text-rolls.js.
+ */
+export function readLasting ({name, entries}, {names = [], inner = () => null, isClass = false, isActive = false} = {}) {
 	const reader = new Reader({name, entries, names, inner, isClass});
 	reader.read(entries, {time: isActive ? "short" : null, of: null, rests: null, option: null, isChoice: false});
-	return [...reader.found.values()].map(state => ({
+	const states = [...reader.found.values()].map(state => ({
 		...state,
 		options: withoutParents([...state.options.values()]),
 		ends: state.rests ? null : state.ends,
 	})).filter(state => state.options.length || !isEmpty(state.values));
+	return {states, always: reader.always};
 }

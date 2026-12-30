@@ -24,7 +24,7 @@ const FACETS = {
 	spellcasting: s => s.spellcasting.classes.map(c => [c.dc, c.attack]),
 	classDice: s => s.classDice,
 	critical: s => s.criticalFrom,
-	rolls: s => (s.states || []).flatMap(({changes}) => changes),
+	rolls: s => [(s.states || []).flatMap(({changes}) => changes), s.rollMods.filter(({source}) => source === "effect"), s.rollNotes],
 };
 /** The data has these values in fields of the species, not in the trait. */
 const FIELDS_OF_SPECIES = ["speed", "resist", "immune", "senses", "skills", "proficiencies"];

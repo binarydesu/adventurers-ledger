@@ -118,6 +118,11 @@ const FORMS = [
 		form(BONUS_TO, "damage rolls (?:on ranged attacks )?", ROLLS, "with (?:the )?([a-z]+) and (?:the )?([a-z]+)"),
 		([bonus, ...weapons]) => ({weaponDamage: Number(bonus), weapons: weapons.map(name => name.replace(/s$/, ""))}),
 	],
+	[
+		form("(?:in addition, )?you (?:also )?count as one size larger when determining your carrying capacity(?: and [^.]*)?"),
+		() => ({carrySizes: 1}),
+	],
+	[form("your carrying capacity(?: \\([^)]*\\))? is doubled(?:, and [^.]*)?"), () => ({carryTimes: 2})],
 	[form("(?:all (?:of )?)?your speeds increase by (\\d+) feet"), ([feet]) => ({speeds: Number(feet)})],
 	[
 		form("your (?:walking )?speed becomes (\\d+) feet,? unless your (?:walking )?speed is (?:already )?higher(?:, and your speed isn't reduced\\b.*)?"),

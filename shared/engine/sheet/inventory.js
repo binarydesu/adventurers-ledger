@@ -9,6 +9,7 @@ import {isProficientWeapon} from "../weapon-proficiency.js";
 
 /** How much a creature carries, by its size. The size comes from the data. `__proto__: null` keeps "constructor" and the like out. */
 const SIZE_LOADS = {__proto__: null, T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8};
+const SIZES = Object.keys(SIZE_LOADS);
 const POUNDS_PER_STRENGTH = 15;
 
 const round = n => Math.round(n * 100) / 100;
@@ -17,11 +18,16 @@ const weightOf = ({entry, item}) => (Number(item.weight) || 0) * quantityOf(entr
 const weightOfAll = list => round(sum(list.map(weightOf)));
 
 /** What the character can carry, and the weight of the inventory. */
-export function carriedWeight ({inventory, size, scores}) {
+export function carriedWeight ({inventory, size, scores, effects}) {
 	// The contents of a Bag of Holding and the like add nothing. A bag with quantity 0 is not there.
 	const weightless = new Set(inventory.filter(i => i.bag && isWeightlessBag(i.item) && quantityOf(i.entry) > 0).map(i => i.entry.id));
+	const largest = SIZES.length - 1;
+	const larger = Math.max(0, ...effects.map(({rule}) => rule.carrySizes || 0));
+	const own = SIZES.includes(size) ? SIZES.indexOf(size) : SIZES.indexOf("M");
+	const load = SIZE_LOADS[SIZES[Math.min(largest, own + larger)]];
+	const times = effects.reduce((all, {rule}) => all * (rule.carryTimes || 1), 1);
 	return {
-		capacity: scores.str * POUNDS_PER_STRENGTH * (SIZE_LOADS[size || "M"] || 1),
+		capacity: scores.str * POUNDS_PER_STRENGTH * load * times,
 		weight: weightOfAll(inventory.filter(i => !weightless.has(i.container))),
 	};
 }

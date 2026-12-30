@@ -28,6 +28,9 @@
 - Sheet: a switch for a state that a feature gives for a time, such as Rage, Bladesong, Large Form or a transformation. While it is on, the sheet counts its values: armor class, speeds, senses, resistances, advantage on checks and saving throws, and the damage of a rage. The switches are in the tab "Features" and in the dialog "+ Effect", and the line "On you" shows what is on. A rest ends a state. This works for both rules versions, for partner content and for homebrew.
 - Sheet: a list for what you choose again at a rest or inside a state, such as the damage type of Fiendish Resilience, the skill of Whispers of the Dead or the animal of a rage.
 - Sheet: "+ Effect" has many more spells, such as Haste, Barkskin, Mage Armor, Stoneskin, Fly, Aid and Enlarge/Reduce. They change the armor class, the speeds, the senses, the resistances and the hit points. For a spell of partner content or homebrew, the app reads the effect from the text.
+- Sheet: advantage that a feature, a species, a feat or an item always gives counts in the roll, such as advantage on Initiative. It also adds 5 to a passive value, and disadvantage, for example from "Poisoned", takes 5 away.
+- Sheet: "Notes for rolls" below the skills names what you decide at the roll: advantage under a condition, such as "against being charmed", the lowest roll of Reliable Talent, and rolls that you can repeat, such as with Luck. The app does not change these rolls by itself.
+- Inventory: the carrying capacity counts features such as Powerful Build.
 - Damage: a resistance to all damage, or to all damage except some types, halves the damage.
 - Sheet: the number of attacks with a pact weapon stands beside the number of attacks.
 

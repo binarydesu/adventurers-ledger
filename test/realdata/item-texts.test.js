@@ -14,8 +14,10 @@ import {newCharacter} from "../../shared/character.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
+/** The values of an item in lists, also those for the rolls. */
+const listsOf = ({rolls, ...values}) => [...Object.values(values), ...Object.values(rolls)];
 const isFilled = value => (Array.isArray(value) ? value.length > 0 : Boolean(value));
-const givesValue = item => Object.values(itemValues(item)).some(isFilled);
+const givesValue = item => listsOf(itemValues(item)).some(isFilled);
 
 let idx;
 test("load data", opts, async () => {
@@ -41,7 +43,7 @@ for (const ruleset of ["2014", "2024"]) {
 		const same = [];
 		for (const [key, item] of idx.items) {
 			const {twice, knownSkills, ...values} = itemValues(item);
-			if (!Object.values(values).some(isFilled)) continue;
+			if (!listsOf(values).some(isFilled)) continue;
 			const without = {...idx, items: new Map(idx.items).set(key, {...item, entries: []})};
 			if (sheetWith(key) === sheetWith(key, without)) same.push(key);
 		}

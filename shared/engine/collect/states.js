@@ -2,8 +2,9 @@
 // states that are on give. The switch is play state and stands with the Modes: `state.modes` has "on" or the picked
 // option. text-states.js reads the texts.
 import {tableValues} from "../class-dice.js";
+import {itemValues} from "../item-values.js";
 import {pickedMode} from "../modes.js";
-import {readStates} from "../text-states.js";
+import {readLasting} from "../text-states.js";
 import {lc, slug} from "../../util.js";
 
 const ON = "on";
@@ -26,8 +27,11 @@ function innerText (inOther, ref) {
 	return inOther.find(feature => lc(feature.name) === lc(name))?.entries || null;
 }
 
-/** Each state with all that the features say about it: name -> [{feature, state}]. */
-function collectStates (collectors) {
+/**
+ * Each state with all that the features say about it: name -> [{feature, state}]. `always` gets what counts without a state,
+ * as {name, changes, notes}.
+ */
+function collectStates (collectors, always) {
 	const {classes} = collectors;
 	const {inOther, own} = splitFeatures(collectors);
 	const classNames = classes.keys.map(key => classes.of(key)).flatMap(({cls, subclass}) => [cls?.name, subclass?.name, subclass?.shortName]);
@@ -35,7 +39,9 @@ function collectStates (collectors) {
 	const byName = new Map();
 	for (const feature of own) {
 		const isClass = Boolean(feature.classKey);
-		for (const state of readStates(feature, {names, isClass, inner: ref => innerText(inOther, ref)})) {
+		const found = readLasting(feature, {names, isClass, inner: ref => innerText(inOther, ref)});
+		always.push({name: feature.name, ...found.always});
+		for (const state of found.states) {
 			const name = plainName(state.name);
 			byName.set(name, [...(byName.get(name) || []), {feature, state}]);
 		}
@@ -102,16 +108,25 @@ export function giveValues (lasting, name, values) {
 	}
 }
 
+/** The feature and the one that it names can both have a sentence. The last one, with the narrower name, counts. */
+function withoutTwins (notes) {
+	const textOf = ({name, ...note}) => JSON.stringify(note);
+	return notes.filter((note, i) => !notes.some((other, n) => n > i && textOf(other) === textOf(note)));
+}
+
 /**
- * Reads the states and gives the values of the ones that are on to the collectors: {switches, effects, skills}. `effects`
- * have the changed rolls in the form of the effects of the character. `skills` are proficiencies for a time.
+ * Reads the states and gives the values of the ones that are on to the collectors: {switches, effects, skills, notes}. `effects`
+ * have the changed rolls in the form of the effects of the character, also the ones that count without a state. `skills`
+ * are proficiencies for a time. `notes` are what the player has to know at a roll: {name, targets, kind, condition, value?}.
+ * `items` are the active items.
  */
-export function addStates (collectors) {
+export function addStates (collectors, items) {
 	const {values: lasting} = collectors;
-	const switches = [...collectStates(collectors)].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
+	const always = items.map(item => ({name: item.name, ...itemValues(item).rolls}));
+	const switches = [...collectStates(collectors, always)].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
 		.map(one => ({...one, values: [...(one.of ? [] : [{rules: tableRules(one.name, collectors)}]), ...one.values]}))
 		.map((one, _, all) => ({...one, isOn: isOn(one, all), values: givenBy(one)}));
-	const effects = [];
+	const effects = always.filter(({changes}) => changes.length).map(({name, changes}) => ({name, changes}));
 	const skills = [];
 	for (const {name, values} of switches.filter(one => one.isOn)) {
 		giveValues(lasting, name, values);
@@ -120,5 +135,6 @@ export function addStates (collectors) {
 			if (more.changes?.length) effects.push({name, changes: more.changes});
 		}
 	}
-	return {switches, effects, skills};
+	const notes = always.flatMap(one => one.notes.map(note => ({name: one.name, ...note})));
+	return {switches, effects, skills, notes: withoutTwins(notes)};
 }

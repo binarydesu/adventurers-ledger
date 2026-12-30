@@ -1,6 +1,6 @@
 // What a character adds to a d20 without an attack: saving throws, skills, passive values and initiative.
 import {rollField} from "../proficiency.js";
-import {effectValues} from "../roll-mods.js";
+import {adjustRoll, effectValues, rollMods} from "../roll-mods.js";
 import {activeItemBonus} from "../items.js";
 import {sum} from "../numbers.js";
 
@@ -42,6 +42,9 @@ function skillBonus ({pb, effects}, ability, level) {
 	return has(effects, "jackOfAllTrades") ? Math.floor(pb / 2) : 0;
 }
 
+/** Both rules versions: advantage adds 5 to a passive value, and disadvantage takes 5 away. */
+const MODE_OF_PASSIVE = {normal: 0, advantage: 5, disadvantage: -5};
+
 /** The skills: {[skill]: {ability, prof, total, dice?}}. `prof` is 0, 1 or 2. */
 export function skillChecks (facts) {
 	const {mod, skills, prof, inventory, modifier, d20Penalty} = facts;
@@ -57,12 +60,14 @@ export function skillChecks (facts) {
 	}));
 }
 
-export function passiveValues ({effects, modifier}, skills) {
+export function passiveValues ({effects, activeEffects, conditionRules, modifier}, skills) {
 	const bonus = sum(effects.map(e => e.rule.passive || 0));
+	const mods = rollMods(activeEffects, conditionRules);
+	const ofMode = skill => MODE_OF_PASSIVE[adjustRoll({expression: "1d20", tags: ["check", `check.${skills[skill].ability}`, `skill.${skill}`]}, mods).mode];
 	return {
-		perception: 10 + skills.perception.total + bonus + modifier("passive.perception"),
-		investigation: 10 + skills.investigation.total + bonus,
-		insight: 10 + skills.insight.total,
+		perception: 10 + skills.perception.total + bonus + ofMode("perception") + modifier("passive.perception"),
+		investigation: 10 + skills.investigation.total + bonus + ofMode("investigation"),
+		insight: 10 + skills.insight.total + ofMode("insight"),
 	};
 }
 

@@ -43,6 +43,7 @@ All editions have the features on this page. What only one edition has is in its
 - The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
 - Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
+- Advantage that a feature or an item always gives counts in the rolls. "Notes for rolls" names advantage under a condition, the lowest roll and rolls that you can repeat.
 - Effects of spells, such as Bless, Haste, Barkskin and Mage Armor, and own effects. The app reads the effect of other spells from their text. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
 - The line "On you" shows the effects, the conditions, the exhaustion and the concentration on every tab, with what each of them does.
 - "Choose actions" says which weapons, spells, features and items have a row in the list for the turn. The others are small buttons in the same group.

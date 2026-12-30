@@ -153,8 +153,8 @@ export function evaluate (char, idx, opts = {}) {
 	const inventory = readInventory(rules, notes);
 	addItemValues(collectors, inventory);
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
-	const states = addStates(collectors);
-	const state = {...readState(rules, states.effects), states: states.switches};
+	const states = addStates(collectors, inventory.active);
+	const state = {...readState(rules, states.effects), states: states.switches, rollNotes: states.notes};
 	for (const {name, values: given} of state.spellEffects) giveValues(values, name, given);
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));

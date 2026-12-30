@@ -133,7 +133,7 @@ function proficiencyLists ({prof}) {
 /** The targets of an effect whose numbers a beast form needs, because it has values of its own. */
 const FORM_TARGETS = ["ac", "speed", "attack", "save", "save.con"];
 
-function effectFields ({char, activeEffects, spellEffects, conditionRules, mod, pb, attunedCount}) {
+function effectFields ({char, activeEffects, spellEffects, conditionRules, rollNotes, mod, pb, attunedCount}) {
 	const own = Array.isArray(char.effects) ? char.effects : [];
 	return {
 		effects: own.map(e => ({...e, on: activeEffects.includes(e)})),
@@ -141,6 +141,8 @@ function effectFields ({char, activeEffects, spellEffects, conditionRules, mod, 
 		// The own values have these numbers already.
 		effectBonus: Object.fromEntries(FORM_TARGETS.map(target => [target, sum(effectValues(activeEffects, target))])),
 		rollMods: rollMods(activeEffects, conditionRules),
+		// Only a character with such a feature has the field.
+		...(rollNotes.length ? {rollNotes} : {}),
 	};
 }
 

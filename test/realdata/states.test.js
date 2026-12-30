@@ -64,3 +64,14 @@ test("the list of effects has the spells of the right version, and they change t
 		assert.equal(withSpell("fly").speed.fly, 60, ruleset);
 	}
 });
+
+test("advantage of a species or a class counts in the rolls, or stands in the notes", opts, () => {
+	for (const [ruleset, cls] of [["2014", "barbarian|phb"], ["2024", "barbarian|xphb"]]) {
+		const {rollMods} = sheetOf(ruleset, cls, 7);
+		assert.ok(rollMods.some(({targets, mode}) => mode === "advantage" && targets.includes("initiative")), ruleset);
+	}
+	for (const [ruleset, source, level] of [["2014", "phb", 11], ["2024", "xphb", 7]]) {
+		const notes = sheetOf(ruleset, `rogue|${source}`, level).rollNotes;
+		assert.deepEqual(notes.filter(({kind}) => kind === "lowest").map(({name, value}) => [name, value]), [["Reliable Talent", 10]], ruleset);
+	}
+});

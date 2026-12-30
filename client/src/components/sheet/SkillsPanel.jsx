@@ -2,6 +2,7 @@
 import {useT} from "../../i18n/index.js";
 import {displayName} from "@shared/util.js";
 import {RollBonus} from "../RollBonus.jsx";
+import {rollNoteText} from "./effect-text.js";
 
 function SkillRow ({skill, value, rollMods, rollSkill}) {
 	const t = useT();
@@ -27,6 +28,15 @@ function SkillRow ({skill, value, rollMods, rollSkill}) {
 	</li>;
 }
 
+/** What the player has to decide at a roll, such as advantage only against being charmed. The numbers do not have it. */
+function RollNotes ({notes}) {
+	const t = useT();
+	return <section data-testid="roll-notes">
+		<h4 className="section-title">{t("rollNotes.title")}</h4>
+		{notes.map((note, i) => <p key={i} className="small roll-note"><b>{note.name}:</b> {rollNoteText(t, note)}</p>)}
+	</section>;
+}
+
 const names = list => list.map(displayName).join(", ");
 
 export function SkillsPanel ({sheet, rollSkill, children = null}) {
@@ -41,6 +51,7 @@ export function SkillsPanel ({sheet, rollSkill, children = null}) {
 			{Object.entries(sheet.skills).map(([skill, value]) => <SkillRow key={skill} skill={skill} value={value} rollMods={sheet.rollMods}
 				rollSkill={rollSkill} />)}
 		</ul>
+		{sheet.rollNotes ? <RollNotes notes={sheet.rollNotes} /> : null}
 		<h4 className="section-title">{t("sheet.passives")}</h4>
 		<p className="small">{passives.join(" · ")}</p>
 		{Object.keys(sheet.senses).length

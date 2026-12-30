@@ -15,6 +15,17 @@ export const amount = (t, c) => (c.mode ? t(`sheet.rollMode.${c.mode}`) : c.dice
 
 const MODES = ["advantage", "disadvantage"];
 
+/** "attacks, Wisdom saves" */
+function targetList (t, targets) {
+	const attacks = targets.includes("attack") && targets.includes("spellAttack");
+	return [...(attacks ? [t("effects.short.attacks")] : []), ...targets.filter(x => !(attacks && /^(attack|spellAttack)$/.test(x))).map(x => {
+		const [kind, of] = x.split(".");
+		if (kind === "skill" && of) return targetLabel(t, x);
+		if (of && kind !== "passive") return t(`effects.short.${kind}Of`, {ability: t(`abilityShort.${of}`)});
+		return t(`effects.short.${kind}`);
+	})].join(", ");
+}
+
 /** The changes of an effect in a few words: "+1d4 attacks, saves". */
 export function effectText (t, changes) {
 	const byAmount = new Map();
@@ -23,13 +34,7 @@ export function effectText (t, changes) {
 		byAmount.set(key, [...(byAmount.get(key) || []), c.target]);
 	}
 	return [...byAmount.entries()].map(([key, targets]) => {
-		const attacks = targets.includes("attack") && targets.includes("spellAttack");
-		const what = [...(attacks ? [t("effects.short.attacks")] : []), ...targets.filter(x => !(attacks && /^(attack|spellAttack)$/.test(x))).map(x => {
-			const [kind, of] = x.split(".");
-			if (kind === "skill" && of) return targetLabel(t, x);
-			if (of && kind !== "passive") return t(`effects.short.${kind}Of`, {ability: t(`abilityShort.${of}`)});
-			return t(`effects.short.${kind}`);
-		})].join(", ");
+		const what = targetList(t, targets);
 		return MODES.includes(key) ? t(`effects.short.${key}`, {what}) : `${key} ${what}`;
 	}).join(" · ");
 }
@@ -51,3 +56,9 @@ function rowText (t, {kind, names, value, feet, of}) {
 export const stateText = (t, {gives, changes}) => [
 	...gives.map(row => rowText(t, row)), ...(changes.length ? [effectText(t, changes)] : []),
 ].join(" · ");
+
+/** A note about rolls in words: "advantage on saves against being charmed". The condition comes from the text of the feature. */
+export function rollNoteText (t, {targets, kind, condition, value}) {
+	const what = targets.includes("proficient") ? t("rollNotes.proficient") : targetList(t, targets);
+	return [t(`rollNotes.${kind}`, {what, value}), condition].filter(Boolean).join(" ");
+}
