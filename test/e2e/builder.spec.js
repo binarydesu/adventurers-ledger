@@ -108,10 +108,29 @@ test("background: the custom background comes first", async () => {
 	await page.locator(".steps a", {hasText: "Background"}).click();
 	await expect(page.locator(".ld__row").first()).toContainText("Custom Background");
 	await page.locator(".ld__row").first().click();
+	const detail = page.locator(".ld__detail");
+	await expect(detail).toContainText("2 skills of your choice");
+	await expect(detail).toContainText("1 tool of your choice");
+	// A name that ends with a colon gets no period behind it.
+	await expect(detail).toContainText("Ability Scores: Choose three abilities");
 	await selectMarked();
 	await expect(page.getByLabel("Name of your background")).toBeVisible();
 	await page.getByLabel("Name of your background").fill("Monster Hunter");
 	await expect(page.locator(".builder > .preview")).toContainText("Monster Hunter");
+});
+
+test("builder list: a name stays on one line, and the note beside it is cut first", async () => {
+	// A small laptop: the list has its smallest width, 260 px.
+	const before = page.viewportSize();
+	await page.setViewportSize({width: 1170, height: 800});
+	await startBuilder("Narrow list");
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	const row = listRow("Custom Background");
+	const lines = await row.locator(".ld__name").evaluate(name => Math.round(name.offsetHeight / parseFloat(getComputedStyle(name).lineHeight)));
+	expect(lines).toBe(1);
+	const cut = await row.locator(".ld__meta").evaluate(meta => meta.scrollWidth > meta.clientWidth);
+	expect(cut).toBe(true);
+	await page.setViewportSize(before);
 });
 
 test("builder: a chosen tool shows what it does, with a button for the full entry", async () => {

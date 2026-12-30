@@ -32,6 +32,8 @@
 
 **Fixed**
 
+- Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
+- Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.
 - Initiative: a change right after another one is no longer lost. When the DM ended a fight at the moment of a save, the monsters came back.
 - The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. This also works for homebrew, with Dexterity or Constitution and with a die that grows with the level. A weapon that lasts only for a time waits behind one line that says when it is there, such as "While shifted". A character with several such times has the line "Situational".
 - A trait or a feat that gives one of several natural weapons asks for it in the builder, and only this weapon has a row.

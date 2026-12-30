@@ -36,7 +36,8 @@ export class Grants {
 	 * from its class.
 	 */
 	addProficiencies (kind, alternatives, idPrefix, origin, {isFirstClass = false} = {}) {
-		const grant = this.decisions.chooseOneOf(alternatives, {id: `${idPrefix}:${kind}:alt`, labelKey: `choice.${kind}.alt`, origin}, describeProfObject);
+		const grant = this.decisions.chooseOneOf(alternatives, {id: `${idPrefix}:${kind}:alt`, labelKey: `choice.${kind}.alt`, origin},
+			alternative => describeProfObject(alternative, kind));
 		if (!grant || typeof grant !== "object") return;
 		// What the variant of the party adds for a new character: skills of its class, and skills in the place of others.
 		const {skills} = this.rules;

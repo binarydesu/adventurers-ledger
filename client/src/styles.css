@@ -274,9 +274,10 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld__row.selected { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); }
 .ld__row.chosen .ld__name::after { content: " \2713"; color: var(--c-success-text); font-weight: 700; }
 /* The text beside the name gets shorter first, and the sources of all rows are in one column. */
-.ld__name { flex: 1 1 auto; min-width: 0; }
-.ld__meta { flex: 0 1000 auto; min-width: 0; overflow: hidden; color: var(--c-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.ld__row .src-badge { flex: none; min-width: 42px; text-align: right; }
+.ld__name { flex: 0 1 auto; min-width: 0; }
+/* The note has only the room that the name leaves, so it is cut before the name takes a second line. */
+.ld__meta { flex: 1 1 0; text-align: right; min-width: 0; overflow: hidden; color: var(--c-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.ld__row .src-badge { flex: none; margin-left: auto; min-width: 42px; text-align: right; }
 .ld__detail { min-width: 0; }
 .ld__empty { padding: 12px; color: var(--c-muted); }
 .src-badge { font-size: 11px; color: var(--c-muted); white-space: nowrap; }

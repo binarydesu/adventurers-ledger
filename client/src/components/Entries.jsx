@@ -186,6 +186,9 @@ function NamedFeature ({feature, depth, ctx}) {
 	</Trail.Provider>;
 }
 
+/** What separates a name from the text behind it. A name such as "Feat:" or "Ready?" needs no period. */
+const afterName = name => (/[.:!?]$/.test(String(name)) ? " " : ". ");
+
 export function Entry ({entry, depth = 0, ctx}) {
 	const t = useT();
 	const {idx} = useApp();
@@ -199,13 +202,13 @@ export function Entry ({entry, depth = 0, ctx}) {
 			const children = entry.entries || entry.items || [];
 			if (entry.type === "item" && entry.entry) {
 				return <p>
-					{name ? <b className="rd__inline-title">{name}{String(entry.name).endsWith(".") ? " " : ". "}</b> : null}
+					{name ? <b className="rd__inline-title">{name}{afterName(entry.name)}</b> : null}
 					<RenderString str={entry.entry} ctx={ctx} />
 				</p>;
 			}
 			if (name && depth >= 1 && children.length && typeof children[0] === "string") {
 				return <div className="rd__block">
-					<p><b className="rd__inline-title">{name}{String(entry.name).endsWith(".") ? " " : ". "}</b><RenderString str={children[0]} ctx={ctx} /></p>
+					<p><b className="rd__inline-title">{name}{afterName(entry.name)}</b><RenderString str={children[0]} ctx={ctx} /></p>
 					{children.slice(1).map((e, i) => <Entry key={i} entry={e} depth={depth + 1} ctx={ctx} />)}
 				</div>;
 			}

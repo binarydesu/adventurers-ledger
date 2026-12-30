@@ -11,6 +11,7 @@ import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration,
 import {speedText} from "../lib/speed.js";
 import {picturesFor} from "../lib/pictures.js";
 import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
+import {anyOfYourChoice} from "@shared/engine/proficiency-words.js";
 
 /** These entries live from their picture, so it is large. An item, a feat or a spell has a small one. */
 const LARGE = new Set(["race", "subrace", "class", "subclass", "background"]);
@@ -43,11 +44,12 @@ export function EntityImage ({kind, entity, size}) {
 	</figure>;
 }
 
-function profList (arr) {
+/** `field`: skill, tool, language or feat. It gives the word of "any". */
+function profList (arr, field) {
 	if (!Array.isArray(arr)) return null;
 	return arr.map(o => Object.entries(o).map(([k, v]) => {
 		if (k === "choose") {
-			const from = (v.from || []).map(x => (typeof x === "string" ? x.split("|")[0] : profList([x]))).join(", ");
+			const from = (v.from || []).map(x => (typeof x === "string" ? x.split("|")[0] : profList([x], field))).join(", ");
 			return `choose ${v.count || 1} from ${from}`;
 		}
 		// 2024 custom background: {anyFromCategory: {category: ["O"], count: 1}} -> "1 Origin feat of your choice"
@@ -55,11 +57,7 @@ function profList (arr) {
 			const cats = [].concat(v.category || []).map(featCategoryName).join(" or ");
 			return `${v.count || 1} ${cats} feat of your choice`;
 		}
-		if (k.startsWith("any")) {
-			const what = k.replace(/^any/, "").replace(/([A-Z])/g, " $1").trim().toLowerCase();
-			const n = typeof v === "number" ? v : 1;
-			return `${n} ${what}${n === 1 ? "" : "s"} of your choice`.replace(/ys of/, "ies of");
-		}
+		if (k.startsWith("any")) return anyOfYourChoice(k, v, field);
 		if (v === true) return k.split("|")[0];
 		if (v && typeof v === "object") return `${k.split("|")[0]} (${Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(", ")})`;
 		return `${k.split("|")[0]} (${v})`;
@@ -126,14 +124,14 @@ export function entityFacts (kind, e, t) {
 		meta.push([t("fact.size"), (e.size || []).join(" or ")], [t("fact.speed"), speedText(e.speed)]);
 		if (e.darkvision) meta.push([t("fact.darkvision"), `${e.darkvision} ft.`]);
 		if (e.ability) meta.push([t("fact.abilityScores"), abilityText(e.ability)]);
-		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies)]);
-		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies)]);
+		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies, "skill")]);
+		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language")]);
 	} else if (kind === "background") {
 		if (e.ability) meta.push([t("fact.abilityScores"), abilityText(e.ability)]);
-		if (e.feats) meta.push([t("fact.feat"), profList(e.feats)]);
-		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies)]);
-		if (e.toolProficiencies) meta.push([t("fact.tools"), profList(e.toolProficiencies)]);
-		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies)]);
+		if (e.feats) meta.push([t("fact.feat"), profList(e.feats, "feat")]);
+		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies, "skill")]);
+		if (e.toolProficiencies) meta.push([t("fact.tools"), profList(e.toolProficiencies, "tool")]);
+		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language")]);
 	} else if (kind === "class") {
 		meta.push([t("fact.hitDie"), `d${e.hd?.faces || 8}`], [t("fact.savingThrows"), (e.proficiency || []).map(x => x.toUpperCase()).join(", ")]);
 		if (e.spellcastingAbility) meta.push([t("fact.spellcasting"), e.spellcastingAbility.toUpperCase()]);

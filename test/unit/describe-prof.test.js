@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {describeProfObject} from "../../shared/engine/proficiency-words.js";
+import {anyOfYourChoice, describeProfObject} from "../../shared/engine/proficiency-words.js";
 
 test("proficiency options read as words, not as 5etools keys", () => {
 	assert.equal(describeProfObject({anyArtisansTool: 1}), "one artisan's tool");
@@ -21,4 +21,21 @@ test("proficiency options: a named tool, a choice from a list, and several parts
 test("proficiency options: empty or hostile input gives text and does not throw", () => {
 	for (const bad of [null, undefined, 5, "x", [], {}, {anyArtisansTool: "many"}, {choose: "x"}, {choose: {from: "x"}}]) assert.equal(typeof describeProfObject(bad), "string", String(bad));
 	assert.ok(!describeProfObject({anyArtisansTool: "many"}).includes("anyArtisansTool"));
+});
+
+test("\"any\" takes its word from the field: skill, tool, language or feat", () => {
+	assert.equal(describeProfObject({any: 1}, "language"), "one language");
+	assert.equal(describeProfObject({any: 2}, "tool"), "2 tools");
+	assert.equal(describeProfObject({any: 1}, "feat"), "one feat");
+});
+
+test("facts of an entry: a number of choices names what is chosen", () => {
+	assert.equal(anyOfYourChoice("any", 2, "skill"), "2 skills of your choice");
+	assert.equal(anyOfYourChoice("any", 1, "tool"), "1 tool of your choice");
+	assert.equal(anyOfYourChoice("any", 1, "language"), "1 language of your choice");
+	assert.equal(anyOfYourChoice("any", 1, "feat"), "1 feat of your choice");
+	assert.equal(anyOfYourChoice("anyStandard", 2, "language"), "2 standard languages of your choice");
+	assert.equal(anyOfYourChoice("anyArtisansTool", 1, "tool"), "1 artisan's tool of your choice");
+	// A key that the app does not know stays readable.
+	assert.equal(anyOfYourChoice("anyVehicleKind", 2, "tool"), "2 vehicle kinds of your choice");
 });

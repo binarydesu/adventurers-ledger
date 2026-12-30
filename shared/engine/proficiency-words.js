@@ -11,9 +11,33 @@ const ANY_WORDS = new Map([
 	["anyExotic", ["exotic language", "exotic languages"]],
 	["anyRare", ["rare language", "rare languages"]],
 	["anyLanguage", ["language", "languages"]],
-	["any", ["skill", "skills"]],
 	["anyProficientSkill", ["skill that you are proficient in", "skills that you are proficient in"]],
 ]);
+
+/** The words of the key "any", which means what its field is about. */
+const FIELD_WORDS = new Map([
+	["skill", ["skill", "skills"]],
+	["tool", ["tool", "tools"]],
+	["language", ["language", "languages"]],
+	["feat", ["feat", "feats"]],
+]);
+
+function anyWords (key, field) {
+	return key === "any" ? FIELD_WORDS.get(field) || FIELD_WORDS.get("skill") : ANY_WORDS.get(key);
+}
+
+/** "anyVehicleKind" -> "vehicle kind": a key that the app does not know. */
+function wordsFromKey (key) {
+	const one = key.replace(/^any/, "").replace(/([A-Z])/g, " $1").trim().toLowerCase();
+	return [one, `${one}s`];
+}
+
+/** A short fact such as "2 skills of your choice", for the key "any..." of a proficiency or feat field. */
+export function anyOfYourChoice (key, value, field) {
+	const count = Number(value) || 1;
+	const [one, many] = anyWords(key, field) || wordsFromKey(key);
+	return `${count} ${count === 1 ? one : many} of your choice`;
+}
 
 function anyInWords ([one, many], value) {
 	const count = Number(value) || 1;
@@ -26,10 +50,10 @@ function choiceInWords ({from, count}) {
 	return names.length ? `${n} of: ${names.join(", ")}` : `${n} of your choice`;
 }
 
-/** A short text for one option of an either-or proficiency grant, such as {anyArtisansTool: 1}. */
-export function describeProfObject (grant) {
+/** A short text for one option of an either-or proficiency grant, such as {anyArtisansTool: 1}. `field`: see FIELD_WORDS. */
+export function describeProfObject (grant, field) {
 	return Object.entries(grant && typeof grant === "object" ? grant : {}).map(([key, value]) => {
-		const words = ANY_WORDS.get(key);
+		const words = anyWords(key, field);
 		if (words) return anyInWords(words, value);
 		if (key === "choose" && value && typeof value === "object") return choiceInWords(value);
 		if (key === "all" && value?.fromFilter) return describeWeaponFilter(readWeaponFilter(value.fromFilter));
