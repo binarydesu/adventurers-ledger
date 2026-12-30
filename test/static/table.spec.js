@@ -359,7 +359,7 @@ test("a character that a player makes after the link joins the party right away"
 	await expect(page.getByText("Enter the name that the others see.")).toBeVisible();
 	await page.fill("#player-name", "Nora");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
-	await expect(page).toHaveURL(/\/build\/class$/);
+	await expect(page).toHaveURL(/\/build\/class$/, {timeout: 25_000}); // the app tries a second connection after 6 seconds
 	await expect(gm.locator(".crew-row", {hasText: "Newcomer"})).toContainText("connected");
 	// The invite waits no longer.
 	await page.goto("/ledger.html#/new");
@@ -414,6 +414,7 @@ test("the DM moves to another browser: the player reads what to do, and comes ba
 	const next = await (await browser.newContext()).newPage();
 	await next.goto("/ledger.html#/");
 	await next.getByTestId("local-backup").locator("input[type=file]").setInputFiles(file);
+	await expect(next.getByText("Parties: 1 added, 0 updated, 0 kept as they are.")).toBeVisible();
 	await next.goto("/ledger.html#/parties");
 	await next.locator(".party-cards .card__name a", {hasText: "The Testers"}).click();
 	await next.getByRole("button", {name: "Open the table"}).click();

@@ -1,10 +1,9 @@
 // Loads files of a homebrew repository: one file, or all partner content, each with the files that it needs.
-import {useMemo, useState} from "react";
+import {useState} from "react";
 import {useT} from "../../i18n/index.js";
-import {useApp} from "../../lib/app.jsx";
-import {SOURCE_NAMES} from "@shared/source-names.js";
 import {fetchRepo} from "./brew-index.js";
 import {isLimit, loadWithNeeds} from "./brew-needs.js";
+import {useHasSource} from "./useHasSource.js";
 
 /**
  * The arguments are the ones of HomebrewBrowser, with `index` and `brews` of brew-index.js. `loadOne` loads one file and
@@ -18,15 +17,9 @@ export function useBrewLoading ({repo, headers, index, brews, texts, installedSo
 	const [loading, setLoading] = useState(null);
 	const [log, setLog] = useState([]);
 	const note = line => setLog(l => [...l, line]);
-	const {idx} = useApp();
-	const official = useMemo(() => new Set([...Object.keys(SOURCE_NAMES), ...(idx?.sources || []).filter(s => !s.homebrew).map(s => s.id)]
-		.map(id => id.toLowerCase())), [idx]);
+	const has = useHasSource(installedSources);
 
-	// The files that a file needs load with it. An official source is no file of the repository.
-	const has = source => {
-		const id = source.toLowerCase();
-		return installedSources.has(id) || official.has(id);
-	};
+	// The files that a file needs load with it.
 	const find = source => {
 		const path = index.sources?.[source];
 		return path && brews.find(b => b.path === path);

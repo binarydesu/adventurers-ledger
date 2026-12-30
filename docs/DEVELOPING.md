@@ -373,6 +373,7 @@ function is not possible in all editions, use the switches in `client/src/lib/ed
 | Something in `client/src/backend/static` | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
 | One subject of the server edition | `npm run build && npm run test:e2e -- inventory` |
 | One browser test of a party | `npm run test:static -- table.spec.js` |
+| The stored documents, or the messages between the browsers | `node scripts/build-older.mjs <commit> <folder>`, and `OLDER_LEDGER=<folder> npm run test:static -- update` |
 | The engine or the data build, with a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` |
 
 The browser tests use the finished build. If you forget the build, you test the old code.

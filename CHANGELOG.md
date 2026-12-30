@@ -4,6 +4,7 @@
 
 **New**
 
+- Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
 - Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
 - The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.
@@ -45,6 +46,10 @@
 **Fixed**
 
 - Spells that a species or a feat prepares with free uses, such as the ones of a dragonmark, are on the sheet with their counter.
+- Companions: the armor class and the hit points come from the character when the stat block has a formula, such as "13 plus your Wisdom modifier" or "5 + five times your ranger level". They grow with the level. For a creature of a spell, you choose the level of the spell and the variant on its card. This works for both rules versions, for partner content and for homebrew. A formula that is not clear stays a text, and you type the value. A companion from before keeps its number, and a button takes the calculated one.
+- Companions: the attack bonus, the damage and the save DC of a companion come from the character too, such as "your spell attack modifier", "1d8 + PB" or "1d6 + 4 + the spell's level". You can roll these attacks from the card. An attack with a part that is not clear stays a text.
+- Attacks of companions and beast forms: extra damage under a condition, such as "if the target is prone", has its own line with the condition. Before, each hit added it. If the damage can have one of several types, the attack no longer names the first or the last of them only.
+- Stat blocks: a long text for the hit points is no longer cut. Homebrew that writes a fixed number as a text has this number in the lists too.
 - Class features: a saving throw proficiency from a feature counts, such as Slippery Mind, Diamond Soul or Iron Mind. Before, the sheet showed the save without the proficiency bonus.
 - Class features: skills, tools, armor and weapons that only the text of a feature gives count, for example of the Arcana Domain, the Way of Mercy or the War Domain. If the text lets you choose, the builder asks. A character that you made before can have such an open choice. This also works for homebrew and partner content.
 - 2024 rules: a shield adds to the armor class only if you have training with shields. A magic bonus of the shield stays.
@@ -53,7 +58,7 @@
 - Resources: many features have a counter that had none, such as Portent, Arcane Ward, Tides of Chaos, Healing Light, Unwavering Mark and Divine Intervention. Pools of dice work too, and a feature with several parts has one counter for each part. The counter of Arcane Ward counts how often you make the ward, not its hit points.
 - 2014 rules: the Psi Warrior and the Soulknife have a counter for the Psionic Energy Dice.
 - The unarmed strike of a character with a Strength below 10 deals 1 plus the negative modifier, so 0, as both rules versions say. Before, it dealt 1.
-- Homebrew from a repository: "Load" also adds the files that a file names under `includes`, not only the ones under `dependencies`. A needed file that fails no longer stops the file that needs it. The page no longer reports official books as missing.
+- Homebrew from a repository: "Load" also adds the files that a file names under `includes`, not only the ones under `dependencies`. A needed file that fails no longer stops the file that needs it. The page no longer reports official books as missing. When you add one file from your device or from an address, the page names the sources that it needs and you do not have.
 - Builder lists: a name such as "Death Knight" stays on one line. The note beside it is cut first.
 - Rules text: the facts of an entry name what you choose, such as "2 skills of your choice". A name that ends with a colon gets no period behind it.
 - Page of a party: when you delete or leave a party and open another page at once, a slow answer of the server no longer takes you back to the list of the parties.
@@ -90,6 +95,9 @@
 - Server edition: a restore stops when someone takes the name of one of its new accounts in the meantime. Before, two accounts could have the same name.
 - Server edition: when you restore the same backup again, no party counts as changed.
 - Server edition: the request log also has the requests that fail at once.
+- Static and hosted edition: when the browser of the DM goes away while the page of a party loads, the page shows the last known state. Before, it showed only an error, without the button "Leave party".
+- Static and hosted edition: when a direct connection to the table does not come up, the app tries a second one by itself after 6 seconds. Before, the player waited 20 seconds and then read that the table is not open.
+- Static and hosted edition, in Safari: the line of the table says that there is no internet connection, also when the browser reports it late.
 
 ## 0.11.0 (2026-12-29)
 

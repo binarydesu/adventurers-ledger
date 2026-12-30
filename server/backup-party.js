@@ -1,6 +1,7 @@
 // The parts of a party that a backup file holds, with a check of each field. The backup of the server (backup.js) and
 // the file of the editions without a server (client/src/backend/static/ledger.js) use the same checks. This file runs
 // in the browser too.
+import {MAX_TEMP_HP} from "../shared/hp-change.js";
 import crypto from "node:crypto";
 import {HttpError} from "./http.js";
 import {isId, newId} from "./store.js";
@@ -167,6 +168,7 @@ function sidekicks (list, what) {
 		seen.add(x.npcId);
 		return {
 			npcId: x.npcId,
+			...(x.tempHp ? {tempHp: int(x.tempHp, 1, MAX_TEMP_HP, `${where} temporary hit points`)} : {}),
 			sharedWith: x.sharedWith ?? null,
 			hp: x.hp == null ? null : int(x.hp, 0, 99999, `${where} hit points`),
 			version: int(x.version, 0, 1e9, `${where} version`),

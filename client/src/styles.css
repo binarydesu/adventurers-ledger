@@ -331,8 +331,8 @@ html.night .chips--one > .chip:not(.on):not(:hover, :focus-visible) { color: #8c
 .ability-box select, .ability-box input { width: 100%; text-align: center; }
 /* A browser keeps room for the arrows of a number field, also while it hides them. A centered number then stands left of
    the middle, so these fields have no arrows. The arrow keys still change the number. */
-:is(.ability-box, .coin-field, .coin-table, .companion__hp-fields, .hp-fields, .init-row__val) input[type="number"] { appearance: textfield; }
-:is(.ability-box, .coin-field, .coin-table, .companion__hp-fields, .hp-fields, .init-row__val) input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+:is(.ability-box, .coin-field, .coin-table, .companion__hp-fields, .hp-fields, .init-row__val, .init-row__hp) input[type="number"] { appearance: textfield; }
+:is(.ability-box, .coin-field, .coin-table, .companion__hp-fields, .hp-fields, .init-row__val, .init-row__hp) input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .checklist li { margin-bottom: 4px; }
 
 /* ---------- Roster ---------- */
@@ -816,7 +816,7 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-bar__state { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-right: 6px; }
 .init-bar__state b { font-size: 18px; }
 .init-undo span { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.init-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 196px auto; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--c-border-row); }
+.init-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 280px auto; gap: 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--c-border-row); }
 .init-row--view { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .init-row__number { font-size: 18px; text-align: center; }
 .init-row__val { display: inline-flex; }
@@ -828,9 +828,15 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .init-row__facts, .init-row__names { display: block; }
 .init-row__names { font-weight: 400; }
 .init-row__names .rd__ref { padding: 3px 0; }
-.init-row__hp { display: inline-flex; align-items: center; gap: 6px; }
+.init-row__hp { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.init-row__hp .hp-temp { width: 48px; padding: 5px 2px; text-align: center; font-weight: 700; }
 .init-row__tools { display: inline-flex; gap: 4px; }
 .init-row__more { display: none; }
+/* Between a phone and a tablet the row has no room for the temporary hit points beside the others: they go below. */
+@media (min-width: 641px) and (max-width: 900px) {
+	.init-row:not(.init-row--view) { grid-template-columns: 104px minmax(0, 1fr) 196px auto; }
+	.init-row__hp { flex-wrap: wrap; row-gap: 4px; }
+}
 .init-row__tools .btn { min-width: 32px; min-height: 32px; justify-content: center; }
 .init-arriving { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .init-arriving__text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }

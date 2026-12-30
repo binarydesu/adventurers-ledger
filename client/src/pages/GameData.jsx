@@ -10,8 +10,10 @@ import {useApp} from "../lib/app.jsx";
 import {useRoute} from "../lib/router.js";
 import {useT} from "../i18n/index.js";
 import {Icon, IconButton} from "../components/ui.jsx";
+import {useHasSource} from "../components/sources/useHasSource.js";
 import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/sources/BrewSelection.jsx";
 import {HomebrewBrowser} from "../components/sources/HomebrewBrowser.jsx";
+import {MissingSources, needsOf} from "../components/sources/MissingSources.jsx";
 import {AddressOfFile} from "../components/sources/AddressOfFile.jsx";
 import {LoginFields, NO_LOGIN} from "../components/sources/LoginFields.jsx";
 import {errorText} from "../lib/source-error.js";
@@ -211,31 +213,47 @@ function Homebrew () {
 	const headers = useMemo(() => (repo ? loginHeaders(loginFor(repo)) : {}), [repo]);
 	const [added, setAdded] = useState(false); // files from the list that the app uses after the next start
 	const fresh = useRef(0);
+	const [needs, setNeeds] = useState([]); // of the files that the user added alone
 	const installed = useMemo(() => new Set((list || []).flatMap(b => b.sources)), [list]);
+	const has = useHasSource(installed);
 	const load = useCallback(() => listBrews().then(setList, e => toast(e.message, "error")), [toast]);
 	useEffect(() => {
 		load();
 	}, [load]);
+	// The files are stored. If one of them needs a source that is missing, the page stays and names it.
+	const takeNeeds = async stored => {
+		const found = stored.map(({name, text}) => needsOf(name, text));
+		const sources = new Set((await listBrews()).flatMap(b => b.sources));
+		if (found.every(n => n.sources.every(s => has(s) || sources.has(s.toLowerCase())))) return false;
+		setNeeds(found);
+		setAdded(true);
+		return true;
+	};
 	const add = async files => {
 		setBusy(true);
+		setNeeds([]);
 		const failed = [];
-		for (const file of files) await addBrew(file).catch(e => failed.push(e.message));
-		if (!failed.length) return startAgain();
+		const stored = [];
+		for (const file of files) await addBrew(file).then(brew => stored.push(brew), e => failed.push(e.message));
+		const stays = await takeNeeds(stored);
+		if (!failed.length && !stays) return startAgain();
 		// The page stays, so that the user can read why. The next start has the files that worked.
 		for (const message of failed) toast(message, "error");
-		if (failed.length < files.length) setTimeout(startAgain, 7000);
+		if (stored.length && !stays) setTimeout(startAgain, 7000);
 		else setBusy(false);
 		return load();
 	};
 	const addFrom = async () => {
 		setError(null);
 		setRepo(null);
+		setNeeds([]);
 		setBusy(true);
 		try {
 			const {file, repo: folder} = brewAddress(address);
-			if (file) await addBrewFrom(file);
+			const stored = file ? await addBrewFrom(file) : null;
 			keepBrewAddress(address);
-			if (file) return startAgain();
+			if (stored && !await takeNeeds([stored])) return startAgain();
+			if (stored) await load();
 			setRepo(folder);
 		} catch (e) {
 			setError(errorText(t, e));
@@ -274,6 +292,7 @@ function Homebrew () {
 				{error ? <div className="alert alert-danger" role="alert">{error}</div> : null}
 				<button className="btn" disabled={busy || !list}>{t("source.brewOpen")}</button>
 			</form>
+			<MissingSources needs={needs} installedSources={installed} onClose={() => setNeeds([])} />
 			{added ? <div className="alert alert-info mt" role="status">
 				{t("source.brewAdded")} <button type="button" className="btn btn-sm btn-primary" onClick={startAgain}>{t("source.brewApply")}</button>
 			</div> : null}

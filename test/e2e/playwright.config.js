@@ -8,6 +8,8 @@ export default defineConfig({
 	fullyParallel: false,
 	workers: 3,
 	reporter: [["list"]],
+	// A folder of its own: Playwright empties it at the start, and the CI keeps the pictures of the other editions.
+	outputDir: "../../test-results/e2e",
 	use: {
 		baseURL: `http://127.0.0.1:${PORT}`,
 		// PW_BROWSER=webkit or firefox. The CI runs the hosted edition and all phone walks in these too.

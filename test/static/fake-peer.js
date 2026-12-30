@@ -70,8 +70,9 @@
 		}
 
 		async post (to, message) {
-			const res = await fetch(`/broker?id=${encodeURIComponent(to)}`, {method: "POST", body: JSON.stringify(message)});
-			if (!res.ok && message.description?.type === "offer") this.fail("peer-unavailable");
+			// Without a network the message is lost, as with the real broker. WebKit still hears the broker then.
+			const res = await fetch(`/broker?id=${encodeURIComponent(to)}`, {method: "POST", body: JSON.stringify(message)}).catch(() => null);
+			if (res && !res.ok && message.description?.type === "offer") this.fail("peer-unavailable");
 		}
 
 		fail (type) {
@@ -92,7 +93,8 @@
 			const conn = new Connection(this, other, crypto.randomUUID(), serialization);
 			this.connections.set(conn.id, conn);
 			conn.use(conn.peerConnection.createDataChannel("test"));
-			conn.peerConnection.setLocalDescription().then(() => conn.signal({description: conn.peerConnection.localDescription}));
+			// PeerJS tells a refused connection as an error of the type "webrtc" too.
+			conn.peerConnection.setLocalDescription().then(() => conn.signal({description: conn.peerConnection.localDescription}), () => this.fail("webrtc"));
 			return conn;
 		}
 

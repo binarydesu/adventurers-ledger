@@ -223,6 +223,22 @@ test.describe("one browser with an address", () => {
 		await expect(page.getByTestId("site-content")).toHaveCount(0);
 	});
 
+	test("homebrew files: a file that needs a missing source is stored, and the page names the source", async ({browser}) => {
+		const {page: other} = await open(browser);
+		await other.goto(`${PAGE}#/data`);
+		await useAddress(other);
+		const panel = other.getByTestId("homebrew");
+		const brew = {
+			_meta: {sources: [{json: "HBN", full: "Needy Brew"}], includes: {spell: ["SomeGuide"]}, dependencies: {monster: ["MM"]}},
+			feat: [{name: "Needy Feat", source: "HBN", entries: ["x"]}],
+		};
+		await panel.locator("input[type=file]").setInputFiles({name: "needy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(brew))});
+		await expect(panel.getByText("needy needs these sources, which you do not have: SomeGuide. Add their files too.")).toBeVisible();
+		await expect(panel.locator(".own-brews__list li")).toHaveCount(1);
+		await expect(panel.getByRole("button", {name: "Start again now"})).toBeVisible();
+		await other.context().close();
+	});
+
 	test("homebrew files: search, select all and delete the selected ones", async ({browser}) => {
 		const {page: other} = await open(browser);
 		await other.goto(`${PAGE}#/data`);

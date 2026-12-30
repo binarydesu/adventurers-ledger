@@ -5,8 +5,9 @@
 
 import {HttpError, readJson, sendJson} from "./http.js";
 import {initiativeViews} from "./initiative-view.js";
-import {EVERYBODY, changeHp, dmCard, playerCard, shownSidekick, sidekickHp} from "../shared/npc/sidekick-share.js";
+import {EVERYBODY, dmCard, playerCard, shownSidekick, sidekickHp} from "../shared/npc/sidekick-share.js";
 import {npcStat} from "../shared/npc/npc.js";
+import {changeHp} from "../shared/hp-change.js";
 
 const BODY_BYTES = 1024;
 
@@ -47,9 +48,9 @@ export function sidekicksIn ({store, live}) {
 		const doc = find(party, npcId);
 		return userId === party.dmId ? dmCard(doc, entryOf(party, npcId)) : playerCard(doc, entryOf(party, npcId));
 	};
-	const setHp = (party, npcId, hp) => {
+	const setHp = (party, npcId, {hp, tempHp}) => {
 		const max = npcStat(find(party, npcId).data).hp;
-		change(party, npcId, {hp: hp >= max ? null : hp});
+		change(party, npcId, {hp: hp >= max ? null : hp, tempHp: tempHp || undefined});
 	};
 	const same = (a, b) => JSON.stringify({...a, version: 0}) === JSON.stringify({...b, version: 0});
 	const initiative = initiativeViews({find, mayUse, entryOf});
@@ -111,11 +112,12 @@ export function registerSidekicks (router, {store}, {getParty, limit, sidekicks}
 	route("POST", "/api/parties/:id/sidekicks/:npcId/hp", {}, (party, npcId, body) => {
 		const max = npcStat(sidekicks.find(party, npcId).data).hp;
 		if (max == null) throw new HttpError(400, "invalid", "This sidekick has no hit points as a number");
-		const hp = changeHp(sidekickHp(sidekicks.entryOf(party, npcId).hp, max), max, body || {});
-		if (hp === null) {
-			throw new HttpError(400, "invalid", "A change of the hit points is damage, healing or a new value, with a whole number from 0 to 9999");
+		const entry = sidekicks.entryOf(party, npcId);
+		const next = changeHp({hp: sidekickHp(entry.hp, max), tempHp: entry.tempHp}, max, body || {});
+		if (next === null) {
+			throw new HttpError(400, "invalid", "A change of the hit points is damage, healing, temporary hit points or a new value, with a whole number");
 		}
-		sidekicks.setHp(party, npcId, hp);
+		sidekicks.setHp(party, npcId, next);
 	});
 
 	route("PUT", "/api/parties/:id/sidekicks/:npcId", {dm: true}, (party, npcId, body) => {

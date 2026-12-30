@@ -30,7 +30,7 @@ export function useSidekicks (partyId) {
 		};
 		return {
 			list,
-			changeHp: (id, {kind, n}) => send(post(`${base}/${id}/hp`, {kind, n})),
+			changeHp: (id, {kind, n, hp, tempHp}) => send(post(`${base}/${id}/hp`, {kind, n, hp, tempHp})),
 			share: (id, sharedWith) => send(put(`${base}/${id}`, {sharedWith})),
 		};
 	}, [list, base, change, toast]);

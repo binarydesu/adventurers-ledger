@@ -46,6 +46,22 @@ export const companionMonsters = [
 	beast("Mock Eagle", "1/2", 14, {walk: 10, fly: 60}, [8, 17, 10, 2, 12, 7], {size: "S", ac: 13, action: [atk("Talons", 5, {avg: 5, expr: "1d6 + 2"}, "slashing")]}),
 	beast("Mock Crocodile", "1/2", 19, {walk: 20, swim: 30}, [15, 10, 13, 2, 10, 5], {size: "L", ac: 12, action: [atk("Bite", 4, {avg: 7, expr: "1d10 + 2"}, "piercing")]}),
 	beast("Mock Bear", "1", 34, {walk: 40, climb: 30}, [19, 10, 16, 2, 13, 7], {size: "L", ac: 11, action: [atk("Claws", 6, {avg: 11, expr: "2d6 + 4"}, "slashing"), atk("Bite", 6, {avg: 8, expr: "1d8 + 4"}, "piercing")]}),
+	// The values of these two depend on their owner: on the druid of 2014 and on the wizard of 2024.
+	beast("Mock Grove Guard", null, 1, {walk: 30}, [14, 12, 15, 4, 12, 6], {more: {
+		type: "construct", cr: undefined, summonedByClass: "Druid|TS1", ac: [{special: "12 + PB (natural armor)"}],
+		hp: {special: "4 + three times your druid level (the guard has a number of Hit Dice [d6s] equal to your druid level)"},
+		action: [{name: "Branch", entries: ["{@atk mw} {@hit 2 plus PB} to hit, reach 5 ft., one target. {@h}{@damage 1d6 + 1 + PB} bludgeoning damage. The target must succeed on a Strength saving throw against your spell save DC or fall."]}],
+	}}),
+	beast("Mock Book Golem", null, 1, {walk: 30}, [14, 12, 15, 4, 12, 6], {more: {
+		type: "construct", cr: undefined, summonedByClass: "Wizard|TST", ac: [{special: "11 plus your Intelligence modifier"}],
+		hp: {special: "6 plus four times your Wizard level (the golem has a number of Hit Dice [d8s] equal to your Wizard level)"},
+		action: [{name: "Page Cut", entries: ["{@atkr m} {@hitYourSpellAttack Bonus equals your spell attack modifier}, reach 5 ft. {@h}{@damage 1d4} plus your Intelligence modifier Slashing damage."]}],
+	}}),
+	beast("Mock Ink Spirit", null, 1, {walk: 30}, [14, 12, 15, 4, 12, 6], {more: {
+		type: "construct", cr: undefined, summonedBySpellLevel: 3, ac: [{special: "10 + the spell's level + 1 (Blue only)"}],
+		hp: {special: "25 (Blue and Green only) or 15 (Red only) + 10 for each spell level above 3"},
+		action: [{name: "Ink Splash", entries: ["{@atkr r} {@hit 3 + PB}, range 30 ft. {@h}{@damage 1d8 + 2 + summonSpellLevel} Acid damage. If the target is wet, it takes an extra {@damage 1d6} Cold damage."]}],
+	}}),
 	beast("Mock Raven", "0", 1, {walk: 10, fly: 50}, [2, 14, 8, 2, 12, 6], {size: "T", ac: 12, action: [atk("Beak", 4, {avg: 1, expr: "1"}, "piercing")]}),
 	{
 		name: "Mock Imp", source: "TST", size: ["T"], type: {type: "fiend", tags: ["devil"]}, ac: [13], hp: {average: 10, formula: "3d4 + 3"},

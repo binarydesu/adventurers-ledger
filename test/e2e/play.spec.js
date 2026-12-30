@@ -164,6 +164,45 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(panel).toContainText("Tip: mark a form with the star");
 });
 
+test("companions: the stat block takes the armor class and the hit points from the character", async () => {
+	await page.getByRole("tab", {name: "Companions"}).click();
+	const browser = page.getByTestId("add-companion");
+	const search = browser.getByRole("searchbox", {name: "Search monsters..."});
+	await search.fill("ink spirit");
+	const spirit = browser.getByRole("row", {name: /Mock Ink Spirit/});
+	await spirit.locator("td.col-cr").click();
+	await expect(browser.locator(".flist__detail")).toContainText("13 (10 + the spell's level + 1 (Blue only))");
+	await spirit.getByRole("button", {name: "+ Add"}).click();
+	const card = page.getByTestId("companion-card").filter({hasText: "Mock Ink Spirit"});
+	await expect(card).toContainText("Choose a variant.");
+	await card.getByLabel("Variant").selectOption("blue");
+	await expect(card.getByLabel("Max HP")).toHaveValue("25");
+	await card.getByLabel("Spell level").selectOption("5");
+	await expect(card.getByLabel("Max HP")).toHaveValue("45");
+	await expect(card.getByLabel("Current: Mock Ink Spirit")).toHaveValue("45");
+	await expect(card.locator(".mon-mini__row")).toContainText("AC 16");
+	const attack = card.getByRole("row", {name: /Ink Splash/});
+	await expect(attack).toContainText("1d8+7");
+	await expect(attack.locator(".mon-actions__or")).toContainText("+ 1d6 cold");
+	await expect(attack.locator(".mon-actions__or")).toContainText("If the target is wet");
+	// An own number stays until the player takes the calculated one again.
+	await card.getByLabel("Max HP").fill("50");
+	await card.getByRole("button", {name: "Use 45 from the stat block"}).click();
+	await expect(card.getByLabel("Max HP")).toHaveValue("45");
+	await card.getByRole("button", {name: "Full entry"}).click();
+	await expect(page.locator(".modal")).toContainText("16 (10 + the spell's level + 1 (Blue only))");
+	await expect(page.locator(".modal")).toContainText("45 (25 (Blue and Green only)");
+	await page.locator(".modal .modal__close").click();
+	await saved();
+	await page.reload();
+	await page.getByRole("tab", {name: "Companions"}).click();
+	await expect(card.getByLabel("Max HP")).toHaveValue("45");
+	await card.getByRole("button", {name: "Remove: Mock Ink Spirit"}).click();
+	await expect(card).toHaveCount(0);
+	await saved();
+	await page.reload();
+});
+
 test("companions: add from the monster browser, hit points, full entry, and they stay after a reload", async () => {
 	await page.getByRole("tab", {name: "Companions"}).click();
 	// Without a companion the browser is open, with all monsters.

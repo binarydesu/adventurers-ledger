@@ -1,5 +1,6 @@
 // What the table of somebody else sends. The pages read these objects without a check, so everything here gets built
 // anew from the known fields, with limits. A part that this app does not understand stays out.
+import {MAX_TEMP_HP} from "../../../../shared/hp-change.js";
 import {IMAGE_PATH_RE} from "../../../../server/data/loader.js";
 import {isId} from "../../../../server/store.js";
 import {PICTURES, cleanAvatar} from "../../../../shared/avatar.js";
@@ -136,10 +137,11 @@ const readClock = c => (isId(c?.id) ? {...parseClock({...c, visible: true}), cre
 /** The path of a token picture, or null. */
 const readToken = token => (typeof token === "string" && IMAGE_PATH_RE.test(token) ? token : null);
 
-/** The hit points of a sidekick: {hp, hpMax}. The pages draw them as a part of the maximum, so both must fit. */
+/** The hit points of a sidekick: {hp, hpMax}, and its temporary ones while it has some. The pages draw them as a part of the maximum, so both must fit. */
 function readHp (s) {
 	const hpMax = whole(s.hpMax, 0, 99999);
-	return {hp: hpMax === null ? null : whole(s.hp, 0, hpMax) ?? 0, hpMax};
+	const tempHp = hpMax === null ? 0 : whole(s.tempHp, 0, MAX_TEMP_HP) ?? 0;
+	return {hp: hpMax === null ? null : whole(s.hp, 0, hpMax) ?? 0, hpMax, ...(tempHp ? {tempHp} : {})};
 }
 
 /** The card of a shared sidekick with its stat block. */
