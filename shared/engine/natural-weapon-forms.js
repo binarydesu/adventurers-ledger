@@ -7,8 +7,8 @@ const DIE = "(?<die>\\d{0,2}d\\d{1,3})(?: points of)?";
 const TYPES = DAMAGE_TYPES.join("|");
 /** "Bludgeoning, piercing, or slashing damage (your choice)" is bludgeoning in the row. */
 const TYPE = `(?<type>${TYPES})(?:(?:, or |, | or )(?:${TYPES}))*`;
-const ABILITY = "strength|dexterity|constitution|intelligence|wisdom|charisma";
-const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b`;
+export const ABILITY = "strength|dexterity|constitution|intelligence|wisdom|charisma";
+const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: modifier)?(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b`;
 /** "Piercing damage equal to 1d6 + your Strength modifier", and the other orders of these words. */
 const DAMAGE = [
 	`${TYPE} damage equal to ${DIE} ${MODIFIER}`,
@@ -26,14 +26,18 @@ const DEALS = `(?:${[
 	"you (?:can )?(?:deal|inflict)", "you can have the strike deal", "(?:the|this) (?:unarmed )?(?:strike|attack) deals?",
 	`(?:your ${WORDS}|it|they) deals?`, "the target takes",
 ].join("|")})`;
-/** What stands before the damage. The comments have an example for each form. */
-const STARTS_OF_HIT = [
+/** What stands before the damage of a hit. The comments have an example for each form. */
+const HITS = [
 	// "If you hit with your claws, you deal"
 	`(?:if|when|whenever) you hit (?:(?:a|the) (?:target|creature) )?with (?<weapon>${WORDS}),? ${DEALS}`,
 	// "If you hit, the target takes"
 	`(?:if|when|whenever) (?:you|it|they|the (?:strike|attack)) hits?, ${DEALS}`,
 	// "On a hit with your claws, you deal"
 	`on a hit(?: with (?<weapon>${WORDS}))?, ${DEALS}`,
+];
+/** What stands before the damage of an unarmed strike. */
+const STARTS_OF_HIT = [
+	...HITS,
 	// "When you make an unarmed strike with your claws, you deal"
 	`when(?:ever)? you (?:do|do so|make an unarmed strike(?: (?:using|with) (?<weapon>${WORDS}))?), ${DEALS}`,
 	// "When you use your bite attack to make an unarmed strike, you deal"
@@ -43,7 +47,11 @@ const STARTS_OF_HIT = [
 	// "You can use your claws to make unarmed strikes, which deal"
 	`(?:you|your|each)\\b[^.]{1,160}\\bunarmed strikes?(?: with (?<weapon>${WORDS})| to ${WORDS})?,? (?:which deals?|that deals?|dealing)`,
 	// "Your unarmed strikes with your claws deal"
-	`your (?:[a-z']+ )?unarmed (?:strikes?|attacks?)(?: made)?(?: with (?<weapon>${WORDS}))? (?:now |can )?(?:deals?|inflicts?)`,
+	`your (?:[a-z']+ )?unarmed strikes?(?: made)?(?: with (?<weapon>${WORDS}))? (?:can )?deals?`,
+	// "Your unarmed strikes while you are in your wolf form deal", "This unarmed strike deals"
+	"(?:your unarmed strikes? while [^.,]{1,60}|this unarmed strike) deals?",
+	// "Unarmed strikes made with your claws deal"
+	`unarmed strikes? (?:made )?with (?<weapon>your ${WORDS}) deals?`,
 ];
 
 /** What a hit with an unarmed strike deals. */
@@ -63,18 +71,33 @@ export const STRIKES = [
 /** "Your unarmed strikes deal 1d6 ..." without a word about a weapon is a better unarmed strike: feature-weapons.js reads it. */
 const BETTER = /^your (?:[a-z']+ )?unarmed (?:strikes?|attacks?)\b|\bnormal damage of your unarmed strikes?\b/i;
 export const IS_STRIKE = /\bunarmed (?:strikes?|attacks?)\b/i;
-/** "This attack is not an Unarmed Strike." */
-export const IS_NO_STRIKE = /\bnot an unarmed strike\b/i;
+/** "This attack is not an Unarmed Strike.", "It is not a weapon or an Unarmed Strike." */
+export const IS_NO_STRIKE = /\bnot (?:a weapon or )?an unarmed strike\b/i;
+
+const BODY_PART = "(?:bite|claws?|fangs?|horns?|gore|hoof|hooves|tail|talons?|slam|sting|stinger|tusks?|beak|tentacle)";
+/** "You gain a bite attack", "you can make a claw attack", "a natural bite attack": the text calls the weapon an attack. */
+export const NAMED_ATTACK = new RegExp(
+	`\\byou (?:gain|have|possess|can make) an? (?:natural |melee )?(?<weapon>${BODY_PART}) attack\\b|\\bnatural (?<natural>${BODY_PART}) attack\\b`, "i",
+);
 
 /** A weapon that is no unarmed strike: "a natural weapon", "a Bite attack that you may use in place of any weapon attack" */
 export const IS_WEAPON = /\bnatural (?:melee )?weapons?\b|\battack that you (?:may|can) use in place of any weapon attack\b/i;
 export const OWN_ABILITY = /^you add your (?<ability>[a-z]+) modifier(?:, instead of your strength modifier,)? to the attack and damage rolls\b/i;
 const REACH = "a reach of (?<reach>\\d{1,2}) feet";
+/** "It has a reach of 10 feet." */
+export const OWN_REACH = new RegExp(`\\b(?:has|have) ${REACH}`, "i");
+const WEAPON = `(?:(?<weapon>your ${WORDS})|it|they|th(?:is|ese) (?:(?:manifested )?attacks?|natural weapons?))`;
 export const WEAPON_DAMAGE = [
-	...DAMAGE.map(damage => `^(?:your (?<weapon>${WORDS})|it|they|th(?:is|ese) (?:manifested )?attacks?)(?: has ${REACH} and)? deals? ${damage}`),
+	// "Your claws deal", "This attack has a reach of 10 feet and deals"
+	...DAMAGE.map(damage => `^${WEAPON}(?: has ${REACH} and)? deals? ${damage}`),
 	// "When making a melee attack with your beak, you have a reach of 5 feet and deal"
-	...DAMAGE.map(damage => `^when making a melee attack with your (?<weapon>${WORDS}), you have ${REACH} and deal ${damage}`),
-	...DAMAGE.map(damage => `\\bnatural (?:melee )?weapons?(?: attack)? that (?:deals?|does|do) ${damage}`),
+	...DAMAGE.map(damage => `^when making a melee attack with (?<weapon>your ${WORDS}), you have ${REACH} and deal ${damage}`),
+	// "They are natural weapons with the light property that deal", "a natural weapon, dealing", "natural weapons and deal"
+	...DAMAGE.map(damage => `\\bnatural (?:melee )?weapons?\\b[^.,]{0,80}(?:,? (?:that|which|and|and that|and which)|,)? deal(?:s|ing)? ${damage}`),
+	// "You gain a bite attack that deals"
+	...DAMAGE.map(damage => `^you (?:gain|have|possess) an? (?:natural |melee )?(?<weapon>${BODY_PART}) attack,? (?:that|which) deals ${damage}`),
+	// "If you hit with it, you deal", "On a hit, it deals"
+	...HITS.flatMap(start => DAMAGE.map(damage => `^${start} ${damage}`)),
 ].map(form => new RegExp(form, "i"));
 
 /** "You can use your Wisdom modifier, instead of Strength, for the attack and damage rolls with your claws." */
@@ -121,17 +144,25 @@ export function nounIn (lines) {
 	return words.map(weaponName).find(Boolean) || null;
 }
 
+/** What the text calls the weapon in "You gain a bite attack", or null. */
+export function attackNameIn (lines) {
+	const {weapon, natural} = lines.map(line => NAMED_ATTACK.exec(line)?.groups).find(Boolean) || {};
+	return weaponName(weapon || natural);
+}
+
 /**
  * The dice of the later levels in the sentences after the damage: [{level, die}]. Null when a die grows in words that
- * have no known form, because the die of the first level would then be wrong.
+ * have no known form, because the die of the first level would then be wrong. The first sentence is the one with the
+ * damage: "Your head becomes a natural weapon that deals 1d8 piercing damage."
  */
 export function laterDice (lines) {
 	const out = [];
-	for (const line of lines) {
+	for (const [i, line] of lines.entries()) {
 		if (!GROWS.test(line) || OF_MORE_DAMAGE.test(line)) continue;
 		const dice = [...line.replace(OLD_DIE, "").matchAll(DICE)].map(m => fullDie(m[1]));
 		const levels = [...line.matchAll(LEVELS)].map(m => Number(m[1] || m[2]));
 		if (!dice.length || (HAS_CONDITION.test(line) && !levels.length)) continue;
+		if (i === 0 && dice.length === 1 && !levels.length) continue;
 		if (dice.length !== levels.length) return null;
 		out.push(...dice.map((die, i) => ({die, level: levels[i]})));
 	}

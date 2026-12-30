@@ -174,3 +174,36 @@ test("more words for an action, a bonus action and a reaction", () => {
 	];
 	for (const [text, types] of cases) assert.deepEqual(typesOfText(text), types, text);
 });
+
+/** Each sentence means the same: the unarmed strike has a d6. */
+const WAYS_OF_A_BETTER_STRIKE = [
+	"Your unarmed attacks do {@damage 1d6} bludgeoning damage.",
+	"Your unarmed strikes now inflict {@damage 1d6} bludgeoning damage on hit.",
+	"Due to your thick skin, your unarmed strikes deal {@damage 1d6} bludgeoning damage.",
+	"Your unarmed strikes count as natural weapons and deal {@damage 1d6} bludgeoning damage.",
+	"Your unarmed strikes deal {@damage 1d6} + your Strength modifier bludgeoning damage, instead of the bludgeoning damage normal for an unarmed strike.",
+	"Your unarmed strikes deal {@damage 1d6} bludgeoning damage (unless your own die is better).",
+	"Your unarmed strikes deal {@damage 1d6} bludgeoning damage and count as magical for the purpose of overcoming resistance.",
+	"You can use Dexterity instead of Strength for the attack rolls of your unarmed strikes, and you can roll a {@dice d6} in place of the normal damage of your unarmed strike.",
+	"You may roll a {@dice d6} in place of normal damage for unarmed strikes.",
+	"The damage die for your unarmed strike increases to {@dice 1d6}.",
+	"The damage die of your Unarmed Strikes is {@dice 1d6}, and you can push the target.",
+	"Your unarmed strikes now use a {@dice d6} for damage.",
+	"Additionally, when you hit with an unarmed strike and deal damage with it, you can deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier.",
+	"Your unarmed strikes deal {@damage 1d6} damage on hit.",
+];
+
+test("a better unarmed strike in other words is the same strike", () => {
+	for (const text of WAYS_OF_A_BETTER_STRIKE) assert.deepEqual(strikes(text).map(s => s.die), ["1d6"], text);
+	const [strike] = strikes("When you hit with an unarmed strike, you can have the strike deal {@damage 1d6} + your Constitution modifier cold damage.");
+	assert.deepEqual([strike.die, strike.abilities, strike.type], ["1d6", ["con"], "cold"]);
+});
+
+test("a sentence about more damage or a larger die gives no better strike", () => {
+	const isNone = [
+		"Your unarmed strikes deal an extra {@damage 1d6} fire damage.",
+		"The damage die of your unarmed strikes increases by one size.",
+		"When you hit with an unarmed strike, the target takes {@damage 1d6} extra damage.",
+	];
+	for (const text of isNone) assert.deepEqual(strikes(text), [], text);
+});

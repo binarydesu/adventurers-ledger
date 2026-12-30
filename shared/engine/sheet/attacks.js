@@ -18,6 +18,12 @@ import {entKey, lc} from "../../util.js";
 const ARCHERY_BONUS = 2;
 const LONG_LIMBS = 5;
 
+/** The die of the class column "Fisticuffs" of partner content. It counts in light armor too, and it does not allow Dexterity. */
+function fisticuffsDie (classes, equipped) {
+	const isHindered = equipped.some(({item}) => isShield(item) || (isArmor(item) && itemTypeCode(item) !== "LA"));
+	return isHindered ? null : columnDie(classes, "fisticuffs");
+}
+
 /** What the character has for all attacks: the features, and the numbers that add to each roll. */
 function fightingStyle ({named, effects, classes, inventory, ruleset, modifier, d20Penalty}) {
 	const equipped = inventory.filter(i => i.entry.equipped);
@@ -28,6 +34,7 @@ function fightingStyle ({named, effects, classes, inventory, ruleset, modifier, 
 		isArmored,
 		hasEmptyHands: !equipped.some(({item}) => isWeapon(item) || isShield(item)),
 		martialArts: isArmored ? null : classes.map(({cls, level}) => martialArtsDie(cls, level)).find(Boolean) || null,
+		fisticuffs: fisticuffsDie(classes, equipped),
 		lightWeapons: equipped.filter(({item}) => isLight(item)).map(i => i.entry),
 		hasArchery: effects.some(e => e.rule.rangedAttack),
 		hasDueling: effects.some(e => e.rule.note === "dueling"),
@@ -124,7 +131,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 function strikeValues ({mod, textEffects}, style, ownDice = []) {
 	const fromText = textEffects.find(e => e.unarmed)?.unarmed || null;
 	const ability = (style.martialArts || fromText?.dex) && mod.dex > mod.str ? "dex" : "str";
-	const [die] = [...ownDice, style.martialArts, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
+	const [die] = [...ownDice, style.martialArts, style.fisticuffs, fromText?.die].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
 	return {ability, die};
 }
 

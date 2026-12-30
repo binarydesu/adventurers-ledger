@@ -284,7 +284,7 @@ test("forms of partnered books that last for a time", () => {
 	const list = text => ({type: "list", items: [text]});
 	assert.deepEqual(
 		inForm("While in your hybrid moon form, the following rules apply:", list("You gain a Claw attack that you may use in place of any weapon attack. This attack deals {@damage 1d8} plus your Strength or Dexterity modifier Slashing damage. This attack is not an Unarmed Strike, nor can it be used in place of an Unarmed Strike.")),
-		[["Moon Form", "1d8", "slashing", "str", "dex", false, {state: "in hybrid moon form"}]],
+		[["Claw", "1d8", "slashing", "str", "dex", false, {state: "in hybrid moon form"}]],
 	);
 	assert.deepEqual(
 		inForm("For 1 hour, you gain natural weapons. You can roll {@dice 1d6} in place of the normal damage of your Unarmed Strike. This damage can be Piercing or Slashing."),
@@ -322,4 +322,53 @@ test("a bite that stands in two sentences, and a better strike that grows or end
 	const grows = ["Your unarmed strikes deal slashing damage equal to {@damage 1d6} + your Strength modifier on a hit.", "When you reach 8th level this damage becomes {@dice 1d8}, and at 14th level it becomes {@dice 1d10}."];
 	assert.deepEqual([1, 8, 14].map(level => fists(level, ...grows)[0]), ["1d6", "1d8", "1d10"]);
 	for (const start of ["For up to 1 minute, you glow.", "For the next hour, you glow.", "In this form, you glow.", "While you bear the mark, you glow.", "While you are in a frenzy, you glow.", "You can transform into a cloud."]) assert.deepEqual(fists(1, start, grows[0]), [], start);
+});
+
+/** Each sentence means the same as the usual one of the books. */
+const WAYS_OF_A_WEAPON = [
+	"You have barbs. They are Natural Weapons with the Light property that deal {@damage 1d6} piercing damage on hit.",
+	"You grew barbs, which count as natural weapons and deal {@damage 1d6} piercing damage.",
+	"Your barbs are natural weapons, which deal {@damage 1d6} piercing damage.",
+	"You can use your barbs as a natural weapon, dealing {@damage 1d6} piercing damage.",
+	"Your barbs are natural weapons that do 1d6 magical piercing damage.",
+	"Your barbs are natural weapons that deal [[/r 1d6]] piercing damage.",
+	"Your skin becomes a natural weapon that deals {@damage 1d6} piercing damage.",
+	"You gain natural barbs, a natural weapon for melee attacks. If you hit with it, you deal {@damage 1d6} piercing damage.",
+	"The barbs are a natural weapon. On a hit, it deals {@damage 1d6} piercing damage.",
+	"You can use your barbs to make unarmed strikes. If you hit with them, you deal magical piercing damage equal to {@damage 1d6} + your Strength modifier.",
+	"You can use your barbs to make unarmed strikes that deal {@damage 1d6} + your Strength modifier piercing damage.",
+	"Unarmed strikes made with your barbs deal {@damage 1d6} piercing damage.",
+];
+
+test("a natural weapon in other words is the same weapon", () => {
+	for (const text of WAYS_OF_A_WEAPON) assert.deepEqual(read(text).map(w => [w.die, w.type, w.ability]), [["1d6", "piercing", "str"]], text);
+});
+
+test("a weapon with its reach, its abilities and a second weapon in one sentence", () => {
+	const facts = text => read(text).map(w => [w.name, w.die, w.ability, w.orAbility, w.reach]);
+	assert.deepEqual(facts("You can use your tail to make unarmed strikes. It has a reach of 10 feet, and when you hit with it, the strike deals {@damage 1d8} + your Strength modifier piercing damage."), [["Barbs", "1d8", "str", undefined, 10]]);
+	assert.deepEqual(facts("You can use your tail to make unarmed strikes that deal {@damage 1d8} + Strength modifier or Dexterity modifier piercing damage."), [["Barbs", "1d8", "str", "dex", undefined]]);
+	assert.deepEqual(facts("Your horns and tail are natural weapons. Your horns deal piercing damage equal to {@damage 1d6} + your Strength modifier, while your tail deals bludgeoning damage equal to {@damage 1d8} + your Strength modifier."), [["Horns", "1d6", "str", undefined, undefined], ["Tail", "1d8", "str", undefined, undefined]]);
+});
+
+test("a text can call the weapon an attack", () => {
+	const facts = (...texts) => read(texts.join(" ")).map(w => [w.name, w.die, w.type, w.unarmed, w.action]);
+	const hit = "This attack deals {@damage 1d6} plus your Strength modifier piercing damage.";
+	assert.deepEqual(facts("You gain a Bite attack.", hit), [["Bite", "1d6", "piercing", false, undefined]]);
+	assert.deepEqual(facts("You gain a claw attack that deals {@damage 1d6} plus your Strength or Dexterity modifier Slashing Damage."), [["Claw", "1d6", "slashing", false, undefined]]);
+	assert.deepEqual(facts("You can make a Bite attack.", hit, "It is not a weapon or an Unarmed Strike."), [["Bite", "1d6", "piercing", false, undefined]]);
+	assert.deepEqual(facts("As a bonus action, you can make a bite attack.", hit), [["Bite", "1d6", "piercing", false, "bonus"]]);
+	assert.deepEqual(facts("You gain a bonus on each attack.", hit), [], "no part of the body");
+});
+
+test("a weapon for a time in the forms of homebrew", () => {
+	const facts = (...entries) => naturalWeapons([{name: "Wolf Form", entries}], 5).map(w => [w.name, w.die, w.action, Boolean(w.when)]);
+	const change = "As a bonus action, you transform for 1 minute.";
+	assert.deepEqual(facts(`${change} Your teeth are natural weapons, which you can use to make unarmed strikes.`, "Your bite deals {@damage 1d8} piercing damage."), [["Bite", "1d8", undefined, true]], "the weapon stands in the paragraph before");
+	assert.deepEqual(facts(`${change} You look like a beast of your choice.Your unarmed strikes deal {@damage 1d6} slashing damage.`), [["Wolf Form", "1d6", undefined, true]]);
+	assert.deepEqual(facts(change, "When you choose this path, you get claws while transformed:", {type: "list", items: ["Your unarmed strikes deal {@damage 1d6} slashing damage."]}), [["Wolf Form", "1d6", undefined, true]]);
+	assert.deepEqual(facts("Your unarmed strikes while you are in your wolf form deal {@damage 1d6} slashing damage on hit."), [["Wolf Form", "1d6", undefined, true]]);
+	assert.deepEqual(facts("For the next minute your unarmed strikes deal {@damage 1d6} slashing damage."), [["Wolf Form", "1d6", undefined, true]]);
+	assert.deepEqual(facts("While raging, you gain a bite attack that deals {@damage 1d6} + your Strength modifier in piercing damage; you can use this bite attack as a bonus action."), [["Bite", "1d6", "bonus", true]]);
+	assert.deepEqual(facts("While raging, you can use your teeth to make an unarmed strike. This unarmed strike deals {@damage 1d6} piercing damage plus your Strength modifier."), [["Teeth", "1d6", undefined, true]]);
 });

@@ -3,34 +3,38 @@
 import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
-import {abilityOf, dieAtLevel, fullDie, laterParagraphs} from "./natural-weapon-forms.js";
+import {ABILITY, abilityOf, dieAtLevel, fullDie, laterParagraphs} from "./natural-weapon-forms.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
 
 // "When you deal damage with an Unarmed Strike, you can deal Bludgeoning damage equal to a roll of your … die plus …"
 const STRIKE_DIE = "(?:(?<die>\\d{1,2}d\\d{1,3})|(?:a roll of |one roll of )?your (?<column>[a-z' ]{1,40}?) die)";
-const STRIKE_ABILITY = "your (?<ability>strength|dexterity)(?<both> or dexterity)? modifier";
+const STRIKE_ABILITY = `your (?<ability>${ABILITY})(?<both> or dexterity)? modifier`;
 const STRIKE_TYPE = `(?:${TYPE} )?`;
-const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?(?: and deal damage)?,"
-	+ " you (?:can )?deal ";
+const WITH_STRIKE = "^(?:if|when(?:ever)?) you (?:deal damage|hit) (?:(?:a|the) (?:target|creature) )?with (?:an|your) unarmed strikes?"
+	+ "(?: and deal damage(?: with it)?)?, (?:you (?:can )?deal|you can have the strike deal|the strike deals) ";
 /** "…, instead of the normal damage", or the end of the sentence. */
-const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's |bludgeoning )?normal damage\\b|(?=\\.))";
+const NOT_NORMAL = "(?:,? instead of (?:the )?(?:strike's )?normal damage\\b|(?=\\.))";
+/** What can follow the damage: the end of the sentence, "on a hit", or another effect. */
+const STRIKE_END = "(?: on a hit)?(?:\\.|$|,? and |, instead of the normal damage\\b)";
 const BETTER_STRIKES = [
 	// "When you hit with your unarmed strike, you can deal piercing damage equal to 1d6 + your Strength modifier"
 	`${WITH_STRIKE}${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${NOT_NORMAL}`,
 	// "When you hit with your unarmed strike, you can deal 1d6 + your Strength modifier piercing damage"
 	`${WITH_STRIKE}${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY} ${STRIKE_TYPE}damage${NOT_NORMAL}`,
 	// "Your unarmed strikes deal damage equal to 1d6 + your Strength modifier"
-	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}(?: on (?:a )?hit)?(?:\\.|, and )`,
+	`^your unarmed strikes? (?:can )?deals? ${STRIKE_TYPE}damage equal to ${STRIKE_DIE} (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "Your unarmed strikes deal 1d4 bludgeoning damage"
-	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${TYPE} damage(?: on a hit)?(?:\\.|,? and )`,
+	`^your unarmed strikes? (?:can )?deals? (?<die>\\d{1,2}d\\d{1,3})(?: (?:\\+|plus) ${STRIKE_ABILITY})? ${STRIKE_TYPE}damage${STRIKE_END}`,
 	// "Your unarmed strike uses a d4 for damage"
 	"^your unarmed strikes? uses? an? (?<die>\\d{0,2}d\\d{1,3}) for damage\\b",
 	// "Your damage for an unarmed strike is 1d6 slashing damage"
 	`^your damage (?:for|with) (?:an|your) unarmed strikes? is (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage\\b`,
 	// "The damage die of your unarmed strikes becomes a d6"
-	"^the damage die (?:of|for) your unarmed strikes? (?:is|becomes) an? (?<die>\\d{0,2}d\\d{1,3})(?:\\.|$)",
+	"^the damage die (?:of|for) your unarmed strikes? becomes an? (?<die>\\d{0,2}d\\d{1,3})(?:\\.|$|,? and |, or )",
+	// "Your unarmed strikes count as natural weapons and deal 1d6 slashing damage"
+	`^your unarmed strikes? (?:counts?|are considered) (?:as )?[a-z' ]{1,60} and deals? (?<die>\\d{1,2}d\\d{1,3}) ${TYPE} damage${STRIKE_END}`,
 	// "You can roll a d6 in place of the normal damage of your unarmed strike"
 	`^you can (?:roll|use) (?:an? )?(?:(?<die>\\d{0,2}d\\d{1,3})|your (?<column>[a-z' ]{1,40}?) die)`
 		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,

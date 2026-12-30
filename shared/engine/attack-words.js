@@ -1,0 +1,56 @@
+// One form for the many ways in which books and homebrew write about an attack. "Your unarmed attacks now do 1d6 magical
+// slashing damage on hit." means "Your unarmed strikes deal 1d6 slashing damage on a hit." The modules that read
+// attacks then need one pattern for the sentence and not one for each way to write it.
+import {DAMAGE_TYPES} from "../util.js";
+
+const DIE = "\\d{0,2}d\\d{1,3}";
+const TYPES = `(?:${DAMAGE_TYPES.join("|")})`;
+const DAMAGE_START = `(?=(?:an? )?(?:${DIE}|magical|damage|${TYPES})\\b)`;
+
+/** [what a text says, what it means]. The order counts, because each line gets the text of the one before it. */
+const SAME = [
+	// "[[/r 1d6]]" is a roll in a text from Foundry.
+	[`\\[\\[/(?:r|roll|damage) (${DIE})[^\\]]{0,40}\\]\\]`, "$1"],
+	["’", "'"],
+	["\\bunarmed attack(s?)\\b", "unarmed strike$1"],
+	["\\byou may (?=(?:roll|use|deal)\\b)", "you can "],
+	// "Your claws now deal", "your claws will deal"
+	[`\\b(?:now|will|instead) (?=(?:deals?|does|do|inflicts?|uses?)\\b)`, ""],
+	[`\\b(?:does|inflicts) ${DAMAGE_START}`, "deals "],
+	[`\\b(?:do|inflict) ${DAMAGE_START}`, "deal "],
+	["\\bmagical (?=[a-z]+ damage\\b)", ""],
+	// "slashing damage (your choice)", "1d6 slashing damage (unless your own die is better)"
+	[" \\((?:your choice|you choose|choose|unless)\\b[^)]{0,120}\\)", ""],
+	["\\bon hit\\b", "on a hit"],
+	// "Your unarmed strikes are considered magical and deal"
+	["\\b(?:are|is|counts?) (?:considered |as )?(?:to be )?magical,? and (?=deals?\\b)", ""],
+	// "1d6 slashing damage and count as magical for …"
+	[",? and (?:are|is|counts?) (?:considered |as )?(?:to be )?magical\\b[^.]*", ""],
+	// "instead of the bludgeoning damage normal for an unarmed strike", "rather than its usual damage"
+	[
+		",? (?:instead of|rather than) (?:the |its |their |your )?(?:(?:normal|usual) (?:1 )?(?:bludgeoning )?damage|(?:1 )?bludgeoning damage(?: normal)?)",
+		", instead of the normal damage",
+	],
+	// "in place of normal damage for unarmed strikes"
+	[
+		"\\bin place of (?:the |your )?(?:normal|usual) (?:bludgeoning )?damage (?:of|for|from) (?:an |your )?unarmed strikes?\\b",
+		"in place of the normal damage of your unarmed strike",
+	],
+	// "The damage die for your unarmed strike increases to 1d6"
+	[
+		`\\bthe damage(?: di(?:e|ce))? (?:for|of) your unarmed strikes? (?:now )?(?:becomes?|is|are|increases? to|changes? to) (?:an? )?(${DIE})`,
+		"the damage die of your unarmed strikes becomes a $1",
+	],
+].map(([words, meaning]) => [new RegExp(words, "gi"), meaning]);
+
+/** Words at the start of a sentence that change nothing: "Additionally, …", "Due to your thick skin, …" */
+const START = /^(?:additionally|in addition|also|furthermore|moreover|as a result|finally|(?:due to|thanks to|because of) [^,.]{1,80}), /i;
+
+/** Two sentences in one: "It has a reach of 10 feet, and when you hit with it, …", "Your horns deal …, while your tail deals …" */
+const TWO_IN_ONE = /,? and (?=(?:if|when|whenever) you hit\b)|,? and (?=you (?:can|may) (?:roll|use) (?:an? )?\d{0,2}d\d)|, while (?=your [a-z' ]{1,60} deals?\b)/i;
+
+/** A sentence in the usual words, as a list, because some of them are two sentences. */
+export function plainAttack (sentence) {
+	const plain = SAME.reduce((text, [words, meaning]) => text.replace(words, meaning), sentence);
+	return plain.replace(START, "").split(TWO_IN_ONE);
+}

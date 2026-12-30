@@ -1,5 +1,6 @@
 // The named blocks in the text of a feature, each with its sentences. feature-weapons.js and better-strikes.js look for
 // their forms in them. The data is untrusted, so the walk and the length of a sentence have limits.
+import {plainAttack} from "./attack-words.js";
 import {stripTags} from "../util.js";
 import {sentences} from "./text-grants.js";
 
@@ -13,7 +14,7 @@ const PLAIN_NAME = /^(?:statistics?|stats|offen[sc]e|attacks?|weapons?|damage|me
 /** The player took one of these options for good, and the text does not say which. */
 export const PICK = /\b(?:choose|choice of) (?:one|two|an?)\b|\bone of the following\b/i;
 
-const plain = text => sentences(text).map(line => line.replace(/’/g, "'")).filter(line => line.length <= MAX_SENTENCE);
+const plain = text => sentences(text).filter(line => line.length <= MAX_SENTENCE).flatMap(plainAttack);
 
 /** The match of the first sentence that has one of the forms, or null. */
 export function findForm (lines, forms) {

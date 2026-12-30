@@ -13,6 +13,7 @@ before(async () => {
 	// This class gets a better die at each level: 1d4, 1d6, 1d8, 1d10.
 	const rows = Array.from({length: 20}, (_, i) => [{type: "dice", toRoll: [{number: 1, faces: Math.min(10, 4 + 2 * i)}]}]);
 	data.class.push({name: "Monk", source: "HB", hd: {number: 1, faces: 8}, proficiency: ["str", "dex"], startingProficiencies: {weapons: ["simple"]}, classFeatures: [], classTableGroups: [{colLabels: ["Martial Arts"], rows}]});
+	data.class.push({name: "Bruiser", source: "HB", hd: {number: 1, faces: 8}, proficiency: ["str", "con"], startingProficiencies: {armor: ["light"]}, classFeatures: [], classTableGroups: [{colLabels: ["Fisticuffs"], rows: rows.map(() => ["{@dice 1d8}"])}]});
 	const staff = {source: "HB", type: "M", rarity: "none", weapon: true, weaponCategory: "simple", property: ["V"], dmg1: "1d6", dmg2: "1d8", dmgType: "B"};
 	data.baseitem.push({...staff, name: "Test Staff"}, {...staff, name: "Odd Staff", dmg2: 8}, {...staff, name: "Light Staff", property: ["V", "L"]});
 	idx = createIndex(data);
@@ -51,4 +52,16 @@ test("the critical damage doubles the better die, and the off-hand damage works 
 
 test("a versatile die with a wrong type does not stop the engine", () => {
 	assert.equal(damage(4, "odd staff|hb")[0], "1d10+2");
+});
+
+test("the die of the column Fisticuffs counts for the unarmed strike without a shield and in light armor", () => {
+	const strikeWith = (ruleset, ...gear) => evaluate({
+		...newCharacter({ruleset}), abilities: {method: "manual", base: {str: 14, dex: 18, con: 10, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "bruiser|hb", hp: null}], inventory: gear.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true})),
+	}, idx).sheet.attacks.find(a => a.unarmed);
+	for (const ruleset of ["2014", "2024"]) {
+		assert.equal(strikeWith(ruleset).damage, "1d8+2", "with Strength");
+		assert.equal(strikeWith(ruleset, "leather armor|tst").damage, "1d8+2");
+		assert.equal(strikeWith(ruleset, "shield|tst").damage, "3");
+	}
 });

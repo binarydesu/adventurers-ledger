@@ -5,7 +5,7 @@
 const REPEATS = /\bmake this attack\b/i;
 /** The words for an attack that the character makes: "make an attack", "bite a creature as an unarmed strike" */
 const ATTACK = "(?:unarmed strikes?|attacks?)\\b";
-const MAKES_ATTACK = new RegExp(`\\bmake (?:[a-z' ]{0,60} )?${ATTACK}|\\bas an unarmed strike\\b`, "i");
+const MAKES_ATTACK = new RegExp(`\\bmake (?:[a-z' ]{0,60} )?${ATTACK}|\\bas an unarmed strike\\b|\\buse (?:this|your) [a-z' ]{0,30}attack as an?\\b`, "i");
 /** The weapon also works with the Attack action, or it is a weapon like all others. */
 const ALSO_NORMAL = /\b(?:when(?:ever)? you (?:use|take)|as part of) the attack action\b|\bwhen(?:ever)? you attack with\b|\b(?:simple|martial) (?:melee |ranged )?weapons?\b/i;
 /** "on your turn", "on your other turns while shifted" */
@@ -20,6 +20,8 @@ const FORMS = [
 	`\\b${words} to make\\b`,
 	// "As a bonus action, you can make an attack", "as a bonus action, you can use your fangs to make an unarmed strike"
 	`\\bas ${words}${ON_TURN}, you can (?:use your [a-z' ]{1,60} to )?make\\b`,
+	// "You can use this bite attack as a bonus action"
+	`\\buse (?:this|your) [a-z' ]{0,30}attack as ${words}\\b`,
 	// "As a bonus action, you can bite a creature as an unarmed strike"
 	`\\bas ${words}${ON_TURN}, you can [a-z' ]{1,60} as an unarmed strike\\b`,
 ].join("|"), "i")}));

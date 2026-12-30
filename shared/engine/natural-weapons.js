@@ -3,9 +3,10 @@
 import {stripTags, lc} from "../util.js";
 import {attackAction} from "./attack-action.js";
 import {timeOf} from "./attack-time.js";
+import {plainAttack} from "./attack-words.js";
 import {
-	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, OWN_ABILITY, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
-	abilitiesOf, abilityOf, dieAtLevel, fullDie, isBareStrike, laterDice, laterParagraphs, nounIn, typeBeside, weaponName,
+	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_ABILITY, OWN_REACH, PLAIN_NAME, STRIKES, WEAPON_DAMAGE, WORDS,
+	abilitiesOf, abilityOf, attackNameIn, dieAtLevel, fullDie, isBareStrike, laterDice, laterParagraphs, nounIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
 import {sentences} from "./text-grants.js";
 
@@ -18,20 +19,24 @@ const MAX_SENTENCE = 400;
 const LATER = /\b(?:(?:beginning|starting) at|at) (?:(\d{1,2})(?:st|nd|rd|th) level|level (\d{1,2}))\b|\byou reach\b/i;
 /** What stands below such words are options, and the player did not take all of them. */
 const OPTIONS = /\b(?:one|two|three|four|any)\b[a-z' ]{0,60} (?:of|from) the (?:following|options)\b|\bfollowing options\b|\boptions? of your choice\b/i;
-/** What stands in a list below such words can be an option. */
-const CHOICE = /\b(?:choose|chosen|choice|one of the following)\b/i;
-/** "While raging, your claws deal": the damage has the known form behind the comma. */
-const TIME_FIRST = /^(?:while|during|for|in) [^,.]{1,80}, /i;
+/** What stands in a list below such words can be an option. "When you choose this path" says only when the feature comes. */
+const CHOICE = /\b(?<!\bwhen you )(?:choose|chosen|choice|one of the following)\b/i;
+/** "While raging, your claws deal", "For the next minute your unarmed strikes deal": the damage has the known form behind the time. */
+const TIME_FIRST = /^(?:while|during|for|in) [^,.]{1,80}(?:, | (?=your unarmed strikes?\b))/i;
 /** The books forget the period here: "to make unarmed strikes When you hit with it, ..." */
 const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
+/** "of your choice.Your unarmed strikes deal": there is no space behind the period. */
+const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
+
+const isShort = line => line.length <= MAX_SENTENCE;
 
 /** Texts without these words have no natural weapon, so nobody needs to read their sentences. */
-const IS_ABOUT_WEAPON = /\bunarmed (?:strike|attack)|\bnatural (?:melee )?weapon/i;
+const IS_ABOUT_WEAPON = new RegExp(`\\bunarmed (?:strike|attack)|\\bnatural (?:melee )?weapon|${NAMED_ATTACK.source}`, "i");
 
-const linesOf = text => sentences(String(text).replace(NO_PERIOD, ". "));
+const linesOf = text => sentences(String(text).replace(NO_PERIOD, ". ").replace(NO_SPACE, ". ")).flatMap(line => (isShort(line) ? plainAttack(line) : [line]));
 
 const isAboutStrike = line => IS_STRIKE.test(line) && !IS_NO_STRIKE.test(line);
-const isAboutWeapon = line => IS_WEAPON.test(line);
+const isAboutWeapon = line => IS_WEAPON.test(line) || NAMED_ATTACK.test(line);
 
 /** Whether a character of this level has what the sentences describe. */
 const isThere = (lines, level) => lines.every(line => {
@@ -59,12 +64,13 @@ function hitsIn (lines, forms) {
  * The name for a hit: the trait, or the words of the text when the trait has several weapons or a name without a meaning.
  * The name of a form such as "Shifting" says nothing about its weapon either.
  */
-function nameOf ({weapon = ""}, {name, noun, isOwn, isOneOfMany, isForATime}) {
+function nameOf ({weapon = ""}, {name, noun, attackName, isOwn, isOneOfMany, isForATime}) {
 	const words = IS_STRIKE.test(weapon) ? null : weaponName(weapon.replace(/^your /i, ""));
 	if (isOneOfMany) return words;
 	// "If you hit with your claws" names the weapon, and "if you hit with them" does not.
 	const inText = /^your /i.test(weapon) ? words : null;
 	if (!isOwn) return inText;
+	if (attackName && !lc(name).includes(lc(attackName))) return attackName;
 	if (isForATime) return noun || inText || name;
 	return (PLAIN_NAME.test(name) && noun) || name;
 }
@@ -86,6 +92,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const shown = isBare ? name : nameOf(hit, {...paragraph, name, isForATime: when !== null});
 	if (!shown) return null;
 	const action = attackAction(known, rest);
+	const reach = hit.reach || isOneOfMany ? hit.reach : lines.map(line => OWN_REACH.exec(line)?.groups.reach).find(Boolean);
 	const own = unarmed ? null : lines.map(line => OWN_ABILITY.exec(line)?.groups.ability).find(Boolean);
 	return {
 		name: shown,
@@ -95,7 +102,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 		...(own ? {ability: abilityOf(own)} : abilitiesOf(hit, lines)),
 		...(when ? {when} : {}),
 		...(action ? {action} : {}),
-		...(hit.reach ? {reach: Number(hit.reach)} : {}),
+		...(reach ? {reach: Number(reach)} : {}),
 		...(hit.extraDie ? {extra: [{dice: hit.extraDie, type: lc(hit.extraType)}]} : {}),
 		later: [...later, ...(isOneOfMany ? [] : laterParagraphs([...lines.slice(next), ...after]))],
 	};
@@ -107,13 +114,13 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
  * `after` are the ones that follow.
  */
 function readParagraph (named, lines, {before, after}) {
-	if (lines.some(line => line.length > MAX_SENTENCE)) return [];
+	if (!lines.every(isShort)) return [];
 	const above = [...before, ...lines];
 	const unarmed = above.some(isAboutStrike);
 	const strikes = unarmed ? hitsIn(lines, STRIKES) : [];
 	const hits = strikes.length || !above.some(isAboutWeapon) ? strikes : hitsIn(lines, WEAPON_DAMAGE);
 	const isOwn = lines.some(isAboutStrike) || lines.some(isAboutWeapon);
-	const paragraph = {lines, before, after, unarmed, noun: nounIn(lines), isOwn, isOneOfMany: hits.length > 1};
+	const paragraph = {lines, before, after, unarmed, noun: nounIn(lines), attackName: attackNameIn(lines), isOwn, isOneOfMany: hits.length > 1};
 	return hits.map((hit, i) => weaponOf(hit, hits[i + 1]?.at ?? lines.length, named, paragraph)).filter(Boolean);
 }
 
@@ -180,7 +187,8 @@ const SPECIAL_ATTACK = new RegExp(`${STARTS}(?: against [a-z ]{1,40}?)? with you
 /** The names of the weapons with which a feature attacks in its own way, in lower case. */
 function weaponsOf ({entries}) {
 	const texts = Array.isArray(entries) ? entries.filter(entry => typeof entry === "string") : [];
-	return [...texts.map(entry => stripTags(entry)).join(" ").matchAll(SPECIAL_ATTACK)].map(([, weapon]) => lc(weapon));
+	const lines = texts.flatMap(entry => sentences(stripTags(entry))).filter(isShort);
+	return lines.flatMap(line => [...line.matchAll(SPECIAL_ATTACK)]).map(([, weapon]) => lc(weapon));
 }
 
 /** Whether a trait or a feat, as {origin, entries}, attacks with a natural weapon in its own way. */
