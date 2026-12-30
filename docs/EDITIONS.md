@@ -6,20 +6,23 @@ changes the code: they show what the editions share, and what each one does in i
 
 ## Which edition to take
 
+The first edition in this list gets new work first ([ADR 0005](adr/0005-static-edition-first.md)). All of them work after
+each change.
+
+- Take the **static edition** if you have a 5etools site and do not want to run a Ledger server.
 - Take the **hosted edition** if you want to start at once, or if you want one page for everybody.
 - Take the **server edition** if your group wants accounts and one place for all characters.
-- Take the **static edition** if you have a 5etools site and do not want to run a Ledger server.
 
-| | Hosted edition (prototype) | Server edition | Static edition (prototype) |
+| | Static edition (prototype) | Hosted edition (prototype) | Server edition |
 |---|---|---|---|
-| What it is | A page of its own on any web server, for example GitHub Pages | An own server with accounts | A page of a 5etools site, without a Ledger server |
-| Characters | In the browser of each person | On the server | In the browser of each person |
-| Parties | Over a direct connection between the browsers | Over the server | Over a direct connection between the browsers |
-| Homebrew and blocklist | Each person adds homebrew files. There is no blocklist. | Upload and content list of the server | The ones that you set on the 5etools site |
-| Install and use | [hosted/README.md](hosted/README.md) | [server/README.md](server/README.md) | [static/README.md](static/README.md) |
-| Security | [hosted/SECURITY.md](hosted/SECURITY.md) | [server/SECURITY.md](server/SECURITY.md) | [static/SECURITY.md](static/SECURITY.md) |
-| Build | `npm run build:hosted` | `npm run build` | `npm run build:static` |
-| Package | The folder `client/dist-hosted` | `node scripts/package-portable.mjs` | `node scripts/package-site.mjs` |
+| What it is | A page of a 5etools site, without a Ledger server | A page of its own on any web server, for example GitHub Pages | An own server with accounts |
+| Characters | In the browser of each person | In the browser of each person | On the server |
+| Parties | Over a direct connection between the browsers | Over a direct connection between the browsers | Over the server |
+| Homebrew and blocklist | The ones that you set on the 5etools site | Each person adds homebrew files. There is no blocklist. | Upload and content list of the server |
+| Install and use | [static/README.md](static/README.md) | [hosted/README.md](hosted/README.md) | [server/README.md](server/README.md) |
+| Security | [static/SECURITY.md](static/SECURITY.md) | [hosted/SECURITY.md](hosted/SECURITY.md) | [server/SECURITY.md](server/SECURITY.md) |
+| Build | `npm run build:static` | `npm run build:hosted` | `npm run build` |
+| Package | `node scripts/package-site.mjs` | The folder `client/dist-hosted` | `node scripts/package-portable.mjs` |
 
 ![All editions share the pages, the rules engine, the API and the data build. The server edition has a server with files. The other two run in the browser and connect the browsers of a party directly.](overview.svg)
 

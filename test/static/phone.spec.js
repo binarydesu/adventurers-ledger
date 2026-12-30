@@ -1,9 +1,9 @@
-// The pages of the static edition on a phone, inside the page of the site. See test/helpers/phone-pages.mjs.
+// The pages of the static edition on a phone and a tablet, inside the page of the site. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, WIDTHS, openPhone, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
+import {BREW, TABLETS, WIDTHS, device, openPhone, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
 
-for (const width of WIDTHS) {
-	test(`every page on a phone of ${width} px: no text is cut off or on top of other text`, async ({browser}) => {
+for (const width of [...WIDTHS, ...TABLETS]) {
+	test(`every page on ${device(width)}: no text is cut off or on top of other text`, async ({browser}) => {
 		test.setTimeout(60_000);
 		const {page, check, done} = await openPhone(browser, width);
 		// The homebrew comes from the site.
@@ -26,7 +26,9 @@ for (const width of WIDTHS) {
 		await walkPages(page, check, "/ledger.html", {tools: false});
 		await done();
 	});
+}
 
+for (const width of WIDTHS) {
 	test(`every dialog on a phone of ${width} px`, async ({browser}) => {
 		test.setTimeout(60_000);
 		const {page, check, done} = await openPhone(browser, width);

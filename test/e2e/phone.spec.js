@@ -1,15 +1,15 @@
-// The pages of the server edition on a phone. See test/helpers/phone-pages.mjs.
+// The pages of the server edition on a phone and a tablet. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
-import {BREW, LONG, WIDTHS, openPhone, walkDialogs, walkOffline, walkPages} from "../helpers/phone-pages.mjs";
+import {BREW, LONG, TABLETS, WIDTHS, device, openOnPhone, openPhone, walkDialogs, walkOffline, walkPages} from "../helpers/phone-pages.mjs";
 import {ACCOUNT, HEADERS, useServer} from "../helpers/server.mjs";
 
 // Each test makes its own data, so the tests run at the same time. This file takes the longest.
 test.describe.configure({mode: "parallel"});
 useServer();
 
-for (const width of WIDTHS) {
-	test(`every page on a phone of ${width} px: no text is cut off or on top of other text`, async ({browser}) => {
+for (const width of [...WIDTHS, ...TABLETS]) {
+	test(`every page on ${device(width)}: no text is cut off or on top of other text`, async ({browser}) => {
 		const {page, check, done} = await openPhone(browser, width);
 		await page.goto("/");
 		const first = page.getByText("Welcome!");
@@ -22,7 +22,7 @@ for (const width of WIDTHS) {
 		await page.reload();
 		await expect(page.locator(".app-nav")).toBeVisible();
 
-		await page.getByRole("button", {name: "More pages"}).click();
+		await openOnPhone(page, page.getByRole("button", {name: "More pages"}));
 		await check("menu");
 		for (const where of ["homebrew", "users", "admin", "account"]) {
 			await page.goto(`/#/${where}`);
@@ -35,7 +35,9 @@ for (const width of WIDTHS) {
 		await page.request.delete(`/api/homebrew/${homebrew.id}`, {headers: HEADERS});
 		await done();
 	});
+}
 
+for (const width of WIDTHS) {
 	test(`every dialog on a phone of ${width} px`, async ({browser}) => {
 		test.setTimeout(60_000);
 		const {page, check, done} = await openPhone(browser, width);

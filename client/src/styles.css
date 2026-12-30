@@ -757,6 +757,7 @@ button.crew-who__name { text-align: left; }
 .crew-share select { flex: 1; min-width: 0; max-width: 260px; }
 @media (max-width: 1100px) {
 	.crew, .crew--menu { grid-template-columns: 58px minmax(0, 1fr) 130px auto auto; }
+	.crew--sidekicks { grid-template-columns: 58px minmax(0, 1fr) auto auto; }
 	.crew-more { grid-row: 2; grid-column: 2 / -1; padding-top: 4px; }
 	.crew-more:empty { display: none; }
 }
@@ -1889,6 +1890,12 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .side-spells__row > ul { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0; }
 .side-spells__row > ul > li.side-spell { display: flex; align-items: center; gap: 2px; padding: 0; border: 0; min-width: 0; }
 .side-spell .rd__ref { text-align: left; overflow-wrap: anywhere; }
+/* On a tablet, the form has only half of the window, because the stat block stands beside it. */
+@media (max-width: 1100px) { .npc-skills { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 801px) and (max-width: 960px) {
+	.npc-fields--short, .npc-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+	.npc-most, .npc-most + .field { grid-column: span 2; }
+}
 @media (max-width: 800px) {
 	.modal-back--npc { padding: 8px; }
 	.modal--npc { height: calc(100vh - 16px); height: calc(100dvh - 16px); max-height: none; }

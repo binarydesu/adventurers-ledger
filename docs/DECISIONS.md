@@ -9,10 +9,19 @@ repository.
 ## Project
 
 - The project says openly how it uses AI. The history of the commits stays as it is.
-- The hosted edition and the static edition are a prototype until one real game evening without lost data.
-- There is at most one release in two weeks, and no new function before 1.0. Lost data and security problems are the
-  exception. See [VERSIONS.md](VERSIONS.md).
+- The static edition is a prototype until one real game evening without lost data.
+- The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
+- There is at most one release in two weeks. Lost data and security problems are the exception.
+- Before 1.0, only three new parts still come: the safer way to keep the characters, weapon mastery and the check of the
+  2014 rules. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
+- The game evening before 1.0 uses the static edition, as a page of a 5etools site.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
+- The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
+  browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
+- Partner content and homebrew in the 5etools format must always work, now and in each later version. They count as much
+  as the official books.
+- The app supports the 2014 rules as fully as the 2024 rules, also with partner content and homebrew. A change that depends
+  on the rules needs tests for both versions.
 - `npm run test:realdata` must pass before each release. It never runs on GitHub, because it needs a 5etools copy.
 - The export to Foundry VTT supports version 14 only.
 - The zip of the static edition has no script that changes the 5etools site. The project publishes no image of a 5etools

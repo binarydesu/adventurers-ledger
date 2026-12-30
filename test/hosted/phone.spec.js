@@ -1,14 +1,14 @@
-// The pages of the hosted edition on a phone. See test/helpers/phone-pages.mjs.
+// The pages of the hosted edition on a phone and a tablet. See test/helpers/phone-pages.mjs.
 import {test, expect} from "@playwright/test";
-import {BREW, LATER_PARTS, LONG, WIDTHS, json, openPhone, walkDemo, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
+import {BREW, LATER_PARTS, LONG, TABLETS, WIDTHS, device, json, openOnPhone, openPhone, walkDemo, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
 
 const PAGE = "./";
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;
 /** A name that stands in a list is as long as the one of a real homebrew book. */
 const small = i => ({_meta: {sources: [{json: `HBS${i}`, full: `Small ${i}`, abbreviation: `HBS${i}`}]}, feat: [{name: `Small ${i}`, source: `HBS${i}`, entries: ["A test."]}]});
 
-for (const width of WIDTHS) {
-	test(`every page on a phone of ${width} px: no text is cut off or on top of other text`, async ({browser}) => {
+for (const width of [...WIDTHS, ...TABLETS]) {
+	test(`every page on ${device(width)}: no text is cut off or on top of other text`, async ({browser}) => {
 		test.setTimeout(60_000);
 		const {page, check, done} = await openPhone(browser, width);
 		await page.goto(PAGE);
@@ -22,7 +22,7 @@ for (const width of WIDTHS) {
 		await page.getByRole("button", {name: "Use this data"}).click();
 		await expect(page.getByText("No characters yet.")).toBeVisible();
 		if (width >= 360) expect((await page.locator(".app-nav").boundingBox()).height).toBeLessThan(60);
-		await page.getByRole("button", {name: "More pages"}).click();
+		await openOnPhone(page, page.getByRole("button", {name: "More pages"}));
 		await expect(page.locator(".app-nav").getByRole("link", {name: "Game data"})).toBeVisible();
 		await check("empty roster, menu");
 		await page.keyboard.press("Escape");
@@ -53,7 +53,9 @@ for (const width of WIDTHS) {
 		await walkPages(page, check, PAGE);
 		await done();
 	});
+}
 
+for (const width of WIDTHS) {
 	test(`every dialog on a phone of ${width} px`, async ({browser}) => {
 		test.setTimeout(60_000);
 		const {page, check, done} = await openPhone(browser, width);

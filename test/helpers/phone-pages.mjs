@@ -1,4 +1,4 @@
-// The pages of the app on a phone: a touch screen, a narrow window and long names. No text may lie on top of other text,
+// The pages of the app on a phone and on a tablet: a touch screen, a narrow window and long names. No text may lie on top of other text,
 // and nothing may be cut off. Each edition runs this in its own `phone.spec.js`. Add each new page and dialog here.
 import {expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
@@ -7,6 +7,15 @@ import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
+/** An upright tablet and one on its side. They get the walk over the pages. */
+export const TABLETS = [820, 1024];
+/** "a phone of 320 px" or "a tablet of 820 px", for the name of a test. */
+export const device = width => `a ${TABLETS.includes(width) ? "tablet" : "phone"} of ${width} px`;
+/** Opens a part that a narrow window hides behind this button. A tablet shows the part at once, so it has no such button. */
+export async function openOnPhone (page, button) {
+	if (page.viewportSize().width <= 800) await button.click();
+	else await expect(button).toHaveCount(0);
+}
 
 export const LONG = "of the Extraordinarily Long Names";
 const src = {source: "HBLong"};
@@ -590,7 +599,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByPlaceholder("Search monsters...").fill("goblin of");
 	await page.locator("li", {hasText: monster}).getByRole("button", {name: "Add"}).click();
 	const row = page.locator(".init-row", {hasText: monster});
-	await row.getByRole("button", {name: `More for ${monster}`}).click();
+	await openOnPhone(page, row.getByRole("button", {name: `More for ${monster}`}));
 	await check("initiative with a monster");
 	await row.getByRole("button", {name: `Conditions: ${monster}`}).click();
 	const marks = page.getByRole("dialog", {name: `Conditions: ${monster}`});
@@ -746,11 +755,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await check("sidekick, a level back");
 		await levels.getByRole("button", {name: "Take level 9 back"}).click();
 		await expect(npc.getByRole("button", {name: "Give it level 9"})).toBeVisible();
-		await npc.getByRole("button", {name: "Stat block"}).click();
+		await openOnPhone(page, npc.getByRole("button", {name: "Stat block"}));
 		await expect(npc.locator(".stats")).toContainText("Nimbleness");
 		await expect(npc.locator(".stats")).toContainText("Thick Coat");
 		// A second one casts spells. The first one gives its levels back before that.
-		await npc.getByRole("button", {name: "Form", exact: true}).click();
+		await openOnPhone(page, npc.getByRole("button", {name: "Form", exact: true}));
 		for (let n = 8; n; n--) {
 			await npc.getByRole("button", {name: `Take level ${n} back`}).click();
 			await levels.getByRole("button", {name: `Take level ${n} back`}).click();
@@ -774,7 +783,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.keyboard.press("Escape");
 		await expect(npc.locator(".side-spell")).toHaveCount(6); // two came with the role
 		await check("sidekick, spells");
-		await npc.getByRole("button", {name: "Stat block"}).click();
+		await openOnPhone(page, npc.getByRole("button", {name: "Stat block"}));
 		await expect(npc.locator(".stats")).toContainText("Level 2 (2 slots)");
 		await check("NPC, stat block");
 		await npc.getByRole("button", {name: "Save", exact: true}).click();
@@ -795,7 +804,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await page.goto(`${party}/initiative`);
 		await page.getByPlaceholder("Search monsters...").fill("goblin of");
 		await page.locator(".init-add li", {hasText: "NPC"}).getByRole("button", {name: "Add"}).click();
-		await page.locator(".init-row", {hasText: monster}).getByRole("button", {name: `More for ${monster}`}).click();
+		await openOnPhone(page, page.locator(".init-row", {hasText: monster}).getByRole("button", {name: `More for ${monster}`}));
 		await check("initiative with an NPC");
 		await page.getByRole("button", {name: `Show the real name: ${monster}`}).click();
 		await check("initiative with the real name of an NPC");

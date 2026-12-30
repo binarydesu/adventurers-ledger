@@ -10,7 +10,7 @@ Use this list to check a change of the user interface, or to review the app. It 
    - Does the user see the control?
    - Does the label say what the user wants to do?
    - Does the user see after it that it worked?
-3. Then check the rules on each page: 1280 x 800 and 390 x 844, day and night mode, mouse and keyboard.
+3. Then check the rules on each page: 1280 x 800 (computer), 820 x 1180 and 1180 x 820 (tablet) and 390 x 844 (phone), day and night mode, mouse, touch and keyboard.
 
 | Severity | Meaning |
 |---|---|
@@ -55,7 +55,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R10. The main action of a page is visible without scrolling, and it is the only primary button of its group. In a dialog, the title and the buttons stay visible in a low window.
 - R11. Things that belong together stand together. Rare functions go into a menu.
 - R12. Fields, tables and boxes of one page share their edges. Table lines have no gaps.
-- R13. The page has no horizontal scroll at 390 px, and no text is cut off without a way to read it. No text lies on top of other text, also with long names. `test/helpers/phone-pages.mjs` checks this on a touch screen in all editions. Add each new page and dialog there. A unit test fails for a dialog that is not in the list `DIALOGS` of this file.
+- R13. The page has no horizontal scroll at 390 px, and no text is cut off without a way to read it. No text lies on top of other text, also with long names. `test/helpers/phone-pages.mjs` checks this on a touch screen in all editions, in the sizes of a phone and a tablet. Add each new page and dialog there. A unit test fails for a dialog that is not in the list `DIALOGS` of this file.
 
 **Same as the site**
 
@@ -67,6 +67,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R16. Everything works with the keyboard. The focus is visible, no bar covers it, and Escape closes a dialog.
 - R17. Text has a contrast of at least 4.5 to 1, and color is never the only sign.
 - R18. The app does not ask twice for what the user entered before.
+- R26. Each page works and looks right in Chrome, Edge, Firefox and Safari, on a computer, a tablet and a phone. No function needs a mouse, a hover or a function that only one browser has. If a browser cannot do something, the page offers another way or says so.
 
 ### Getting around
 

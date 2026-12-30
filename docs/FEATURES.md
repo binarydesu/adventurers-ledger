@@ -4,6 +4,9 @@ Adventurer's Ledger is a character builder and party tracker for D&D 5e, for the
 rules. It is a web app: players need only a browser. The project ships no game content. It reads data in the
 5etools format. The code has the MIT license.
 
+The goal is full support for both versions of the rules, also with partner content and homebrew. The tests at each change
+and the tests with real data use both versions. The tests at each change use the 2024 rules more often.
+
 All editions have the features on this page. What only one edition has is in its own README:
 [server edition](server/README.md), [static edition](static/README.md), [hosted edition](hosted/README.md).
 
@@ -106,7 +109,8 @@ All editions have the features on this page. What only one edition has is in its
   - Epic Heroism or Gritty Realism: the rests take less or more time, and the dialog of a rest follows this.
   - Proficiency dice: the sheet shows and rolls a die in the place of the proficiency bonus.
 - A banner above the sheet names the parts of a character that the app does not apply.
-- The app reads files in the 5etools homebrew format. A homebrew file can add only entries of its own sources.
+- The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
+- The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.
 
 ## Export and import
@@ -119,7 +123,7 @@ All editions have the features on this page. What only one edition has is in its
 
 ## Interface
 
-- Works on phones and tablets, with controls that are large enough for touch (WCAG 2.2 target size).
+- Made for a computer, a tablet and a phone, with controls that are large enough for touch (WCAG 2.2 target size). The goal is that every page works well and looks right on all of them, in all common browsers. The tests at each change use the sizes of a computer, a tablet and a phone. Tests on real devices are open ([#9](https://github.com/binarydesu/adventurers-ledger/issues/9)).
 - English. You can add other languages, see [TRANSLATING.md](TRANSLATING.md).
 
 ## What version 1 promises
@@ -134,7 +138,7 @@ These rules apply from version 1.0 on. The numbers before 1.0 have no promise, b
 |---|---|---|
 | Node.js | 22, 24 and 26 | At each change, all unit and server tests |
 | Chrome and Edge | Chromium 161 | At each change, all browser tests of all editions |
-| Firefox | 162 | At each change, the hosted edition, and all pages of all editions in the size of a phone |
+| Firefox | 162 | At each change, the hosted edition, and all pages of all editions in the sizes of a phone and a tablet |
 | Safari, and all browsers of an iPhone | WebKit 27.2 | The same tests as Firefox. WebKit on Linux is close to Safari, but it is not Safari. |
 | 5etools | 2.42.1 | A person starts the tests with real data before each release |
 | Foundry VTT | 14.371 with `dnd5e` 6.1.2 | A person imports characters when the export changes, see [FOUNDRY.md](FOUNDRY.md) |
