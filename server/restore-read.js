@@ -5,7 +5,7 @@
 // `accounts` is a Map from the id of an account in the file to its id on this server.
 
 import {isId} from "./store.js";
-import {readInitiative} from "./initiative-state.js";
+import {readFight} from "./initiative-state.js";
 import {bad, date, dmDocs, int, isObj, partyContent, partyRules, str} from "./backup-party.js";
 import {USERNAME_RE, PASSHASH_RE} from "./auth.js";
 import {DataError} from "./data/sanitize.js";
@@ -130,19 +130,6 @@ function readRoll (e, what, number, accounts) {
 	};
 	if (entry.characterId !== null && !isId(entry.characterId)) throw bad(`${what} has an invalid log entry`);
 	return entry;
-}
-
-/** The fight of a party, with the same checks as one from the API. The version stays. */
-function readFight (init, what) {
-	const fight = readInitiative(init, {
-		fail: message => bad(`${what}: ${message}`),
-		isMember: () => true, // the plan looks at the members later, when it knows them all
-		isSidekick: () => true, // the same
-	});
-	// A list from an older version has no such field, and it stays as it is.
-	for (const key of ["waiting", "removed", "usedNames"]) if (!Array.isArray(init[key])) delete fight[key];
-	if (Number.isSafeInteger(init.version) && init.version > 0) fight.version = init.version;
-	return fight;
 }
 
 function readSignal (signal, what) {

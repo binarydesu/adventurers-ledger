@@ -5,6 +5,8 @@
 **New**
 
 - Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
+- Static and hosted edition: "Save all to a file" also has the running fight, so the DM can move to another browser in the middle of it. The round, the turn, the hit points, the conditions and the monsters that wait come back. A character that joins again gets its place back if it has the same name. A file from before still loads.
+- Initiative: when a character joins the party, and the list has a player with the same name and no character, the two become one row. The conditions of this row go, because a character has them on its sheet.
 - Static and hosted edition: when the DM moves to another browser, a player who opens the new link reads what to do. The new table does not get a member that the player does not have.
 - The last line of each page, and the form for a problem, name the commit when the state is no release.
 - Builder: the step "Class" lists all classes, each with its own level. You can add and remove a class there. If a class goes, the answers of the other classes stay.
@@ -54,11 +56,11 @@
 
 **Fixed**
 
-- Spells that a species or a feat prepares with free uses, such as the ones of a dragonmark, are on the sheet with their counter.
 - Companions: the armor class and the hit points come from the character when the stat block has a formula, such as "13 plus your Wisdom modifier" or "5 + five times your ranger level". They grow with the level. For a creature of a spell, you choose the level of the spell and the variant on its card. This works for both rules versions, for partner content and for homebrew. A formula that is not clear stays a text, and you type the value. A companion from before keeps its number, and a button takes the calculated one.
 - Companions: the attack bonus, the damage and the save DC of a companion come from the character too, such as "your spell attack modifier", "1d8 + PB" or "1d6 + 4 + the spell's level". You can roll these attacks from the card. An attack with a part that is not clear stays a text.
 - Attacks of companions and beast forms: extra damage under a condition, such as "if the target is prone", has its own line with the condition. Before, each hit added it. If the damage can have one of several types, the attack no longer names the first or the last of them only.
 - Stat blocks: a long text for the hit points is no longer cut. Homebrew that writes a fixed number as a text has this number in the lists too.
+- Spells that a species or a feat prepares with free uses, such as the ones of a dragonmark, are on the sheet with their counter.
 - Class features: a saving throw proficiency from a feature counts, such as Slippery Mind, Diamond Soul or Iron Mind. Before, the sheet showed the save without the proficiency bonus.
 - Class features: skills, tools, armor and weapons that only the text of a feature gives count, for example of the Arcana Domain, the Way of Mercy or the War Domain. If the text lets you choose, the builder asks. A character that you made before can have such an open choice. This also works for homebrew and partner content.
 - 2024 rules: a shield adds to the armor class only if you have training with shields. A magic bonus of the shield stays.

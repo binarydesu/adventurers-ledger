@@ -162,6 +162,21 @@ export const newSidekick = (card, newId) => ({
 	init: null, initBonus: card.init || 0, conditions: [], hidden: false,
 });
 
+/** The list without the ids of the characters, for a file. Each character stays as a player with only a name. */
+export const withoutCharacters = init => ({...init, combatants: init.combatants.map(({characterId, ...c}) => c)});
+
+/**
+ * A character comes to the party. A player with only a name in the list is this character when the name is the same, and
+ * keeps its place. The conditions and the marks of a character are on its sheet, so those of the list go.
+ */
+export function linkCharacter (init, {characterId, name}) {
+	const {combatants} = init;
+	const found = combatants.find(c => c.kind === "pc" && !c.characterId && c.name === name);
+	if (!found || combatants.some(c => c.characterId === characterId)) return init;
+	const {masteryMarks, ...own} = found;
+	return {...init, combatants: combatants.map(c => (c === found ? {...own, characterId, conditions: []} : c))};
+}
+
 /** The values of a combatant from the entry of a monster in the search of the server. */
 export const monsterFields = m => ({
 	initBonus: m.init || 0, hp: m.hp ?? null, hpMax: m.hp ?? null, ac: m.ac ?? null, monsterKey: m.k, token: m.token || null,

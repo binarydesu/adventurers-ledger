@@ -123,6 +123,28 @@ export async function typeHp (page, text) {
 export const dmSeesHp = (dm, name, hp) => expect(dm.getByRole("article", {name}).locator(".crew-hp__text")).toHaveText(new RegExp(`^\\s*${hp}\\s*/`), {timeout: 45_000});
 export const goldOf = page => page.getByTestId("treasury-gp");
 
+/** The DM moves in the middle of the fight that `fight` started. The round, the turn, the monster and each player are still there. */
+export async function moveDmInFight (browser, table, file) {
+	const goblin = page => page.getByLabel("Temporary HP: Test Goblin", {exact: true});
+	await openPage(table.dm, `/party/${table.id}/initiative`);
+	await goblin(table.dm).fill("5");
+	await goblin(table.dm).press("Enter");
+	await expect(goblin(table.dm)).toHaveValue("5");
+	const moved = await moveDm(browser, table, file);
+	const {dm, names} = moved;
+	await openPage(dm, `/party/${table.id}/initiative`);
+	await expect(goblin(dm)).toHaveValue("5");
+	await expect(dm.locator(".init-bar")).toContainText("Round 2");
+	await expect(dm.locator(".init-row")).toHaveCount(4);
+	await playersOpen(moved, "/initiative");
+	for (const page of moved.players) await expect(page.locator(".init-row.current")).toContainText(names[0]);
+	await moved.players[2].locator(".init-mine input").fill("19");
+	await moved.players[2].locator(".init-mine").getByRole("button", {name: "Send"}).click();
+	await expect(dm.getByLabel(`Initiative: ${names[2]}`, {exact: true})).toHaveValue("19");
+	await expect(dm.locator(".init-row")).toHaveCount(4);
+	return moved;
+}
+
 /** The browsers of an evening: `dm` and `players` are pages, and each player has the hero with the same number. */
 export async function sitDown (browser, rules, name, options) {
 	const evening = EVENINGS[rules];
@@ -176,6 +198,10 @@ export async function endFight ({dm, players, id}) {
 	if (await ask.isVisible()) await ask.click();
 	await expect(dm.locator(".init-row")).toHaveCount(0);
 	for (const page of players) await expect(page.locator(".init-row")).toHaveCount(0);
+	// The list shows a change before the app has it. The next page has the mark of a fight until then.
+	await openPage(dm, `/party/${id}`);
+	await expect(dm.locator(".party-nav")).toBeVisible();
+	await expect(dm.getByRole("img", {name: "A fight runs"})).toHaveCount(0);
 }
 
 /** The players and the DM change hit points at the same moment, each on another hero. Then all browsers show the same values. */
@@ -309,8 +335,8 @@ export async function saveAll (page, file) {
 }
 
 /** A new browser with the content of the file of the DM. */
-export async function loadAll (browser, brew, file) {
-	const page = await openBrowser(browser, brew);
+export async function loadAll (browser, brew, file, options) {
+	const page = await openBrowser(browser, brew, options);
 	await openPage(page, "/");
 	await page.getByTestId("local-backup").locator("input[type=file]").setInputFiles(file);
 	await expect(page.getByText("Parties: 1 added, 0 updated, 0 kept as they are.")).toBeVisible();

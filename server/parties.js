@@ -7,6 +7,7 @@ import {endShares} from "./sidekicks.js";
 import {newId} from "./store.js";
 import {moveToTrash} from "./trash.js";
 import {lookOf} from "../shared/character.js";
+import {linkCharacter} from "../shared/initiative.js";
 import {countedXp, LevelingError, MAX_XP, parseLeveling} from "../shared/leveling.js";
 import {withoutPlayers} from "../shared/npc/sidekick-share.js";
 import {areVariants, readVariants} from "../shared/variants.js";
@@ -143,7 +144,7 @@ export function registerParties (router, deps, helpers) {
 /** Characters join a party and leave it. */
 export function registerMembers (router, deps, helpers) {
 	const {store, live} = deps;
-	const {requireUser, limit, partyRole, getParty, getChar, partyView, undoMember, afterMember} = helpers;
+	const {requireUser, limit, partyRole, getParty, getChar, partyView, undoMember, afterMember, sidekicks} = helpers;
 
 	const partyOfCode = text => {
 		const code = textOf(text).toUpperCase().trim();
@@ -185,8 +186,17 @@ export function registerMembers (router, deps, helpers) {
 			party.members.push({userId: user.id, characterId: doc.id, joinedAt: new Date().toISOString(), ...level});
 		}
 		doc.partyId = party.id;
-		await allSaved([store.characters.put(doc), store.parties.put(party)], () => undoMember(party.id, doc.id, before));
+		const fight = party.initiative;
+		const linked = linkCharacter(fight, {characterId: doc.id, name: doc.data.name});
+		const isLinked = linked !== fight;
+		const next = isLinked ? {...linked, version: (fight.version || 0) + 1} : fight;
+		party.initiative = next;
+		await allSaved([store.characters.put(doc), store.parties.put(party)], () => {
+			if (party.initiative === next) party.initiative = fight;
+			return undoMember(party.id, doc.id, before);
+		});
 		live.publish(party.id, "party", {reload: true});
+		if (isLinked) sidekicks.publishInitiative(party);
 		sendJson(ctx.res, 200, {party: partyView(party, partyRole(party, user), user)});
 	});
 
