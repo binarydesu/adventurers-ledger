@@ -208,9 +208,9 @@ Thus two tabs cannot overwrite the changes of each other. A step that fails chan
 |---|---|---|
 | IndexedDB | `adventurers-ledger` | Characters, parties, NPCs, roll tables, trash, tables of other DMs, name of the player |
 | IndexedDB | `adventurers-ledger-data` | Files of the ZIP file, homebrew, finished rules data |
-| IndexedDB | `ledger-folder` | The folder for the automatic file |
+| IndexedDB | `ledger-folder` | The folder for the automatic file, and which homebrew is in it |
 | IndexedDB | `ledger-sheet-template` | The copy of the official character sheet that the user gave to the app |
-| localStorage | `ledger.…` | Choice of the data source, language, night mode, day of the last file and small settings |
+| localStorage | `ledger.…` | Choice of the data source, language, night mode, day of the last file, time of the first change after it, and small settings |
 | sessionStorage | `ledger.…` | Things of one tab: dice log, open changes of the initiative |
 | Cache storage | `ledger <folder> \| …` | Files of the app and at most 400 pictures |
 
@@ -223,14 +223,40 @@ A browser can delete the data of a page. `lib/keep-data.js` has three ways again
 |---|---|---|
 | Promise of the browser | After the first change, the app calls `navigator.storage.persist()` | All. The browser or the user decides. |
 | Installed app | The app shows its own button for the installation | Chrome and Edge. On other devices, the dialog has the steps. |
-| File in a folder | The app writes all data to a file after each change | Chrome and Edge on a computer |
+| File in a folder | The app writes all data to a file after each change | Chrome and Edge, on a computer and on Android |
 
 For the file in a folder, the app waits 5 seconds after a change, and at least 60 seconds between two files. It never
 writes a file without content. If the browser loses its data, the last good file thus stays.
 
-"Save all to a file" makes the same file by hand. The page "Roster" reminds the user when the last file is older than 30
-days. `backup()` and `restore()` in `static/ledger.js` write and read this file. A party in the file has no keys and no
-members.
+`lib/folder-files.js` names the files in the folder:
+
+| File | When the app writes it |
+|---|---|
+| `adventurers-ledger-<mark>.json` | After each change |
+| `adventurers-ledger-<mark>-friday.json` | Before the first save of a new day. It gets the last file of the day before, under the name of its day. |
+| `adventurers-ledger-<mark>-homebrew.json` | When the homebrew files are different |
+
+The app never deletes a file in the folder.
+
+### The file
+
+`lib/backup-file.js` puts the parts of the file together and takes them again:
+
+| Part | Content | Code |
+|---|---|---|
+| `characters`, `parties`, `npcs`, `rollTables` | The documents. A party has no keys and no members. | `backup()` and `restore()` in `static/ledger.js` |
+| `settings` | The settings of the list in `lib/settings.js`, and the name of the player | `lib/settings.js` |
+| `gameData` | The homebrew and the address of the rules data, without the login. Only in this edition. | `static/game-data-file.js` |
+
+If you add a setting that a user would miss in a new browser, add it to the list in `lib/settings.js`. Homebrew with more
+than 80 MB of text stays out of the file, and the app says so. An older version of the app takes the documents and ignores
+the other parts.
+
+### The reminder
+
+`lib/save-due.js` decides when the page "Roster" shows the button that saves at once: without any file, or 7 days after the
+first change that no file has. Each write to the database sends the event `ledger:saved` with the kinds of documents.
+`keep-data.js` counts only the kinds that a file has.
 
 ## 9. Parties over a direct connection
 

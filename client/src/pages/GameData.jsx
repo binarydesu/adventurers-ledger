@@ -12,13 +12,14 @@ import {useT} from "../i18n/index.js";
 import {Icon, IconButton} from "../components/ui.jsx";
 import {BrewBar, BrewSearch, DeleteBrews, useBrewSelection} from "../components/sources/BrewSelection.jsx";
 import {HomebrewBrowser} from "../components/sources/HomebrewBrowser.jsx";
+import {AddressOfFile} from "../components/sources/AddressOfFile.jsx";
+import {LoginFields, NO_LOGIN} from "../components/sources/LoginFields.jsx";
+import {errorText} from "../lib/source-error.js";
 import {DEMO_ADDRESS} from "../lib/demo.js";
 import {countOfDm, LocalBackup} from "../components/storage/LocalBackup.jsx";
 
 /** Every part of the app gets the new data, and no part keeps the old ones. */
 const startAgain = () => window.location.reload();
-
-const errorText = (t, e) => (typeof e.code === "string" ? t(`source.error.${e.code}`) : e.message);
 
 /** A button that opens the file dialog of the browser. */
 function FileButton ({label, accept, multiple = false, disabled, primary = false, onFiles}) {
@@ -33,19 +34,6 @@ function FileButton ({label, accept, multiple = false, disabled, primary = false
 			if (files.length) onFiles(files);
 		}} />
 	</>;
-}
-
-const NO_LOGIN = {user: "", pass: ""};
-
-/** The user name and the password for an address with Basic Auth. */
-function LoginFields ({value, onChange, required = false}) {
-	const t = useT();
-	return <div className="row">{["user", "pass"].map(key => <div key={key} className="field grow">
-		<label htmlFor={`source-${key}`}>{t(`source.${key}${required ? "" : ".optional"}`)}</label>
-		<input id={`source-${key}`} type={key === "pass" ? "password" : "text"} autoComplete={key === "pass" ? "new-password" : "off"}
-			autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={200} value={value[key]}
-			onChange={e => onChange({...value, [key]: e.target.value})} />
-	</div>)}</div>;
 }
 
 /** The rules data of the DM, for a player who opened an invite link and has no data yet. */
@@ -313,11 +301,13 @@ export function GameDataPage () {
 	const {toast} = useApp();
 	const choice = currentChoice();
 	const [count, setCount] = useState(null);
+	const [address, setAddress] = useState(null); // of the rules data, from a file
 	const load = useCallback(() => Promise.all([get("/api/characters"), countOfDm()])
 		.then(([r, ofDm]) => setCount({characters: r.characters.length, ofDm}), e => toast(e.message, "error")), [toast]);
 	useEffect(() => {
 		load();
 	}, [load]);
+	const hasDocuments = Boolean(count?.characters || count?.ofDm);
 	return <div className="game-data">
 		{choice ? null : <>
 			<h2 className="section-title">{t("source.welcome")}</h2>
@@ -338,11 +328,13 @@ export function GameDataPage () {
 			</div>
 		</div>
 		{choice ? <Homebrew /> : null}
-		{choice || count?.characters || count?.ofDm ? <>
-			<h2 className="section-title">{t("source.characters")}</h2>
-			<LocalBackup canSave={count?.characters > 0} onRestored={load} onCharacter={() => {
-				throw new Error(t("source.dataFirst"));
-			}} />
-		</> : null}
+		<h2 className="section-title">{t("source.characters")}</h2>
+		<LocalBackup canSave={count?.characters > 0} loadOnly={!choice && !hasDocuments} onRestored={found => {
+			setAddress(found);
+			return load();
+		}} onCharacter={() => {
+			throw new Error(t("source.dataFirst"));
+		}} />
+		{address ? <AddressOfFile address={address} onDone={startAgain} /> : null}
 	</div>;
 }

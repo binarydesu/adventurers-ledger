@@ -6,6 +6,7 @@ import {FetchLoader, loginHeaders} from "./fetch-loader.js";
 import {BuiltData} from "./built-data.js";
 import {STORED_BASE, brewIds, builtRows, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew,
 	saveFiles} from "./data-files.js";
+import {gameDataFile} from "./game-data-file.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
 
@@ -294,3 +295,9 @@ export async function readContent () {
 
 /** There is no site around this page. */
 export const siteStorage = null;
+
+/** What "Save all to a file" has besides the documents. */
+export const gameData = DEMO ? null : gameDataFile({
+	currentChoice, brewIds, takeBrews, readBrews: storedBrews,
+	cleanAddress: address => cleanAddress(address, {secure: secure()}),
+});

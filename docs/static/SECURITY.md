@@ -50,13 +50,13 @@ The design assumes these actors:
 
 **File in a folder**
 
-- The app writes to a folder only after you choose it in the window of the browser. It writes one file there, `adventurers-ledger-` with four characters, and reads no other file. You can take the permission back in the settings of the browser.
+- The app writes to a folder only after you choose it in the window of the browser. It writes only files with the name `adventurers-ledger-` and four characters there. After them, the name can have a day of the week. It reads no other file and deletes none. You can take the permission back in the settings of the browser.
 - The file has the same content as "Save all to a file". It is not encrypted, so everybody who can open the folder can read it. It has no keys of players.
 
 **State file of the site**
 
-- The app keeps a copy of your characters, your parties, your NPCs and your roll tables in the storage of the 5etools site, so that "Save State to File" has them. The copy has the same content as "Save all to a file". It has no invite link and no keys of players.
-- A state file can come from anybody. The app checks each entry as in a backup file, and it takes nothing without your answer. A damaged part of the file stops nothing.
+- The app keeps a copy of your characters, your parties, your NPCs, your roll tables and your settings of the Ledger in the storage of the 5etools site, so that "Save State to File" has them. The copy has the same content as "Save all to a file". It has no invite link and no keys of players.
+- A state file can come from anybody. The app checks each entry as in a backup file, and it takes nothing without your answer. It takes only settings that it knows. A damaged part of the file stops nothing.
 
 **Official character sheet**
 

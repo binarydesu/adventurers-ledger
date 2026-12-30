@@ -4,6 +4,7 @@
 import {useSyncExternalStore} from "react";
 import {openStateCopy} from "@backend";
 import {storage} from "./api.js";
+import {allSettings} from "./backup-file.js";
 
 const MARK = "ledger.stateCopy";
 /** Some changes come together, such as the ones of a rest. */
@@ -13,6 +14,7 @@ const listeners = new Set();
 /** Null in the editions without a site around the page. */
 const copy = openStateCopy({
 	lastMark: {get: () => storage.get(MARK), set: mark => storage.set(MARK, mark)},
+	settings: allSettings,
 	onChange: () => {
 		for (const f of listeners) f();
 	},
