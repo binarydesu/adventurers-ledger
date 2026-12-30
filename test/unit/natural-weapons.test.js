@@ -438,3 +438,8 @@ test("a weapon under a condition of clothes, one without a die, and one that is 
 	const [form] = read("As a bonus action, you wrap yourself in moss for the duration.", "Your unarmed strikes deal {@damage 1d6} bludgeoning damage on hit, and you can use Constitution, in place of Strength for their attack and damage rolls. When you strike with two free hands, their d6 damage die becomes a d8.");
 	assert.deepEqual([form.die, form.orAbility, Boolean(form.when)], ["1d6", "con", true]);
 });
+
+test("the reach can stand in the words for the target", () => {
+	const [arm] = read("Your long arm is a natural weapon you can use to make unarmed strikes against targets up to 10 feet away from you. If you hit with it, you deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier.");
+	assert.equal(arm.reach, 10);
+});

@@ -99,3 +99,11 @@ test("the damage of an attack can use another ability than the attack roll, or n
 	const ray = damages.find(part => part.denomination === 8);
 	assert.equal(ray?.bonus, "");
 });
+
+test("an attack without the ability modifier has none in the export", () => {
+	const entries = [trait("Second Blow", "You can make one attack with a weapon as a bonus action. You don't add your ability modifier to the damage of the bonus attack.")];
+	const own = {...idx, races: new Map(idx.races).set("barbling|hb", {name: "Barbling", source: "HB", size: ["M"], speed: 30, entries})};
+	const {items} = exportFoundryActor(hero(), evaluate(hero(), own), own);
+	const [[, blow]] = activitiesOf(items.find(i => i.name === "Second Blow"));
+	assert.deepEqual([blow.damage.parts[0].denomination, blow.damage.parts[0].bonus], [8, ""]);
+});

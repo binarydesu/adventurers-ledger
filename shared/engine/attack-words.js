@@ -1,6 +1,6 @@
 // One form for the many ways in which books and homebrew write about an attack. "Your unarmed attacks now do 1d6 magical
 // slashing damage on hit." means "Your unarmed strikes deal 1d6 slashing damage on a hit." The modules that read
-// attacks then need one pattern for the sentence and not one for each way to write it.
+// weapons of the body and of features then need one pattern for the sentence and not one for each way to write it.
 import {DAMAGE_TYPES} from "../util.js";
 
 const DIE = "\\d{0,2}d\\d{1,3}";
@@ -11,8 +11,11 @@ const DAMAGE_START = `(?=(?:an? )?(?:${DIE}|magical|damage|${TYPES})\\b)`;
 const SAME = [
 	// "[[/r 1d6]]" is a roll in a text from Foundry.
 	[`\\[\\[/(?:r|roll|damage) (${DIE})[^\\]]{0,40}\\]\\]`, "$1"],
+	// a curly apostrophe
 	["’", "'"],
+	// "your unarmed attacks"
 	["\\bunarmed attack(s?)\\b", "unarmed strike$1"],
+	// "you may roll"
 	["\\byou may (?=(?:roll|use|deal)\\b)", "you can "],
 	// "Your claws now deal", "your claws will deal"
 	[`\\b(?:now|will|instead) (?=(?:deals?|does|do|inflicts?|uses?)\\b)`, ""],

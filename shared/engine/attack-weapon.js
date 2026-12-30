@@ -29,6 +29,7 @@ const LONG_WEAPON = /\bthe heavy and reach properties\b/;
 const THIS_ITEM = /^(?:it|(?:this|the) (?:magic )?[a-z' -]{1,40})$/;
 /** "your bite", "the second blade", "either your bite or claw", "a loaded pistol": the names of attacks or of weapons */
 const NAMED = new RegExp(`^(?:either )?(?:the|your|an?) (?:second |loaded )?(?<name>[a-z' -]{1,40}?)${HELD}$`);
+/** "an attack with natural weapons" */
 const NATURAL_WEAPON = /^natural(?: melee)? weapons?$/;
 
 const singular = name => lc(name).replace(/(?<=[a-z]{2})s$/, "");

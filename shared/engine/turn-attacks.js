@@ -6,9 +6,9 @@ import {allowedAttacks} from "./attack-weapon.js";
 import {averageOf, withMod} from "./damage-text.js";
 import {findForm} from "./feature-blocks.js";
 import {isWeapon, propertyCodes} from "./items.js";
-import {fullDie} from "./natural-weapon-forms.js";
+import {fullDie} from "./level-dice.js";
 import {sentences} from "./text-grants.js";
-import {lc} from "../util.js";
+import {DAMAGE_TYPES, lc} from "../util.js";
 
 /** "While electrified, the target takes 1d4 lightning damage at the start of each of its turns": not the damage of the attack. */
 const LATER_DAMAGE = /\bat the (?:start|end) of (?:each of )?(?:its|their|your|the)\b/;
@@ -30,7 +30,7 @@ const STRIKE_DIE = [
 	`\\byou (?:can|may) (?:roll|use) ${DIE} in place of (?:the )?normal damage\\b`,
 ].map(form => new RegExp(form));
 /** "and it deals bludgeoning damage", in the sentence with the die */
-const OWN_TYPE = /\bdeals? (acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder) damage\b/;
+const OWN_TYPE = new RegExp(`\\bdeals? (${DAMAGE_TYPES.join("|")}) damage\\b`);
 /** Values that differ from the ones of the weapon in a way that the module does not read. */
 const OTHER_WEAPON = /\b(?:different|other|another) weapon\b|\bother hand\b(?! is free)/;
 /** Not "one extra die of damage", "its normal damage", or "before the attack deals damage" */
@@ -39,6 +39,8 @@ const OTHER_DAMAGE = new RegExp([
 	`\\b(?:(?:attack|strike|weapon|it)s? (?:only )?deals?|you (?:can )?deal) ${NOT_MORE}[^.]*\\bdamage\\b`,
 	// "The beam deals 1d6 radiant damage", "the creature takes damage equal to 2d10"
 	`\\bthe [a-z' ]{1,30} (?:deals?|takes?) ${NOT_MORE}[^.]*\\d*d\\d`,
+	// "use Dexterity for these unarmed strikes, which deal 1d4 bludgeoning damage"
+	"\\bstrikes?,? (?:which|that) deals? [^.]*\\d*d\\d",
 	"\\binstead of (?:its|the|your) (?:normal|usual) damage\\b",
 	"\\binstead of (?:rolling|dealing) damage\\b",
 	"\\bdouble the\\b",
@@ -89,13 +91,13 @@ function withDie (attack, die, type) {
 	};
 }
 
-/** The attack without the ability modifier on the damage. A negative modifier stays. */
+/** The attack without the ability modifier on the damage. A negative modifier stays. `damageAbility` is null for none. */
 function withoutAbility (attack, mod) {
+	const {ability, damageAbility = ability} = attack;
 	const [, die, bonus = 0] = /^(\d+d\d+)([+-]\d+)?$/.exec(attack.damage || "") || [];
-	if (!die) return {...attack, damage: attack.unarmed ? "1" : attack.damage};
-	const ability = attack.damageAbility ?? attack.ability;
-	const damage = withMod(die, Number(bonus) - Math.max(0, mod[ability] || 0));
-	return {...attack, damage, versatile: null, thrownDamage: null};
+	if (!die) return attack.unarmed ? {...attack, damage: "1", damageAbility: null} : attack;
+	const added = Math.max(0, mod[damageAbility] || 0);
+	return {...attack, damage: withMod(die, Number(bonus) - added), ...(added ? {damageAbility: null} : {}), versatile: null, thrownDamage: null};
 }
 
 /** The unarmed strikes with the die that the text gives them. A better die of the character stays. */

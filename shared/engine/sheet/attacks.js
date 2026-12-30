@@ -8,7 +8,7 @@ import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
 import {featureWeapons} from "../feature-weapons.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
-import {dieAtLevel} from "../natural-weapon-forms.js";
+import {dieAtLevel} from "../level-dice.js";
 import {naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {rollField} from "../proficiency.js";
@@ -158,8 +158,10 @@ const strikeDamage = (die, bonus) => (die ? withMod(die, bonus) : String(Math.ma
  * The ability and the die of a natural weapon. An unarmed strike with it can use what the character knows about unarmed
  * strikes, but not when the weapon has an ability of its own.
  */
-function naturalValues (facts, style, {unarmed, ability, orAbility, die}) {
+function naturalValues (facts, style, {unarmed, ability, orAbility, die: oneHandDie, emptyHands}) {
 	const {mod} = facts;
+	const isLarger = style.hasEmptyHands && emptyHands && averageOf(emptyHands) > averageOf(oneHandDie || "1d1");
+	const die = isLarger ? emptyHands : oneHandDie;
 	const isLikeStrike = unarmed && ability === "str";
 	const values = isLikeStrike ? strikeValues(facts, style, [die]) : {ability, die};
 	return orAbility && mod[orAbility] > mod[values.ability] ? {...values, ability: orAbility} : values;
@@ -232,10 +234,14 @@ function onlyCastingAbility (classes) {
 	return abilities.size === 1 ? [...abilities][0] : undefined;
 }
 
+/** The class whose text gives an attack, or undefined for a species, a feat or an option that no class gives. */
+const classOf = ({classes}, {classKey, optionOf}) => classes.find(({key}) => key === (classKey || optionOf));
+
 /** A spell attack from the text of a feature, with its abilities. Null when nothing says which ability it uses. */
-function spellAttack (facts, style, {special, classKey, optionOf}) {
+function spellAttack (facts, style, weapon) {
+	const {special, classKey} = weapon;
 	const {mod, classes, totalLevel} = facts;
-	const ofClass = classes.find(({key}) => key === (classKey || optionOf));
+	const ofClass = classOf(facts, weapon);
 	const ability = castingAbility(ofClass) || special.ability || (ofClass ? undefined : onlyCastingAbility(classes));
 	if (!ability) return null;
 	const level = ofClass?.level || totalLevel;
@@ -283,7 +289,7 @@ function limbAttack (facts, style, {limbs}) {
 
 /** The attack that a feature creates, or null when its text is not clear. `ofFeature`: the row shows where the weapon comes from. */
 function createdAttack (facts, style, weapon) {
-	const {item, own, proficient, known} = weapon;
+	const {item, own, proficient, known, later = []} = weapon;
 	const id = `feature:${lc(weapon.name)}`;
 	const common = {
 		id,
@@ -300,7 +306,9 @@ function createdAttack (facts, style, weapon) {
 	if (weapon.special) return {...attackWithoutWeapon(facts, style, weapon), ...common};
 	if (weapon.limbs) return {...limbAttack(facts, style, weapon), ...common};
 	const entry = {id, ref: known ? entKey(item.name, item.source) : null};
-	const {item: _built, ...attack} = weaponAttack(facts, style, {entry, item, active: true, own, isKnown: proficient});
+	const die = dieAtLevel(later, classOf(facts, weapon)?.level || facts.totalLevel);
+	const grown = die ? {...item, dmg1: die} : item;
+	const {item: _built, ...attack} = weaponAttack(facts, style, {entry, item: grown, active: true, own, isKnown: proficient});
 	// The text of such an entry gives its mastery property to every owner.
 	const isOwnMastery = known && (item.mastery || []).some(m => m?.note);
 	return {...attack, ...(isOwnMastery ? {mastery: masteryNames(item)} : {}), ...common};

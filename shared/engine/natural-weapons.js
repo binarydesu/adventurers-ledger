@@ -1,15 +1,17 @@
 // The natural weapons that stand only in the text of a trait or a feat, such as a bite, claws, horns or hooves. The data
 // has no field for them. The text counts only with sentences of a fixed form: a missing attack is better than a wrong one.
 import {stripTags, lc} from "../util.js";
+import {abilityOf} from "./ability-words.js";
 import {attackAction} from "./attack-action.js";
 import {timeOf} from "./attack-time.js";
-import {averageOf} from "./damage-text.js";
 import {plainAttack} from "./attack-words.js";
+import {averageOf} from "./damage-text.js";
+import {dieAtLevel, emptyHandsDie, fullDie, laterDice, laterParagraphs} from "./level-dice.js";
 import {
-	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_REACH, PLAIN_NAME, REACH_PROPERTY, STRIKES, WEAPON_DAMAGE, WORDS,
-	abilitiesOf, abilityOf, attackNameIn, dieAtLevel, fullDie, isBareStrike, isOnlyForDamage,
-	laterDice, laterParagraphs, nounIn, ownAbilityIn, typeBeside, weaponName,
+	IS_NO_STRIKE, IS_STRIKE, IS_WEAPON, NAMED_ATTACK, OWN_REACH, PLAIN_NAME, REACH_PROPERTY, STRIKES, TARGET_REACH, WEAPON_DAMAGE, WORDS,
+	abilitiesOf, attackNameIn, isBareStrike, isOnlyForDamage, nounIn, ownAbilityIn, typeBeside, weaponName,
 } from "./natural-weapon-forms.js";
+import {SPELL_ATTACK} from "./spell-attacks.js";
 import {sentences} from "./text-grants.js";
 
 const MAX_DEPTH = 4;
@@ -78,13 +80,12 @@ function nameOf ({weapon = ""}, {name, noun, attackName, isOwn, isOneOfMany, isF
 	return (PLAIN_NAME.test(name) && noun) || name;
 }
 
-const IS_SPELL_ATTACK = /\bmake (?:an?|one) (?:melee|ranged) spell attack\b/i;
 /** "You can use your Strength or Dexterity modifier for your attack and damage rolls" */
 const EITHER_ABILITY = /\bcan use (?:your )?strength or dexterity (?:modifier )?for (?:your|the|their) attack and damage rolls\b/i;
 
 /** The reach that the sentences give the only weapon of a paragraph, or null. */
 function reachIn (lines) {
-	const feet = lines.map(line => OWN_REACH.exec(line)?.groups.reach).find(Boolean);
+	const feet = lines.map(line => (OWN_REACH.exec(line) || TARGET_REACH.exec(line))?.groups.reach).find(Boolean);
 	return feet || (lines.some(line => REACH_PROPERTY.test(line)) ? LONG_REACH : null);
 }
 
@@ -93,6 +94,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 	const {lines, before, after, unarmed, noun, isOneOfMany} = paragraph;
 	const known = [...before, ...lines.slice(0, hit.at + 1)];
 	if (!isThere(known, level)) return null;
+	const emptyHands = emptyHandsDie(lines.slice(hit.at, next));
 	const later = laterDice(lines.slice(hit.at, next), hit.die ? fullDie(hit.die) : null);
 	if (!later) return null;
 	const rest = [...lines.slice(hit.at + 1), ...after];
@@ -117,6 +119,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
 		inText: /^your /i.test(hit.weapon || "") ? weaponName(hit.weapon.replace(/^your /i, "")) : null,
 		isBare,
 		die: hit.die ? fullDie(hit.die) : null,
+		...(emptyHands ? {emptyHands} : {}),
 		type: lc(hit.type || typeBeside([...lines, ...before])),
 		unarmed,
 		...abilities,
@@ -136,7 +139,7 @@ function weaponOf (hit, next, {name, feature, level}, paragraph) {
  */
 function readParagraph (named, lines, {before, after}) {
 	// feature-weapons.js reads a spell attack.
-	if (!lines.every(isShort) || lines.some(line => IS_SPELL_ATTACK.test(line))) return [];
+	if (!lines.every(isShort) || lines.some(line => SPELL_ATTACK.test(lc(line)))) return [];
 	const above = [...before, ...lines];
 	const unarmed = above.some(isAboutStrike);
 	const strikes = unarmed ? hitsIn(lines, STRIKES) : [];
@@ -197,9 +200,12 @@ function kindOf ({name, inText, isBare, classKey, when}) {
 function withUpgrades (weapons) {
 	const kept = new Map();
 	for (const weapon of weapons) {
+		// Only a weapon of a class can be a better form of another one.
 		const key = weapon.classKey ? kindOf(weapon) : `${kept.size}`;
 		const first = kept.get(key);
-		if (!first || first.feature === weapon.feature) kept.set(first ? `${key}|${kept.size}` : key, weapon);
+		if (!first) kept.set(key, weapon);
+		// Two weapons of one feature both stay, so the second one gets a key of its own.
+		else if (first.feature === weapon.feature) kept.set(`${key}|${kept.size}`, weapon);
 		else if (averageOf(weapon.die || "1d1") > averageOf(first.die || "1d1")) kept.set(key, {...first, die: weapon.die});
 	}
 	return [...kept.values()];
@@ -207,7 +213,8 @@ function withUpgrades (weapons) {
 
 /**
  * The natural weapons of the named features at a character level:
- * [{name, die, type, ability, unarmed, orAbility?, isForDamage?, when?, action?, reach?, extra?, feature}].
+ * [{name, die, emptyHands?, type, ability, unarmed, orAbility?, isForDamage?, when?, action?, reach?, extra?, feature}].
+ * - `emptyHands`: the larger die of a strike with empty hands.
  * - `unarmed`: the character makes unarmed strikes with it.
  * - `orAbility`: it can use this one instead of `ability`.
  * - `isForDamage`: only the damage uses `ability`, and the attack roll is the one of an unarmed strike.

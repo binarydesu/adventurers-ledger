@@ -226,3 +226,51 @@ test("a better strike: Dexterity in other words, an ability only for the damage,
 	assert.deepEqual(shown("The damage of your unarmed strike increases to {@damage 1d10}. If you expend a 3rd-level spell slot on this effect, it increases to {@damage 1d12}."), []);
 	assert.deepEqual(shown("You can roll a {@dice d4} in place of your unarmed strike or natural weapon damage."), [["1d4", ["str"], false]]);
 });
+
+test("the die of a weapon grows with the level of its class, for both rules", () => {
+	const later = (...entries) => weapons(...entries).map(w => [w.item.dmg1, w.later]);
+	const board = "You can use your board as a simple melee weapon that deals bludgeoning damage equal to {@damage 1d8} + your Strength modifier on a hit.";
+	const grown = [[{level: 7, die: "1d10"}, {level: 15, die: "1d12"}]];
+	assert.deepEqual(later(board, "The board's damage die increases to {@damage 1d10} at 7th level, and {@damage 1d12} at 15th level."), [["1d8", ...grown]]);
+	assert.deepEqual(later(board, "This damage increases as you reach certain levels in this class, to {@damage 1d10} at 7th and {@damage 1d12} at 15th level."), [["1d8", ...grown]]);
+	assert.deepEqual(later(board, "At certain levels, your Gift increases: at 7th level ({@damage 1d10}) and 15th level ({@damage 1d12})."), [["1d8", ...grown]], "only the name of the weapon");
+	assert.deepEqual(later(board, "The healing of your song increases to {@dice 2d6} soon."), [["1d8", []]], "another die");
+	assert.deepEqual(later(board, "The damage of the board increases to {@damage 1d10} and then to {@damage 1d12}."), [], "nobody knows when");
+	for (const ruleset of ["2014", "2024"]) {
+		const [first] = sheetWith([board, "The board's damage die increases to {@damage 1d10} at 1st level."], {ruleset}).attacks;
+		assert.equal(first.damage, "1d10+1", ruleset);
+	}
+});
+
+test("a later feature gives a weapon a better die", () => {
+	const lance = {name: "Frost Lance", origin: "class", classKey: "c", entries: [LANCE], feature: {}};
+	const dieWith = (...entries) => featureWeapons([lance, {name: "Finished Armor", origin: "class", classKey: "c", entries, feature: {}}], () => null)[0].item.dmg1;
+	const nested = text => ({type: "entries", name: "Knight", entries: [text]});
+	assert.equal(dieWith(nested("The damage die of your Frost Lance increases to {@damage 2d6} Cold damage.")), "2d6");
+	assert.equal(dieWith("The damage of the Frost Lance becomes {@damage 1d12}."), "1d12");
+	assert.equal(dieWith("The damage die of your Fire Lance increases to {@damage 2d6} Fire damage."), "1d10");
+	assert.equal(dieWith("The damage die of your Frost Lance increases to {@damage 2d6} while you stand in snow."), "1d10", "only for a time");
+});
+
+test("other words for empty hands, also for a weapon of the body", () => {
+	const strike = "Your unarmed strikes can deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier on a hit.";
+	for (const words of ["If you strike with two free hands, the d6 becomes a d8.", "If you have two free hands, the d6 damage die becomes a d8."]) {
+		assert.equal(sheetWith([`${strike} ${words}`]).attacks.at(-1).damage, "1d8+1", words);
+		assert.equal(sheetWith([`${strike} ${words}`], {equipped: ["longsword|tst"]}).attacks.at(-1).damage, "1d6+1", words);
+	}
+	const form = ["As a bonus action, you take the form of a rock for 1 minute.", `${strike} When you strike with two free hands, their d6 damage die becomes a d8.`];
+	const inForm = options => sheetWith(form, options).attacks.find(a => a.name === "Gift").damage;
+	assert.deepEqual([inForm(), inForm({equipped: ["longsword|tst"]})], ["1d8+1", "1d6+1"]);
+});
+
+test("a die that changes in a way that the text does not give is no better strike", () => {
+	assert.deepEqual(strikes("Your unarmed strikes deal {@damage 1d4} damage on a hit. This die changes as you gain levels, as a dancer of your level."), []);
+	const column = "Your unarmed strikes deal {@damage 1d4} damage on a hit. This die changes as you gain Sage levels, as shown in the Song Die column of the Sage table.";
+	assert.deepEqual(strikes(column), []);
+	assert.equal(sheetWith([column], {cls: "sage|hb"}).attacks.at(-1).damage, "1d8+1");
+});
+
+test("a better die for strikes and natural weapons is one of the unarmed strike", () => {
+	const {attacks} = sheetWith(["You can roll a {@dice d6} in place of the normal damage of your unarmed strikes or natural weapons."]);
+	assert.deepEqual(attacks.map(a => [a.name, a.damage]), [["Unarmed Strike", "1d6+1"]]);
+});

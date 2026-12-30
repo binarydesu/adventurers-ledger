@@ -2,16 +2,18 @@
 // creature within 60 feet of you. On a hit, it takes 1d8 radiant damage." The text must have the die, the type and the
 // range. Without one of them, it gives nothing.
 import {typesOfText} from "./actions.js";
-import {ABILITY, abilityOf, fullDie, laterDice} from "./natural-weapon-forms.js";
+import {ABILITY, abilityOf} from "./ability-words.js";
+import {fullDie, laterDice} from "./level-dice.js";
 import {isOwnAttack} from "./own-attack.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const MELEE_REACH = 5;
 /** The hit stands in the sentence of the attack or in one of the next ones. */
 const SENTENCES_TO_HIT = 3;
-const TYPES = ["bonus", "reaction", "action"];
+const ACTION_TYPES = ["bonus", "reaction", "action"];
 
-const SPELL_ATTACK = /\bmake (?:an?|one) (?<reach>melee|ranged) spell attack\b/;
+/** "Make a ranged spell attack" */
+export const SPELL_ATTACK = /\bmake (?:an?|one) (?<reach>melee|ranged) spell attack\b/;
 /** "within 60 feet of you", "a target you can see within 60 feet", "with a range of 60 feet" */
 const RANGE = /\b(?:within|range of) (?<feet>\d{1,3}),? feet\b/;
 /** In the sentence behind a melee attack: "It has a reach of 10 feet." Another distance there is about another effect. */
@@ -38,6 +40,9 @@ const HIT = [
 const MORE_LATER = /\badd your [a-z ]{1,40} modifier to (?:this|the) damage\b/;
 /** "Constitution is your spellcasting ability for it", "using Charisma as your spellcasting ability" */
 const CASTING_ABILITY = new RegExp(`\\b(?<ability>${ABILITY}) (?:is|as) (?:your|the) spellcasting ability\\b`);
+
+/** "Make a ranged spell attack with a +2 bonus": the to-hit value would be wrong. */
+const OWN_BONUS = /\bspell attack with an? [+-]\d+ (?:bonus|penalty)\b/;
 
 /** The groups of the first form that one of the sentences has, or null. */
 const groupsIn = (lines, forms) => lines.flatMap(line => forms.map(form => form.exec(line)?.groups)).find(Boolean) || null;
@@ -86,8 +91,8 @@ function actionOf (sentences) {
 	const part = PART_OF.exec(attack)?.groups.name;
 	if (part) return part === "bonus action" ? "bonus" : part;
 	const lines = APPEARS.test(attack) ? sentences.filter(line => !MOVES.test(line)) : sentences;
-	const [type] = [...lines].reverse().map(line => typesOfText(line).find(one => TYPES.includes(one))).filter(Boolean);
-	return type || "action";
+	const typeOf = line => typesOfText(line).find(one => ACTION_TYPES.includes(one));
+	return lines.map(typeOf).filter(Boolean).at(-1) || "action";
 }
 
 /**
@@ -108,7 +113,7 @@ export function readSpellAttack (block, above = []) {
 	const hit = groupsIn(lines.slice(at, at + SENTENCES_TO_HIT), HIT);
 	const range = rangeOf(lines, at, isRanged);
 	const later = hit && laterDice(lines.slice(at), fullDie(hit.die));
-	if (!range || !later || lines.some(line => MORE_LATER.test(line))) return null;
+	if (!range || !later || OWN_BONUS.test(lines[at]) || lines.some(line => MORE_LATER.test(line))) return null;
 	const ability = groupsIn(lines, [CASTING_ABILITY])?.ability || hit.ability;
 	return {
 		ability: ability ? abilityOf(ability) : null,
@@ -124,13 +129,18 @@ export function readSpellAttack (block, above = []) {
 	};
 }
 
-/**
- * The die that a later feature gives to the attack with this name: "The 1d8 of the Archer and the Chalice becomes 2d8." The
- * sentences come from all features that the character has.
- */
+const BETTER_DIE = "(?<better>\\d{0,2}d\\d{1,3})";
+/** The sentences that give an attack with `die` a better one, with the names of the attacks. */
+const upgradeForms = die => [
+	// "The 1d8 of the Lantern and the Anvil becomes 2d8"
+	`^the ${die} of the (?<names>[a-z' ,]{1,80}) becomes ${BETTER_DIE}\\b`,
+	// "The damage die of your Frost Lance increases to 2d6 Cold damage." More words behind it can be a condition.
+	`^the damage(?: die)? of (?:the|your) (?<names>[a-z' ,-]{1,80}) (?:increases to|becomes|changes to) (?:an? )?${BETTER_DIE}(?: [a-z]+ damage)?(?:\\.|$)`,
+].map(form => new RegExp(form));
+
+/** The die that a later feature gives to the attack with this name. The sentences come from all features of the character. */
 export function upgradedDie (name, die, sentences) {
-	const form = new RegExp(`^the ${die} of the (?<names>[a-z' ,]{1,80}) becomes (?<better>\\d{1,2}d\\d{1,3})\\b`);
 	const isMeant = ({names}) => names.split(/,? and |, /).some(one => one.replace(/^the /, "") === lc(name));
-	const upgrades = sentences.map(line => form.exec(lc(line))?.groups).filter(Boolean);
-	return upgrades.find(isMeant)?.better || die;
+	const upgrades = upgradeForms(die).flatMap(form => sentences.map(line => form.exec(lc(line))?.groups)).filter(Boolean);
+	return fullDie(upgrades.find(isMeant)?.better || die);
 }

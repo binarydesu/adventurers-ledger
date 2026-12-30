@@ -12,8 +12,8 @@ const FORMS = [
 	`make ${COUNT} (?<strike>unarmed (?:strikes?|attacks?))\\b(?! to (?:shove|grapple))`,
 	// "make the special attack twice"
 	"make the (?<special>special attack)(?: twice)?\\b",
-	// "make an opportunity attack", "make one melee opportunity attack"
-	`make ${COUNT} (?:melee )?(?<opportunity>opportunity attack)\\b`,
+	// "make an opportunity attack", "make one melee opportunity attack", "make an attack of opportunity"
+	`make ${COUNT} (?:melee )?(?<opportunity>opportunity attack|attack of opportunity)\\b`,
 	// "make one melee weapon attack", but not "make an attack action"
 	`make ${COUNT} ${KIND}(?:weapon )?attacks?(?: rolls?)?\\b(?! (?:action|or damage))`,
 	// "make one bite attack", "make one bite or claw attack", "make one natural weapon attack"

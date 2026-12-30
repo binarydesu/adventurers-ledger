@@ -165,3 +165,7 @@ test("an option without an ability uses the one of the class with its list, or o
 		assert.equal(hitOf(ruleset, ["guard"], true), undefined);
 	}
 });
+
+test("a spell attack with a bonus of its own gives nothing", () => {
+	assert.equal(facts("As an action, make a ranged spell attack with a +2 bonus against a creature within 60 feet of you.", "On a hit, it takes 1d8 cold damage."), null);
+});

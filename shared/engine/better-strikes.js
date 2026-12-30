@@ -1,10 +1,12 @@
 // The features that improve the unarmed strike of the character, such as "Your unarmed strikes deal 1d6 ...". They stand
 // only in the text. The module reads sentences of a fixed form and never the name of a feature.
+import {ABILITY, abilityOf} from "./ability-words.js";
 import {hasCondition, timeOf} from "./attack-time.js";
 import {columnDie} from "./class-dice.js";
 import {averageOf} from "./damage-text.js";
 import {PICK, blocksOf, findForm} from "./feature-blocks.js";
-import {ABILITY, abilityOf, dieAtLevel, fullDie, isOnlyForDamage, laterParagraphs, otherAbilityIn} from "./natural-weapon-forms.js";
+import {dieAtLevel, emptyHandsDie, fullDie, laterParagraphs} from "./level-dice.js";
+import {isOnlyForDamage, otherAbilityIn} from "./natural-weapon-forms.js";
 import {DAMAGE_TYPES, lc} from "../util.js";
 
 const TYPE = `(?<type>${DAMAGE_TYPES.join("|")})`;
@@ -43,8 +45,8 @@ const BETTER_STRIKES = [
 		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
 ].map(form => new RegExp(form, "i"));
 
-/** "If you aren't wielding any weapons or a shield when you make the attack roll, the d6 becomes a d8." */
-const EMPTY_HANDS = /^if you (?:aren't|are not) (?:holding|wielding) any weapons or a shield when you make the attack roll, the d\d{1,3} becomes an? (?<die>d\d{1,3})\b/i;
+/** "This die changes as you gain monk levels, as shown in the Martial Arts column of the Monk table." */
+const CHANGES_WITH_CLASS = /\bdie changes as you gain (?:[a-z]+ )?levels\b(?:, as shown in the (?<column>[a-z' ]{1,40}) column\b)?/i;
 const WITH_DEXTERITY = new RegExp([
 	// "You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes."
 	"\\b(?:use|using) (?:your )?dexterity (?:modifier )?(?:instead of|in place of) (?:your )?strength (?:modifier )?"
@@ -61,9 +63,12 @@ const OF_AN_EFFECT = /\bspell slot on this\b/i;
 /** The die of an unarmed strike in the sentences of a block, from the one with the known form on. */
 function strikeDie ([line, ...rest], {classes, hasEmptyHands, level}) {
 	const {die, column} = findForm([line], BETTER_STRIKES).groups;
-	const larger = hasEmptyHands ? findForm(rest, [EMPTY_HANDS])?.groups.die : null;
+	const larger = hasEmptyHands ? emptyHandsDie(rest) : null;
 	const grown = dieAtLevel(laterParagraphs(rest), level);
-	const [best] = [larger, grown].filter(Boolean).map(fullDie).sort((a, b) => averageOf(b) - averageOf(a));
+	const change = grown ? null : findForm(rest, [CHANGES_WITH_CLASS])?.groups;
+	// The die in the text is then only the one of the first level.
+	if (change) return change.column ? columnDie(classes, change.column) : null;
+	const [best] = [larger, grown].filter(Boolean).sort((a, b) => averageOf(b) - averageOf(a));
 	return best || die || columnDie(classes, column);
 }
 

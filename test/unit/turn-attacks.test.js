@@ -223,3 +223,20 @@ test("an attack without the ability modifier takes off the ability of its damage
 	const [attack] = turnAttacks(row, {...FACTS, known: [claws], mod: {str: 4, con: 2}});
 	assert.equal(attack.damage, "1d6");
 });
+
+test("an opportunity attack is a melee attack in all of its words", () => {
+	for (const words of ["an opportunity attack", "an attack of opportunity"]) {
+		assert.deepEqual(ids(`You can use your reaction to make ${words} against that creature.`), [...MELEE, ...BODY], words);
+	}
+});
+
+test("strikes with a die of their own behind the attack give no values", () => {
+	assert.deepEqual(ids("You can spend 1 point to make two unarmed strikes as a bonus action. You can use Dexterity for these unarmed strikes, which deal 1d4 bludgeoning damage on a hit.", "bonus"), []);
+});
+
+test("an attack without the ability modifier says so, for the export", () => {
+	const known = [weapon("i1", "Old Longsword", "1d8+3", {ability: "str"}), weapon("i2", "Weak Bow", "1d6-1", {ability: "dex"}), weapon("i3", "Odd Rod", "1d6+1", {ability: "str", damageAbility: null})];
+	const row = {type: "bonus", entries: ["You can make one attack as a bonus action. You don't add your ability modifier to the damage of the bonus attack."]};
+	const shown = turnAttacks(row, {...FACTS, known, mod: {str: 3, dex: -1}}).map(a => [a.damage, a.damageAbility]);
+	assert.deepEqual(shown, [["1d8", null], ["1d6-1", undefined], ["1d6+1", null]]);
+});
