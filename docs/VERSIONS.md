@@ -106,7 +106,7 @@ After these parts, there is no new function until 1.0. There are only correction
 These two issues need people and real devices. They come after the safer way to keep the characters, because they test it:
 
 - [#9](https://github.com/binarydesu/adventurers-ledger/issues/9): test the ways to keep the data on an iPhone, an Android phone and a computer
-- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play a game evening in the static edition, as a page of a 5etools site. The issue still names the hosted edition. This page counts.
+- [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play a game evening in the static edition, as a page of a 5etools site.
 
 The corrections from these tests become patch versions. After the evening, the owner decides about the functions far
 from the core ([#13](https://github.com/binarydesu/adventurers-ledger/issues/13)).
@@ -119,6 +119,8 @@ Conditions:
 - No version of the last two weeks had to correct lost data.
 - The owner has read the promises in `docs/FEATURES.md` again.
 - All tests are green with the newest 5etools version.
+
+The hosted edition is no condition. It stays a prototype until a test of its own, also after version 1.0 if necessary.
 
 Version 1.0 supports Foundry VTT 14 only.
 

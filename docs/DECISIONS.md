@@ -9,7 +9,8 @@ repository.
 ## Project
 
 - The project says openly how it uses AI. The history of the commits stays as it is.
-- The hosted edition and the static edition are a prototype until one real game evening without lost data.
+- The static edition is a prototype until one real game evening without lost data.
+- The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
 - Before 1.0, only three new parts still come: the safer way to keep the characters, weapon mastery and the check of the
   2014 rules. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
