@@ -11,11 +11,14 @@ export const MAX_DEPTH = 8;
 const MAX_BLOCKS = 60;
 const NAME_LENGTH = 60;
 
+/** One form of the apostrophe and of the space. */
+const plainSigns = text => text.replace(/’/g, "'").replace(/\s+/g, " ");
+
 /** The sentences of a text, without tags. */
-export const sentences = text => stripTags(text).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+export const sentences = text => plainSigns(stripTags(text)).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
 
 /** Lower case, with one form of the apostrophe and of the space. */
-export const lowerWords = text => lc(text).replace(/’/g, "'").replace(/\s+/g, " ");
+export const lowerWords = text => lc(plainSigns(text));
 
 // ---------- What each reader needs ----------
 
@@ -69,12 +72,12 @@ const FOR_NATURAL_WEAPONS = {
 };
 
 /** For the attack of a bonus action or a reaction. */
-const FOR_TURNS = {...AS_WRITTEN, wording: sentence => [lowerWords(sentence)]};
+const FOR_TURNS = {...AS_WRITTEN, wording: sentence => [lc(sentence)]};
 
 /** For the number of uses. */
 const FOR_USES = {
 	...AS_WRITTEN,
-	wording: sentence => [lowerWords(sentence).replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish")],
+	wording: sentence => [lc(sentence).replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish")],
 	reads: type => !NOT_ABOUT_FEATURE.includes(type),
 	blockName: name => (PLAIN_PART.test(name) ? null : name.trim().slice(0, NAME_LENGTH)),
 };

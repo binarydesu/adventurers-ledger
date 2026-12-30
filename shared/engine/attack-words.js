@@ -9,8 +9,6 @@ const DAMAGE_START = `(?=(?:an? )?(?:${DICE}|magical|damage|${TYPES})\\b)`;
 const SAME = [
 	// "[[/r 1d6]]" is a roll in a text from Foundry.
 	[`\\[\\[/(?:r|roll|damage) (${DICE})[^\\]]{0,40}\\]\\]`, "$1"],
-	// a curly apostrophe
-	["’", "'"],
 	// "your unarmed attacks"
 	["\\bunarmed attack(s?)\\b", "unarmed strike$1"],
 	// "you may roll"
