@@ -73,6 +73,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `only-text.js` finds the values that stand only in the text of a feature. It calculates the character with and without
   the feature. A value that `promises.js` finds in the text, and that changes nothing on the sheet, is only text. The tab
   "Features" does this work in small steps after it is on the screen.
+- `text-numbers.js` calculates the formulas in a text, such as "8 plus your Wisdom modifier and Proficiency Bonus". The
+  words stay, and the number stands behind them. A formula with an unknown part gets no number. The rows of the actions
+  show the save DC, the healing, the temporary hit points and the damage from the same module.
 - `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
   the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the

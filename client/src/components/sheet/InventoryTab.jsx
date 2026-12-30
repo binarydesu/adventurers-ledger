@@ -2,6 +2,7 @@
 import {useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
+import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {moveEntry, removeEntries, canMoveEntry} from "@shared/engine/bags.js";
 import {unpackEntry} from "@shared/engine/packs.js";
 import {detailsOf} from "@shared/engine/items.js";
@@ -113,7 +114,7 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 			onToggle={field => changeEntry(it.id, x => ({[field]: !x[field]}))}
 			onQty={n => changeEntry(it.id, () => ({qty: n}))}
 			onFold={() => setBagOpen(it.id, !open)}
-			onShow={() => setPopover({kind: "item", entity: detailsOf(idx, inv.find(e => e.id === it.id))})}
+			onShow={() => setPopover({kind: "item", entity: detailsOf(idx, inv.find(e => e.id === it.id)), about: aboutFeature({}, sheet)})}
 			onUnpack={() => unpack(it.id)}
 			onEdit={() => setItemDialog({entryId: it.id})}
 			onRemove={() => setInv(removeEntries(inv, [it.id]))}

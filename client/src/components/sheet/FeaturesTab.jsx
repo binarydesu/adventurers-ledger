@@ -1,6 +1,7 @@
 // The features of the sheet, grouped by where they come from, with a search.
 import {useMemo, useRef, useState} from "react";
 import {useT} from "../../i18n/index.js";
+import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {SourceBadge} from "../ui.jsx";
 import {Entries} from "../Entries.jsx";
 import {NotAppliedPanel} from "../sources/Findings.jsx";
@@ -43,6 +44,8 @@ export function FeaturesTab ({char, idx, result, setState}) {
 	const [query, setQuery] = useState("");
 	const needle = query.trim().toLowerCase();
 	const groups = useMemo(() => featureGroups(result, t, needle), [result, t, needle]);
+	// The same object each time, so that a text is read once.
+	const about = useMemo(() => new Map(result.features.map(f => [f, aboutFeature(f, result.sheet)])), [result]);
 	const categoryButton = (name, symbol, open, label) => <button type="button" className="plain-btn small" aria-label={`${name}: ${label}`}
 		onClick={e => setOpen(open, e.currentTarget.closest(".panel"))}>{symbol}</button>;
 	return <div ref={wrap}>
@@ -58,7 +61,7 @@ export function FeaturesTab ({char, idx, result, setState}) {
 				{categoryButton(t("sheet.expandCategory"), "▾", true, label)}
 				{categoryButton(t("sheet.collapseCategory"), "▸", false, label)}</div>
 			<div className="panel__body">
-				<ModeList modes={modes} setState={setState} />
+				<ModeList modes={modes} setState={setState} sheet={result.sheet} />
 				{features.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
 					<summary>
 						<span className="name">{f.name}</span>
@@ -68,7 +71,7 @@ export function FeaturesTab ({char, idx, result, setState}) {
 					</summary>
 					<div className="body">
 						<OnlyTextNote kinds={onlyText.get(f)} t={t} />
-						<Entries entries={f.entries} ctx={{label: f.name}} />
+						<Entries entries={f.entries} ctx={{label: f.name, about: about.get(f)}} />
 					</div>
 				</details>)}
 			</div>

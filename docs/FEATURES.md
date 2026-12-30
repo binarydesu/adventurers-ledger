@@ -117,6 +117,7 @@ All editions have the features on this page. What only one edition has is in its
   - No weapon mastery (2024 rules): the sheets and the builder show no masteries. The choices of the players stay stored.
 - A banner above the sheet names the parts of a character that the app does not apply.
 - In the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a speed for a time. The open feature names these values.
+- Formulas in the texts of features and items show the number of your character, such as "8 plus your Wisdom modifier and Proficiency Bonus = 14". Dice in such a formula roll with a click. The rows of the actions show the save DC, the healing, the temporary hit points and the damage. This does not work for the texts of spells.
 - The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
 - The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.
 - A data check finds what the app cannot read or apply. The sheet names the part that belongs to the character.

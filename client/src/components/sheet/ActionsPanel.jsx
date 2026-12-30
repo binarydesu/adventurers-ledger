@@ -218,7 +218,8 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 						icon="medal" columns={columns}
 						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state}
 							potion={potionOf(row)} sheet={sheet} attacks={attacks} roll={roll} change={change} onPick={pick} showEnd={showEnd} />) : null}
-						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf} state={char.state} /> : null} />
+						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf}
+							state={char.state} sheet={sheet} /> : null} />
 					{g.standard.common.length ? <tr className="action-cols__line"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}
 			</table> : null}

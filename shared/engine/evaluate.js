@@ -26,6 +26,7 @@ import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
+import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
 
 /** How many times the engine reads the Pools that late feats open. */
@@ -169,6 +170,7 @@ export function evaluate (char, idx, opts = {}) {
 		warn: (key, params) => notes.add(key, params),
 		noteMissing: missing => spells.addMissing(missing),
 	});
+	sheet.textOwner = textOwner(sheet, {features: features.all, increases: increases.all, classes: classes.keys.map(key => classes.of(key))});
 	proficiencies.markKnown(decisions.choices);
 	levels.checkMulticlass(scores.current);
 	new Qualification(collectors, {background, sheet, scores}).check();

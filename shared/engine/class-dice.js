@@ -76,3 +76,17 @@ export function columnDie (classes, name) {
 	}
 	return null;
 }
+
+/** Every die and every bonus in the tables of the classes and subclasses at their level: [{name, value, dice}]. */
+export function tableValues (classes) {
+	const out = [];
+	for (const {cls, subclass, level} of classes) {
+		for (const group of [...(cls?.classTableGroups || []), ...(subclass?.subclassTableGroups || [])]) {
+			(group.colLabels || []).forEach((label, i) => {
+				const cell = cellValue(group.rows?.[level - 1]?.[i]);
+				if (cell) out.push({name: lc(stripTags(String(label))).trim(), ...cell});
+			});
+		}
+	}
+	return out;
+}
