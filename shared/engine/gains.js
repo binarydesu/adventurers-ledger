@@ -4,7 +4,7 @@
 /** The label of such a Choice and the kind of its values. null: each value names its kind. */
 const GAIN_KINDS = new Map([
 	["choice.skills", "skill"], ["choice.skillSwap", "skill"], ["choice.tool", "tool"], ["choice.language", "language"],
-	["choice.skillToolLanguage", null],
+	["choice.skillToolLanguage", null], ["choice.replaceSkill", "skill"], ["choice.replaceTool", "tool"],
 ]);
 
 export const givesGain = choice => GAIN_KINDS.has(choice.labelKey);

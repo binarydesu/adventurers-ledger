@@ -14,6 +14,7 @@ import {rulesOfFeatures} from "./collect/curated-proficiencies.js";
 import {readInventory} from "./collect/inventory.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
+import {addReplacements} from "./collect/replacements.js";
 import {rulesOf} from "./collect/rules.js";
 import {addSpecies} from "./collect/species.js";
 import {findSpell} from "./collect/spell-search.js";
@@ -138,6 +139,7 @@ export function evaluate (char, idx, opts = {}) {
 	addCreationLanguages(collectors);
 	const levels = new ClassLevels(collectors);
 	levels.addAll();
+	addReplacements(collectors);
 	levels.addByFinalLevel();
 	readFeatsAndOptions(collectors);
 

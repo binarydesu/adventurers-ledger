@@ -379,6 +379,9 @@ export function ChoiceCard ({choice, way = null, char, onChange, sourcePolicy}) 
 				onClick={() => onChange(fill(char, idx, {ids: way ? [way.id, choice.id] : [choice.id], sourcePolicy}).char)} />}
 		</div>
 		<ChoiceHelp help={choice.help} />
+		{choice.replaces ? <p className="choice__help muted">
+			{t("choice.replaces", {name: choice.params.name, list: choice.replaces.map(o => originLabel(t, o)).join(", ")})}
+		</p> : null}
 		{way ? <AltChoice choice={way} onSet={v => onChange(answer(char, idx, way.id, v, {sourcePolicy}).char)} /> : null}
 		{body}
 		<KnownElsewhere choice={choice} />
