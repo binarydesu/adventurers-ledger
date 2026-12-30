@@ -12,8 +12,8 @@ repository.
 - The static edition is a prototype until one real game evening without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
-- Before 1.0, only three new parts still come: the safer way to keep the characters, weapon mastery and the check of the
-  2014 rules. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
+- Before 1.0, only four new parts still come: the safer way to keep the characters, weapon mastery, the check of the
+  2014 rules and a better builder and level-up. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
 - The game evening before 1.0 uses the static edition, as a page of a 5etools site.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
@@ -85,3 +85,11 @@ repository.
 - The app has no login for a cloud service. A folder that a cloud program copies does the same in Chrome and Edge.
 - The app asks for a new file 7 days after the first change that no file has.
 - The app does not store the finished rules data when a file did not load or when broken homebrew stayed out.
+
+## Builder and level-up
+
+- The builder keeps its own way: a character is a list of decisions, and the app computes the rest.
+- 2014 rules: a fixed skill or tool from two places opens a decision for another one. The 2024 rules have no such rule, so
+  the app only shows a note.
+- The hit points of a level are the average or a roll. There is no maximum for each level and no own formula.
+- A missing requirement for a second class is a warning. It does not stop the player.

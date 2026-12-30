@@ -96,6 +96,12 @@ function ownsDecision (d, which, oldClass, isPool) {
 	return (root.type === "class" || root.type === "subclass") && (root.classKey == null || root.classKey === oldClass);
 }
 
+/** True when a Decision comes from this class or its subclass. */
+export function ownsClassDecision (d, key) {
+	const root = rootOf(d);
+	return (root?.type === "class" || root?.type === "subclass") && root.classKey === key;
+}
+
 /**
  * Change the species, the background or the level 1 class. `which` is "species", "background" or "class".
  * Every Answer that came from the old pick is deleted, so it cannot match the new pick by accident.
@@ -117,7 +123,7 @@ export function pick (char, idx, which, key, opts) {
 	const fromOld = new Set(before.choices.filter(d => ownsDecision(d, which, old, false)).map(d => d.id));
 	// An Answer that `evaluate` no longer lists still carries its level in the id: "L5:..." or "feat:L5:...".
 	const ownsLevelId = id => {
-		const level = /^(?:feat:)?L(\d+):/.exec(id)?.[1];
+		const level = /^(?:feat:)*L(\d+):/.exec(id)?.[1];
 		return level != null && (levels[level - 1]?.class ?? old) === old;
 	};
 	const owned = id => fromOld.has(id) || spec.prefixes.some(re => re.test(id)) || (which === "class" && ownsLevelId(id));
@@ -152,7 +158,8 @@ export function pick (char, idx, which, key, opts) {
  * Set the level of a character with one class, for example the start level in the builder. New levels take the
  * class of level 1 with the fixed hit points. Removed levels lose their hit point rolls. Their Answers stay
  * stored, so that a higher level brings them back: `evaluate` ignores them until then, and a class change
- * deletes them. Throws a RangeError without a class, with more than one class and for a level outside 1 to 20.
+ * deletes them. Throws a RangeError without a class, with more than one class (see class-list.js) and for a level
+ * outside 1 to 20.
  * Returns `{char, result}` like `answer`.
  */
 export function setLevel (char, idx, level, opts) {
