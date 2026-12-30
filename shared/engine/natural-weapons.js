@@ -94,7 +94,7 @@ function readParagraph ({name, feature, level}, lines, {before, after}) {
 		if (isBare && !when) continue;
 		const shown = isBare ? name : nameOf(hit, {...context, isForATime: when !== null});
 		if (!shown) continue;
-		const action = attackAction([...before, ...lines, ...after]);
+		const action = attackAction(known, [...lines.slice(hit.at + 1), ...after]);
 		const own = unarmed ? null : lines.map(line => OWN_ABILITY.exec(line)?.groups.ability).find(Boolean);
 		found.push({
 			name: shown,

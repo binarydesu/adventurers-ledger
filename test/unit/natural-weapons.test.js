@@ -309,6 +309,10 @@ test("a weapon that also works with the Attack action stays with it", () => {
 	assert.equal(actionOf(`As a bonus action, ${strikeWith}`, hit), "bonus");
 	assert.equal(actionOf(`As a bonus action, ${strikeWith}`, hit, "When you use the Attack action with an unarmed strike, you can make one unarmed strike as a bonus action."), undefined);
 	assert.equal(actionOf(`As your reaction, ${strikeWith}`, hit), "reaction");
+	assert.equal(actionOf(`As a bonus action, ${strikeWith}`, "You can make this attack a number of times equal to your proficiency bonus.", hit), "bonus");
+	assert.equal(actionOf(`As a bonus action, ${strikeWith}`, hit, "You can also use them as part of the Attack action."), undefined);
+	assert.equal(actionOf("Your barbs are natural weapons, which you can use to make unarmed strikes.", hit, "In addition, you may make a second unarmed strike as a bonus action."), undefined);
+	assert.equal(actionOf("You have barbs, which are natural weapons.", hit, "While raging, you can use a bonus action to make one unarmed attack."), undefined);
 });
 
 test("a bite that stands in two sentences, and a better strike that grows or ends", () => {
@@ -317,5 +321,5 @@ test("a bite that stands in two sentences, and a better strike that grows or end
 	const fists = (level, ...entries) => betterStrikes([{name: "Fists", entries}], [], {}, level).map(b => b.die);
 	const grows = ["Your unarmed strikes deal slashing damage equal to {@damage 1d6} + your Strength modifier on a hit.", "When you reach 8th level this damage becomes {@dice 1d8}, and at 14th level it becomes {@dice 1d10}."];
 	assert.deepEqual([1, 8, 14].map(level => fists(level, ...grows)[0]), ["1d6", "1d8", "1d10"]);
-	for (const start of ["For up to 1 minute, you glow.", "For the next hour, you glow.", "In this form, you glow.", "You can transform into a cloud."]) assert.deepEqual(fists(1, start, grows[0]), [], start);
+	for (const start of ["For up to 1 minute, you glow.", "For the next hour, you glow.", "In this form, you glow.", "While you bear the mark, you glow.", "While you are in a frenzy, you glow.", "You can transform into a cloud."]) assert.deepEqual(fists(1, start, grows[0]), [], start);
 });

@@ -34,6 +34,9 @@ const FOR_A_TIME = new RegExp([
 	"\\bin (?:this|that) form\\b",
 	// "As a bonus action, you create a blade": somebody can take it away or put it away
 	"\\bas a bonus action, you (?:can )?(?:create|manifest|conjure|summon|grow)\\b",
+	"\\buse a bonus action to (?:cause|create|manifest|conjure|summon|grow)\\b",
+	// "while you bear the mark", "while you are in a frenzy"
+	"\\bwhile you (?:bear|are in)\\b",
 	// "you can transform", but not "one of your arms is transformed"
 	"\\byou (?:can |may )?(?:magically )?transform\\b",
 	"\\btransform into\\b",
