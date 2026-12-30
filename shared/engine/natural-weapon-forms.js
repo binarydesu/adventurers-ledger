@@ -102,7 +102,7 @@ export const OWN_REACH = new RegExp(`\\b(?:has|have) ${REACH}`, "i");
 /** "You can make unarmed strikes with it against targets up to 10 feet away from you" */
 export const TARGET_REACH = /\bunarmed strikes? against targets? up to (?<reach>\d{1,2}) feet away\b/i;
 /** "It has the finesse and reach properties" */
-export const REACH_PROPERTY = /\bthe (?:[a-z-]+,? (?:and )?)*reach(?:,? (?:and )?[a-z-]+)* propert(?:y|ies)\b/i;
+export const REACH_PROPERTY = /\bthe (?:[a-z-]+,? )*reach(?:,? [a-z-]+)* propert(?:y|ies)\b/i;
 const WEAPON = `(?:(?<weapon>your ${WORDS})|it|they|th(?:is|ese) (?:(?:manifested )?attacks?|natural weapons?))`;
 export const WEAPON_DAMAGE = [
 	// "Your claws deal", "This attack has a reach of 10 feet and deals"

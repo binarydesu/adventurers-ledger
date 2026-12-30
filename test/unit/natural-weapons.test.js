@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {betterStrikes} from "../../shared/engine/better-strikes.js";
+import {REACH_PROPERTY} from "../../shared/engine/natural-weapon-forms.js";
 import {naturalWeapons, specialAttack} from "../../shared/engine/natural-weapons.js";
 import {attackRows, hideAction} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
@@ -441,4 +442,13 @@ test("a weapon under a condition of clothes, one without a die, and one that is 
 test("the reach can stand in the words for the target", () => {
 	const [arm] = read("Your long arm is a natural weapon you can use to make unarmed strikes against targets up to 10 feet away from you. If you hit with it, you deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier.");
 	assert.equal(arm.reach, 10);
+});
+
+test("the reach property stands anywhere in the list of the properties, also in a long one", () => {
+	const isReach = text => REACH_PROPERTY.test(text);
+	for (const text of ["the reach property", "the finesse and reach properties", "the finesse, light, and reach properties", "the reach, light and two-handed properties", "the heavy reach property"]) assert.equal(isReach(`It has ${text}.`), true, text);
+	for (const text of ["the finesse property", "the reach of the light", "reach properties"]) assert.equal(isReach(`It has ${text}.`), false, text);
+	const start = performance.now();
+	assert.equal(isReach(`It has the ${"light and ".repeat(35)}reach${" and light".repeat(35)}.`), false);
+	assert.ok(performance.now() - start < 500);
 });
