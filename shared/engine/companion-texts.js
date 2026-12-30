@@ -12,7 +12,7 @@ export const TEXT_LISTS = ["traits", "actions", "bonus", "reactions", "legendary
 const QUESTION = "$prompt";
 const PB_TAG_RE = /\{@variantrule [^}|]*\|[^}|]*\|(proficiency bonus)\}/gi;
 /** The attack bonus stands between the kind of the attack and its reach. */
-const TO_HIT_RE = /(\{@atkr? [^}]*\})((?:\{@[^}]*\}|[^,{])*?)( to hit\b|, (?:reach|range))/i;
+const TO_HIT_RE = /(\{@atkr? [^}]*\})((?:\{@[^}]*\}|[^,{])*?)( to hit\b|, (?:reach|range|\d+ ft))/i;
 const TO_HIT_WORDS_RE = /^\s*(?:the attack roll )?(?:bonus )?(?:equals?|is equal to)? *\+? */i;
 /** A number, and perhaps where it comes from: "{@hit 5} (Dex + PB)". */
 const FIXED_HIT_RE = /^\s*\{@hit [+-]?\d+\}\s*(?:\((?! *[+-])[^()]*\))?\s*$/;
@@ -22,8 +22,8 @@ const DICE_RE = /^(\d*)d(\d+)$/i;
 /** These texts have other dice for each size or level. */
 const OTHER_DICE_RE = /\(summonSpellLevel|\bdamage increases\b/i;
 const DC_TAG_RE = /\{@dc ([^}|]*[a-z][^}|]*)[^}]*\}/gi;
-const DC_WORDS_RE = /\bDC (?:equals|equal to|equal|is(?: equal to)?) (?=\w)/gi;
-const SAVE_DC_RE = /\{@dcYourSpellSave[^}]*\}|\byour (?:([a-z]+) )?spell ?(?:casting )?save DC\b/gi;
+const DC_WORDS_RE = /\bDC (?:equals|equal to|equal|is(?: equal to)?|of|=) (?=\w)/gi;
+const SAVE_DC_RE = /\{@dcYourSpellSave[^}]*\}|\byour (?:([a-z]+) )?spell ?(?:casting )?save DC\b( ?[+-] ?\d+\b)?/gi;
 const HALF_LEVEL_RE = /\bhalf (?:this|the) spell's level \(round(?:ed)? down\)/gi;
 
 /** The value of an expression such as "3 + PB", or null. */
@@ -76,7 +76,7 @@ function withToHit (text, given) {
 	return text.replace(TO_HIT_RE, (all, kind, bonus, after) => {
 		if (FIXED_HIT_RE.test(bonus)) return all;
 		const formula = bonus
-			.replace(/\{@hitYourSpellAttack([^}]*)\}/, (_, words) => words.trim() || "your spell attack modifier")
+			.replace(/\{@hitYourSpellAttack([^}]*)\}/, (_, words) => words.replace(/ to hit$/i, "").trim() || "your spell attack modifier")
 			.replace(/\{@hit ([^}|]+)(?:\|([^}|]*))?[^}]*\}/, (_, body, words) => (body.includes(QUESTION) && words ? words : body))
 			.replace(TO_HIT_WORDS_RE, "").replace(/\( *\+ */, "+ (");
 		const value = valueOf(formula, given);
@@ -104,8 +104,8 @@ function withSaveDc (text, given) {
 		out += isShort ? `${inTags.slice(done, m.index)}{@dc ${value}}` : `${inTags.slice(done, start)}${value}`;
 		done = end;
 	}
-	return (out + inTags.slice(done)).replace(SAVE_DC_RE, (all, className) => {
-		const value = valueOf(`your ${className ? `${className} ` : ""}spell save dc`, own);
+	return (out + inTags.slice(done)).replace(SAVE_DC_RE, (all, className, more = "") => {
+		const value = valueOf(`your ${className ? `${className} ` : ""}spell save dc${more}`, own);
 		return value === null ? all : `{@dc ${value}}`;
 	});
 }

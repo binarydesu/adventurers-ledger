@@ -2,7 +2,7 @@
 // modifier" or "30 + 10 for each spell level above 3". The text can come from homebrew: this file reads it part by part and
 // gives no value for a text that it does not understand completely.
 
-import {ABILITIES, abilityMod, lc, stripTags} from "../util.js";
+import {ABILITIES, abilityMod, crToPb, lc, stripTags} from "../util.js";
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {TYPES} from "./damage-words.js";
 import {FORMULA_LENGTH} from "../monster-stat.js";
@@ -30,7 +30,7 @@ const numberOf = word => (/^\d/.test(word) ? Number(word) : NUMBER_WORDS.indexOf
  */
 const UNITS = [
 	[SPELL_LEVEL, () => ({kind: "spellLevel"})],
-	[String.raw`(?:your )?proficiency bonus|pb\b`, () => ({kind: "pb"})],
+	[String.raw`(your )?(?:proficiency bonus|pb\b)`, m => ({kind: "pb", isOwners: Boolean(m[1])})],
 	[String.raw`(?:your )?spell save dc`, () => ({kind: "saveDc"})],
 	[String.raw`your (?:([a-z]+) )?spell ?(?:casting )?save(?: dc)?\b`, m => ({kind: "saveDc", name: m[1]})],
 	[String.raw`your (?:([a-z]+) )?spell ?(?:casting )?attack (?:modifier|bonus|mod\b)`, m => ({kind: "spellAttack", name: m[1]})],
@@ -199,12 +199,15 @@ function casterOf (name, stat, owner) {
 	return name ? caster(name) : caster(lc(stat.summonedByClass?.split("|")[0])) || owner;
 }
 
+/** A monster with a challenge rating and fixed values has a proficiency bonus of its own, also when it travels with a character. */
+const isWholeMonster = stat => stat.cr !== null && stat.ac !== null && stat.hp !== null && !stat.summonedByClass && !stat.summonedBySpellLevel;
+
 /** The amount of a unit, or null when the character or the choices of the companion do not give it. */
 function amountOf (unit, {stat, owner, spellLevel}) {
 	const levelIn = name => owner.classes.find(c => c.name === name)?.level ?? null;
 	switch (unit.kind) {
 		case "spellLevel": return spellLevel ?? null;
-		case "pb": return owner.pb;
+		case "pb": return !unit.isOwners && isWholeMonster(stat) ? crToPb(stat.cr) : owner.pb;
 		case "casting":
 		case "saveDc":
 		case "spellAttack": return casterOf(unit.name, stat, owner)?.[unit.kind] ?? null;

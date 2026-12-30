@@ -43,7 +43,24 @@ test("attack bonus: in the words of both rules versions and of homebrew", () => 
 		["{@hit 5} (+ your Wisdom modifier) to hit", 8],
 		["{@hit 5} (Dex + PB) to hit", 5],
 		["{@hit 6} to hit", 6],
+		["{@hitYourSpellAttack your Spell Attack Modifier + 2 to hit}", 9],
+		["+6 + your PB to hit", 9],
 	]) assert.equal(toHitOf(words), value, words);
+});
+
+test("a monster with a challenge rating and fixed values uses its own proficiency bonus", () => {
+	const text = "{@atk mw} {@hit 8 + PB} to hit, reach 5 ft. {@h}{@damage 1d8 + PB} fire damage.";
+	const whole = {cr: "17", ac: [19], hp: {average: 200, formula: "16d12 + 96"}};
+	const facts = more => (a => [a.toHit, a.damage[0].expr])(attackOf(text, {}, more));
+	assert.deepEqual(facts(whole), [14, "1d8+6"]);
+	assert.deepEqual(facts({...whole, summonedByClass: "Artificer|HB"}), [11, "1d8+3"]);
+	assert.deepEqual(facts({cr: "17"}), [11, "1d8+3"], "its hit points come from the owner");
+	assert.equal(attackOf(text.replace("PB", "your proficiency bonus"), {}, whole).toHit, 11);
+});
+
+test("homebrew leaves out the word \"reach\"", () => {
+	const {toHit, damage} = attackOf("{@atk mw} {@hit 5+PB}, 5 ft., one target. {@h}{@damage 1d6} fire damage.");
+	assert.deepEqual([toHit, damage[0].expr], [8, "1d6"]);
 });
 
 test("an attack bonus that is not clear gives no attack, and the action stays a text", () => {
@@ -95,6 +112,8 @@ test("save DC: the number stands in the sentence", () => {
 		["(DC equal to your spell save)", "(DC equal to 15)"],
 		["a DC equal to your spellsave DC, taking", "a DC equal to 15, taking"],
 		["(escape DC equal to your spellcasting save DC)", "(escape DC equal to 15)"],
+		["on a throw against your spell save DC -5, or fall", "on a throw against {@dc 10}, or fall"],
+		["with a DC of 8 + your proficiency bonus + your Wisdom modifier or fall", "with a DC of 14 or fall"],
 		["(escape DC is your spell save DC)", "(escape DC is 15)"],
 		["against {@dcYourSpellSave}", "against {@dc 15}"],
 		["The escape DC is {@dc 10 + PB} here", "The escape DC is {@dc 13} here"],
