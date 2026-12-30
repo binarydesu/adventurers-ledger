@@ -16,6 +16,16 @@
 
 **Fixed**
 
+- The box "Actions" and the printed sheets list the natural weapons of a species or a feat, such as a bite, claws, horns or hooves. Before, only the text on the tab "Features" had them. This also works for homebrew, with Dexterity or Constitution and with a die that grows with the level. A weapon that lasts only for a time waits behind one line that says when it is there, such as "While shifted". A character with several such times has the line "Situational".
+- A trait or a feat that gives one of several natural weapons asks for it in the builder, and only this weapon has a row.
+- The box "Actions": a trait that attacks with a natural weapon as a bonus action shows the to-hit value and the damage of this attack, and it has a counter for its uses.
+- The box "Actions": an attack that takes a bonus action stands under "Bonus Action" with its to-hit value and its damage. This is also true for the attack with a second light weapon. With Nick, it stays with the Attack action.
+- The export for Foundry VTT has the natural weapons and the unarmed strike as weapons, and the special attack of a trait as an attack of its feature.
+- The box "Actions" and the printed sheets list the weapons that a subclass or another feature creates, such as psychic blades, the weapon of an armor model or the claws of a rage. The attack uses the ability that the text of the feature names. This also works for homebrew.
+- The unarmed strike has the die, the ability and the damage type that a fighting style, a feat or a subclass gives it. Before, it showed 1 + Strength.
+- The box "Actions": a feature that attacks with a bonus action or a reaction, such as Flurry of Blows, Riposte or Polearm Master, shows the to-hit value and the damage. When it works with more than one of your weapons, you choose the weapon in the row. A feature with a text that is not clear shows no values.
+- The box "Actions" lists features that take the place of an attack, such as the breath weapon of the 2024 dragonborn. It also lists features that name their action in rarer words, such as "requires your action" or "you can use the bonus action to".
+- The box "Actions" uses its full width on a tablet. Before, its rows ended before the edge of the box.
 - The box "Actions": a long name leaves no mark alone on a line of its own.
 - Server edition: the same 5etools files always give the same rules data. Before, the order of classes and spells changed with the time that each file took to load.
 - A random name fits the gender. Before, a male character of most species got a female name.

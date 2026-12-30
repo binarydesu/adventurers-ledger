@@ -73,6 +73,11 @@ export class ItemDocuments {
 		return item;
 	}
 
+	/** The flags of this app at an item. */
+	flagsOf (item) {
+		return item.flags[FOUNDRY_FLAG];
+	}
+
 	/** A line with a link to the page of an entry. `tag`: a tag of 5etools. Empty for homebrew and without a website. */
 	pageLine (tag, ent) {
 		const href = this.site && ent?.name && this.site.official(ent.source) ? siteLink(this.site.base, FIVETOOLS_PAGES[tag], ent) : null;

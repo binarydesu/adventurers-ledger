@@ -3,6 +3,7 @@ import {useT} from "../../i18n/index.js";
 import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {extraDamageText} from "@shared/engine/item-rules.js";
+import {timeText} from "@shared/engine/attack-time.js";
 import {coinsText, damageType} from "../../lib/format.js";
 import {sheetSpeedText} from "../../lib/speed.js";
 
@@ -58,7 +59,7 @@ function Attacks ({attacks}) {
 				{a.damage} {damageType(a.damageType)}{a.versatile ? ` / ${a.versatile}` : ""}
 				{a.thrownDamage ? ` / ${a.thrownDamage} ${t("sheet.thrown")}` : ""}{extraDamageText(a)}
 			</td>
-			<td>{a.mastery.join(", ")}</td>
+			<td>{[...(a.when ? [timeText(a.when, t)] : []), ...a.mastery].join(", ")}</td>
 		</tr>)}</tbody></table>
 	</>;
 }

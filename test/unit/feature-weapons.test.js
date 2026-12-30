@@ -1,0 +1,174 @@
+// Attacks that a feature creates, better unarmed strikes, and actions that take the place of an attack. All names and
+// texts are invented.
+import {test, before} from "node:test";
+import assert from "node:assert/strict";
+import {fixtureIndex} from "../helpers/helpers.mjs";
+import {typesOfText} from "../../shared/engine/actions.js";
+import {evaluate} from "../../shared/engine/evaluate.js";
+import {betterStrikes, columnDie, featureWeapons} from "../../shared/engine/feature-weapons.js";
+import {newCharacter} from "../../shared/character.js";
+
+const LANCE = "The lance counts as a simple melee weapon with the reach property, and it deals {@damage 1d10} cold damage on a hit. When you attack with it, you can add your Intelligence modifier, instead of Strength or Dexterity, to the attack and damage rolls.";
+const DART = "You can shape a dart of light. This dart is a simple melee weapon with the finesse and thrown properties. It has a normal range of 40 feet and no long range, and on a hit, it deals radiant damage equal to {@damage 1d6} plus the ability modifier you used for the attack roll.";
+const BOLT = "You gain a new attack option that you can use with the {@action Attack} action. The special attack is a ranged spell attack with a range of 50 feet. You are proficient with it, and you add your Wisdom modifier to its attack and damage rolls. Its damage is radiant, and its damage die is a {@damage d4}. This die changes as you gain sage levels, as shown in the Sage Die column of the Sage table.";
+const SHAPE = [
+	"When you enter your trance, you manifest a natural weapon until the trance ends. It counts as a simple melee weapon for you, and you add your Strength modifier to the attack and damage rolls when you attack with it, as normal.",
+	"You choose the form each time you enter the trance:",
+	{type: "list", items: [
+		{type: "item", name: "Beak", entry: "It deals {@damage 1d8} piercing damage on a hit."},
+		{type: "item", name: "Whip", entry: "You grow a whip, which deals {@damage 1d6} slashing damage on a hit and has the reach property."},
+	]},
+];
+
+const weapons = (...entries) => featureWeapons([{name: "Gift", origin: "class", classKey: "c", entries, feature: {}}], () => null);
+const strikes = (text, state = null, style = {}, classes = []) => betterStrikes([{name: "Fists", entries: [text], feature: {state}}], classes, style);
+
+let idx;
+let sage;
+before(async () => {
+	idx = (await fixtureIndex()).idx;
+	sage = {...idx.classes.get("fighter|tst"), name: "Sage", source: "HB", classTableGroups: [{colLabels: ["Sage Die", "Song Die"], rows: [["{@dice 1d6}", "{@dice 1d8}"]]}]};
+});
+
+/** The sheet of a character with a feat that has this text. */
+function sheetWith (entries, {equipped = [], cls = "fighter|tst", ruleset = "2014"} = {}) {
+	const feats = new Map(idx.feats).set("gift|hb", {name: "Gift", source: "HB", category: "O", entries});
+	const classes = new Map(idx.classes).set("sage|hb", sage);
+	const char = {
+		...newCharacter({ruleset, name: "Test"}), abilities: {method: "manual", base: {str: 12, dex: 16, con: 10, int: 18, wis: 14, cha: 10}},
+		levels: [{class: cls, hp: null}], pools: {"extra:feats": ["gift|hb"]}, inventory: equipped.map((ref, i) => ({id: `i${i}`, ref, qty: 1, equipped: true})),
+	};
+	return evaluate(char, {...idx, feats, classes}).sheet;
+}
+
+test("a weapon that a feature creates has a row, with the ability that its text gives", () => {
+	const [lance] = sheetWith([LANCE]).attacks;
+	assert.deepEqual([lance.name, lance.ability, lance.toHit, lance.damage, lance.damageType, lance.reach], ["Gift", "int", 6, "1d10+4", "cold", 10]);
+	assert.deepEqual([lance.id, lance.feature, lance.ofFeature, lance.item], ["feature:gift", "Gift", true, undefined]);
+	const [dart] = sheetWith([DART]).attacks;
+	assert.deepEqual([dart.ability, dart.toHit, dart.damage, dart.range, dart.reach], ["dex", 5, "1d6+3", "40", 5]);
+});
+
+test("a weapon that exists only for a time says for which one", () => {
+	const timeIn = (...entries) => weapons(...entries).map(w => w.when);
+	const claw = "It counts as a simple melee weapon for you, and it deals {@damage 1d6} slashing damage on a hit.";
+	assert.deepEqual(timeIn(`When you enter your rage, you grow a claw until your rage ends. ${claw}`), [{state: "raging"}]);
+	assert.deepEqual(timeIn(`As a bonus action, you grow a claw for 1 minute. ${claw}`), [{feature: "Gift"}]);
+	assert.deepEqual(timeIn(`While transformed, you have a claw. ${claw}`), [{state: "transformed"}]);
+	assert.deepEqual(timeIn(`While you are in your wolf form, you have a claw. ${claw}`), [{state: "in wolf form"}]);
+	for (const always of ["While you aren't holding anything, you have a claw.", "As a 1-hour ritual, you make a claw.", "One of your arms is transformed into a claw.", "While hurt you glow, and you have a claw."]) assert.deepEqual(timeIn(`${always} ${claw}`), [undefined], always);
+	assert.deepEqual(timeIn(`While holding a stone, you have a claw. ${claw}`, "Until you rest, you are tired."), [undefined]);
+});
+
+test("the weapon stands beside a weapon in hand and the unarmed strike", () => {
+	assert.deepEqual(sheetWith([LANCE], {equipped: ["longsword|tst"]}).attacks.map(a => a.name), ["Longsword", "Gift", "Unarmed Strike"]);
+});
+
+test("an attack that is no weapon has a row, and the feature has no second one", () => {
+	const {attacks, actions} = sheetWith([BOLT]);
+	assert.deepEqual([attacks[0].ability, attacks[0].toHit, attacks[0].damage, attacks[0].range, attacks[0].reach], ["wis", 4, "1d4+2", "50", null]);
+	assert.equal(actions.rows.some(r => r.name === "Gift"), false);
+	assert.equal(columnDie([{cls: sage, level: 1}], "Sage Die"), "1d6");
+	assert.equal(columnDie([{cls: sage, level: 1}], "song inspiration"), "1d8", "the column has the short name");
+	assert.equal(columnDie([{cls: sage, level: 1}], "constructor"), null);
+});
+
+test("each form counts when the player chooses again and again, and none when the choice is made once", () => {
+	assert.deepEqual(weapons(...SHAPE).map(w => [w.name, w.item.dmg1, w.item.dmgType, w.item.property]), [["Beak", "1d8", "piercing", []], ["Whip", "1d6", "slashing", ["R"]]]);
+	assert.deepEqual(weapons(SHAPE[0], "Choose one of the following forms.", SHAPE[2]), []);
+});
+
+test("unarmed strikes in another form have their ability, their reach and their damage type", () => {
+	const text = "For 10 minutes, roots grow. When you make an unarmed strike with the roots on your turn, your reach for it is 5 feet greater than normal. The unarmed strikes you make with the roots can use your Wisdom modifier in place of your Strength or Dexterity modifier for the attack and damage rolls, and their damage type is force.";
+	const [fist, roots] = sheetWith([text]).attacks;
+	assert.deepEqual(roots.when, {feature: "Gift"}, "the text gives a time");
+	assert.deepEqual([roots.name, roots.ability, roots.damage, roots.damageType, roots.reach], ["Gift", "wis", "3", "force", 10]);
+	assert.deepEqual([fist.damage, fist.reach], ["2", 5]);
+});
+
+test("an entry of an item in the text is the weapon", () => {
+	const item = {name: "Glass Edge", source: "HB", type: "M", weaponCategory: "simple", dmg1: "1d6", dmgType: "Y", property: ["F"], mastery: [{uid: "Vex|HB", note: "you can use this property"}]};
+	const block = {type: "statblock", tag: "item", name: "Glass Edge", source: "HB"};
+	const baseitems = new Map(idx.baseitems).set("glass edge|hb", item);
+	const before = idx;
+	idx = {...idx, baseitems};
+	try {
+		const [edge] = sheetWith(["You can manifest it and make the attack with that blade.", block]).attacks;
+		assert.deepEqual([edge.name, edge.damage, edge.mastery, edge.ref], ["Glass Edge", "1d6+3", ["Vex"], "glass edge|hb"]);
+		assert.equal(sheetWith(["You know how to make this blade.", block]).attacks.length, 1, "the text does not say that the character attacks with it");
+	} finally {
+		idx = before;
+	}
+});
+
+test("other texts and broken data give no weapon", () => {
+	assert.deepEqual(weapons("Your companion has claws. A claw is a simple melee weapon that deals 1d6 slashing damage on a hit, and your companion makes its attack."), []);
+	assert.deepEqual(weapons("A hit deals {@damage 1d6} fire damage."), []);
+	assert.deepEqual(weapons(null, 7, {type: "table", rows: [[LANCE]]}, {type: "entries", entries: "x"}, {type: "statblock", tag: "item"}), []);
+	assert.deepEqual(featureWeapons([{name: "x"}, {name: "y", entries: {}}], () => null), []);
+});
+
+test("a better unarmed strike changes the die and maybe the ability", () => {
+	const own = "When you deal damage with an {@variantrule Unarmed Strike|XPHB}, you can deal Bludgeoning damage equal to a roll of your Song Inspiration die plus your Dexterity modifier, instead of the strike's normal damage.";
+	const fist = (text, options) => {
+		const {ability, toHit, damage, damageType} = sheetWith([text], options).attacks.find(a => a.unarmed);
+		return [ability, toHit, damage, damageType];
+	};
+	assert.deepEqual(fist(own, {cls: "sage|hb"}), ["dex", 5, "1d8+3", "B"]);
+	assert.deepEqual(fist(own), ["str", 3, "2", "B"], "no class has such a die");
+	assert.deepEqual(fist("You can roll a d6 in place of the normal damage of your unarmed strikes."), ["str", 3, "1d6+1", "B"]);
+	assert.deepEqual(fist("Your unarmed strikes deal {@damage 1d4} slashing damage. You can use your Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes."), ["dex", 5, "1d4+3", "slashing"]);
+	assert.deepEqual(fist("Your unarmed strike uses a {@dice d4} for damage."), ["str", 3, "1d4+1", "B"]);
+	const hit = "When you hit with your {@variantrule Unarmed Strike|XPHB} and deal damage, you can deal Bludgeoning damage equal to {@damage 1d4} plus your Strength modifier instead of the normal damage of an Unarmed Strike.";
+	assert.deepEqual(strikes(hit), [{die: "1d4", abilities: ["str"], type: "bludgeoning"}]);
+	assert.deepEqual(fist("While you rage, you are strong. Your unarmed strikes deal {@damage 1d6} slashing damage."), ["str", 3, "2", "B"]);
+});
+
+test("a strike with empty hands can have a larger die", () => {
+	const text = "Your unarmed strikes can deal bludgeoning damage equal to {@damage 1d6} + your Strength modifier on a hit. If you aren't wielding any weapons or a shield when you make the attack roll, the {@damage d6} becomes a {@damage d8}.";
+	assert.equal(sheetWith([text]).attacks.at(-1).damage, "1d8+1");
+	assert.equal(sheetWith([text], {equipped: ["longsword|tst"]}).attacks.at(-1).damage, "1d6+1");
+});
+
+test("a strike that needs a body without armor counts only without it", () => {
+	const text = "Your unarmed strikes deal {@damage 1d6} force damage.";
+	assert.equal(strikes(text, "unarmored", {isArmored: false}).length, 1);
+	assert.equal(strikes(text, "unarmored", {isArmored: true}).length, 0);
+	assert.equal(strikes(text, "time").length, 0);
+});
+
+test("a feature that takes the place of an attack is an action", () => {
+	const isAction = [
+		"When you take the {@action Attack} action on your turn, you can replace one of your attacks with a breath of frost.",
+		"When you use the Attack action on your turn, you can spend 1 ki point to let vines grow.",
+		"Once per turn, when you take the Attack action, you can expend one ember and replace one attack with a spark.",
+		"When you take the Attack action, you can forgo one of your attacks to direct an ally.",
+		"In place of one attack when you take the Attack action, you can roar.",
+	];
+	for (const text of isAction) assert.deepEqual(typesOfText(text), ["action"], text);
+	const isNone = [
+		"When you take the Attack action, you can replace one of the attacks with a casting of one of your cantrips.",
+		"When you take the Attack action, you can forgo the advantage for that roll to make another attack.",
+		"Whenever you replace one of your attacks with a roar, you gain 1 temporary hit point.",
+		"When your familiar takes the Attack action, it can replace an attack with a hiss.",
+		"You can replace any attack roll with one of these rolls.",
+	];
+	for (const text of isNone) assert.deepEqual(typesOfText(text), [], text);
+	assert.deepEqual(typesOfText("When you take the Attack action, you can forgo one of your attacks and use a bonus action to direct an ally."), ["bonus"]);
+});
+
+test("more words for an action, a bonus action and a reaction", () => {
+	const cases = [
+		["Calling the spirit requires you to use your action.", ["action"]],
+		["This no longer requires your action.", []],
+		["While holding the object, a creature can take an action to release the light.", ["action"]],
+		["You can use the bonus action granted by your Quick Mind to hide.", ["bonus"]],
+		["When you use the bonus action granted by your Quick Mind, you gain 5 feet of speed.", []],
+		["The toy sings whenever you or another creature takes a Bonus Action to touch it.", ["bonus"]],
+		["You get a special reaction that you can take once on every creature's turn.", ["reaction"]],
+		["When you are hit you can use your reaction to step back.", ["reaction"]],
+		["You can step back as your reaction.", ["reaction"]],
+		["You make this attack as part of the action instead of as a bonus action.", []],
+	];
+	for (const [text, types] of cases) assert.deepEqual(typesOfText(text), types, text);
+});

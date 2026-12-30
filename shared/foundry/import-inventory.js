@@ -12,6 +12,9 @@ const CONTAINER_TYPES = new Set(["container", "backpack"]);
 const INVENTORY_TYPES = new Set(["weapon", "equipment", "consumable", "tool", "loot", ...CONTAINER_TYPES]);
 const MAX_ENTRIES = 500;
 
+/** A natural weapon or the unarmed strike. The sheet makes these attacks from the features, so nobody carries them. */
+const isOfBody = it => it.flags.attack === true || (it.type === "weapon" && at(it.system, "type", "value") === "natural");
+
 /** The own name, weight and note of an item of the data, from an export of this app. */
 function ownChanges ({name, weight, notes}) {
 	const ownName = typeof name === "string" ? name.trim() : "";
@@ -76,7 +79,7 @@ function linkBags (inventory, sources, idx) {
  * its name (importFoundryActor), and `report` takes the names that the data does not have.
  */
 export function readInventory (items, {idx, find, report}) {
-	const carried = items.filter(it => INVENTORY_TYPES.has(it.type));
+	const carried = items.filter(it => INVENTORY_TYPES.has(it.type) && !isOfBody(it));
 	if (carried.length > MAX_ENTRIES) report.note("inventoryCut");
 	const sources = carried.slice(0, MAX_ENTRIES);
 	const whatIs = it => {

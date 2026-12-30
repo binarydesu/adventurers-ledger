@@ -3,6 +3,7 @@
 // actions. For the rest, the rule text is read. The list is a help, not a ruling: the player can hide a row and add
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
 import {stripTags, lc} from "../util.js";
+import {timeKey} from "./attack-time.js";
 import {countersNamed} from "./counters.js";
 import {PLAIN_PART} from "./text-uses.js";
 import {spellRolls} from "./casting.js";
@@ -24,14 +25,20 @@ const GRANTS = [
 		/\b(?:use|spend|expend|take) (?:an|your) action (?:to|and)\b/g,
 		/\b(?:use|take) (?:a|the) (?:magic|utilize) action\b/g,
 		/\busing (?:an|your) action\b/g,
+		/\bas your action\b/g,
+		/(?<!\b(?:longer|normally|neither|that|which) )\brequires (?:you to use )?your action\b/g,
+		/\bwhile holding (?:the|this|that) (?:object|item)[^.,]{0,40}, a creature can (?:take|use) (?:an|a|its) (?:magic )?action\b/g,
 	]],
 	["bonus", [
-		/\bas a bonus action\b/g,
+		/\bas (?:a |your )?bonus action\b/g,
+		/\b(?:use|with|using) the bonus action granted by\b/g,
+		/\byou or another creature (?:takes?|uses?|can take|can use) a bonus action\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) bonus action\b/g,
 		/\b(?:with|using) (?:a|your) bonus action\b/g,
 	]],
 	["reaction", [
-		/\bas a reaction\b/g,
+		/\bas (?:a |your )?reaction\b/g,
+		/\b(?:get|gain|have) a special reaction that you can (?:take|use)\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) reaction\b/g,
 		/\b(?:with|using) (?:a|your|this) reaction\b/g,
 		/\byou can make an opportunity attack\b/g,
@@ -44,12 +51,35 @@ const NOT_A_GRANT = [
 	// "When you take a bonus action to rage, you can also …" and "Whenever you activate it with a bonus action, …" change
 	// an action that something else gives. The phrase stands in the "when you" clause itself, so no comma comes first.
 	// "When you activate it and as a bonus action on your later turns, …" does give a use, so "and" ends the clause.
-	/\b(?:when|whenever|if|after|each time) you (?:(?!\b(?:and|or)\b)[^,.:;])*$/,
+	// "When you are hit you can use your reaction" lacks a comma: "you can" ends the clause too.
+	/\b(?:when|whenever|if|after|each time) you (?:(?!\b(?:and|or|you can|you may)\b)[^,.:;])*$/,
 	// "You can't take a reaction", "without using an action".
-	/(?:\bcan't|\bcannot|\bcan not|\bunable to|\bnot|\bwithout|\bnever)(?: (?:take|use|spend|expend))? $/,
+	/(?:\bcan't|\bcannot|\bcan not|\bunable to|\bnot|\bwithout|\bnever|\binstead of)(?: (?:take|use|spend|expend))? $/,
 	// "The target can use an action to …": somebody else acts.
 	/\b(?:a|an|another|the|that|this|each|any) (?:other |affected |chosen |willing )?(?:creature|target|ally)\b[^,.:;]*\b(?:can|may|must) (?:then |also |immediately )?$/,
 ];
+
+// "When you take the Attack action, you can replace one of your attacks with …": something takes the place of an attack,
+// or costs a use, a point or a die as part of the action.
+const ATTACK_ACTION = "\\b(?:when|whenever|if|once per turn when) you (?:take|use) the attack action\\b[^.:;]*?,? you (?:can|may) (?:also )?";
+const HOW_MANY = "(?:one|an|a single|any(?: number)?)(?: or (?:all|more))?(?: of)?";
+const ONE_ATTACK = `${HOW_MANY}(?: (?:your|the|those|these|its))?(?: own)?(?: (?:weapon|melee|ranged))? attacks?\\b(?! rolls?)`;
+const REPLACES = [
+	new RegExp(`${ATTACK_ACTION}(?:expend|spend)\\b(?! (?:all |half |some )?(?:of )?your movement)`),
+	new RegExp(`${ATTACK_ACTION}(?:replace|forgo|forego) ${ONE_ATTACK}`),
+	new RegExp(`\\b(?:you can|you may|your turn,) (?:replace|forgo|forego) ${ONE_ATTACK}`),
+	new RegExp(`\\bin place of ${ONE_ATTACK}`),
+	/\battack option (?:that )?you can use (?:with|as part of) the attack action\b/,
+];
+/** Not a row of its own: a spell has its row, another type of action has its group, and "if you replace" is a condition. */
+const NO_REPLACE = [
+	/\b(?:cast|casts|casting|cantrips?|spells?)\b(?! save)/,
+	/\b(?:as|use|take|spend|and|using) (?:a |your )?bonus action\b/,
+	/\b(?:as a|use your|take a|spend your) reaction\b/,
+	/\b(?:when|whenever|if) you (?:replace|forgo|forego)\b/,
+	/\b(?:it|they) (?:can|may) (?:replace|forgo|forego)\b/,
+];
+const replacesAttack = sentence => REPLACES.some(rx => rx.test(sentence)) && !NO_REPLACE.some(rx => rx.test(sentence));
 
 /** Blocks whose text describes something else: random effects, sidebars, stat blocks and lists of options. */
 const SKIPPED = new Set(["table", "image", "gallery", "inset", "insetReadaloud", "quote", "statblock", "statblockInline", "refOptionalfeature"]);
@@ -64,7 +94,9 @@ export function typesOfText (text) {
 		const before = plain.slice(Math.max(0, match.index - LOOK_BACK), match.index);
 		return !NOT_A_GRANT.some(rx => rx.test(before));
 	};
-	return GRANTS.filter(([, patterns]) => patterns.some(rx => [...plain.matchAll(rx)].some(counts))).map(([type]) => type);
+	const isAction = plain.includes("attack") && plain.split(/(?<=[.!?]) /).some(replacesAttack);
+	return GRANTS.filter(([type, patterns]) => (type === "action" && isAction) || patterns.some(rx => [...plain.matchAll(rx)].some(counts)))
+		.map(([type]) => type);
 }
 
 /** The identity of a feature on a sheet. Two classes can have a feature with the same name, such as Channel Divinity. */
@@ -276,13 +308,37 @@ export function spellValues (spell, listRow, {characterLevel = 1, mod = {}} = {}
 // Weapons
 
 /** An attack as a row of the action list. The player puts it below "More weapons" like any other row. */
-const attackRow = attack => ({id: `attack:${attack.id}`, type: "action", name: attack.name, attack});
+const attackRow = attack => ({id: `attack:${attack.id}`, type: attack.action || "action", name: attack.name, attack});
 
-/** The attacks of a sheet as rows: {rows, more}. `more` has those that the player took out of the main list. */
+/** With the mastery property Nick, the attack with the second light weapon belongs to the Attack action. */
+export const hasNick = attack => (attack.mastery || []).some(name => lc(name) === "nick");
+
+/** The attack with a second light weapon takes a bonus action, so it has a row there. Null when the weapon has no such attack. */
+function secondWeapon (attack) {
+	if (!attack.offhand || hasNick(attack)) return null;
+	const {id, offhand: damage} = attack;
+	return {...attack, id: `offhand:${id}`, damage, versatile: null, thrownDamage: null, offhand: null, isOffhand: true, action: "bonus"};
+}
+
+/**
+ * The attacks of a sheet as rows: {rows, more}. `more` has those that the player took out of the main list. An attack
+ * that the row of its feature shows (`inRow`) has no second one.
+ */
 export function attackRows (attacks, own) {
 	const hidden = new Set(own?.hidden || []);
-	const all = (attacks || []).map(attackRow);
+	const shown = (attacks || []).filter(attack => !attack.inRow);
+	const all = [...shown, ...shown.map(secondWeapon).filter(Boolean)].map(attackRow);
 	return {rows: all.filter(row => !hidden.has(row.id)), more: all.filter(row => hidden.has(row.id))};
+}
+
+/**
+ * The rows of the attacks: `always` without those that exist only for a time, and `timed` with these: {when, rows}, or
+ * null. `when` is the time that all of them share. It is null when they have different times.
+ */
+export function splitTimed (rows) {
+	const [always, timed] = [rows.filter(row => !row.attack.when), rows.filter(row => row.attack.when)];
+	const isOneTime = new Set(timed.map(row => timeKey(row.attack.when))).size === 1;
+	return {always, timed: timed.length ? {when: isOneTime ? timed[0].attack.when : null, rows: timed} : null};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -295,10 +351,11 @@ const FEW = 3;
 
 /**
  * The standard actions of one group: {common, more}. "Attack" and "Magic" say nothing beside a list of the weapons and
- * the spells.
+ * the spells, and "Two-Weapon Fighting" nothing beside the row of the second weapon.
  */
-export function splitStandard (list, {weapons = false, spells = false} = {}) {
-	const useful = list.filter(a => !(weapons && lc(a.name) === "attack") && !(spells && ["magic", "cast a spell"].includes(lc(a.name))));
+export function splitStandard (list, {weapons = false, spells = false, secondWeapon: hasSecond = false} = {}) {
+	const known = new Set([...(weapons ? ["attack"] : []), ...(spells ? ["magic", "cast a spell"] : []), ...(hasSecond ? ["two-weapon fighting"] : [])]);
+	const useful = list.filter(a => !known.has(lc(a.name)));
 	const common = useful.filter(a => COMMON.has(lc(a.name)));
 	const more = useful.filter(a => !common.includes(a));
 	return common.length && more.length >= FEW ? {common, more} : {common: useful, more: []};
@@ -436,9 +493,12 @@ export function setAction (char, line, type) {
 
 /** The character with its own action rows changed. A character without a change has no field for them. */
 function withOwn (char, change) {
-	const {shown, ...own} = change({hidden: char.actionList?.hidden || [], added: char.actionList?.added || [], shown: char.actionList?.shown || []});
+	const {shown, weapons, ...own} = change({hidden: [], added: [], shown: [], weapons: {}, ...char.actionList});
 	const out = {...char};
-	if (own.hidden.length || own.added.length || shown.length) out.actionList = {...own, ...(shown.length ? {shown} : {})};
+	const picks = Object.keys(weapons).length > 0;
+	if (own.hidden.length || own.added.length || shown.length || picks) {
+		out.actionList = {...own, ...(shown.length ? {shown} : {}), ...(picks ? {weapons} : {})};
+	}
 	else delete out.actionList;
 	return out;
 }
@@ -453,6 +513,12 @@ export const hideAction = (char, row) => withOwn(char, own => {
 export const showAction = (char, row) => withOwn(char, own => (row.small
 	? {...own, shown: [...new Set([...own.shown, row.id])]}
 	: {...own, hidden: own.hidden.filter(id => id !== row.id)}));
+
+/** The character with the weapon that a row such as "Riposte" attacks with. `attackId` is null for the first one. */
+export const pickWeapon = (char, row, attackId) => withOwn(char, own => {
+	const {[row.id]: _old, ...others} = own.weapons;
+	return {...own, weapons: attackId ? {...others, [row.id]: attackId} : others};
+});
 
 export const addAction = (char, id, type) => withOwn(char, own => ({
 	...own,

@@ -12,6 +12,7 @@ import {WEAPON_TEXT, pointsText} from "./sheet-pdf.js";
 import {sheetSpells} from "../engine/spell-list.js";
 import {spellDuration, spellRangeShort} from "../spell-text.js";
 import {extraDamageText} from "../engine/item-rules.js";
+import {timeText} from "../engine/attack-time.js";
 
 /** The publisher's own download of the sheet. The app links to it and never loads or ships it. */
 export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images/free-rules/downloads/2024-character-sheet.pdf";
@@ -194,6 +195,7 @@ function damageText (attack) {
 
 function attackNotes (attack, t) {
 	return filled([
+		attack.when ? cut(timeText(attack.when, t), 40) : "",
 		attack.range ? `${cut(attack.range, 20)} ft.` : "",
 		...list(attack.mastery).map(m => cut(m, 20)),
 		attack.thrownDamage ? `${t("sheet.thrown")} ${cut(attack.thrownDamage, 20)}` : "",
@@ -204,7 +206,7 @@ function attackNotes (attack, t) {
 /** The table of the weapons, and the names of the attacks that have no row. */
 function weaponValues (s, t) {
 	const attacks = list(s.attacks);
-	const ordered = [...attacks.filter(a => !a.unarmed), ...attacks.filter(a => a.unarmed)];
+	const ordered = [...attacks.filter(a => !a.unarmed && !a.when), ...attacks.filter(a => a.unarmed), ...attacks.filter(a => a.when)];
 	const values = {};
 	FIELDS.weapons.forEach(([name, toHit, damage, notes], i) => {
 		const attack = ordered[i];

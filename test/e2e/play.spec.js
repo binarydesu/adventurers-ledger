@@ -480,7 +480,7 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	// The attack has the die and the disadvantage of the condition, and the label names both.
 	await fixDice(20);
 	const row = page.locator(".actions-panel tr", {hasText: "Dagger"}).first();
-	await expect(row).toContainText("Off-hand");
+	await expect(page.locator(".actions-panel .action-cols__type--bonus tr", {hasText: "Dagger"}).first()).toContainText("Off-hand");
 	await expect(row.locator(".action-cols__hit")).toHaveText("+5+1d4");
 	await row.locator(".rollable").first().click();
 	await expect(lastRoll).toContainText("+1d4");

@@ -372,13 +372,14 @@ test("export: an item with charges has a type that has uses in Foundry", () => {
 	assert.deepEqual(Object.fromEntries(actor.items.map(i => [i.name, `${i.type} ${i.system.type?.value ?? ""}`.trim()])), {
 		"spark stick": "equipment wand", "dusk rod": "equipment rod", "night ring": "equipment ring", "odd eye": "equipment wondrous", "rest bell": "equipment trinket",
 		"last coin": "equipment trinket", "spark blade": "weapon martialM", "deep sack": "container", "dull stick": "equipment wand",
+		"Unarmed Strike": "weapon natural",
 	});
 });
 
 test("export: an item without charges is as before", () => {
 	const plain = exported(carrier([["a", "dull stick"], ["b", "cloak of testing"], ["c", "longsword"]]), chargedIndex());
 	assert.deepEqual(usesOf(plain), {});
-	assert.deepEqual(plain.items.map(i => i.type), ["equipment", "equipment", "weapon"]);
+	assert.deepEqual(plain.items.map(i => i.type), ["equipment", "equipment", "weapon", "weapon"], "the last one is the unarmed strike");
 	// An entry with no item left has no charges. Bad data gives none.
 	assert.deepEqual(usesOf(exported(carrier([["a", "spark stick", {qty: 0}]]), chargedIndex())), {});
 	for (const charges of ["7", 0, -1, 2.5, 1e9, null, {}, [7]]) {

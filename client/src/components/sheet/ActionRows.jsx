@@ -12,6 +12,8 @@ import {AmmoField, DrinkButton} from "./Consumables.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {hasNick} from "@shared/engine/actions.js";
+import {timeText} from "@shared/engine/attack-time.js";
 import {shownItem} from "@shared/engine/items.js";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 
@@ -89,8 +91,8 @@ function WeaponDamage ({a, attacks}) {
 		{a.versatile ? <> / {other(a.versatile, " (two-handed)", "sheet.twoHanded")}</> : null}
 		{a.thrownDamage ? <> / {other(a.thrownDamage, " (thrown)", "sheet.thrown")} <span className="small muted">{t("sheet.thrown")}</span></> : null}
 		<ExtraDamage a={a} damage={damage} />
-		{a.offhand ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}>
-			<span className="muted">{t(a.mastery.some(m => /^nick$/i.test(m)) ? "sheet.offhandNick" : "sheet.offhand")}</span>{" "}
+		{a.offhand && hasNick(a) ? <div className="small attack-offhand" title={t("sheet.offhandHelp")}>
+			<span className="muted">{t("sheet.offhandNick")}</span>{" "}
 			<button type="button" className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})}
 				onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button>
 		</div> : null}
@@ -111,8 +113,21 @@ function weaponDetails (a, {sheet, features, idx, t}) {
 	const item = a.ref ? idx.items.get(a.ref) || idx.baseitems.get(a.ref) : shownItem(a.item);
 	if (item) return {kind: "item", entity: item};
 	if (a.unarmed) return {kind: "feature", entity: {name: a.name, entries: unarmedLines(a, sheet, t)}};
-	const feature = features.find(f => f.name === a.name);
+	const feature = features.find(f => f.name === (a.feature || a.name));
 	return feature ? {kind: "feature", entity: feature} : null;
+}
+
+/** The cells of an attack: the to-hit value, the damage and the range. */
+function attackCells (a, {sheet, attacks, t}) {
+	return {
+		hit: <button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
+			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
+		</button>,
+		damage: <WeaponDamage a={a} attacks={attacks} />,
+		range: a.reach && a.range
+			? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range})
+			: t("sheet.actions.feet", {n: a.range || a.reach || 5}),
+	};
 }
 
 /** `attacks` has the rolls of the attacks. `change` is null in a read-only view. */
@@ -120,20 +135,15 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	const t = useT();
 	const {setPopover} = useApp();
 	const details = weaponDetails(a, {sheet, features, idx, t});
-	const range = a.reach && a.range
-		? t("sheet.actions.reachOrRange", {reach: a.reach, range: a.range})
-		: t("sheet.actions.feet", {n: a.range || a.reach || 5});
 	const sub = [
 		...(a.reach ? [t("sheet.actions.melee")] : a.ammo ? [] : [t("sheet.actions.ranged")]),
+		...(a.isOffhand ? [<span key="offhand" title={t("sheet.offhandHelp")}>{t("sheet.offhand")}</span>] : []),
+		...(a.when ? [timeText(a.when, t)] : a.ofFeature && a.feature !== a.name ? [a.feature] : []),
 		...(a.mastery.length ? [a.mastery.join(", ")] : []),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
 	return <Row name={a.name} onShow={details ? () => setPopover(details) : null} sub={sub}
-		below={<AmmoField attack={a} change={change} />}
-		hit={<button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
-			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
-		</button>}
-		damage={<WeaponDamage a={a} attacks={attacks} />} range={range} showEnd={showEnd} />;
+		below={<AmmoField attack={a} change={change} />} {...attackCells(a, {sheet, attacks, t})} showEnd={showEnd} />;
 }
 
 /** The dice of the classes, such as Sneak Attack. */
@@ -194,12 +204,29 @@ function featureOrigin (row, t) {
 
 const featureDetails = row => ({kind: "feature", entity: {name: row.name, source: row.source, entries: row.entries}});
 
-/** `potion` is the item of a healing potion that the viewer can drink, or null. */
-export function FeatureRow ({row, resources, state, setState, potion = null, sheet, roll, change, showEnd}) {
+/** The weapon that a row such as "Riposte" attacks with. `onPick` is null for a viewer who cannot change the character. */
+function WeaponPick ({row, onPick}) {
+	const t = useT();
+	if (!row.attackWith || !onPick) return null;
+	const [first] = row.attackWith;
+	return <select className="weapon-pick no-print" aria-label={t("sheet.actions.weaponFor", {name: row.name})} value={row.attack.with.id}
+		onChange={e => onPick(row, e.target.value === first.id ? null : e.target.value)}>
+		{row.attackWith.map(({id, name, when}) => <option key={id} value={id}>{when ? `${name} (${timeText(when, t)})` : name}</option>)}
+	</select>;
+}
+
+/**
+ * `potion` is the item of a healing potion that the viewer can drink, or null. A feature that attacks has the
+ * values of this attack, and the player picks its weapon with `onPick`.
+ */
+export function FeatureRow ({row, resources, state, setState, potion = null, sheet, attacks, roll, change, onPick, showEnd}) {
 	const {setPopover} = useApp();
 	const t = useT();
-	return <Row values={false} name={row.name} onShow={() => setPopover(featureDetails(row))}
-		sub={[...featureOrigin(row, t), ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
+	const weapon = row.attack?.with && !(row.attackWith && onPick) ? [row.attack.with.name] : [];
+	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
+	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
+	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row))}
+		below={<WeaponPick row={row} onPick={onPick} />} sub={[...featureOrigin(row, t), ...weapon, ...time, ...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}

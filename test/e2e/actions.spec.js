@@ -1,7 +1,7 @@
 // The box "Actions" of the sheet.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
-import {flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
+import {addHomebrew, flow, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
 
 flow();
 
@@ -304,4 +304,191 @@ test("actions: the own uses of a row have their name beside a shared pool", asyn
 	} finally {
 		await page.request.delete(`/api/homebrew/${id}`, {headers});
 	}
+});
+
+test("actions: a natural weapon is an attack, and a trait that bites with a bonus action has its values and its uses", async () => {
+	await addHomebrew("Marsh Book", {
+		_meta: {sources: [{json: "HBMarsh", full: "The Marsh Book", abbreviation: "HBMarsh"}], edition: "classic"},
+		race: [{name: "Marshling", source: "HBMarsh", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Nip", entries: ["Your toothy maw is a natural weapon, which you can use to make unarmed strikes. If you hit with it, you deal piercing damage equal to {@damage 1d6} + your Strength modifier."]},
+			{type: "entries", name: "Marsh Hunger", entries: ["As a bonus action, you can make a special attack with your nip. If the attack hits, it deals its normal damage, and you can't use this trait again until you finish a short or long rest."]},
+		]}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2014", name: "Marsh Hero"}),
+		species: {key: "marshling|hbmarsh"},
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "barbarian|ts1", hp: null}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const box = page.locator(".actions-panel");
+	const group = type => box.locator(`.action-cols__type--${type}`);
+	const row = (type, name) => group(type).locator(".action-cols__row", {has: page.getByText(name, {exact: true})});
+	const values = async line => [await line.locator(".action-cols__hit").innerText(), await line.locator(".action-cols__damage").innerText()];
+	expect(await values(row("action", "Nip"))).toEqual(["+5", "1d6+3 piercing"]);
+	expect(await values(row("bonus", "Marsh Hunger"))).toEqual(["+5", "1d6+3 piercing"]);
+	await expect(row("bonus", "Marsh Hunger").locator(".pip")).toHaveCount(1);
+	await expect(row("action", "Unarmed Strike")).toHaveCount(1);
+
+	const lastRoll = page.locator(".dice-panel .roll").first();
+	await row("bonus", "Marsh Hunger").locator(".action-cols__hit button").click();
+	await expect(lastRoll).toContainText("Marsh Hunger attack");
+	await row("bonus", "Marsh Hunger").locator(".action-cols__damage button").first().click();
+	await expect(lastRoll).toContainText("Marsh Hunger damage");
+	await row("action", "Nip").locator(".attack-name").click();
+	await expect(page.getByRole("dialog")).toContainText("Your toothy maw");
+	await page.getByRole("dialog").locator(".modal__close").click();
+
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: weapons for a time wait behind one line that says when they are there", async () => {
+	const hit = "it counts as a simple melee weapon for you, and it deals {@damage 1d8} slashing damage on a hit.";
+	const trait = (name, start) => ({type: "entries", name, entries: [`${start}, ${hit}`]});
+	await addHomebrew("Moon Book", {
+		_meta: {sources: [{json: "HBMoon", full: "The Moon Book", abbreviation: "HBMoon"}], edition: "one"},
+		race: [["Moonling", []], ["Duskling", [trait("Dusk Blade", "As a bonus action, you hold a blade for 1 minute")]]].map(([name, more]) => ({
+			name, source: "HBMoon", size: ["M"], speed: 30, entries: [trait("Moon Claw", "While shifted, you have a claw"), trait("Moon Tail", "While shifted, you have a tail"), ...more],
+		})),
+	});
+	const row = name => page.locator(".actions-panel .action-cols__type--action .action-cols__row", {has: page.getByText(name, {exact: true})});
+	for (const [species, ruleset, title, names] of [["moonling", "2014", "While shifted:", ["Moon Claw", "Moon Tail"]], ["duskling", "2024", "Situational:", ["Moon Claw", "Moon Tail", "Dusk Blade"]]]) {
+		await importCharacter({
+			...newCharacter({ruleset, name: `Moon ${species}`}), species: {key: `${species}|hbmoon`},
+			abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10}}, levels: [{class: "barbarian|ts1", hp: null}],
+		});
+		await page.getByRole("tab", {name: "Main"}).click();
+		const line = page.locator(".action-cols__timed button");
+		await expect(line).toHaveText(`▸ ${title} ${names.join(", ")}`);
+		await expect(row("Unarmed Strike")).toBeVisible();
+		await expect(row("Moon Claw")).toHaveCount(0);
+		if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${species}-closed.png`});
+		await line.click();
+		await expect(line).toHaveAttribute("aria-expanded", "true");
+		for (const name of names) await expect(row(name)).toContainText(name === "Dusk Blade" ? "While Dusk Blade is active" : "While shifted");
+		for (const [size, width] of [["desktop", 1280], ["tablet", 820], ["phone", 390]]) {
+			await page.setViewportSize({width, height: 900});
+			await noSideScrollNow();
+			if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${species}-${size}.png`});
+		}
+		await page.setViewportSize({width: 1280, height: 720});
+	}
+});
+
+test("actions: an attack that takes a bonus action stands under it with its values, for both rules", async () => {
+	await addHomebrew("Star Book", {
+		_meta: {sources: [{json: "HBStar", full: "The Star Book", abbreviation: "HBStar"}], edition: "one"},
+		race: [{name: "Starling", source: "HBStar", size: ["M"], speed: 30, entries: [{type: "entries", name: "Star Change", entries: ["While shifted, you can use your sharp teeth to make an unarmed strike as a bonus action. If you hit with your teeth, you can deal piercing damage equal to {@damage 1d6} + your Strength modifier."]}]}],
+	});
+	const row = (type, name) => page.locator(`.actions-panel .action-cols__type--${type} .action-cols__row`, {has: page.getByText(name, {exact: true})});
+	const values = async line => [await line.locator(".action-cols__hit").innerText(), await line.locator(".action-cols__damage").innerText()];
+	for (const ruleset of ["2014", "2024"]) {
+		await importCharacter({
+			...newCharacter({ruleset, name: `Star Hero ${ruleset}`}), species: {key: "starling|hbstar"},
+			abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 10, wis: 10, cha: 10}}, levels: [{class: "barbarian|ts1", hp: null}],
+			inventory: [{id: "d", ref: "dagger|tst", qty: 2, equipped: true}],
+		});
+		await page.getByRole("tab", {name: "Main"}).click();
+		expect(await values(row("bonus", "Star Change"))).toEqual(["+4", "1d6+2 piercing"]);
+		await expect(row("bonus", "Star Change")).toContainText("While shifted");
+		await expect(page.locator(".action-cols__timed")).toHaveCount(0);
+		expect(await values(row("bonus", "Dagger"))).toEqual(["+4", "1d4 piercing"]);
+		await expect(row("bonus", "Dagger")).toContainText("Off-hand");
+		await expect(row("action", "Dagger")).not.toContainText("Off-hand");
+		await row("bonus", "Dagger").locator(".action-cols__damage button").first().click();
+		await expect(page.locator(".dice-panel .roll").first()).toContainText("Dagger");
+		for (const [size, width] of [["desktop", 1280], ["tablet", 820], ["phone", 390]]) {
+			await page.setViewportSize({width, height: 900});
+			await noSideScrollNow();
+			if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/bonus-${ruleset}-${size}.png`});
+		}
+		await page.setViewportSize({width: 1280, height: 720});
+	}
+});
+
+test("actions: a weapon that a trait creates is an attack, and a trait that takes the place of an attack is an action", async () => {
+	await addHomebrew("Frost Book", {
+		_meta: {sources: [{json: "HBFrost", full: "The Frost Book", abbreviation: "HBFrost"}], edition: "one"},
+		race: [{name: "Frostling", source: "HBFrost", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Winter Forge", entries: [{type: "entries", name: "Ice Lance", entries: ["The lance counts as a simple melee weapon with the reach property, and it deals {@damage 1d10} cold damage on a hit. When you attack with it, you can add your Intelligence modifier, instead of Strength or Dexterity, to the attack and damage rolls."]}]},
+			{type: "entries", name: "Icy Gust", entries: ["When you take the {@action Attack|XPHB} action on your turn, you can replace one of your attacks with a gust of cold air."]},
+			{type: "entries", name: "Frozen Fists", entries: ["When you hit with your {@variantrule Unarmed Strike|XPHB} and deal damage, you can deal Cold damage equal to {@damage 1d4} plus your Strength modifier instead of the normal damage of an Unarmed Strike."]},
+		]}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Frost Hero"}),
+		species: {key: "frostling|hbfrost"},
+		abilities: {method: "manual", base: {str: 14, dex: 12, con: 14, int: 18, wis: 10, cha: 10}},
+		levels: [{class: "barbarian|ts1", hp: null}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const row = name => page.locator(".actions-panel .action-cols__type--action .action-cols__row", {has: page.getByText(name, {exact: true})});
+	const values = async line => [await line.locator(".action-cols__hit").innerText(), await line.locator(".action-cols__damage").innerText()];
+	expect(await values(row("Ice Lance"))).toEqual(["+6", "1d10+4 cold"]);
+	await expect(row("Ice Lance")).toContainText("Winter Forge");
+	expect(await values(row("Unarmed Strike"))).toEqual(["+4", "1d4+2 cold"]);
+	await expect(row("Icy Gust")).toHaveCount(1);
+
+	await row("Ice Lance").locator(".action-cols__damage button").first().click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Ice Lance damage");
+	await row("Ice Lance").locator(".attack-name").click();
+	await expect(page.getByRole("dialog")).toContainText("The lance counts as a simple melee weapon");
+	if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/dialog.png`});
+	await page.getByRole("dialog").locator(".modal__close").click();
+	if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/desktop.png`});
+
+	await page.setViewportSize({width: 390, height: 844});
+	await noSideScrollNow();
+	if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/phone.png`});
+	await page.setViewportSize({width: 1280, height: 720});
+});
+
+test("actions: a reaction that attacks has the values of a weapon, and the player takes another weapon in the row", async () => {
+	await addHomebrew("Duel Book", {
+		_meta: {sources: [{json: "HBDuel", full: "The Duel Book", abbreviation: "HBDuel"}], edition: "one"},
+		race: [{name: "Duelist", source: "HBDuel", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Answer", entries: ["When a creature misses you, you can take a {@variantrule Reaction|XPHB} to make one melee attack against it with a weapon or an Unarmed Strike."]},
+			{type: "entries", name: "Quick Fists", entries: ["You can make two Unarmed Strikes as a Bonus Action."]},
+		]}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Duel Hero"}),
+		species: {key: "duelist|hbduel"},
+		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10}},
+		levels: [{class: "barbarian|ts1", hp: null}],
+		inventory: [{id: "sword", ref: "longsword|tst", qty: 1, equipped: true}],
+	});
+	await page.setViewportSize({width: 1280, height: 900});
+	await page.getByRole("tab", {name: "Main"}).click();
+	const row = (type, name) => page.locator(`.action-cols__type--${type} .action-cols__row`, {has: page.getByText(name, {exact: true})});
+	const answer = row("reaction", "Answer");
+	const pick = answer.getByLabel("Weapon for Answer");
+	await expect(pick.locator("option")).toHaveText(["Longsword", "Unarmed Strike"]);
+	await expect(answer.locator(".action-cols__damage")).toContainText("1d8+3");
+	await expect(row("bonus", "Quick Fists")).toContainText("Unarmed Strike");
+	await expect(row("bonus", "Quick Fists").locator("select")).toHaveCount(0);
+	await expect(row("bonus", "Quick Fists").locator(".action-cols__hit")).toHaveText("+5");
+
+	await pick.selectOption("Unarmed Strike");
+	await expect(answer.locator(".action-cols__damage")).toContainText("4");
+	await expect(answer.locator(".action-cols__damage")).not.toContainText("1d8");
+	await answer.locator(".action-cols__hit button").click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Answer attack");
+	for (const [name, width, height] of [["desktop5", 1280, 900], ["tablet5", 768, 1024], ["phone5", 390, 844]]) {
+		await page.setViewportSize({width, height});
+		await noSideScrollNow();
+		await expect(pick).toBeVisible();
+		const widths = await page.locator(".action-cols, .action-cols > tbody").evaluateAll(list => list.map(el => Math.round(el.getBoundingClientRect().width)));
+		expect(Math.max(...widths) - Math.min(...widths), `the groups fill the box at ${width} px`).toBeLessThanOrEqual(1);
+		if (process.env.SHOT_DIR) await page.locator(".actions-panel").screenshot({path: `${process.env.SHOT_DIR}/${name}.png`});
+	}
+	await page.setViewportSize({width: 1280, height: 720});
+	await expect(async () => {
+		await page.reload();
+		await expect(pick).toHaveValue("unarmed", {timeout: 1000});
+	}).toPass();
 });

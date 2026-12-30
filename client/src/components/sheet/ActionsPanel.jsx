@@ -11,7 +11,8 @@ import {Icon} from "../ui.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ActionPicker} from "./ActionPicker.jsx";
 import {SlotLine} from "./SpellSlots.jsx";
-import {ACTION_TYPES, attackRows, spellValues, splitStandard} from "@shared/engine/actions.js";
+import {ACTION_TYPES, attackRows, pickWeapon, spellValues, splitStandard, splitTimed} from "@shared/engine/actions.js";
+import {timeText} from "@shared/engine/attack-time.js";
 import {TURN_ACTIONS} from "@shared/used-actions.js";
 
 /** One shape for each type of action, so that the groups differ also without their color. */
@@ -64,6 +65,26 @@ function Part ({part, name = part, icon, columns, head = null, rows, more}) {
 				</div>
 			</td>
 		</tr> : null}
+	</>;
+}
+
+/**
+ * The attacks that exist only for a time, such as claws during a rage. They show after a click on their line. It names the
+ * time, or "Situational" when they have different times. Each row names its own time too.
+ */
+function TimedWeapons ({group, columns, children}) {
+	const t = useT();
+	const [open, setOpen] = useState(false);
+	const {when, rows} = group;
+	return <>
+		<tr className="action-cols__line action-cols__timed">
+			<td colSpan={columns}>
+				<button type="button" className="chip chip--more" aria-expanded={open} onClick={() => setOpen(!open)}>
+					{open ? "▾" : "▸"} <b>{when ? timeText(when, t) : t("sheet.actions.situational")}:</b> {rows.map(row => row.name).join(", ")}
+				</button>
+			</td>
+		</tr>
+		{open ? children : null}
 	</>;
 }
 
@@ -121,30 +142,37 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 		const [list, small] = [rows, more].map(x => x.filter(row => row.type === type));
 		const spellsOf = x => x.filter(row => row.spell).map(row => spells.get(row.id));
 		const featuresOf = x => x.filter(row => !row.spell);
-		const action = type === "action";
+		const {always, timed} = splitTimed(weapons.rows.filter(row => row.type === type));
 		const of = {
-			type, dice: action && sheet.classDice.length > 0, weapons: action ? weapons.rows : [], moreWeapons: action ? weapons.more : [],
+			type, dice: type === "action" && sheet.classDice.length > 0,
+			weapons: always, timed, moreWeapons: weapons.more.filter(row => row.type === type),
 			spells: spellsOf(list), moreSpells: spellsOf(small), features: featuresOf(list), moreFeatures: featuresOf(small),
 		};
 		return {
 			...of,
 			standard: splitStandard(sheet.standardActions.filter(a => a.type === type), {
-				weapons: of.weapons.length + of.moreWeapons.length > 0, spells: of.spells.length + of.moreSpells.length > 0
+				weapons: of.weapons.length + of.moreWeapons.length > 0 || Boolean(of.timed), spells: of.spells.length + of.moreSpells.length > 0,
+				secondWeapon: of.weapons.some(row => row.attack.isOffhand),
 			})
 		};
-	}).filter(g => g.dice || g.standard.common.length || [g.weapons, g.moreWeapons, g.spells, g.moreSpells, g.features, g.moreFeatures].some(x => x.length));
+	}).filter(g => g.dice || g.timed || g.standard.common.length || [
+		g.weapons, g.moreWeapons, g.spells, g.moreSpells, g.features, g.moreFeatures,
+	].some(x => x.length));
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
 	const potionOf = row => (change && row.itemId && sheet.inventory.find(it => it.id === row.itemId)) || null;
 	const showEnd = rows.some(row => (row.spell ? canEditState : row.uses?.length || potionOf(row)));
 	const columns = 4 + (showEnd ? 1 : 0);
 	const state = {state: char.state, setState: canEditState ? setState : null};
 	const cast = canEditState ? row => casting.open(row.spell.row, sheet.spellcasting.classes.find(b => b.classKey === row.spell.classKey) || null) : null;
+	const pick = update ? (row, id) => update(pickWeapon(char, row, id)) : null;
 	const manyClasses = sheet.spellcasting.classes.length > 1;
 	const spellProps = {
 		columns,
 		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, showEnd}),
 		moreProps: {state: char.state, manyClasses, resourcesOf, onCast: cast},
 	};
+	const weaponProps = {sheet, features, idx, attacks, change, showEnd};
+	const weaponRow = row => <WeaponRow key={row.id} a={row.attack} {...weaponProps} />;
 	return <div className="panel actions-panel">
 		<div className="panel__head"><h3 className="panel__title">{t("sheet.actions")}</h3>
 			{update ? <button type="button" className="btn btn-sm no-print" aria-haspopup="dialog" title={t("sheet.actions.editHelp")}
@@ -178,16 +206,16 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 					</tr>
 					<Part part="weapons" icon="sword" columns={columns}
 						more={g.moreWeapons.length ? <WeaponChips list={g.moreWeapons} sheet={sheet} features={features} idx={idx} /> : null}
-						rows={g.weapons.length || g.dice ? <>
-							{g.weapons.map(row => <WeaponRow key={row.id} a={row.attack} sheet={sheet} features={features} idx={idx} attacks={attacks}
-								change={change} showEnd={showEnd} />)}
+						rows={g.weapons.length || g.timed || g.dice ? <>
+							{g.weapons.map(weaponRow)}
+							{g.timed ? <TimedWeapons group={g.timed} columns={columns}>{g.timed.rows.map(weaponRow)}</TimedWeapons> : null}
 							{g.dice ? <tr className="action-cols__line"><td colSpan={columns}><ClassDice sheet={sheet} roll={roll} /></td></tr> : null}
 						</> : null} />
 					<SpellPart list={g.spells} more={g.moreSpells} {...spellProps} />
 					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"}
 						icon="medal" columns={columns}
 						rows={g.features.length ? g.features.map(row => <FeatureRow key={row.id} row={row} resources={resourcesOf(row)} {...state}
-							potion={potionOf(row)} sheet={sheet} roll={roll} change={change} showEnd={showEnd} />) : null}
+							potion={potionOf(row)} sheet={sheet} attacks={attacks} roll={roll} change={change} onPick={pick} showEnd={showEnd} />) : null}
 						more={g.moreFeatures.length ? <FeatureChips list={g.moreFeatures} resourcesOf={resourcesOf} state={char.state} /> : null} />
 					{g.standard.common.length ? <tr className="action-cols__line"><td colSpan={columns}><StandardActions list={g.standard} /></td></tr> : null}
 				</tbody>)}

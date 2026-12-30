@@ -14,6 +14,14 @@ const entries = ["A test."];
 const spell = (name, extra = {}) => ({name, ...src, level: 1, school: "A", time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "self"}}, components: {v: true, m: "a bit of dust"}, duration: [{type: "instant"}], entries, classes: {fromClassList: [{name: "Priest", source: "TST"}]}, ...extra});
 const held = {duration: [{type: "timed", duration: {type: "minute", amount: 10}, concentration: true}], meta: {ritual: true}};
 const [plates, lamps, moss] = [modeData, sidekickData, casterData].map(make => make("HBLong", {more: ` ${LONG}`}));
+/** Natural weapons, weapons that a trait creates, one that exists only for a time, and an attack with a choice of weapons. */
+const claws = [
+	{type: "entries", name: `Claws ${LONG}`, entries: ["Your claws are natural weapons, which you can use to make unarmed strikes. If you hit with them, you deal slashing damage equal to {@damage 1d6} + your Strength modifier."]},
+	{type: "entries", name: `Frenzy ${LONG}`, entries: [`As a bonus action, you can make a special attack with your Claws ${LONG}. You can use this trait a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest.`]},
+	{type: "entries", name: `Counterblow ${LONG}`, entries: ["When a creature misses you, you can take a Reaction to make one melee attack against it with a weapon or an Unarmed Strike."]},
+	{type: "entries", name: `Conjuration ${LONG}`, entries: [{type: "entries", name: `Glaive ${LONG}`, entries: ["The glaive counts as a simple melee weapon with the finesse and thrown properties. It has a normal range of 60 feet and a long range of 120 feet, and it deals {@damage 1d8} lightning damage on a hit."]}]},
+	{type: "entries", name: `Thorns ${LONG}`, entries: ["As a bonus action, you grow thorns for 1 minute. They count as a simple melee weapon for you.", "A hit counts as a simple melee weapon and deals {@damage 1d8} piercing damage."]},
+];
 /** A homebrew file with long names in every place. */
 export const BREW = {
 	_meta: {sources: [{json: "HBLong", full: `The Handbook ${LONG}`, abbreviation: "HBLong'24"}], edition: "one"},
@@ -23,7 +31,7 @@ export const BREW = {
 		spell("Quick Misunderstanding of Everything", {time: [{number: 1, unit: "bonus"}], savingThrow: ["wisdom"]}),
 		spell("Word of Radiance and Radishes", {level: 0}),
 	],
-	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}]}],
+	race: [{name: `Halfling ${LONG}`, ...src, skillProficiencies: [{"underwater basket weaving": true}], size: ["M"], speed: 30, entries: [{type: "entries", name: `Resourcefulness ${LONG}`, entries}, ...claws]}],
 	feat: [{name: `Alertness ${LONG}`, ...src, category: "G", entries}],
 	item: [{name: `Staff ${LONG}`, ...src, rarity: "very rare", reqAttune: true, wondrous: true, weight: 4, entries: [...entries, {type: "table", caption: `Effects of the ${LONG}`, colLabels: ["d100", `Effect ${LONG}`, "More"], rows: [["01-50", `A long effect. ${LONG} `.repeat(4), LONG], ["51-00", LONG, "No more"]]}]}, {name: `Rope ${LONG}`, ...src, type: "G", rarity: "none", weight: 10, value: 100, entries}],
 	condition: [{name: `Entangled ${LONG}`, ...src, entries}],

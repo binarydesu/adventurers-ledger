@@ -1,7 +1,7 @@
 // The action list: which texts give an action, a bonus action or a reaction, and what the player changes by hand.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {actionChoices, actionItems, actionList, addAction, attackRows, featureActions, featureId, hideAction, rowResources, setAction, showAction, spellActions, spellValues, splitStandard, standardActions, typesOfText} from "../../shared/engine/actions.js";
+import {actionChoices, actionItems, actionList, addAction, attackRows, featureActions, featureId, hideAction, rowResources, setAction, showAction, spellActions, spellValues, splitStandard, splitTimed, standardActions, typesOfText} from "../../shared/engine/actions.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import {conditionTone} from "../../shared/engine/conditions.js";
 import {effectTone} from "../../shared/engine/roll-mods.js";
@@ -340,4 +340,22 @@ test("an effect and a condition are good, bad or neither for the character", () 
 	assert.equal(effectTone([{target: "ac", value: 2}, {target: "speed", value: -10}]), "neutral");
 	const tones = keys => keys.map(key => conditionTone(key, "2024"));
 	assert.deepEqual(tones(["blinded|xphb", "charmed|xphb", "grappled|xphb", "invisible|xphb", "bloodied|xphb", "moss sway|hb", "constructor|x"]), ["bad", "bad", "bad", "good", "neutral", "neutral", "neutral"]);
+});
+
+test("attacks that exist only for a time stand in a group of their own", () => {
+	const row = (name, when) => ({name, attack: {when}});
+	const [axe, claw, tail, fang] = [row("Axe"), row("Claw", {state: "raging"}), row("Tail", {state: "raging"}), row("Fang", {feature: "Moon"})];
+	assert.deepEqual(splitTimed([axe]), {always: [axe], timed: null});
+	assert.deepEqual(splitTimed([axe, claw, tail]), {always: [axe], timed: {when: {state: "raging"}, rows: [claw, tail]}});
+	assert.deepEqual(splitTimed([claw, fang]), {always: [], timed: {when: null, rows: [claw, fang]}}, "two times have no common name");
+});
+
+test("the attack with a second light weapon is a bonus action, and with Nick it stays with the Attack action", () => {
+	const knife = {id: "k", name: "Knife", damage: "1d4+3", offhand: "1d4", mastery: []};
+	const [first, second] = attackRows([knife]).rows;
+	assert.deepEqual([first.type, second.type, second.name, second.attack.damage, second.attack.offhand], ["action", "bonus", "Knife", "1d4", null]);
+	assert.deepEqual(attackRows([{...knife, mastery: ["Nick"]}]).rows.map(row => row.type), ["action"]);
+	const standard = [{name: "Two-Weapon Fighting", type: "bonus"}];
+	assert.equal(splitStandard(standard, {secondWeapon: true}).common.length, 0, "the row says the same");
+	assert.equal(splitStandard(standard).common.length, 1);
 });

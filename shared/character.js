@@ -384,7 +384,15 @@ function validateCompanions (companions) {
 	});
 }
 
-/** The rows of the action list that the player hid, showed or added by hand, or null without such rows. */
+/** The weapon of each row that attacks: {row: attack}. A pick for a row that is gone does no harm. */
+function validateRowWeapons (weapons) {
+	const given = isObj(weapons) ? Object.entries(weapons) : [];
+	if (given.length > LIMITS.actionWeapons) throw new ValidationError("too many entries", "actionList.weapons");
+	const isPick = ([row, attack]) => typeof attack === "string" && attack && [row, attack].every(id => id.length <= LIMITS.actionId);
+	return Object.fromEntries(given.filter(isPick));
+}
+
+/** The rows of the action list that the player hid, showed or added by hand, and the weapons of rows, or null without any. */
 function validateActionList (actionList) {
 	if (actionList == null) return null;
 	if (!isObj(actionList)) throw new ValidationError("must be an object", "actionList");
@@ -395,8 +403,10 @@ function validateActionList (actionList) {
 		if (!isObj(x) || !ACTION_TYPES.includes(x.type)) throw new ValidationError("invalid action", path);
 		return {feature: requiredStr(x.feature, LIMITS.actionId, `${path}.feature`), type: x.type};
 	});
-	if (!hidden.length && !added.length && !shown.length) return null;
-	return {hidden, added, ...(shown.length ? {shown} : {})};
+	const weapons = validateRowWeapons(actionList.weapons);
+	const picks = Object.keys(weapons).length > 0;
+	if (!hidden.length && !added.length && !shown.length && !picks) return null;
+	return {hidden, added, ...(shown.length ? {shown} : {}), ...(picks ? {weapons} : {})};
 }
 
 function validateDetails (details) {

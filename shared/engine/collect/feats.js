@@ -1,6 +1,7 @@
 // The feats of a character: what each one of the queue gives.
 import {progressionAt, slug, lc} from "../../util.js";
 import {prereqMetBySheet} from "../prerequisites.js";
+import {chooseTraitOptions} from "./trait-choices.js";
 
 /** The most feats of one round. A feat can give another feat. */
 const MAX_ROUND = 100;
@@ -38,6 +39,7 @@ export class Feats {
 		const origin = {type: "feat", name: feat.name, from: entry.origin, level: entry.level};
 		const idPrefix = `feat:${entry.originId}`;
 		this.features.add(feat, origin, {feat: true});
+		chooseTraitOptions(feat, origin, {idPrefix, source: feat.source, flags: {feat: true}}, this);
 		this.increases.add(feat.ability, idPrefix, origin);
 		entry.partsAfter = this.increases.all.length;
 		const ability = this.#chosenAbility(idPrefix);

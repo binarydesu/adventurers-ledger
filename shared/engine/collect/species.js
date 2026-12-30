@@ -1,7 +1,8 @@
 // The species of a character: which entry of the data it is, and what it gives.
 import {entKey, lc, SIZE_NAMES} from "../../util.js";
 import {settleVariant, speciesTraits, speciesVariants, variantOfOptions, withoutVariantOptions} from "../species.js";
-import {addTraitPool, chooseTraitOptions} from "./species-traits.js";
+import {addTraitPool} from "./species-traits.js";
+import {chooseTraitOptions} from "./trait-choices.js";
 
 const keyOf = ent => entKey(ent.name, ent.source);
 
@@ -116,7 +117,8 @@ export function addSpecies (collectors) {
 		if (!ent?.name || NO_TRAITS.includes(lc(ent.name))) continue;
 		const ref = {prop: "raceFeature", raceName: race.name, raceSource: race.source};
 		features.add({name: ent.name, source: race.source, entries: ent.entries}, origin, {speciesTrait: true, ref});
-		chooseTraitOptions(ent, race.source, origin, {rules, decisions, features, values});
+		const about = {idPrefix: "species", source: race.source, flags: {speciesTrait: true}};
+		chooseTraitOptions(ent, origin, about, {rules, decisions, features, values});
 	}
 	if (race === base) addLineage(race, versions, {decisions, values});
 	return {species: race, size};
