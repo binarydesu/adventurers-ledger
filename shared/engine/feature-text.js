@@ -35,7 +35,7 @@ const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
 
 /**
  * How a reader takes a text:
- * - `tooLong`: what happens to a sentence over the limit: "drop", "cut", or "keep" for a reader that looks at the length itself
+ * - `tooLong`: what happens to a sentence over the limit: "drop", or "keep" for a reader that looks at the length itself
  * - `mend(text)`: corrects a text before it is split into sentences
  * - `wording(sentence)`: the sentence in the usual words, as a list, because one sentence can have two in it
  * - `reads(type)`: whether an entry of this type counts
@@ -74,7 +74,6 @@ const FOR_TURNS = {...AS_WRITTEN, wording: sentence => [lowerWords(sentence)]};
 /** For the number of uses. */
 const FOR_USES = {
 	...AS_WRITTEN,
-	tooLong: "cut",
 	wording: sentence => [lowerWords(sentence).replace(/\bcannot\b/g, "can't").replace(/\bcomplete(?= a (?:short|long)\b)/g, "finish")],
 	reads: type => !NOT_ABOUT_FEATURE.includes(type),
 	blockName: name => (PLAIN_PART.test(name) ? null : name.trim().slice(0, NAME_LENGTH)),
@@ -88,8 +87,7 @@ export const READING = {asWritten: AS_WRITTEN, weapons: FOR_WEAPONS, naturalWeap
 export function sentencesOf (text, {mend, tooLong, wording}) {
 	return sentences(mend(String(text))).flatMap(sentence => {
 		if (sentence.length <= MAX_SENTENCE) return wording(sentence);
-		if (tooLong === "drop") return [];
-		return tooLong === "cut" ? wording(sentence.slice(0, MAX_SENTENCE)) : [sentence];
+		return tooLong === "keep" ? [sentence] : [];
 	});
 }
 
