@@ -373,7 +373,8 @@ test("a character that a player makes after the link joins the party right away"
 	gm.on("download", file => files.push(file));
 	await gm.getByRole("button", {name: "More", exact: true}).click();
 	await gm.getByRole("button", {name: "Save all characters"}).click();
-	await expect.poll(() => files.map(f => f.suggestedFilename())).toEqual(["Ser Remote.json", "Newcomer.json"]);
+	// The app keeps the space in the name. The WebKit of the tests reports it as "_".
+	await expect.poll(() => files.map(f => f.suggestedFilename().replace("Ser_Remote", "Ser Remote"))).toEqual(["Ser Remote.json", "Newcomer.json"]);
 	const saved = JSON.parse(await readFile(await files[1].path(), "utf8"));
 	expect([saved.app, saved.data.name]).toEqual(["adventurers-ledger", "Newcomer"]);
 	await row.getByRole("button", {name: /More/}).click();
