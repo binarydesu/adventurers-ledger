@@ -155,6 +155,8 @@ export const FEATURE_RESOURCES = [
 	{feature: "Lay on Hands", cls: "paladin", label: "Lay on Hands (pool)", uses: l => 5 * l, recharge: "long"},
 	{feature: "Divine Sense", cls: "paladin", ruleset: "2014", uses: (l, c) => Math.max(1, 1 + c.mod.cha), recharge: "long"},
 	{feature: "Portent", cls: "wizard", uses: l => (l >= 14 ? 3 : 2), recharge: "long"},
+	// Each of the two spells once.
+	{feature: "Signature Spells", cls: "wizard", uses: () => 2, recharge: "short"},
 	{feature: "Arcane Recovery", cls: "wizard", uses: () => 1, recharge: "long"},
 	{feature: "Innate Sorcery", cls: "sorcerer", ruleset: "2024", uses: () => 2, recharge: "long"},
 	{feature: "Magical Cunning", cls: "warlock", ruleset: "2024", uses: () => 1, recharge: "long"},
