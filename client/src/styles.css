@@ -1719,6 +1719,9 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .effect-chip, .on-you__pip { --tone: var(--c-success); }
 .effect-chip--bad, .on-you__pip--bad { --tone: #d9534f; }
 .effect-chip--neutral, .on-you__pip--neutral { --tone: var(--c-warning); }
+/* The Wild Shape form: the label, and the abilities of its body, have the same color. */
+.effect-chip--form, .on-you__pip--form { --tone: #8d6e2f; }
+.ability-card--form { border-color: #8d6e2f; box-shadow: inset 0 3px 0 #8d6e2f; }
 .on-you__pip { width: 28px; height: 28px; padding: 0; border: 2px solid var(--tone); border-radius: 50%; background: color-mix(in srgb, var(--tone) 16%, var(--c-bg)); color: var(--c-text); font-size: 11.5px; font-weight: 700; line-height: 1; cursor: pointer; }
 .on-you__pip--bad { border-radius: 3px; }
 .on-you__pip--neutral { border-radius: 9px; }

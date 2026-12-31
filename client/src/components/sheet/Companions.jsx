@@ -10,10 +10,12 @@ import {HpBar} from "../HpBar.jsx";
 import {HpField} from "../HpField.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {FilterList} from "../FilterList.jsx";
-import {MonsterEntry, MonsterModal, NoStat, SIGN, useMonsterStat} from "../MonsterStat.jsx";
+import {MonsterEntry, MonsterModal, NoStat, SIGN} from "../MonsterStat.jsx";
+import {castingText} from "./reason-text.js";
+import {useMonsterStat} from "../../lib/monster-stats.js";
 import {Star, useFavorites} from "./Favorites.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, npcListEntry, monsterColumns, monsterFilterDefs, wildShapePreset} from "../../lib/monster-list.js";
-import {ABILITIES, DAMAGE_TYPES, abilityMod, displayName} from "@shared/util.js";
+import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
@@ -21,7 +23,6 @@ import {diesAtOnce, markDead} from "@shared/engine/damage.js";
 import {hitOf, hitText} from "./HitPoints.jsx";
 import {countersNamed, spendUses, usesLeft} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
-import {defenseList} from "@shared/npc/npc.js";
 import {
 	COMPANION_ROLES, companionHp, changeCompanionHp, monsterAttacks, formExtras, plainEntry, wildShapeInfo, formProblems,
 	startWildShape, endWildShape, damageWildShape, healWildShape,
@@ -147,6 +148,7 @@ export function AttackColumns () {
 /** Damage of each hit: no alternative to it, and no extra under a condition. */
 const isAlways = damage => !damage.or && !damage.extra;
 
+/** `own` is the sheet of the character in a form: its effects and conditions count for the rolls. */
 function MonsterActions ({stat, roll, who, modeOf, own}) {
 	const t = useT();
 	const toHit = a => a.toHit + (own?.effectBonus.attack || 0);
@@ -195,11 +197,8 @@ function MonsterActions ({stat, roll, who, modeOf, own}) {
 	</>;
 }
 
-/**
- * AC, speed, abilities and what a monster can do. `who` is the name used in dice log labels. `own` is the sheet of the
- * character in a beast form: the effects and conditions of the character count for its rolls.
- */
-export function MonsterMini ({stat, roll, who, modeOf, own, abilities = ABILITIES}) {
+/** AC, speed, abilities and what a monster can do. `who` is the name used in dice log labels. */
+export function MonsterMini ({stat, roll, who, modeOf}) {
 	const t = useT();
 	return <div className="mon-mini">
 		<div className="mon-mini__row">
@@ -207,19 +206,18 @@ export function MonsterMini ({stat, roll, who, modeOf, own, abilities = ABILITIE
 			<span><b>{t("comp.speed")}</b> {stat.speedText}</span>
 			<span><b>{t("comp.cr")}</b> {stat.cr ?? "—"}</span>
 		</div>
-		<div className="mon-mini__abil">{abilities.map(a => {
-			const i = ABILITIES.indexOf(a);
+		<div className="mon-mini__abil">{ABILITIES.map((a, i) => {
 			const mod = abilityMod(stat.abil[i]);
 			return <button key={a} type="button" className="ability-box ability-box--btn" title={t("sheet.rollCheck")}
 				onClick={e => roll({
-					expression: d20Expr(mod), label: `${who}: ${t(`ability.${a}`)} check`, kind: "check", tags: own && ["check", "ability"], mode: modeOf?.(e)
+					expression: d20Expr(mod), label: `${who}: ${t(`ability.${a}`)} check`, kind: "check", mode: modeOf?.(e)
 				})}>
 				<span className="abbr">{t(`abilityShort.${a}`)}</span>
 				<span className="score">{stat.abil[i]}</span>
 				<span className="small muted">{SIGN(mod)}</span>
 			</button>;
 		})}</div>
-		<MonsterActions stat={stat} roll={roll} who={who} modeOf={modeOf} own={own} />
+		<MonsterActions stat={stat} roll={roll} who={who} modeOf={modeOf} />
 	</div>;
 }
 
@@ -400,19 +398,25 @@ function limitText (info, t) {
 	return t("comp.ws.limits", {level: info.classLevel, limits: parts.join(", ")});
 }
 
-/** The last choice for the hit points of a form, for the next form and for the favorites. */
-const OWN_POOL = "ledger.formPool";
+/**
+ * Whether the hit points of a form are a pool of their own: the last choice of the player, for the next form and for the favorites. In
+ * the 2014 rules they are, and in 2024 the character keeps its own hit points.
+ */
+const poolKey = ruleset => (ruleset === "2024" ? "ledger.formPool.2024" : "ledger.formPool");
+const hasOwnPool = ruleset => storage.get(poolKey(ruleset), ruleset !== "2024") !== false;
 const formHp = m => Math.max(0, Math.min(9999, m.hp ?? 1));
 /** The counter of Wild Shape, or undefined when the character can change without a limit. */
-const wildShapeUses = result => countersNamed(result.sheet.resources, "Wild Shape").find(r => !r.unlimited);
+const wildShapeUses = (result, info) => countersNamed(result.sheet.resources, info.name || "Wild Shape").find(r => !r.unlimited);
 
 function FormPicker ({info, result, sources, onPick, onClose, t}) {
+	const {ruleset} = result;
 	const [chosen, setChosen] = useState(null);
 	const [hpMax, setHpMax] = useState(1);
-	const [pool, setPool] = useState(() => storage.get(OWN_POOL, true) !== false);
+	const [pool, setPool] = useState(() => hasOwnPool(ruleset));
 	const [spend, setSpend] = useState(true);
 	const [reading, setReading] = useState(false);
-	const resource = wildShapeUses(result);
+	const resource = wildShapeUses(result, info);
+	const {formTempHp: temp} = result.sheet;
 	const presetFor = useCallback(() => wildShapePreset(info), [info]);
 	// A form beyond the limits has a mark, whatever the filters show.
 	const marksFor = useCallback(m => formProblems(m, info).map(p => <span key={p} className="pill pill--warn">{t(PROBLEM_KEYS[p])}</span>), [info, t]);
@@ -432,12 +436,13 @@ function FormPicker ({info, result, sources, onPick, onClose, t}) {
 				<label className="row small">{t("comp.ws.formHp")} <IntField min={0} max={9999} value={hpMax} onCommit={setHpMax} style={{width: 72}} /></label>
 				<label className="row small"><input type="checkbox" checked={pool} onChange={e => {
 					setPool(e.target.checked);
-					storage.set(OWN_POOL, e.target.checked);
+					storage.set(poolKey(ruleset), e.target.checked);
 				}} /> {t("comp.ws.pool")}</label>
 				{resource ? <label className="row small">
 					<input type="checkbox" checked={spend} onChange={e => setSpend(e.target.checked)} />{" "}
 					{t("comp.ws.spend")}
 				</label> : null}
+				{temp ? <span className="small muted">{t("comp.ws.tempHp", {n: temp.value, name: temp.name})}</span> : null}
 			</> : null}
 			<button type="button" className="btn btn-primary picker__assume" disabled={!chosen}
 				onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
@@ -468,26 +473,26 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 	});
 	const assume = ({m, hpMax, pool, spend, resource}) => {
 		setState(s => {
-			Object.assign(s, startWildShape(s, {form: m.k, name: m.name, hpMax, pool}));
+			Object.assign(s, startWildShape(s, {form: m.k, name: m.name, hpMax, pool, tempHp: result.sheet.formTempHp?.value}));
 			if (spend && resource) spendUses(s, resource);
 		});
 		setPicking(false);
 	};
-	const resource = wildShapeUses(result);
+	const resource = wildShapeUses(result, info);
 	const spent = Boolean(resource) && usesLeft(st, resource) < 1;
 	const checkForm = m => {
 		const problems = formProblems(m, info);
 		return {off: spent || problems.length > 0, note: problems.map(p => <span key={p} className="pill pill--warn">{t(PROBLEM_KEYS[p])}</span>)};
 	};
-	const assumeFavorite = m => assume({m, hpMax: formHp(m), pool: storage.get(OWN_POOL, true) !== false, spend: true, resource});
+	const assumeFavorite = m => assume({m, hpMax: formHp(m), pool: hasOwnPool(result.ruleset), spend: true, resource});
 	const favoritesHint = () => {
 		if (!hasFavorites) return "comp.ws.favoritesHint";
 		if (spent) return "comp.ws.noUses";
 		return resource ? "comp.ws.favoritesUse" : "comp.ws.favoritesFree";
 	};
-	/** The stat block of the form that the character has now. */
+	/** What the form can do. Its other values are the ones of the sheet. */
 	const statBlock = () => {
-		if (stat) return <MonsterMini stat={stat} roll={roll} who={ws.name} modeOf={modeOf} own={result.sheet} abilities={["str", "dex", "con"]} />;
+		if (stat) return <MonsterActions stat={stat} roll={roll} who={ws.name} modeOf={modeOf} own={result.sheet} />;
 		return error ? <NoStat error={error} retry={retry} /> : <p className="small muted">{t("common.loading")}</p>;
 	};
 	return <div className="panel" data-testid="wild-shape">
@@ -505,6 +510,7 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 				</div>
 				{statBlock()}
 				{!ws.pool ? <p className="small muted">{t("comp.ws.noPool")}</p> : null}
+				<p className="small muted">{[t("comp.ws.items"), castingText(result.sheet.form, t)].filter(Boolean).join(" ")}</p>
 			</> : <>
 				<p className="small muted">{limitText(info, t)}</p>
 				{canEditState ? <>
@@ -521,28 +527,8 @@ export function WildShapePanel ({char, result, setState, roll, modeOf, canEditSt
 	</div>;
 }
 
-/** Replaces the hit point box while a form with its own pool is active. */
-/** The plain damage types of a line such as "fire, cold". A part with a condition does not count. */
-/** The damage types of a defense line that count always. "cold; piercing, slashing from ..." has one: the note counts for its whole group. */
-const plainTypes = text => defenseList(text || "", DAMAGE_TYPES).filter(x => typeof x === "string");
-
-const FORM_DEFENSES = ["resist", "immune", "vulnerable"];
-
-/** The defenses of the character and of its form, each with its source. `form` is a stat block or null. */
-function withForm (sheet, form) {
-	const given = FORM_DEFENSES.map(kind => [kind, plainTypes(form?.[kind])]);
-	const sourcesOf = (kind, types) => {
-		const own = sheet.defenseSources[kind];
-		return {...own, ...Object.fromEntries(types.map(type => [type, [...(own[type] || []), form.name]]))};
-	};
-	return {
-		...Object.fromEntries(given.map(([kind, types]) => [kind, [...sheet[kind], ...types]])),
-		defenseSources: Object.fromEntries(given.map(([kind, types]) => [kind, sourcesOf(kind, types)])),
-	};
-}
-
-/** `form` is the stat block of the form, or null. Its resistances count beside those of the character. */
-export function FormHpBox ({char, sheet, form = null, setState, t}) {
+/** Replaces the hit point box while a form with its own pool is active. The defenses of the sheet have the ones of the form. */
+export function FormHpBox ({char, sheet, setState, t}) {
 	const {toast} = useApp();
 	const st = char.state;
 	const ws = st.wildShape;
@@ -563,12 +549,11 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 	const heal = n => setState(s => {
 		Object.assign(s, healWildShape(s, n));
 	});
-	const defense = withForm(sheet, form);
 	// The same typed field as for the own hit points. A form has no temporary hit points of its own.
 	const apply = op => {
 		if (op.kind === "damage") {
-			const hit = hitOf(op, defense);
-			const text = hitText(t, op, hit, defense);
+			const hit = hitOf(op, sheet);
+			const text = hitText(t, op, hit, sheet);
 			if (text) toast(text, "info");
 			damage(hit.damage, true, op.step);
 		}
@@ -582,7 +567,7 @@ export function FormHpBox ({char, sheet, form = null, setState, t}) {
 		<div className="label">{t("comp.ws.formHp")}: {ws.name}</div>
 		<div className="hp-fields">
 			<span className="hp-field__row">
-				<HpField value={ws.hp} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} defense={defense} onApply={apply} />
+				<HpField value={ws.hp} label={t("sheet.hpCurrent")} title={t("sheet.hpInputHelp")} defense={sheet} onApply={apply} />
 				<span className="hp-max">/ {ws.hpMax}</span>
 			</span>
 		</div>

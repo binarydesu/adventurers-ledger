@@ -49,12 +49,12 @@ function heavyArmorPart ({ruleset, species, scores}, heavy) {
  * armor that is too heavy.
  */
 function walkingParts (facts, items) {
-	const {baseSpeed, classes, effects, inventory, modifierParts, effectParts} = facts;
+	const {baseSpeed, classes, effects, inventory, modifierParts, effectParts, form} = facts;
 	const equipped = inventory.filter(i => i.entry.equipped).map(i => i.item);
 	const heavy = equipped.find(item => itemTypeCode(item) === "HA");
 	const isUnarmored = !equipped.some(item => isArmor(item) || isShield(item));
 
-	const parts = [labeled("base", Number(baseSpeed.walk) || DEFAULT_WALK)];
+	const parts = [form ? part(form.name, baseSpeed.walk) : labeled("base", Number(baseSpeed.walk) || DEFAULT_WALK)];
 	parts.push(...effects.filter(e => e.rule.speed && !(heavy && e.rule.noHeavyArmor)).map(({rule, named: {name}}) => part(name, rule.speed)));
 	if (isUnarmored) parts.push(...classes.map(({cls, level}) => part("Unarmored Movement", unarmoredMovement(cls, level))));
 	parts.push(...items.plus("*"), ...items.plus("walk"));

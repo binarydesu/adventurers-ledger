@@ -18,6 +18,7 @@ export class LastingValues {
 		this.conditionImmune = new Set();
 		this.defenseNames = new Map(); // "resist:fire" -> the names of what gives it
 		this.senses = new Map(); // name -> feet
+		this.speciesDefenses = new Map(); // as defenseNames, with what the species gives
 		this.speciesSenses = new Set(); // the names of the senses that the species gives
 		this.speed = {walk: 30}; // of the species: feet, or "walk" for one as fast as walking
 		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
@@ -63,6 +64,29 @@ export class LastingValues {
 	/** Keeps which senses are the ones of the species. The text of a feature can ask for it. */
 	closeSpecies () {
 		this.speciesSenses = new Set(this.senses.keys());
+		this.speciesDefenses = new Map([...this.defenseNames].map(([key, names]) => [key, new Set(names)]));
+	}
+
+	/**
+	 * The character takes the form of a creature: the senses and the speeds of the body are gone. Without `keepsSpecies`, so is
+	 * what the species gives.
+	 */
+	leaveBody ({keepsSpecies}) {
+		this.senses.clear();
+		this.speciesSenses = new Set();
+		if (keepsSpecies) return;
+		this.textEffects = this.textEffects.filter(({isSpecies}) => !isSpecies);
+		for (const [key, names] of this.speciesDefenses) {
+			const left = new Set([...this.defenseNames.get(key)].filter(name => !names.has(name)));
+			this.defenseNames.set(key, left);
+			const [kind, value] = key.split(/:(.*)/s);
+			if (!left.size) this[kind].delete(value);
+		}
+	}
+
+	/** The speeds of the form. A walking speed of 0 stays, for example for a fish. */
+	setBody (speed) {
+		this.speed = {...speed, walk: speed.walk || 0};
 	}
 
 	/** The field `speed` of a species: a number, or an object with feet for each kind. */

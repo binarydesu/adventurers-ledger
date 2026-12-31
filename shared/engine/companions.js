@@ -217,14 +217,17 @@ export function parseWildShapeTable (entries) {
 	return null;
 }
 
+/** Homebrew has other forms of the feature: "Limited Wild Shape", "Wild Shape (Alternate)". */
+const WILD_SHAPE = /^(?:limited )?wild ?shape(?: \([^)]*\))?$/i;
+
 /**
  * What the sheet knows about Wild Shape.
  * `result` is the output of evaluate(). Returns {available: false} when the character has no Wild Shape feature,
- * else {available, classKey, classLevel, rows, limit}. `limit` is {maxCr, noFly, noSwim, crText, level} for the
+ * else {available, name, classKey, classLevel, rows, limit}. `limit` is {maxCr, noFly, noSwim, crText, level} for the
  * druid level, or null when the data has no table that can be read ("free choice").
  */
 export function wildShapeInfo (result) {
-	const feat = (result?.features || []).find(f => lc(f.name) === "wild shape" && f.classKey);
+	const feat = (result?.features || []).find(f => WILD_SHAPE.test(f.name) && f.classKey);
 	if (!feat) return {available: false};
 	const cls = (result.sheet?.classes || []).find(c => c.key === feat.classKey);
 	const classLevel = cls?.level || 0;
@@ -234,7 +237,7 @@ export function wildShapeInfo (result) {
 		const row = rows.filter(r => r.level <= classLevel).pop();
 		if (row) limit = {...row};
 	}
-	return {available: true, classKey: feat.classKey, className: cls?.name || null, classLevel, rows, limit};
+	return {available: true, name: feat.name, classKey: feat.classKey, className: cls?.name || null, classLevel, rows, limit};
 }
 
 /** Search filters for the monster list: the beast type plus the limits of the level. */
@@ -264,11 +267,12 @@ export function formProblems (entry, info) {
 
 // --- Wild Shape: the form as a separate pool ---------------------------------------------------------
 
-/** Start a form. The own hit points stay as they are. opts: {form, name, hpMax, pool} */
-export function startWildShape (state, {form, name, hpMax, pool = true}) {
+/** Start a form. The own hit points stay as they are, and `tempHp` are temporary hit points that the character gains. */
+export function startWildShape (state, {form, name, hpMax, pool = true, tempHp = 0}) {
 	const out = structuredClone(state);
 	const max = Math.max(0, Math.min(9999, Math.trunc(Number(hpMax) || 0)));
 	out.wildShape = {form: lc(form), name: String(name || "").slice(0, 80), hp: max, hpMax: max, pool: Boolean(pool)};
+	if (tempHp > 0) out.hp = {...out.hp, temp: Math.max(out.hp?.temp || 0, Math.min(9999, Math.trunc(tempHp)))};
 	return out;
 }
 

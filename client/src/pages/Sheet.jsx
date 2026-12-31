@@ -19,7 +19,7 @@ import {FavoritesProvider} from "../components/sheet/Favorites.jsx";
 import {ActionsPanel} from "../components/sheet/ActionsPanel.jsx";
 import {newState} from "@shared/character.js";
 import {useNarrow} from "../lib/narrow.js";
-import {AbilityCards, SheetTabs, acOf} from "../components/sheet/SheetTop.jsx";
+import {AbilityCards, SheetTabs} from "../components/sheet/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/sheet/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/sheet/RestDialog.jsx";
 import {FightLine} from "../components/sheet/FightLine.jsx";
@@ -30,7 +30,6 @@ import {keepTimers} from "@shared/engine/timers.js";
 import {currentHp} from "../lib/hp-input.js";
 import {CompanionsTab, WildShapePanel} from "../components/sheet/lazy-parts.js";
 import {MoneyPanel} from "../components/Coins.jsx";
-import {useMonsterStat} from "../components/MonsterStat.jsx";
 import {SheetHead} from "../components/sheet/SheetHead.jsx";
 import {RollModeBar} from "../components/sheet/RollModeBar.jsx";
 import {PartySignalBanner, RestUndoBanner} from "../components/sheet/SheetBanners.jsx";
@@ -95,8 +94,6 @@ export function SheetPage ({id}) {
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
 	const [ignoreConditions, setIgnoreConditions] = useState(false); // for the next roll only
-	// The stat block of the active Wild Shape form (AC and speed on the sheet follow the form).
-	const formStat = useMonsterStat(C.char?.state?.wildShape?.form || null).stat;
 
 	// A change after a roll of the server needs the character of that moment, not the one of the click.
 	const latest = useRef(null);
@@ -139,7 +136,9 @@ export function SheetPage ({id}) {
 	useMissedEvents(connected, C.reload);
 
 	if (C.error || !C.char || !C.result) return <PageWait error={C.error} retry={C.reload} />;
-	const {char, result} = C;
+	const {char} = C;
+	// In a Wild Shape form, the page shows the values of the form. A rest and the build need the own ones.
+	const {shown: result} = C;
 	const sheet = result.sheet;
 	const readOnly = C.readOnly;
 	const update = next => !readOnly && C.update(withTimers(char, next, {sheet, idx}));
@@ -161,7 +160,6 @@ export function SheetPage ({id}) {
 	const tabs = ["main", ...(narrow ? ["skills"] : []), "spells", "features", "inventory", "companions", "details", ...ownTabs];
 	// A wide window has the skills beside the tabs, so it has no tab for them.
 	const tab = tabs.includes(chosenTab) ? chosenTab : "main";
-	const form = st.wildShape && formStat ? formStat : null;
 	const hp = st.wildShape?.pool ? {cur: st.wildShape.hp, max: st.wildShape.hpMax} : {cur, max: sheet.hp.max, temp: st.hp.temp};
 	const sources = {policy: C.policy, inParty: Boolean(C.party)};
 	const ownUpdate = readOnly ? null : update;
@@ -197,9 +195,9 @@ export function SheetPage ({id}) {
 			</>;
 			case "companions": return <CompanionsTab char={playChar} sheet={sheet} update={update} setState={setState} roll={roll} modeOf={modeOf}
 				readOnly={readOnly} canEditState={C.canEditState} sources={sources} />;
-			case "details": return readOnly ? <DetailsText details={char.details} /> : <DetailsEditor id={id} char={char} update={update} result={result} />;
+			case "details": return readOnly ? <DetailsText details={char.details} /> : <DetailsEditor id={id} char={char} update={update} result={C.result} />;
 			case "journal": return <JournalTab char={char} update={update} />;
-			case "settings": return <SettingsTab char={char} sheet={sheet} update={update} idx={idx} />;
+			case "settings": return <SettingsTab char={char} sheet={C.result.sheet} update={update} idx={idx} />;
 			default: return null;
 		}
 	};
@@ -217,7 +215,7 @@ export function SheetPage ({id}) {
 			? <RestUndoBanner key={`rest-${restUndo.at}`} rest={restUndo} onClose={() => setRestUndo(null)} onUndo={undoRest} />
 			: null}
 		{restKind && C.canEditState
-			? <RestDialog kind={restKind} rests={rests} char={playChar} sheet={sheet} idx={idx} policy={C.policy} roll={roll}
+			? <RestDialog kind={restKind} rests={rests} char={playChar} sheet={C.result.sheet} idx={idx} policy={C.policy} roll={roll}
 				onClose={() => setRestKind(null)} onTake={takeRest} />
 			: null}
 		{result.pending && !readOnly
@@ -225,15 +223,15 @@ export function SheetPage ({id}) {
 				{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a>
 			</div>
 			: null}
-		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} form={form} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
+		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
 			onShortRest={() => setRestKind("short")} boxRef={vitals} />
 		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} onNextTurn={turns.count} />
-		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
+		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
 			canEdit={C.canEditState} />
 		<div className="sheet-grid">
 			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill}>{cards}</SkillsPanel>}
 			<div>
-				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={acOf(sheet, form)} hp={hp} />
+				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={sheet.ac.value} hp={hp} />
 				{tabContent()}
 			</div>
 		</div>

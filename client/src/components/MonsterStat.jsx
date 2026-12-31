@@ -1,63 +1,15 @@
 // The stat block of a monster: on the sheet, in the encounter planner and in the initiative of the DM.
 // All text from the data (monster names, entries) is rendered as text, never as HTML.
-import {useEffect, useState} from "react";
-import {get, storage} from "../lib/api.js";
+import {useState} from "react";
+import {storage} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
+import {useMonsterOrNpc, useMonsterStat} from "../lib/monster-stats.js";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
 import {Entries} from "./Entries.jsx";
-import {npcStat} from "@shared/npc/npc.js";
 import {baseName, maskName} from "@shared/npc/npc-names.js";
 import {companionStat} from "@shared/engine/companion-values.js";
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
-
-// --- Stat blocks: loaded one by one and kept for the session ----------------------------------------
-
-const statCache = new Map();
-
-/** Whether the server says that the data has no such monster. A proxy can answer 404 too, but without this code. */
-const isMissing = e => e.status === 404 && e.code === "not_found";
-
-function loadStat (k) {
-	if (!statCache.has(k)) {
-		statCache.set(k, get(`/api/data/monster?k=${encodeURIComponent(k)}`).then(r => r.monster).catch(e => {
-			statCache.delete(k);
-			throw e;
-		}));
-	}
-	return statCache.get(k);
-}
-
-/** The stat block of an NPC of the DM. It comes fresh each time, because the DM can change the NPC during a fight. */
-async function loadNpc (id) {
-	const {data} = (await get(`/api/npcs/${encodeURIComponent(id)}`)).npc;
-	return {...npcStat(data), playersName: data.playersName};
-}
-
-const LOADING = {k: null, stat: null, error: null};
-
-/**
- * The stat block of the monster with this key: {stat, error, retry}. `error` is "missing" when the data has no such
- * monster, and "failed" when the stat block did not load, for example without a connection. `retry` then loads it again.
- */
-export const useMonsterStat = k => useStat(k, loadStat);
-
-/** The same for one of the two loaders. `k` is the key of a monster or the id of an NPC. */
-function useStat (k, load) {
-	const [res, setRes] = useState(LOADING);
-	const [attempt, setAttempt] = useState(0);
-	useEffect(() => {
-		if (!k) return undefined;
-		let live = true;
-		setRes(LOADING);
-		load(k).then(stat => live && setRes({k, stat, error: null})).catch(e => live && setRes({k, stat: null, error: isMissing(e) ? "missing" : "failed"}));
-		return () => {
-			live = false;
-		};
-	}, [k, load, attempt]);
-	const {stat, error} = res.k === k ? res : LOADING;
-	return {stat, error, retry: () => setAttempt(n => n + 1)};
-}
 
 /** Why there is no stat block. Only a monster that the data does not have is missing. */
 export function NoStat ({error, retry, npc = false}) {
@@ -158,7 +110,7 @@ export function useStatRolls () {
 export function MonsterEntry ({k, npcId = null, fighter, forDm = false, companion = null}) {
 	const t = useT();
 	const [secret, line] = useStatRolls();
-	const {stat, error, retry} = useStat(npcId || k, npcId ? loadNpc : loadStat);
+	const {stat, error, retry} = useMonsterOrNpc({k, npcId});
 	if (error) return <NoStat error={error} retry={retry} npc={Boolean(npcId)} />;
 	if (!stat) return <p className="muted">{t("common.loading")}</p>;
 	return <>

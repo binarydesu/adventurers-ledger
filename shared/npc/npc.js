@@ -10,7 +10,9 @@ import {ATTACK_KINDS, ATTACK_SCORES, MAX_DAMAGE, RANGE_RE, readAttack, tidyDice,
 import {MAX_HIT_DICE, canCompute, readValues, withComputed} from "./npc-values.js";
 import {isLine, isText, lineWithoutMarks, textWithoutMarks} from "../text-rules.js";
 import {MAX_SIDEKICK_LEVEL, SIDEKICK_LIMITS, sidekickFeatures, spellcastingOf} from "./sidekick-data.js";
-import {FORMULA_LENGTH, MOVES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, damageText, isObj, text} from "../monster-stat.js";
+import {
+	FORMULA_LENGTH, MOVES, STAT_LIMITS, armorClass, buildMonsterStat, cleanEntries, commaParts, damageText, defenseList, isObj, text,
+} from "../monster-stat.js";
 
 export const NPC_LIMITS = Object.freeze({
 	npcs: 200, name: 80, note: 3000, entryName: 120, line: 400,
@@ -322,8 +324,6 @@ export function parseNpc (input) {
 
 // --- From a stat block, and back ------------------------------------------------------------------------
 
-/** The parts of a line between the commas. A comma in parentheses or in a number such as 1,000 does not count. */
-export const commaParts = line => String(line || "").split(/,(?!\d{3}\b)(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
 
 /** Puts short parts of a line together, so that a long line of senses or languages fits into a short list. */
 function packed (line, max) {
@@ -336,18 +336,7 @@ function packed (line, max) {
 }
 export const wordList = line => (commaParts(line).length > 10 ? packed(line, 200) : commaParts(line));
 
-/**
- * "fire, cold; piercing, slashing from nonmagical attacks" as the list of a defense. A group with other words than the known
- * types stays together, because its note counts for all its types.
- */
-export function defenseList (line, known) {
-	const isKnown = x => known.includes(x.toLowerCase());
-	const groups = String(line || "").split(/;(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
-	return groups.flatMap(group => {
-		const parts = commaParts(group);
-		return parts.every(isKnown) ? parts.map(x => x.toLowerCase()) : [{special: group}];
-	});
-}
+export {commaParts, defenseList};
 
 /** "15 (leather armor, shield), 17 with a spell" as the list of an armor class. */
 export const armorList = line => commaParts(line).map(part => {

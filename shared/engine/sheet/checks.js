@@ -7,9 +7,9 @@ import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../p
 import {rollField} from "../proficiency.js";
 import {adjustRoll, d20Tags} from "../roll-mods.js";
 import {textProficiencies} from "../text-proficiencies.js";
+import {abilityPart, orPrinted} from "./form.js";
 
 const has = (effects, field) => effects.find(e => e.rule[field]);
-const abilityPart = ({mod}, ability) => labeled(`ability.${ability}`, mod[ability] || 0);
 /** What the texts add to a check with an ability, and maybe with a skill. */
 const fromTexts = ({effects, mod, pb}, ability, skill) => effects.map(({rule, named: {name}}) => {
 	const numberOf = bonus => (typeof bonus === "function" ? bonus({mod, pb}) : bonus || 0);
@@ -31,14 +31,16 @@ function saveEffects ({mod, pb, totalLevel, attunedCount, effects}) {
 
 /** Each ability with a saving throw: {[ability]: {prof, total, parts, dice?}}. */
 export function savingThrows (facts) {
-	const {abilities, pb, prof, inventory, modifierParts, d20Parts} = facts;
+	const {abilities, pb, prof, inventory, modifierParts, d20Parts, form} = facts;
 	const fromEffects = saveEffects(facts);
 	const always = [...itemParts(inventory, "bonusSavingThrow"), ...modifierParts("save"), ...d20Parts];
 	return Object.fromEntries(abilities.map(ab => {
 		const proficient = prof.saves.has(ab);
-		const bonus = proficient ? pb : 0;
+		const own = [abilityPart(facts, ab), proficiencyPart(proficient ? pb : 0)];
+		const {parts: base, isPrinted} = orPrinted(own, form?.saves.get(ab), facts);
+		const bonus = proficient && !isPrinted ? pb : 0;
 		const parts = [
-			abilityPart(facts, ab), proficiencyPart(bonus), ...always,
+			...base, ...always,
 			...fromEffects.filter(({saves}) => !saves || saves.includes(ab)).map(e => e.part), ...modifierParts(`save.${ab}`),
 		];
 		const total = totalOf(parts);
@@ -98,7 +100,7 @@ const MODE_OF_PASSIVE = {normal: 0, advantage: 5, disadvantage: -5};
 
 /** The skills: {[skill]: {ability, prof, total, parts, dice?}}. `prof` is 0, 1 or 2. */
 export function skillChecks (facts) {
-	const {skills, prof, inventory, modifierParts, d20Parts} = facts;
+	const {skills, prof, inventory, modifierParts, d20Parts, form} = facts;
 	const always = [...itemParts(inventory, "bonusAbilityCheck"), ...modifierParts("check"), ...d20Parts];
 	return Object.fromEntries(shownSkills(facts).map(skill => {
 		const ability = skills.abilityOf(skill);
@@ -106,9 +108,11 @@ export function skillChecks (facts) {
 		const bonus = skillPart(facts, ability, level);
 		// A modifier from before a change of the variant has another name of the skill.
 		const own = [skill, ...skills.was(skill)].flatMap(name => modifierParts(`skill.${name}`));
-		const parts = [abilityPart(facts, ability), bonus, ...always, ...own, ...fromTexts(facts, ability, skill)];
+		const {parts: base, isPrinted} = orPrinted([abilityPart(facts, ability), bonus], form?.skills.get(skill), facts);
+		const parts = [...base, ...always, ...own, ...fromTexts(facts, ability, skill)];
 		const total = totalOf(parts);
-		return [skill, {ability, prof: level, total, parts: shownParts(parts), ...rollField(facts, "dice", total, {bonus: bonus.value, times: level || 0.5})}];
+		const roll = rollField(facts, "dice", total, {bonus: isPrinted ? 0 : bonus.value, times: level || 0.5});
+		return [skill, {ability, prof: level, total, parts: shownParts(parts), ...roll}];
 	}));
 }
 
@@ -140,7 +144,7 @@ function halfWithoutSkill (facts, ability) {
 
 /** The initiative: {initiative, initiativeParts, initiativeDice?}. */
 export function initiativeRoll (facts) {
-	const {mod, pb, totalLevel, effects, inventory, modifierParts, effectParts, d20Parts} = facts;
+	const {mod, pb, totalLevel, effects, inventory, modifierParts, effectParts, d20Parts, form} = facts;
 	const fromFeatures = bonus => effects.filter(e => e.rule.initiative)
 		.map(({rule, named: {name}}) => part(name, rule.initiative({mod, pb: bonus, totalLevel})));
 	const features = fromFeatures(pb);
@@ -148,11 +152,12 @@ export function initiativeRoll (facts) {
 	const half = athlete ? part(athlete.named.name, Math.ceil(pb / 2)) : halfWithoutSkill(facts, "dex");
 	// Initiative is a Dexterity check, so an effect and an item bonus on checks count too.
 	const ofChecks = [...effectParts("check"), ...itemParts(inventory, "bonusAbilityCheck"), ...fromTexts(facts, "dex")];
-	const parts = [abilityPart(facts, "dex"), ...features, half, ...ofChecks, ...modifierParts("initiative"), ...d20Parts];
+	const {parts: base, isPrinted} = orPrinted([abilityPart(facts, "dex"), half], form?.initiative, facts);
+	const parts = [...base, ...features, ...ofChecks, ...modifierParts("initiative"), ...d20Parts];
 	const initiative = totalOf(parts);
 	// What the features add less without a proficiency bonus is the bonus that they give, for example with Alert.
 	const proficiency = totalOf(features) - totalOf(fromFeatures(0));
-	const dice = [{bonus: proficiency, times: proficiency / pb}, {bonus: half.value, times: 0.5}];
+	const dice = [{bonus: proficiency, times: proficiency / pb}, {bonus: isPrinted ? 0 : half.value, times: 0.5}];
 	return {initiative, initiativeParts: shownParts(parts), ...rollField(facts, "initiativeDice", initiative, ...dice)};
 }
 

@@ -12,6 +12,7 @@ import {markName, markText, masteryPopover} from "./MasteryMarks.jsx";
 import {DurationsDialog, EndedNotes, timeText} from "./Durations.jsx";
 import {EffectDialogs, activeEffects} from "./Effects.jsx";
 import {activeStates} from "./States.jsx";
+import {endWildShape} from "@shared/engine/companions.js";
 import {setConcentration} from "@shared/engine/concentration.js";
 import {conditionName, conditionTone} from "@shared/engine/conditions.js";
 import {exhaustionLoss} from "@shared/engine/curated.js";
@@ -172,6 +173,10 @@ export function OnYou ({char, sheet, idx, policy, update, setState, onNextTurn =
 	const openConditions = setState ? () => setDialog("condition") : null;
 	const change = fn => (setState ? () => setState(fn) : null);
 	const marks = [];
+	if (st.wildShape) marks.push({
+		key: "form", tone: "form", name: t("comp.ws.inForm", {name: st.wildShape.name}), short: "F", text: sheet.form ? t("comp.ws.body") : null,
+		onEnd: change(s => Object.assign(s, endWildShape(s))), endLabel: t("comp.ws.revertFrom", {name: st.wildShape.name})
+	});
 	if (st.concentration) {
 		const spell = idx.spells.get(st.concentration);
 		const name = spell?.name || st.concentration;

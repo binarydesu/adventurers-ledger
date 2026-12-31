@@ -2,6 +2,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {del, get, patch} from "./api.js";
 import {SaveQueue, makeSender} from "./save-queue.js";
+import {useMonsterStat} from "./monster-stats.js";
 import {computeSummary} from "./summary.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
@@ -134,6 +135,23 @@ export function useCharacter (id) {
 	// that item. The next change of the character stores them this way.
 	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);
 	const result = useMemo(() => (data && idx ? evaluate(data, idx, {sourcePolicy: policy}) : null), [data, idx, policy]);
+	// The stat block of the Wild Shape form, as soon as it is there. `shown` is the result with the body of the form.
+	const {stat} = useMonsterStat(data?.state?.wildShape?.form || null);
+	const formOf = useCallback(({state}) => (stat && state?.wildShape?.form === stat.k ? stat : null), [stat]);
+	const form = data ? formOf(data) : null;
+	const shown = useMemo(() => (form && idx ? evaluate(data, idx, {sourcePolicy: policy, form}) : result), [form, data, idx, policy, result]);
+	/** What the party sees of the character. */
+	const summaryOf = useCallback(next => (
+		computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party), form: formOf(next)}), next)
+	), [idx, party, formOf]);
+	// A new form comes before its stat block. The party gets the values of the form when it is there.
+	const isFormDue = useRef(false);
+	useEffect(() => {
+		if (!form || !isFormDue.current) return;
+		isFormDue.current = false;
+		Object.assign(queue, {summary: summaryOf(current.current.data), summaryDue: true});
+		queue.plan(350);
+	}, [form, queue, summaryOf]);
 
 	/** The DM changed the party, for example the levels that are open. */
 	const {partyId} = doc || {};
@@ -155,7 +173,7 @@ export function useCharacter (id) {
 				show({...current.current, version: queue.version, data: next});
 				if (res.data && idx) {
 					// The document now has changes of others too, so the summary for the party can be different.
-					const summary = computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next);
+					const summary = summaryOf(next);
 					if (!sameValue(summary, res.summary)) Object.assign(queue, {summary, summaryDue: true});
 				}
 			}
@@ -198,9 +216,10 @@ export function useCharacter (id) {
 		const changes = diffFields(now.data, next);
 		if (!changes.length) return;
 		queue.add(changes);
-		queue.summary = computeSummary(evaluate(next, idx, {sourcePolicy: effectivePolicy(next, party)}), next);
+		queue.summary = summaryOf(next);
+		isFormDue.current = Boolean(next.state?.wildShape && !formOf(next));
 		queue.plan(delay ?? (kind === "full" ? 700 : 350));
-	}, [idx, party, queue, show]);
+	}, [idx, queue, show, summaryOf, formOf]);
 
 	/** Another writer changed the character: `version` is what a live event of the party named. */
 	const changedTo = useCallback(version => {
@@ -234,7 +253,7 @@ export function useCharacter (id) {
 	/** Values that got lost at the table of another browser (static edition). */
 	const addConflicts = useCallback(list => setConflicts(now => [...now, ...list].slice(-20)), []);
 	return {
-		doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, error, reload: load,
+		doc, addConflicts, char: data || null, party, partyKnown, reloadParty, leveling: levelingOf(id, data, party, idx), result, shown, error, reload: load,
 		saving, unsaved, conflicts, clearConflicts, update, discard, changedTo, policy,
 		readOnly: doc ? doc.access !== "owner" : true,
 		canShop: Boolean(doc?.shop),

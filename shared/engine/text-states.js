@@ -227,7 +227,7 @@ const ONLY_IN_STATES = [
 
 const TWICE_AS_FAST = /^your (?:walking )?speed (?:is doubled|doubles)$/i;
 /** The values and the changed rolls of one part of a sentence, or null. */
-function valuesOf (part) {
+export function valuesOf (part) {
 	const advantage = advantageOf(part);
 	if (advantage) return advantage.condition ? null : {changes: advantage.targets.map(target => ({target, mode: advantage.mode}))};
 	if (TWICE_AS_FAST.test(part)) return {rules: [{speedTimes: 2}]};

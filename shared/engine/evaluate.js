@@ -4,7 +4,7 @@
 // This file has the order of the steps. The modules in `collect` collect what species, background, class levels, feats
 // and items give, and `sheet/sheet.js` computes the values.
 
-import {abilityMod} from "../util.js";
+import {ABILITIES, abilityMod} from "../util.js";
 import {AbilityScores, checkBaseScores, customParts} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
@@ -12,6 +12,7 @@ import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
 import {readConditions} from "./collect/conditions.js";
 import {addItemValues, readInventory} from "./collect/inventory.js";
+import {enterForm, formTempHp} from "./collect/form.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
 import {addReplacements} from "./collect/replacements.js";
@@ -163,10 +164,12 @@ export function evaluate (char, idx, opts = {}) {
 	readFeatsAndOptions(collectors);
 
 	const inventory = readInventory(rules, notes);
-	addItemValues(collectors, inventory, species);
+	const form = enterForm(collectors, inventory);
+	// The items merge with the form.
+	if (!form) addItemValues(collectors, inventory, species);
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
 	const states = addStates(collectors, inventory);
-	const switchedOn = readEffects(rules, states.effects);
+	const switchedOn = readEffects(rules, [...states.effects, ...(form?.effects || [])]);
 	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);
 	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes: favored.withNotes(states.notes)};
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
@@ -180,10 +183,12 @@ export function evaluate (char, idx, opts = {}) {
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
 	for (const ability of states.saves) proficiencies.saves.add(ability);
-	for (const skill of states.skills) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
+	for (const ability of form?.saves.keys() || []) if (ABILITIES.includes(ability)) proficiencies.saves.add(ability);
+	const ofForm = [...(form?.skills.keys() || [])].map(skill => rules.skills.find(skill)).filter(Boolean);
+	for (const skill of [...states.skills, ...ofForm]) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
 
 	const found = {
-		species, background, size, hpLevelRolls: levels.hitPoints, scores: scores.current, mod, named, withUses, effects, mastery,
+		species, background, size, hpLevelRolls: levels.hitPoints, scores: scores.current, mod, named, withUses, effects, mastery, form,
 	};
 	// The spells of the classes open the last Decisions.
 	const sheet = buildSheet(sheetFacts(collectors, inventory, state, found), {
@@ -192,6 +197,8 @@ export function evaluate (char, idx, opts = {}) {
 		warn: (key, params) => notes.add(key, params),
 		noteMissing: missing => spells.addMissing(missing),
 	});
+	const tempHp = form ? null : formTempHp(collectors, inventory);
+	if (tempHp) sheet.formTempHp = tempHp;
 	sheet.textOwner = textOwner(sheet, {features: features.all, increases: increases.all, classes: classes.keys.map(key => classes.of(key))});
 	proficiencies.markKnown(decisions.choices);
 	levels.checkMulticlass(scores.current);

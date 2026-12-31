@@ -9,6 +9,7 @@ import {isWeapon, itemLabel, itemTypeCode} from "../items.js";
 import {pickedMode} from "../modes.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {readLasting} from "../text-states.js";
+import {isLostInForm} from "./rules.js";
 import {lc, slug} from "../../util.js";
 
 const ON = "on";
@@ -18,9 +19,9 @@ const FIELDS = {senses: [], speeds: [], rules: [], armorClass: null};
 const plainName = name => String(name).replace(/ \([^)]*\)$/, "").trim();
 
 /** The features whose text the character has for itself, and the ones that only the text of another one names. */
-function splitFeatures ({features, modes}) {
+function splitFeatures ({features, modes, rules}) {
 	const inOther = features.all.filter(feature => feature.state);
-	const own = features.all.filter(feature => !feature.state && !modes.of(feature, feature.classKey));
+	const own = features.all.filter(feature => !feature.state && !isLostInForm(rules, feature) && !modes.of(feature, feature.classKey));
 	return {inOther, own};
 }
 
