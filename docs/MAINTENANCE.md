@@ -220,7 +220,7 @@ At run time, the server needs only Node.js, and the client needs only `react` an
 3. After an update of Vite, build and test all editions. `client/vite.config.js` depends on details of Vite for the static edition and the hosted edition.
 4. After an update of Playwright, run `npx playwright install chromium webkit firefox`. It brings new browsers. Change their numbers in `docs/FEATURES.md` ("What version 1 promises") and in `docs/hosted/README.md` ("Browsers").
 
-The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
+The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `deploy/5etools-image/Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
 
 ### Make a release
 

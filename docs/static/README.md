@@ -17,6 +17,23 @@ You need your own 5etools site with a web server. The page does not work from a 
 
 To update, delete the folders `js/ledger` and `css/ledger`, unpack the new zip and do step 4 again. The characters stay, because they are in the browser.
 
+### The other way: build your own image
+
+If your 5etools site runs as a Docker image, the build of an own image can do steps 2 to 4 for you. The source code of the Ledger has the folder `deploy/5etools-image` for this. You need Docker and the source code of the Ledger.
+
+1. Put exactly one zip of this page into the folder `deploy/5etools-image`.
+2. In this folder, run the build. For `<image of your site>`, type the name of the image that your site runs now:
+   `docker build --build-arg SITE_IMAGE=<image of your site> -t 5etools-ledger .`
+3. Start your site from the image `5etools-ledger`.
+
+The build takes your image and adds the files of the Ledger, the line in the menu and the files of the Ledger in the list of the service worker. If your image has no service worker, the build does not make one. If 5etools changed the menu or the service worker, the build stops and says which file it cannot change. Then your old image stays as it is.
+
+The folder of the site in the image is `/var/www/localhost/htdocs`. If your image has another folder, add `--build-arg SITE_DIR=<folder>`.
+
+The new image has all book data of 5etools. Keep it private.
+
+To update the Ledger or 5etools, build the image again from the image of your site without the Ledger.
+
 ## Characters
 
 The characters and the parties of the DM are only in your browser. If you clear its data, they are gone. Safari can also delete them when you do not open the page for 7 days.

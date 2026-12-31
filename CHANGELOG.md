@@ -4,6 +4,7 @@
 
 **New**
 
+- Static edition: if your 5etools site runs as a Docker image, the folder `deploy/5etools-image` builds your own image with the Ledger. The build adds the menu entry and the files for use without a connection. It stops when 5etools changed one of these places.
 - Static and hosted edition: the DM can send the invite link while the table is closed. The link has the rules version, the allowed books, the variants and the names of the homebrew. Players make their characters with these settings, and the characters belong to the party at once. They join when the table is open and both apps are open. A player of the party can also add another character while the table is closed. This works for both rules versions.
 - Static and hosted edition: the page of an invite link names the homebrew of the DM that the player does not have, and loads it with one click. In a 5etools site, the site gets the files from its homebrew repository. In the hosted edition, they come from the repository that the DM used last.
 - Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
