@@ -31,6 +31,8 @@ const LEAVE_MS = 5000;
 const AGAIN_MS = 10_000;
 /** The table refused a character that waits. Only the player or the DM can change the reason, so the next try has time. */
 const REFUSED_SECONDS = 300;
+/** What the player reads when a try to connect failed, by the reason that peer.js gives. */
+const STATE_OF_REASON = {blocked: "blocked", broker: "error"};
 const MAX_NOTICES = 20;
 /** The homebrew that comes over one connection, in characters. More would end the connection (channel.js). */
 export const MAX_BREWS_SIZE = 8e6;
@@ -565,7 +567,7 @@ export class Tables {
 			await this.#sit(partyId, Object.assign(place, {state: "online", trying: false, failures: 0}));
 		} catch (e) {
 			// Somebody else can answer "refused" too, so the player decides whether to leave.
-			this.#retry(partyId, place, e.refused ? "refused" : "offline");
+			this.#retry(partyId, place, e.refused ? "refused" : STATE_OF_REASON[e.reason] || "offline");
 			channel?.close(); // the next try has a connection of its own, and events must not come from both
 		}
 	}

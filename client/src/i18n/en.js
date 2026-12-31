@@ -597,6 +597,8 @@ export default {
 	"table.member.waitingNoInternet": "No internet connection. Your character follows the rules of this party already, and joins by itself later.",
 	"table.member.notTaken": "The table does not take your character: {message}",
 	"table.member.oldInvite": "The invite link of this party is not valid any more. Ask your DM for the new one and open it. Your character stays.",
+	"table.member.blocked": "The table of your DM is open, but your two browsers cannot connect directly. Some networks do not allow it, for example mobile data. Use the same Wi-Fi as your DM, or another network. Play on with your character: the app tries again and brings both together later.",
+	"table.member.error": "The app cannot reach the public service that joins the browsers. The table of your DM can be open. Play on with your character: the app tries again.",
 	"table.member.refused": "The table does not accept your character. The DM perhaps removed it. If so, leave the party.",
 	"roster.title": "Your characters",
 	"roster.empty": "No characters yet.",

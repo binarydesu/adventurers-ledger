@@ -268,7 +268,8 @@ calls an open party a *table*. The table is open only while the browser of the D
 
 `static/peer.js` uses the library PeerJS. The DM registers the address `ledger-<code>` at the public broker of PeerJS.
 The players ask the broker for this address. After that, WebRTC connects the two browsers. If a direct way is not
-possible, a relay of PeerJS passes the encrypted data on.
+possible, the two browsers cannot play at one table, and the player reads this. The app has no relay: the settings of
+PeerJS name two relay servers, but on 2026-12-31 their names had no address.
 
 An invite link is `<code>.<secret>?p=<settings>`. The code is the address. The secret never goes over the connection.
 
