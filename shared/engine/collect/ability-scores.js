@@ -5,14 +5,20 @@ import {
 } from "../more-abilities.js";
 import {clampInt, dataNumber, sum} from "../numbers.js";
 import {fromExtra, originLevel} from "../origins.js";
+import {labeled, named} from "../parts.js";
 import {effectValues} from "../roll-mods.js";
 import {abilityMaximum} from "../text-grants.js";
 
-/** The numbers of the modifiers that the player set by hand for a target, such as "ac" or "ability.str". */
-export function customModifiers (char, target) {
+/** The modifiers that the player set by hand for a target, such as "ac" or "ability.str", as parts of the value. */
+export function customParts (char, target) {
 	const own = (char.customModifiers || []).filter(m => m && m.target === target);
-	return own.map(m => clampInt(m.value, -99, 99, 0));
+	return own.map(({note, value}) => {
+		const number = clampInt(value, -99, 99, 0);
+		return note && typeof note === "string" ? named(note, number) : labeled("custom", number);
+	});
 }
+
+const customModifiers = (char, target) => customParts(char, target).map(({value}) => value);
 
 /** An increase stops at its maximum, but it never lowers a score that is over it already. */
 const withIncrease = (score, {amount, max}) => Math.min(score + amount, Math.max(max || 20, 20, score));

@@ -48,7 +48,7 @@ test("a finished character gets one open decision, and the score counts as 11 un
 		assert.equal(openScores(char), null);
 		assert.equal(openScores(char, "honor"), "choice.moreAbilities");
 		const sheet = sheetOf(char, "honor");
-		assert.deepEqual([abilitiesOf(sheet).at(-1), sheet.scores.hon, sheet.mod.hon, sheet.saves.hon, "san" in sheet.scores], ["hon", 11, 0, {prof: false, total: 0}, false]);
+		assert.deepEqual([abilitiesOf(sheet).at(-1), sheet.scores.hon, sheet.mod.hon, sheet.saves.hon, "san" in sheet.scores], ["hon", 11, 0, {prof: false, total: 0, parts: []}, false]);
 		// "Fill the rest" leaves the six scores and the method alone.
 		const filled = fill(char, idx, {rand: seededRand(5), ...policy("honor", "sanity")}).char.abilities;
 		assert.deepEqual([filled.base, filled.method], [char.abilities.base, char.abilities.method]);

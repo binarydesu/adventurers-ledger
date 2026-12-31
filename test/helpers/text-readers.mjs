@@ -67,6 +67,9 @@ export const READERS = {
 	},
 	// An older commit can lack this module.
 	"text-proficiencies": (m, one) => m.textProficiencies?.({...one.feature, className: one.classes(1)[0]?.cls.name}) ?? null,
+	"critical-dice": (m, one) => (m.criticalExtras ? [m.criticalExtras([one]), m.deathSaveCritical([one]).name && m.deathSaveCritical([one])] : null),
+	"item-values": (m, one) => m.itemValues?.(one) ?? null,
+	"roll-notes": (m, one) => (m.rollsOf ? m.allTexts(one.entries || []).flatMap(m.sentences).map(m.rollsOf).filter(Boolean) : null),
 	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries) || null],
 	"ability-maximum": (m, one) => ABILITIES.map(ability => m.abilityMaximum(one.entries, ability, 2)).map(max => (Number.isFinite(max) ? max : null)),
 	"scrolls": (m, one) => Object.values(m.scrollNumbers(NO_BOOKS, "2014", one)),
@@ -88,7 +91,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies",
+	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "item-values", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

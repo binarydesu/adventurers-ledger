@@ -4,6 +4,7 @@
 
 import {SKILLS} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
+import {DEFENSE_KINDS} from "../engine/own-defenses.js";
 import {spentUses} from "../engine/counters.js";
 import {spentPoints} from "../engine/spell-points.js";
 import {FOUNDRY_FLAG, FOUNDRY_FORMAT, FOUNDRY_TARGET, LANGUAGE_KEYS, SKILL_KEYS} from "./format.js";
@@ -136,7 +137,20 @@ function slotFields ({slots, pact}, state) {
 	return fields;
 }
 
-function traitFields (sheet, size) {
+/**
+ * The defenses of the sheet without the ones that only a condition gives, such as Petrified. They end with the condition, and
+ * the actor would keep them.
+ */
+function lastingDefenses (sheet, {char, idx}) {
+	const conditions = new Set((char.state?.conditions || []).map(key => idx.conditions?.get(key)?.name));
+	const isLasting = (kind, value) => {
+		const names = sheet.defenseSources[kind][value];
+		return !names.length || names.some(name => !conditions.has(name));
+	};
+	return Object.fromEntries(DEFENSE_KINDS.map(kind => [kind, sheet[kind].filter(value => isLasting(kind, value))]));
+}
+
+function traitFields (sheet, size, defenses) {
 	const {languages, weapons, weaponNames, armor} = sheet.proficiencies;
 	const isLanguage = l => Object.hasOwn(LANGUAGE_KEYS, l);
 	const customWeapons = new Set([...weapons.filter(w => !(w in WEAPON_PROF)), ...weaponNames]);
@@ -145,7 +159,7 @@ function traitFields (sheet, size) {
 		custom: list.filter(v => !allowed.has(v)).join(";").slice(0, 200),
 	});
 	// The data calls it "disease", Foundry calls it "diseased".
-	const conditions = sheet.conditionImmune.map(v => (v === "disease" ? "diseased" : v));
+	const conditions = defenses.conditionImmune.map(v => (v === "disease" ? "diseased" : v));
 	return {
 		size,
 		languages: {
@@ -158,9 +172,9 @@ function traitFields (sheet, size) {
 			mastery: {value: sheet.masteries.map(slug), bonus: []},
 		},
 		armorProf: {value: armor.map(a => ARMOR_PROF[a]).filter(Boolean), custom: ""},
-		dr: trait(sheet.resist, DAMAGE_TRAITS),
-		di: trait(sheet.immune, DAMAGE_TRAITS),
-		dv: {value: [], custom: ""},
+		dr: trait(defenses.resist, DAMAGE_TRAITS),
+		di: trait(defenses.immune, DAMAGE_TRAITS),
+		dv: trait(defenses.vulnerable, DAMAGE_TRAITS),
 		ci: trait(conditions, CONDITION_TRAITS),
 	};
 }
@@ -280,7 +294,7 @@ export function exportFoundryActor (char, result, idx, {website = null} = {}) {
 			skills: skillFields(sheet, penalty),
 			attributes: attributeFields(sheet, state, {penalty, walk}),
 			details: detailFields(details, origin, state.xp),
-			traits: traitFields(sheet, size),
+			traits: traitFields(sheet, size, lastingDefenses(sheet, {char, idx})),
 			currency: currencyFields(char.currency),
 			spells: slotFields(sheet.spellcasting, state),
 		},

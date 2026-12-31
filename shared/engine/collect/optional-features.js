@@ -9,6 +9,9 @@ const EXTRA_LIMIT = 40;
 /** The level for the feats that the DM gives. They have no level of their own. */
 const EXTRA_LEVEL = 20;
 
+/** The mutagens of the Blood Hunter, in all its versions: the player learns the formula, and the effect starts with a drink. */
+const isMutagen = of => (of.featureType || []).some(type => /^(?:mutagen|mtgn|llabh:m)$/i.test(type));
+
 const byLabel = (a, b) => a.label.localeCompare(b.label);
 
 export class OptionalFeatures {
@@ -176,7 +179,7 @@ export class OptionalFeatures {
 		const fromText = isOnlyText ? text.again : text.first;
 		const ent = isOnlyText ? fromText : {...fromText, ...of};
 		const key = entKey(of.name, of.source);
-		if (pick === 1) this.features.add(of, origin, extra);
+		if (pick === 1) this.features.add(of, origin, isMutagen(of) ? {...extra, isForATime: true} : extra);
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (fromText.listSpell && !of.additionalSpells) this.spells.addFromClassList(fromText.listSpell, key, idPrefix, origin);
 		if (!isOnlyText) this.increases.add(of.ability, idPrefix, origin);

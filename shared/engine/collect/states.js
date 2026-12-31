@@ -4,12 +4,12 @@
 import {tableValues} from "../class-dice.js";
 import {itemValues} from "../item-values.js";
 import {pickedMode} from "../modes.js";
+import {DEFENSE_KINDS} from "../own-defenses.js";
 import {readLasting} from "../text-states.js";
 import {lc, slug} from "../../util.js";
 
 const ON = "on";
 const FIELDS = {senses: [], speeds: [], rules: [], armorClass: null};
-const DEFENSES = ["resist", "immune", "conditionImmune"];
 
 /** "Shifting (Swiftstride)" is the state "Shifting". */
 const plainName = name => String(name).replace(/ \([^)]*\)$/, "").trim();
@@ -39,7 +39,7 @@ function collectStates (collectors, always) {
 	const byName = new Map();
 	for (const feature of own) {
 		const isClass = Boolean(feature.classKey);
-		const found = readLasting(feature, {names, isClass, inner: ref => innerText(inOther, ref)});
+		const found = readLasting(feature, {names, isClass, isActive: Boolean(feature.isForATime), inner: ref => innerText(inOther, ref)});
 		always.push({name: feature.name, ...found.always});
 		for (const state of found.states) {
 			const name = plainName(state.name);
@@ -103,7 +103,7 @@ function tableRules (name, {classes}) {
 /** Gives the values of a state or of a spell to the collector LastingValues. `values` is a list from text-states.js. */
 export function giveValues (lasting, name, values) {
 	for (const more of values) {
-		for (const kind of DEFENSES) for (const value of more[kind] || []) lasting.addDefense(kind, value);
+		for (const kind of DEFENSE_KINDS) for (const value of more[kind] || []) lasting.addDefense(kind, value, name);
 		lasting.addFromItem(name, {...FIELDS, ...more});
 	}
 }

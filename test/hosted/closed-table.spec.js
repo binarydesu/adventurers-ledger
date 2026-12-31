@@ -41,7 +41,8 @@ test("a new player takes the data and the homebrew from the link of a closed tab
 	await dm.getByLabel("Address of a homebrew file or repository").fill(REPO);
 	await dm.getByRole("button", {name: "Open the address"}).click();
 	await dm.getByRole("button", {name: "Load", exact: true}).first().click();
-	await dm.getByRole("button", {name: "Start again now"}).click();
+	// The button loads the page again. A new address before the end of that can get lost in WebKit.
+	await Promise.all([dm.waitForEvent("load"), dm.getByRole("button", {name: "Start again now"}).click()]);
 	await dm.goto("./#/parties");
 	await dm.fill("#player-name", "Mira");
 	await dm.fill("#pc-name", "The Early Ones");

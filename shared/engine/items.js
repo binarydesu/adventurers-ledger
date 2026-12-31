@@ -3,6 +3,7 @@
 import {getAnyItem} from "./data-index.js";
 import {entKey, DMG_TYPE_CODES, stripTags, lc} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
+import {named} from "./parts.js";
 import {readItemRules} from "./item-rules.js";
 import {rulesOfItem} from "./item-template.js";
 import {ruledItem} from "./ruled-item.js";
@@ -183,8 +184,8 @@ export function itemBonus (item, prop) {
 	return parseBonus(item?.[prop]);
 }
 
-/** What the active items of an inventory add to a value, such as "bonusSavingThrow". */
-export const activeItemBonus = (inventory, prop) => inventory.reduce((n, {item, active}) => n + (active ? itemBonus(item, prop) : 0), 0);
+/** What the active items of an inventory add to a value, such as "bonusSavingThrow", as parts: [{name, value}]. */
+export const itemParts = (inventory, prop) => inventory.filter(({active}) => active).map(({item}) => named(itemLabel(item), itemBonus(item, prop)));
 
 /** Whether an item's magical bonuses currently apply (equipped and, if required, attuned). */
 export function itemActive (entry, item) {

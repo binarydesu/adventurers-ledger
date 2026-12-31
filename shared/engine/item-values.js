@@ -2,7 +2,7 @@
 // of 60 feet." The books often leave the fields of the data empty, and homebrew does it even more. The module brings the
 // sentences of an item into the form of a feature, and the readers of features then find the values. A value that has a
 // field in the data does not count again.
-import {lc} from "../util.js";
+import {lc, stripTags} from "../util.js";
 import {allTexts, sentences} from "./feature-text.js";
 import {DEFENSE_KINDS} from "./own-defenses.js";
 import {fixedValues, LIMITS} from "./text-grants.js";
@@ -28,7 +28,7 @@ const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: al
 const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|has|is|can)\b/i;
 const VERBS = {__proto__: null, gain: "gain", gains: "gain", has: "have", is: "are", can: "can"};
 /** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
-const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and )(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
 /** Words that can belong to all values of a sentence, so it stays as it is. */
 const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
 /** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */
@@ -38,9 +38,12 @@ const HARMLESS = /(?: as long as| if| unless|,? provided) (?:you|the (?:wearer|b
 /** "The shield whispers warnings, granting a +2 bonus to initiative" */
 const GRANTING = /^(?:the|this|your) [^.;:]{1,100}, granting (?:you |its (?:wearer|bearer|wielder) )?(?=an? \+\d)/i;
 
+/** "checks you make while wearing the hood", when the words about the use are gone */
+const MADE_WITH_IT = /(?<=\b(?:checks?|throws?|rolls?)) (?:you make|made)(?=\.?$)/i;
+
 /** The sentence as one of a feature, without the words that say that the item is in use. */
 function toFeature (sentence) {
-	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "");
+	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "");
 	const plain = inUse.replace(GIVES, "you gain ").replace(GRANTING, "you gain ").replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
 	return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
@@ -93,6 +96,20 @@ const SKILL_OR_BONUS = /^(you (?:gain|have) proficiency (?:in|with) the ([a-z ]+
 /** "You are considered proficient with this armor even if you lack ..." */
 const CAN_USE_IT = /^you (?:are (?:considered )?(?:proficient|trained)|(?:have|gain) proficiency) (?:with|in) (?:it|(?:this|the)(?: [a-z]+){1,3}?)(?: even if\b.*| once attuned to it)?\.$/i;
 
+/** "If you aren't a dwarf, you gain the following additional benefits while wearing the belt:" */
+const FOR_OTHER_SPECIES = /^if you (?:aren't|are not) an? ([a-z-]{3,30})(?: or (?:an? )?([a-z-]{3,30}))?, you (?:also )?(?:gain|have) the following (?:additional )?benefits?\b/i;
+
+/** The lists for characters who are not of a species: [{species: names, entries}]. */
+function forOtherSpecies (entries, depth = 0) {
+	if (!Array.isArray(entries) || depth > 6) return [];
+	return entries.flatMap((entry, i) => {
+		if (typeof entry !== "string") return [...forOtherSpecies(entry?.entries, depth + 1), ...forOtherSpecies(entry?.items, depth + 1)];
+		const [, ...species] = FOR_OTHER_SPECIES.exec(stripTags(entry)) || [];
+		const list = entries[i + 1];
+		return species.length && list?.type === "list" ? [{species: species.filter(Boolean).map(lc), entries: list.items}] : [];
+	});
+}
+
 /** Takes the sentences of these forms out of the texts: {texts, twice, knownSkills, canUse}. */
 function ownForms (entries) {
 	const found = {twice: [], knownSkills: [], canUse: false};
@@ -138,9 +155,19 @@ function withoutFields (rule, item) {
 /** What a card does, it does once. Only a sentence about the deck itself counts. */
 const DRAWS_CARD = /\bdraw(?:s|n|ing)? (?:a|an|the|any|one|this|cards?)\b.*\bcards?\b|\bdraw this card\b/i;
 const NOTHING = {
-	resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], rules: [], armorClass: null,
-	proficiencies: [], twice: [], knownSkills: [], canUse: false, rolls: {changes: [], notes: []},
+	resist: [], immune: [], vulnerable: [], conditionImmune: [], senses: [], speeds: [], rules: [], armorClass: null,
+	proficiencies: [], twice: [], knownSkills: [], canUse: false, others: [], rolls: {changes: [], notes: []},
 };
+
+/** The codes of the item types with attacks: melee, ranged and two for ammunition. */
+const WITH_ATTACKS = {__proto__: null, M: "weapon", R: "weapon", A: "ammunition", AF: "ammunition"};
+
+/** A bonus of a weapon to attack rolls is only for this weapon, also when the sentence does not say it. */
+function aboutItself ({changes, notes}, item) {
+	const kind = WITH_ATTACKS[String(item.type || "").split("|")[0]];
+	const isForWeapon = note => kind && note.kind === "bonus" && note.targets.includes("attack") && !/\bwith this\b/i.test(note.condition);
+	return {changes, notes: notes.map(note => (isForWeapon(note) ? {...note, condition: `with this ${kind} ${note.condition}`} : note))};
+}
 
 const cache = new WeakMap();
 /** What the entries of an item give, without a look at its fields. */
@@ -152,7 +179,8 @@ function readTexts (entries) {
 	const {texts, ...forms} = ownForms(asFeature(entries, isDeck));
 	const ent = {entries: texts};
 	const {walk, rules, ...values} = fixedValues(ent);
-	hit = {...values, ...forms, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants,
+	const others = forOtherSpecies(entries).map(({species, entries: list}) => ({species, senses: fixedValues({entries: list}).senses}));
+	hit = {...values, ...forms, others, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants,
 		rolls: readLasting(ent).always};
 	cache.set(entries, hit);
 	return hit;
@@ -166,14 +194,15 @@ function readTexts (entries) {
  * - `twice`: the damage types that become an immunity for a character who has the resistance from elsewhere
  * - `knownSkills`: [{skill, bonus}], a bonus for a character who has the proficiency already
  * - `canUse`: the character is proficient with the item itself
+ * - `others`: [{species, senses}], the senses for a character of another species than the named ones
  * - `rolls`: {changes, notes}, see `rollsOf` in text-rolls.js
  */
 export function itemValues (item) {
-	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, rolls, ...found} = readTexts(item.entries);
+	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls, ...found} = readTexts(item.entries);
 	return {
 		defenses: DEFENSE_KINDS.filter(kind => !item[kind]?.length).flatMap(kind => found[kind].map(value => ({kind, value}))),
 		speeds: item.modifySpeed ? [] : speeds,
 		rules: rules.map(rule => withoutFields(rule, item)).filter(Boolean),
-		senses, armorClass, proficiencies, twice, knownSkills, canUse, rolls,
+		senses, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls: aboutItself(rolls, item),
 	};
 }

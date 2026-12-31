@@ -231,6 +231,7 @@ function drawProficiencies (flow, {s, t}) {
 	flow.labeled(t("sheet.senses"), senses.join(", "));
 	flow.labeled(t("sheet.resistances"), defenses(list(s.resist)));
 	flow.labeled(t("sheet.immunities"), defenses([...list(s.immune), ...list(s.conditionImmune)]));
+	flow.labeled(t("sheet.vulnerabilities"), defenses(list(s.vulnerable)));
 }
 
 function itemText (item) {

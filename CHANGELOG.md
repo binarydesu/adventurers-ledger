@@ -37,6 +37,13 @@
 - Inventory: the carrying capacity counts features such as Powerful Build.
 - Damage: a resistance to all damage, or to all damage except some types, halves the damage.
 - Sheet: the number of attacks with a pact weapon stands beside the number of attacks.
+- Sheet: each advantage, disadvantage, bonus and penalty shows why it is there. The row of a skill or an attack names the reason, such as "Disadvantage: Plate Armor (no training)", and says when advantage and disadvantage cancel each other. "Why?" beside the roll mode shows the parts of each number. It works on a phone without pointing at something.
+- Sheet: armor without training gives disadvantage on rolls with Strength and Dexterity. Loud armor gives disadvantage on Stealth. Features and items that take this away count, such as mithral armor.
+- Sheet: heavy weapons give disadvantage to small characters with the 2014 rules, and below a score of 13 with the 2024 rules.
+- Sheet: death saves show their bonuses and penalties with their names, and the roll counts them. A feature can let a lower number count as a 20.
+- Damage: vulnerabilities double the damage, also the ones that stand only in the text of a species, a feature or an item. The sheet, the PDF and the Foundry export name them. A message says what changed the damage, and when the damage kills at once.
+- Sheet: Petrified gives its resistance and its immunity.
+- Attacks: a critical hit adds the dice of features and items, such as Brutal Critical. This works for both rules versions, for partner content and for homebrew.
 
 **Changed**
 
@@ -58,6 +65,16 @@
 
 **Fixed**
 
+- Partner content and homebrew that links its rule words to the quick reference, such as Tome of Heroes: many features now have a counter, and darkvision, speeds and advantage from the text count.
+- Disadvantage that stands only in the text of a trait, a feature or an item now counts, and the roll names the reason. Under a condition, such as Sunlight Sensitivity, it is in "Notes for rolls". This works for both rules versions, for partner content and for homebrew.
+- "Notes for rolls" also names advantage and disadvantage that count only while something is so, such as "while you are in dim light".
+- What a feature does only to other creatures is no longer a switch on the sheet of the character.
+- Homebrew: what a potion, a mutagen or an effect "for the next minute" gives no longer counts all the time. If the text allows it, the effect has a switch.
+- Conditions: an immunity stops the condition and its disadvantage. The line "On you" names the source of the immunity.
+- Magic ammunition adds its bonus to the attack and the damage.
+- 2024 rules: a bonus to the speed also counts for the special speeds that the character has.
+- 2014 rules: the Archdruid uses Wild Shape without a limit. The Belt of Dwarvenkind gives darkvision to a character that is no dwarf.
+- Gloves of Swimming and Climbing: the bonus to checks is in "Notes for rolls".
 - Page of a party: the buttons stay in their place while the page loads. Before, a click in the first moment could go wrong.
 - Companions: the armor class and the hit points come from the character when the stat block has a formula, such as "13 plus your Wisdom modifier" or "5 + five times your ranger level". They grow with the level. For a creature of a spell, you choose the level of the spell and the variant on its card. This works for both rules versions, for partner content and for homebrew. A formula that is not clear stays a text, and you type the value. A companion from before keeps its number, and a button takes the calculated one.
 - Companions: the attack bonus, the damage and the save DC of a companion come from the character too, such as "your spell attack modifier", "1d8 + PB" or "1d6 + 4 + the spell's level". You can roll these attacks from the card. An attack with a part that is not clear stays a text.

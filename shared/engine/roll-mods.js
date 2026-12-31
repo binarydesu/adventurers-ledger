@@ -2,12 +2,13 @@
 // such as disadvantage on attacks. `rollMods` lists them for a character, and `adjustRoll` applies them to one roll.
 import {DICE_LIMITS, criticalDice, parseDice} from "../dice.js";
 import {CONDITION_RULES, exhaustionRule} from "./curated.js";
+import {named} from "./parts.js";
 
 /**
  * The targets of an effect that can take a die: rolls. All targets of the effects that a player makes are in MOD_TARGETS_RE of
  * shared/character.js. A state and a spell also have "check.str" for the checks with one ability, and "deathSave".
  */
-export const isRollTarget = target => /^(attack|spellAttack|damage|check|save|initiative|deathSave|(?:save|check)\.\w+|skill\.[a-z ]+)$/.test(target);
+export const isRollTarget = target => /^(attack|spellAttack|damage|check|save|initiative|deathSave|(?:save|check|attack)\.\w+|skill\.[a-z ]+)$/.test(target);
 /** A single die or more of one kind, with a sign: "1d4", "+1d4" or "-1d6". */
 export const EFFECT_DICE_RE = /^[+-]?\d{0,2}d(4|6|8|10|12|20)$/;
 
@@ -30,12 +31,15 @@ export function effectTone (changes) {
 	return bad === changes.length ? "bad" : "neutral";
 }
 
-/** The numbers that the active effects add to a target. */
-export function effectValues (effects, target) {
-	const changes = effects.flatMap(e => (Array.isArray(e.changes) ? e.changes : []));
-	const numbers = changes.filter(c => c?.target === target && Number.isInteger(c.value)).map(c => c.value);
-	return numbers.map(n => Math.max(-99, Math.min(99, n)));
+/** What the active effects add to a target, as parts of the value: [{name, value}]. */
+export function effectParts (effects, target) {
+	const changes = effects.flatMap(({name, changes: list}) => (Array.isArray(list) ? list.map(change => ({name, change})) : []));
+	return changes.filter(({change}) => change?.target === target && Number.isInteger(change.value))
+		.map(({name, change}) => named(name, Math.max(-99, Math.min(99, change.value))));
 }
+
+/** The numbers that the active effects add to a target. */
+export const effectValues = (effects, target) => effectParts(effects, target).map(({value}) => value);
 
 /** The name of an exhaustion level in the rolls. The line "On you" finds the texts of the level by it. */
 export const exhaustionName = level => `Exhaustion ${level}`;
@@ -54,7 +58,8 @@ export function conditionRules (state, ruleset, nameOf = key => key) {
 }
 
 /**
- * What changes the rolls: {name, source, targets, dice?, value?, mode?, fails?}. `source` is "effect" or "condition".
+ * What changes the rolls: {name, source, targets, dice?, value?, mode?, fails?, note?}. `source` is "effect",
+ * "condition" or "gear". `note` says why the gear changes the roll, see gear-rules.js.
  * `value` is only for a plain ability check, because the sheet shows the ability modifier there.
  */
 export function rollMods (effects, conditions) {
@@ -80,32 +85,54 @@ export function rollMods (effects, conditions) {
 
 const signed = text => (/^[+-]/.test(text) ? text : `+${text}`);
 
+/** The tags of the rolls of the sheet: what each roll is, for the targets of `rollMods`. */
+export const d20Tags = {
+	initiative: ["initiative", "check", "check.dex"], // a Dexterity check
+	spellAttack: ["spellAttack"],
+	deathSave: ["save", "deathSave"],
+	attack: ability => ["attack", `attack.${ability}`],
+	save: ability => ["save", `save.${ability}`],
+	check: ability => ["check", "ability", `check.${ability}`],
+	skill: (skill, ability) => ["check", `check.${ability}`, `skill.${skill}`],
+};
+
 /**
- * What the active effects show beside a value that rolls: {dice, mode, names}. `dice` is "+1d4" or "". `mode` is
- * "advantage" or "disadvantage" only when an effect gives it and no condition cancels it. The numbers of an effect are in
- * the value already.
+ * What stands beside a value that rolls: {dice, mode, fails, names}. `dice` is "+1d4" or "". `mode` is "advantage" or
+ * "disadvantage", or null when nothing gives one or both cancel each other. The numbers of an effect are in the value already.
  */
 export function shownEffects (mods, tags) {
-	const fit = mods.filter(m => m.source === "effect" && (m.dice || m.mode) && m.targets.some(t => tags.includes(t)));
-	if (!fit.length) return {dice: "", mode: null, names: []};
+	const fit = mods.filter(m => (m.dice || m.mode || m.fails) && m.targets.some(t => tags.includes(t)));
+	if (!fit.length) return {dice: "", mode: null, fails: false, names: []};
 	const {mode} = adjustRoll({expression: "1d20", tags}, mods);
 	return {
 		dice: fit.filter(m => m.dice).map(m => signed(m.dice)).join(""),
-		mode: fit.some(m => m.mode === mode) ? mode : null,
+		mode: mode === "normal" ? null : mode,
+		fails: fit.some(m => m.fails),
 		names: [...new Set(fit.map(m => m.name))],
+	};
+}
+
+/** Why a roll has its mode: {mode, advantage, disadvantage, fails}. The lists have the reasons of `adjustRoll`. */
+export function rollReasons (mods, tags) {
+	const {mode, reasons} = adjustRoll({expression: "1d20", tags}, mods);
+	return {
+		mode,
+		advantage: reasons.filter(r => r.mode === "advantage"),
+		disadvantage: reasons.filter(r => r.mode === "disadvantage"),
+		fails: reasons.filter(r => r.fails),
 	};
 }
 
 /**
  * One roll with everything that changes it. `tags` says what the roll is, for example ["save", "save.con"]. `mode` is
  * the choice of the player. Advantage and disadvantage together give a normal roll, however many there are. A
- * `critical` roll has its dice twice, also those of an effect. `reasons` names what counts: [{name, mode?, fails?}].
+ * `critical` roll has its dice twice, also those of an effect, and the dice in `more` once. `reasons` names what counts: [{name, mode?, fails?, note?}].
  */
-export function adjustRoll ({expression, mode = "normal", tags = [], critical = false}, mods = [], {ignoreConditions = false} = {}) {
+export function adjustRoll ({expression, mode = "normal", tags = [], critical = false, more = ""}, mods = [], {ignoreConditions = false} = {}) {
 	const reasons = [];
-	const addReason = ({name, mode: change, fails}) => {
-		if (reasons.some(r => r.name === name && Boolean(r.fails) === Boolean(fails))) return;
-		reasons.push({name, ...(change ? {mode: change} : {}), ...(fails ? {fails: true} : {})});
+	const addReason = ({name, note, mode: change, fails}) => {
+		if (reasons.some(r => r.name === name && r.note === note && r.mode === change && Boolean(r.fails) === Boolean(fails))) return;
+		reasons.push({name, ...(note ? {note} : {}), ...(change ? {mode: change} : {}), ...(fails ? {fails: true} : {})});
 	};
 	const fit = mods.filter(m => m.targets.some(t => tags.includes(t)) && !(ignoreConditions && m.source === "condition"));
 	const modes = new Set([mode]);
@@ -123,5 +150,5 @@ export function adjustRoll ({expression, mode = "normal", tags = [], critical = 
 	}
 	const [up, down] = [modes.has("advantage"), modes.has("disadvantage")];
 	const single = up ? "advantage" : "disadvantage";
-	return {expression: critical ? criticalDice(text) : text, mode: up === down ? "normal" : single, reasons};
+	return {expression: critical ? `${criticalDice(text)}${more}` : text, mode: up === down ? "normal" : single, reasons};
 }

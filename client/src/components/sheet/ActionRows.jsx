@@ -19,6 +19,9 @@ import {hasNick} from "@shared/engine/actions.js";
 import {timeText} from "@shared/engine/attack-time.js";
 import {masteryOf} from "@shared/engine/mastery-rules.js";
 import {shownItem} from "@shared/engine/items.js";
+import {extraDice} from "@shared/engine/critical-rolls.js";
+import {d20Tags} from "@shared/engine/roll-mods.js";
+import {hasReasons, RollReasons} from "./RollReasons.jsx";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 import {aboutFeature, numbersOf} from "@shared/engine/text-numbers.js";
 
@@ -90,7 +93,11 @@ function WeaponDamage ({a, attacks}) {
 	const other = (dice, suffix, title) => <button type="button" className="rollable" title={t(title)} onClick={() => damage(a, dice, suffix)}>
 		{dice}
 	</button>;
-	const rolled = [a.damage, a.versatile, a.thrownDamage, ...(a.extra || []).map(x => x.dice)].filter(hasDice);
+	// The additional dice of a critical hit are dice of the weapon, so its extra damage has none.
+	const rolled = [
+		...[a.damage, a.versatile, a.thrownDamage].filter(hasDice).map(dice => ({dice, more: extraDice(a.criticalDice, dice)})),
+		...(a.extra || []).map(x => x.dice).filter(hasDice).map(dice => ({dice, more: ""})),
+	];
 	return <>
 		{a.damage ? <button type="button" className="rollable" title={t("sheet.damage")} onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"}{" "}
 		<span className="small muted">{damageType(a.damageType)}</span>
@@ -104,10 +111,13 @@ function WeaponDamage ({a, attacks}) {
 		</div> : null}
 		{critical === a.id && hasDice(a.damage)
 			? <div className="attack-critical" role="status">
-				{rolled.map((x, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, x)}>
+				{rolled.map(({dice, more}, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, dice, more)}>
 				{t("sheet.critical")}{" "}
-				<b>{criticalDice(x)}</b>
+				<b>{criticalDice(dice)}{more}</b>
 			</button>)}
+				{a.criticalDice ? <div className="small muted">
+					{t("why.criticalDice", {names: a.criticalDice.map(x => `${x.name} (+${x.count})`).join(", ")})}
+				</div> : null}
 			</div>
 			: null}
 		{a.duelingApplies ? <div className="small muted">{t("sheet.dueling")}</div> : null}
@@ -157,11 +167,21 @@ function MasteryRule ({idx, rule, columns}) {
 	</td></tr>;
 }
 
+/** What changes the attack rolls, also what is only for this weapon. */
+const attackMods = (sheet, a) => [...sheet.rollMods, ...(a.mods || [])];
+
+/** Why the attack has advantage or disadvantage, over the whole width: the name column is too narrow for it on a tablet. */
+function AttackReasons ({mods, attack, columns}) {
+	const tags = d20Tags.attack(attack.ability);
+	if (!hasReasons(mods, tags)) return null;
+	return <tr className="action-cols__why"><td colSpan={columns}><RollReasons mods={mods} tags={tags} /></td></tr>;
+}
+
 /** The cells of an attack: the to-hit value, the damage and the range. */
 function attackCells (a, {sheet, attacks, t}) {
 	return {
 		hit: <button type="button" className="rollable" title={t("sheet.toHit")} onClick={e => attacks.attack(e, a)}>
-			<RollBonus value={a.toHitDice ?? a.toHit} mods={sheet.rollMods} tags={["attack"]} />
+			<RollBonus value={a.toHitDice ?? a.toHit} mods={attackMods(sheet, a)} tags={d20Tags.attack(a.ability)} />
 		</button>,
 		damage: <WeaponDamage a={a} attacks={attacks} />,
 		range: a.reach && a.range
@@ -186,10 +206,12 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 			onToggle={() => setOpenMastery(rule === openRule ? null : rule.key)} />),
 		...(a.proficient ? [] : [<span key="prof" className="text-danger">{t("sheet.actions.notProficient")}</span>]),
 	];
+	const columns = showEnd ? 5 : 4;
 	return <>
 		<Row name={a.name} onShow={details ? () => setPopover(details) : null} sub={sub}
 			below={<AmmoField attack={a} change={change} />} {...attackCells(a, {sheet, attacks, t})} showEnd={showEnd} />
-		{openRule ? <MasteryRule idx={idx} rule={openRule} columns={showEnd ? 5 : 4} /> : null}
+		<AttackReasons mods={attackMods(sheet, a)} attack={a} columns={columns} />
+		{openRule ? <MasteryRule idx={idx} rule={openRule} columns={columns} /> : null}
 	</>;
 }
 

@@ -107,7 +107,15 @@ const FORMS = [
 		},
 	],
 	[form(BONUS_TO, `(?:all |your )?(${ABILITY}) checks`), ([bonus, ability]) => ({checkBonus: Number(bonus), checks: [abilityOf(ability)]})],
-	[form(BONUS_TO, `(?:all |your )?${ABILITY} \\(([a-z ]{4,20})\\) checks`), ([bonus, skill]) => skillRule(skill, bonus)],
+	[form(BONUS_TO, `(?:all |any |your |an? )?${ABILITY} \\(([a-z ]{4,20})\\) checks?`), ([bonus, skill]) => skillRule(skill, bonus)],
+	[
+		form(BONUS_TO, `(?:all |any |your )?${ABILITY} \\(([a-z ]{4,20})\\)(?: checks)?,? (?:and|or) ${ABILITY} \\(([a-z ]{4,20})\\) checks`),
+		([bonus, ...skills]) => (skills.every(skill => SKILLS[skill]) ? {skillBonus: Number(bonus), skills} : null),
+	],
+	[
+		form(BONUS_TO, `(?:all |any |your )?(${ABILITY}) checks? (?:and|or) (${ABILITY}) saving throws?`),
+		([bonus, check, save]) => ({checkBonus: Number(bonus), checks: [abilityOf(check)], saveBonus: () => Number(bonus), saves: [abilityOf(save)]}),
+	],
 	[form(BONUS_TO, SPELL_ATTACK, " and (?:to )?", SPELL_DC), ([bonus]) => spellRule(bonus)],
 	[form(BONUS_TO, SPELL_DC, " and (?:to )?", SPELL_ATTACK), ([bonus]) => spellRule(bonus)],
 	[form(`your ${SPELL_DC} and ${SPELL_ATTACK} (?:each |both )?increase by (\\d+)`), ([bonus]) => spellRule(bonus)],

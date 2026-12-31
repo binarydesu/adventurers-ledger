@@ -9,12 +9,12 @@ import {subclassKey} from "../data-index.js";
 import {hitDice, hitPoints} from "../hit-points.js";
 import {sum} from "../numbers.js";
 import {proficiencyDie} from "../proficiency.js";
-import {effectValues, rollMods} from "../roll-mods.js";
+import {effectValues} from "../roll-mods.js";
 import {describeWeaponFilter} from "../weapon-proficiency.js";
 import {actionRows, markAttacksInRows} from "./action-rows.js";
 import {armorClass} from "./armor-class.js";
 import {attackRows, attacksWithLimit} from "./attacks.js";
-import {initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
+import {deathSave, initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
 import {heldScrolls} from "./held-scrolls.js";
 import {attunement, carriedWeight, inventoryRows} from "./inventory.js";
 import {speeds} from "./speed.js";
@@ -60,7 +60,9 @@ import {characterSpells} from "./spellcasting.js";
  * @property {Map<string, number>} senses
  * @property {Set<string>} resist
  * @property {Set<string>} immune
+ * @property {Set<string>} vulnerable
  * @property {Set<string>} conditionImmune
+ * @property {object} defenseSources the names of what gives them: {[kind]: {[value]: names}}
  *
  * @property {{entry: object, item: object, active: boolean, bag: boolean, container: string|null}[]} inventory
  * @property {number} attunedCount
@@ -68,15 +70,20 @@ import {characterSpells} from "./spellcasting.js";
  * @property {object[]} spellGrants the spells that features give
  * @property {Map<string, number>} knownReserved class key -> how many known spells the features of the class choose
  *
- * @property {number} exhaustion the level
- * @property {number} d20Penalty what exhaustion takes from each d20 roll, 0 or less
+ * @property {number} exhaustion the level that counts. 0 with an immunity
+ * @property {{name: string, value: number}[]} d20Parts what exhaustion takes from each d20 roll, as parts
+ * @property {object[]} rollMods what changes the rolls: effects, conditions and gear, see roll-mods.js
+ * @property {{name: string, note: string, by: string[]}[]} withoutEffect what a feature or an immunity takes away: a condition
+ *   (`note` "immune") or the disadvantage of armor ("armorStealth")
  * @property {object[]} conditionRules what the conditions do, see roll-mods.js
  * @property {object[]} activeEffects the effects that are on, with the ones of spells
  * @property {object[]} spellEffects the ones of spells
  *
  * @property {object[]} states the switches for what a feature gives only for a time, see collect/states.js
  *
- * @property {function(string): number} modifier the custom modifiers and the active effects for a target such as "ac"
+ * @property {function(string): object[]} modifierParts the custom modifiers and the active effects for a target, as parts
+ * @property {function(string): object[]} effectParts the same without the custom modifiers
+ * @property {function(string): number} modifier the sum of the custom modifiers and the active effects for a target such as "ac"
  * @property {function(object): boolean} isUsableSpell whether the sources and the rules year of the character allow a spell
  * @property {function(string): object} findSpell the spell that a reference of the data means
  */
@@ -133,14 +140,16 @@ function proficiencyLists ({prof}) {
 /** The targets of an effect whose numbers a beast form needs, because it has values of its own. */
 const FORM_TARGETS = ["ac", "speed", "attack", "save", "save.con"];
 
-function effectFields ({char, activeEffects, spellEffects, conditionRules, rollNotes, mod, pb, attunedCount}) {
+function effectFields ({char, activeEffects, spellEffects, rollMods, withoutEffect, rollNotes, mod, pb, attunedCount}) {
 	const own = Array.isArray(char.effects) ? char.effects : [];
 	return {
 		effects: own.map(e => ({...e, on: activeEffects.includes(e)})),
 		spellEffects: spellEffects.map(({values, ...one}) => ({...one, gives: stateRows(values, {mod, pb, attuned: attunedCount})})),
 		// The own values have these numbers already.
 		effectBonus: Object.fromEntries(FORM_TARGETS.map(target => [target, sum(effectValues(activeEffects, target))])),
-		rollMods: rollMods(activeEffects, conditionRules),
+		rollMods,
+		// Only a character with such a condition or such armor has the field.
+		...(withoutEffect.length ? {withoutEffect} : {}),
 		// Only a character with such a feature has the field.
 		...(rollNotes.length ? {rollNotes} : {}),
 	};
@@ -205,6 +214,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		passives: passiveValues(facts, skills),
 		ac,
 		...initiativeRoll(facts),
+		deathSave: deathSave(facts),
 		hp: hitPoints(facts),
 		hitDice: hitDice(facts.hpLevelRolls),
 		...speeds(facts),
@@ -214,7 +224,9 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),
 		immune: [...facts.immune].sort(),
+		vulnerable: [...facts.vulnerable].sort(),
 		conditionImmune: [...facts.conditionImmune].sort(),
+		defenseSources: facts.defenseSources,
 		proficiencies: proficiencyLists(facts),
 		attacks: markAttacksInRows(attacks, actions),
 		attacksPerAction,

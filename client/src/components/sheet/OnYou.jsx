@@ -37,6 +37,9 @@ function conditionTexts (sheet, t) {
 	return new Map([...out].map(([name, texts]) => [name, texts.join(" · ")]));
 }
 
+/** A condition without an effect: "no effect, immune: Periapt of Proof against Poison". */
+const noEffectText = (t, {by}) => t("why.immune", {by: by.join(", ") || t("why.part.custom")});
+
 /**
  * One label. A click on the name opens what it is, and "✕" ends it. `tone` is "good" (green), "bad" (red) or "neutral"
  * (orange) for the character.
@@ -173,11 +176,12 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 			}), endLabel: t("marks.endOf", {name, text: markText(t, mark)})
 		});
 	}
+	const immuneTo = new Map((sheet.withoutEffect || []).filter(one => one.note === "immune").map(one => [one.name, noEffectText(t, one)]));
 	for (const key of st.conditions || []) {
 		const entity = idx.conditions.get(key);
 		const name = conditionName(idx, key);
 		marks.push({
-			key: `condition ${key}`, tone: conditionTone(key, char.ruleset), name, text: texts.get(name),
+			key: `condition ${key}`, tone: immuneTo.has(name) ? "neutral" : conditionTone(key, char.ruleset), name, text: immuneTo.get(name) ?? texts.get(name),
 			onOpen: entity ? () => setPopover({kind: "condition", entity}) : null, openLabel: `${t("common.details")}: ${name}`,
 			onEnd: change(s => {
 				s.conditions = s.conditions.filter(x => x !== key);
@@ -195,6 +199,17 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 		}),
 			endLabel: t("effects.endOf", {name: t("sheet.exhaustion")})
 		});
+	}
+	if (immuneTo.has("Exhaustion")) {
+		marks.push({
+			key: "exhaustion", tone: "neutral", name: `${t("sheet.exhaustion")} ${st.exhaustion}`, short: `E${st.exhaustion}`, text: immuneTo.get("Exhaustion"),
+			onOpen: openConditions, openLabel: t("sheet.exhaustionChange"), onEnd: change(s => {
+				s.exhaustion = 0;
+			}), endLabel: t("effects.endOf", {name: t("sheet.exhaustion")})
+		});
+	}
+	for (const {name} of sheet.rollMods.filter(m => m.note === "untrained")) {
+		marks.push({key: `gear ${name}`, tone: "bad", name, text: t("why.untrained")});
 	}
 	const empty = !setState && !marks.length;
 	const {width, wraps, known} = useWrap(box, list, empty ? null : marks.map(m => `${m.name} ${m.text || ""}`).join("|"));

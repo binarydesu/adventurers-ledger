@@ -45,6 +45,7 @@ function Traits ({sheet: s}) {
 		{s.immune.length || s.conditionImmune.length
 			? <p><b>{t("sheet.immunities")}:</b> {[...s.immune, ...s.conditionImmune].join(", ")}</p>
 			: null}
+		{s.vulnerable.length ? <p><b>{t("sheet.vulnerabilities")}:</b> {s.vulnerable.join(", ")}</p> : null}
 	</>;
 }
 

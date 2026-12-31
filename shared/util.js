@@ -208,12 +208,14 @@ export function tagDisplayText (tag, body) {
 		case "link":
 		case "book":
 		case "adventure":
-		case "quickref":
 		case "5etools":
 		case "footnote":
 		case "homebrew":
 			// {@book chapter 7|XPHB|7}: the first part is the display text.
 			return parts[0];
+		case "quickref":
+			// {@quickref Vision and Light||2||dim light}
+			return parts[4] || parts[0];
 		case "classFeature":
 			return parts[5] || parts[0];
 		case "subclassFeature":

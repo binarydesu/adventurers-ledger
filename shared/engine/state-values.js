@@ -1,8 +1,9 @@
 // What a state changes, in a form that the sheet can show: "armor class +3". The rules of a state can depend on the
 // character, so this module puts its numbers in.
+import {DEFENSE_KINDS} from "./own-defenses.js";
 import {lc} from "../util.js";
 
-const LISTS = ["resist", "immune", "conditionImmune", "skills"];
+const LISTS = [...DEFENSE_KINDS, "skills"];
 
 /** The number of a bonus for a character. `given` is {mod, pb, attuned}. */
 const numberOf = (bonus, given) => (typeof bonus === "function" ? bonus(given) : bonus);

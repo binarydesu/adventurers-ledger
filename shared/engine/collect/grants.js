@@ -14,8 +14,8 @@ const PROFICIENCIES = [
 	["skill", "skillProficiencies"], ["language", "languageProficiencies"], ["tool", "toolProficiencies"],
 	["weapon", "weaponProficiencies"], ["armor", "armorProficiencies"], ["save", "savingThrowProficiencies"],
 ];
-/** The fields with resistances and immunities, and the part of the id of their Decisions. */
-const DEFENSES = [["resist", ""], ["immune", ":imm"], ["conditionImmune", ":cimm"]];
+/** The fields with defenses, and the part of the id of their Decisions. */
+const DEFENSES = [["resist", ""], ["immune", ":imm"], ["vulnerable", ":vuln"], ["conditionImmune", ":cimm"]];
 /** Keys of a grant that are no name of a proficiency. */
 const NO_NAMES = ["any", "anySkill", "other"];
 
@@ -40,7 +40,7 @@ export class Grants {
 		for (const [kind, field] of PROFICIENCIES) this.addProficiencies(kind, ent[field], idPrefix, origin);
 		this.#addMixed(ent.skillToolLanguageProficiencies, idPrefix, origin);
 		this.#addExpertise(ent.expertise, idPrefix, origin);
-		for (const [kind, idPart] of DEFENSES) this.#addDefenses(kind, ent[kind], `${idPrefix}${idPart}`, origin);
+		for (const [kind, idPart] of DEFENSES) this.#addDefenses(kind, ent, `${idPrefix}${idPart}`, origin);
 		this.values.addSensesOf(ent);
 	}
 
@@ -110,7 +110,7 @@ export class Grants {
 	/** A resistance to one damage type that the text lets the player choose for good. A field of the data counts first. */
 	addResistanceFromText (ent, idPrefix, origin) {
 		const from = fixedValues(ent).resistOneOf;
-		if (from && !ent.resist?.length) this.#addDefenses("resist", [{choose: {from}}], `${idPrefix}:text`, origin);
+		if (from && !ent.resist?.length) this.#addDefenses("resist", {name: ent.name, resist: [{choose: {from}}]}, `${idPrefix}:text`, origin);
 	}
 
 	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree. */
@@ -209,17 +209,17 @@ export class Grants {
 		for (const [name, value] of Object.entries(grant)) if (value === true) this.proficiencies.addSkill(name, 2);
 	}
 
-	/** Resistances or immunities: names, or Choices between names. */
-	#addDefenses (kind, list, idPrefix, origin) {
+	/** The defenses of one kind: names, or Choices between names. */
+	#addDefenses (kind, {name, [kind]: list}, idPrefix, origin) {
 		if (!Array.isArray(list)) return;
 		list.forEach((entry, i) => {
-			if (typeof entry === "string") this.values.addDefense(kind, entry);
+			if (typeof entry === "string") this.values.addDefense(kind, entry, name);
 			else if (entry?.choose?.from) {
 				const count = entry.choose.count || 1;
 				const options = entry.choose.from.map(x => ({value: lc(x), label: displayName(x)}));
 				const id = `${idPrefix}:resist:${i}`;
 				const picked = this.decisions.choose({id, type: "pick", labelKey: "choice.resistance", count, params: {count}, origin, options});
-				for (const value of picked) this.values.addDefense(kind, value);
+				for (const value of picked) this.values.addDefense(kind, value, name);
 			}
 		});
 	}

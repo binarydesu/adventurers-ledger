@@ -217,6 +217,7 @@ export const DIALOGS = {
 	"NpcPicture.jsx npc.pictureTitle": "NPC, choose a picture",
 	"NpcRating.jsx npc.rating.open": "NPC, challenge rating, before the choice",
 	"Npcs.jsx npc.pickTitle": "NPC, copy a monster",
+	"NumbersDialog.jsx why.title": "where the numbers come from",
 	"OnYou.jsx sheet.conditions": "conditions of a character",
 	"OfficialSheetDialog.jsx pdf.official.title": "official sheet",
 	"BlockedJoinDialog.jsx blocked.title": "join a party that blocks a source",
@@ -459,6 +460,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("conditions of a character");
 	await conditions.getByRole("button", {name: "Done"}).click();
 	await check("sheet with effects");
+	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
+	await expect(numbers.getByText("Exhaustion 2").first()).toBeVisible();
+	await check("where the numbers come from");
+	await numbers.getByRole("button", {name: "Done"}).click();
 	// The line folds to one row of small marks, and stays so after a reload. A click on a mark opens it again.
 	const line = page.getByTestId("on-you");
 	await line.getByRole("button", {name: "Show what is on you in one line"}).click();
@@ -486,7 +492,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const glow = page.locator("details.feature").filter({hasText: `Glow ${LONG}`});
 	await expect(glow.locator("summary")).toContainText("see text");
 	await glow.locator("summary").click();
-	await expect(glow).toContainText("Not on the sheet, only in this text: speed, advantage, extra damage.");
+	await expect(glow).toContainText("Not on the sheet, only in this text: speed, extra damage.");
 	await check("features, a value that is only text");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();

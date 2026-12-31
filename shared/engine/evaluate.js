@@ -4,12 +4,13 @@
 // This file has the order of the steps. The modules in `collect` collect what species, background, class levels, feats
 // and items give, and `sheet/sheet.js` computes the values.
 
-import {abilityMod, displayName} from "../util.js";
-import {AbilityScores, checkBaseScores, customModifiers} from "./collect/ability-scores.js";
+import {abilityMod} from "../util.js";
+import {AbilityScores, checkBaseScores, customParts} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
+import {readConditions} from "./collect/conditions.js";
 import {addItemValues, readInventory} from "./collect/inventory.js";
 import {featureEffects, featuresAtTable, idleParts, namedFeatures} from "./collect/named-features.js";
 import {skillOption} from "./collect/proficiency-options.js";
@@ -21,10 +22,11 @@ import {addStates, giveValues} from "./collect/states.js";
 import {findSpell} from "./collect/spell-search.js";
 import {exhaustionLoss} from "./curated.js";
 import {pickExpertise} from "./expertise.js";
+import {armorMods} from "./gear-rules.js";
 import {isArmor} from "./items.js";
-import {clampInt, sum} from "./numbers.js";
 import {ownDefenses} from "./own-defenses.js";
-import {activeEffects, conditionRules, effectValues} from "./roll-mods.js";
+import {named as part, shownParts, totalOf} from "./parts.js";
+import {activeEffects, effectParts, exhaustionName, rollMods} from "./roll-mods.js";
 import {buildSheet} from "./sheet/sheet.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
@@ -48,17 +50,11 @@ function readFeatsAndOptions ({feats, options, optionPools}) {
 	options.hideTaken();
 }
 
-/** What the player switched on in play: the effects, with the ones of spells, and what the conditions do. */
-function readState ({char, idx, ruleset}, stateEffects) {
+/** The effects that the player switched on in play, with the ones of spells. */
+function readEffects ({char, idx}, stateEffects) {
 	const own = activeEffects(char);
 	const spellEffects = activeSpellEffects(char.state, idx, own.map(e => e.name));
-	const nameOf = key => idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]);
-	return {
-		spellEffects,
-		activeEffects: [...own, ...spellEffects, ...stateEffects],
-		conditionRules: conditionRules(char.state, ruleset, nameOf),
-		exhaustion: clampInt(char.state?.exhaustion, 0, 10, 0),
-	};
+	return {spellEffects, activeEffects: [...own, ...spellEffects, ...stateEffects]};
 }
 
 /** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
@@ -86,6 +82,21 @@ function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, 
 }
 
 const wearsArmor = ({rows}) => rows.some(({entry, item}) => entry.equipped && isArmor(item));
+
+/** What changes the rolls and the numbers of a character, each with the name of what does it. */
+function rollFacts ({char, ruleset, inventory, proficiencies, state: {activeEffects: effects, conditionRules, exhaustion, immuneTo}, named}) {
+	// A form does not wear the armor.
+	const gear = armorMods({inventory: char.state?.wildShape ? [] : inventory.rows, prof: proficiencies, ruleset, named});
+	const modifierParts = target => [...customParts(char, target), ...effectParts(effects, target)];
+	return {
+		rollMods: [...rollMods(effects, conditionRules), ...gear.mods],
+		withoutEffect: [...immuneTo, ...gear.ignored],
+		d20Parts: shownParts([part(exhaustionName(exhaustion), 0 - exhaustionLoss(ruleset, exhaustion).d20)]),
+		modifierParts,
+		effectParts: target => effectParts(effects, target),
+		modifier: target => totalOf(modifierParts(target)),
+	};
+}
 
 /**
  * What the modules of the sheet read, see `Facts` in sheet/sheet.js. `found` has the values that the last steps gave:
@@ -116,15 +127,16 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, sp
 		senses: values.senses,
 		resist: values.resist,
 		immune: values.immune,
+		vulnerable: values.vulnerable,
 		conditionImmune: values.conditionImmune,
+		defenseSources: values.allSources(),
 		inventory: inventory.rows,
 		attunedCount: inventory.attunedCount,
 		itemSpells: inventory.spells,
 		spellGrants: spells.list,
 		knownReserved: spells.reserved,
 		...state,
-		d20Penalty: 0 - exhaustionLoss(ruleset, state.exhaustion).d20,
-		modifier: target => sum([...customModifiers(char, target), ...effectValues(state.activeEffects, target)]),
+		...rollFacts({char, ruleset, inventory, proficiencies, state, named: found.named}),
 		isUsableSpell: rules.allowsSpell,
 		findSpell: ref => findSpell(rules, ref),
 	};
@@ -151,11 +163,12 @@ export function evaluate (char, idx, opts = {}) {
 	readFeatsAndOptions(collectors);
 
 	const inventory = readInventory(rules, notes);
-	addItemValues(collectors, inventory);
+	addItemValues(collectors, inventory, species);
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
 	const states = addStates(collectors, inventory.active);
-	const state = {...readState(rules, states.effects), states: states.switches, rollNotes: states.notes};
-	for (const {name, values: given} of state.spellEffects) giveValues(values, name, given);
+	const switchedOn = readEffects(rules, states.effects);
+	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);
+	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes: states.notes};
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));
 	spells.setUses({pb: rules.pb, mod});

@@ -1,11 +1,12 @@
 // The items of a character with their entries of the data, and what the active ones give.
 import {isBag} from "../bags.js";
 import {getAnyItem} from "../data-index.js";
+import {sentenceReader} from "../feature-text.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
 import {itemValues} from "../item-values.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {itemSpellNumbers, parseAttachedSpells} from "../spell-list.js";
-import {lc} from "../../util.js";
+import {lc, stripTags} from "../../util.js";
 
 /** The reference to show for an entry that the data does not have. */
 function missingRef (idx, entry) {
@@ -34,10 +35,11 @@ function inventoryRows ({char, idx}, notes) {
 	return rows;
 }
 
-/** The resistances and immunities of an item, from its fields and from its text. */
+/** The defenses of an item, from its fields and from its text. `from` is its name. */
 function defensesOf (item) {
 	const valuesOf = kind => (Array.isArray(item[kind]) ? item[kind] : []).filter(value => typeof value === "string");
-	return [...DEFENSE_KINDS.flatMap(kind => valuesOf(kind).map(value => ({kind, value}))), ...itemValues(item).defenses];
+	const found = [...DEFENSE_KINDS.flatMap(kind => valuesOf(kind).map(value => ({kind, value, isField: true}))), ...itemValues(item).defenses];
+	return found.map(({kind, value, isField}) => ({kind, value, isField: Boolean(isField), from: itemLabel(item)}));
 }
 
 /** An item with the score that only its text sets: "your Strength is 20". */
@@ -51,7 +53,7 @@ function withScore (item) {
  * - `active`: the items that count
  * - `attunedCount`
  * - `spells`: the spells of the active items, as {item, entryId, spells, ability, numbers}
- * - `defenses`: their resistances and immunities, as {kind, value}
+ * - `defenses`: their resistances, immunities and vulnerabilities, as {kind, value, from}
  */
 export function readInventory (rules, notes) {
 	const rows = inventoryRows(rules, notes);
@@ -66,31 +68,50 @@ export function readInventory (rules, notes) {
 			numbers: itemSpellNumbers(item.entries),
 			...parseAttachedSpells(item.attachedSpells),
 		})),
-		defenses: inUse.flatMap(({item}) => defensesOf(item)),
+		defenses: inUse.flatMap(({item}) => defensesOf(item).filter(one => isLasting(one, item, notes)).map(({kind, value, from}) => ({kind, value, from}))),
 	};
 }
 
-/** The damage types to which the character has a resistance from two sources, when the text of an item asks for it. */
+/** Words that say that the item gives a vulnerability while it is in use, and not only a potion, a card or a random property. */
+const LASTING_VULNERABILITY = new RegExp("\\b(?:while|creature) (?:cursed|wearing|holding|carrying|wielding|attuned)\\b[^.]*\\bvulnerab"
+	+ "|\\byou(?:'re| are)\\b[^.]*\\bvulnerable\\b"
+	+ "|\\bas long as you (?:are|remain) (?:cursed|attuned)\\b[^.]*\\bvulnerab"
+	+ "|\\bvulnerab[^.]*\\bwhile (?:(?:you're|you are) )?(?:cursed|wearing|holding|carrying|wielding|attuned)\\b", "i");
+const lastingVulnerabilities = sentenceReader(line => LASTING_VULNERABILITY.test(stripTags(line)));
+
+/** Whether a defense of an item counts while the item is in use. A vulnerability from the fields of the data needs a text for it. */
+function isLasting ({kind, isField}, item, notes) {
+	if (kind !== "vulnerable" || !isField || !Array.isArray(item.entries) || lastingVulnerabilities(item.entries).length) return true;
+	notes.addData(item.name, "time", "vulnerable");
+	return false;
+}
+
+/** Whether a species has one of these names, also as a creature that it counts as. */
+const isOfSpecies = (species, names) => names.some(name => [species?.name, ...[species?.creatureTypeTags].flat()].some(own => lc(own).includes(name)));
+
+/** The damage types to which the character has a resistance from two sources, when the text of an item asks for it: [{type, from}]. */
 function twiceResisted (inUse, known) {
-	return inUse.flatMap(({item}, i) => itemValues(item).twice.filter(type => {
+	const isTwice = (type, i) => {
 		const isFromOther = inUse.some((other, n) => n !== i && defensesOf(other.item).some(({kind, value}) => kind === "resist" && lc(value) === type));
 		return isFromOther || known.has(type);
-	}));
+	};
+	return inUse.flatMap(({item}, i) => itemValues(item).twice.filter(type => isTwice(type, i)).map(type => ({type, from: itemLabel(item)})));
 }
 
 /**
- * Adds what the active items give to the collectors. The defenses of the player come after it, and the scores are not
+ * Adds what the active items give to the collectors. `species` is the one of the character. The defenses of the player come after it, and the scores are not
  * known yet.
  */
-export function addItemValues ({values, proficiencies, grants}, inventory) {
+export function addItemValues ({values, proficiencies, grants}, inventory, species) {
 	const inUse = inventory.rows.filter(row => row.active);
 	const immune = twiceResisted(inUse, values.resist);
-	for (const {kind, value} of inventory.defenses) values.addDefense(kind, value);
-	for (const type of immune) values.addDefense("immune", type);
+	for (const {kind, value, from} of inventory.defenses) values.addDefense(kind, value, from);
+	for (const {type, from} of immune) values.addDefense("immune", type, from);
 	for (const {item} of inUse) {
 		const found = itemValues(item);
 		const known = found.knownSkills.filter(({skill}) => proficiencies.has("skill", skill));
-		values.addFromItem(item.name, {...found, rules: [...found.rules, ...known.map(({skill, bonus}) => ({skillBonus: bonus, skills: [skill]}))]});
+		const senses = [...found.senses, ...found.others.filter(one => !isOfSpecies(species, one.species)).flatMap(one => one.senses)];
+		values.addFromItem(item.name, {...found, senses, rules: [...found.rules, ...known.map(({skill, bonus}) => ({skillBonus: bonus, skills: [skill]}))]});
 		grants.addFromItem(found.proficiencies, {type: "item", name: item.name});
 	}
 }

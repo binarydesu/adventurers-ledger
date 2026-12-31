@@ -14,7 +14,7 @@ export function SheetVitals ({char, st, cur, sheet, form, setState, canEdit, rol
 	else hpBox = <div className="stat"><div className="label">{t("sheet.hp")}</div><div className="value">{cur} / {sheet.hp.max}</div></div>;
 	return <div className="sheet-vitals" ref={boxRef}>
 		{hpBox}
-		{cur <= 0 && sheet.hp.max > 0 ? <DeathSaves st={st} setState={setState} canEdit={canEdit} roll={roll} modeOf={modeOf} /> : null}
+		{cur <= 0 && sheet.hp.max > 0 ? <DeathSaves st={st} sheet={sheet} setState={setState} canEdit={canEdit} roll={roll} modeOf={modeOf} /> : null}
 		<StatStrip sheet={sheet} form={form} formName={st.wildShape?.name} roll={roll} modeOf={modeOf} />
 		<div className="sheet-vitals__side">
 			<Inspiration st={st} setState={setState} canEdit={canEdit} ruleset={char.ruleset} />

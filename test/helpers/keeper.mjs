@@ -32,7 +32,7 @@ export function keeperCase ({features = [], sub = [], parts = [], level = 6, spe
 	change(data);
 	const keeper = {
 		...newCharacter({ruleset, name: "Values"}), species: {key: "folk|hb"}, levels: Array.from({length: level}, () => ({class: "keeper|hb", hp: null})),
-		inventory: items.map((item, i) => ({id: `i${i}`, ref: `item ${i}|hb`, qty: 1, equipped: true, attuned: true})),
+		inventory: items.map((item, i) => ({id: `i${i}`, ref: `${(item.name || `Item ${i}`).toLowerCase()}|hb`, qty: 1, equipped: true, attuned: true})),
 		subclasses: {"keeper|hb": "keeper|hb|oak|hb"}, ...char,
 	};
 	return {char: keeper, idx: createIndex(data)};

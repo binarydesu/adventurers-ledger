@@ -164,6 +164,15 @@ const TWO_SENSES = /^you (?:have|gain) (darkvision|blindsight|tremorsense|truesi
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+/** "You have vulnerability to fire damage", "you are vulnerable to cold damage" */
+const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|(?:are|become) (?:also )?vulnerable) to ([a-z, ]{1,120}?) damage"
+	+ "(?:,? (?:but|and) (?:(?:are )?resistant|(?:have )?resistance) to ([a-z, ]{1,120}) damage"
+	+ "|,? (?:but|and) (?:cannot|can't|take|have disadvantage)\\b.*)?$", "i");
+/** What the player takes for a time or learns: "Side effect: You gain ...", "when you meet its prerequisites" */
+const BREWS = /^(?:side effect:|as a side effect, )/i;
+const LEARNED = /\byou can learn\b[^.]*\bmeet (?:its|their) prerequisites?\b/i;
+/** Whether the sentences are about something that the player takes for a time or learns. */
+export const isBrew = lines => lines.some(line => BREWS.test(line) || LEARNED.test(line));
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
@@ -242,6 +251,14 @@ const VALUES = [
 		const types = damageTypes(m[1]);
 		if (types) out.resist.push(...types);
 		return Boolean(types);
+	}],
+	[VULNERABILITY, (m, out) => {
+		const types = damageTypes(m[1]);
+		const resisted = m[2] ? damageTypes(m[2]) : [];
+		if (!types || !resisted) return false;
+		out.vulnerable.push(...types);
+		out.resist.push(...resisted);
+		return true;
 	}],
 	[LIMITED_RESISTANCE, (m, out) => {
 		const types = damageTypes(m[1]);
@@ -387,6 +404,8 @@ function readEntries (entries, state, out, level, depth) {
 	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
 	// A very long sentence has no known form, and it can say anything.
 	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line)))) now.time = true;
+	if (texts.flat().some(line => BREWS.test(line))) now.time = true;
+	if (texts.flat().some(line => LEARNED.test(line))) now.choice = true;
 	entries.forEach((e, i) => {
 		for (const line of texts[i]) {
 			// A named part with a price is one that the player buys.
@@ -427,7 +446,7 @@ function chosenResistance (entries) {
 }
 
 /** Empty values in the form of `fixedValues`. */
-const noValues = () => ({resist: [], immune: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null});
+const noValues = () => ({resist: [], immune: [], vulnerable: [], conditionImmune: [], senses: [], speeds: [], walk: 0, rules: [], armorClass: null});
 
 /**
  * The values of one sentence in the form of `fixedValues`, or null. It does not ask what the sentence depends on: the
@@ -442,7 +461,7 @@ export function sentenceValues (sentence) {
 
 const fixedCache = new WeakMap();
 /**
- * What a feature of a class or a subclass always gives: {resist, immune, conditionImmune, senses: [{sense, feet, more?,
+ * What a feature of a class or a subclass always gives: {resist, immune, vulnerable, conditionImmune, senses: [{sense, feet, more?,
  * ofSpecies?}], speeds: [{mode, feet}], walk, rules, armorClass, bound, picks}. `rules` are hit points and the bonuses of
  * text-effects.js in the form of FLAT_EFFECTS, and `armorClass` is {base, abilities, shield} for a character without
  * armor. `more` counts instead of `feet` for a character that has the sense already. `feet` null is a speed equal to the

@@ -56,6 +56,6 @@ test("the inventory gives the spells and the defenses of active items, and a not
 	const {rules, notes} = collectorsFor({inventory}, idx);
 	const {rows, active, attunedCount, spells, defenses} = readInventory(rules, notes);
 	assert.deepEqual([rows.map(r => r.item.name), active.length, attunedCount], [["Belt", "Manual"], rows.filter(r => r.active).length, 1]);
-	assert.deepEqual([spells.map(s => [s.item, s.entryId, s.spells.length]), defenses], [[["Belt", "a", 1]], [{kind: "resist", value: "Fire"}]]);
+	assert.deepEqual([spells.map(s => [s.item, s.entryId, s.spells.length]), defenses], [[["Belt", "a", 1]], [{kind: "resist", value: "Fire", from: "Belt"}]]);
 	assert.deepEqual(notes.list, [{key: "warn.unknownItem", params: {ref: "lost|hb"}}]);
 });

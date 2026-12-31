@@ -6,11 +6,9 @@ import {useT} from "../../i18n/index.js";
 import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
 import {MAX_SCORE, MIN_SCORE, abilitiesOf} from "@shared/engine/more-abilities.js";
 import {d20Expr} from "@shared/dice.js";
+import {d20Tags} from "@shared/engine/roll-mods.js";
 import {DieIcon, Icon, Pips} from "../ui.jsx";
 import {RollBonus, rollBonusText} from "../RollBonus.jsx";
-
-/** Initiative is a Dexterity check. */
-const INITIATIVE_TAGS = ["initiative", "check", "check.dex"];
 
 /**
  * A button that opens a list of buttons and links. A click on one of them, a click outside, Escape or a new page closes it.
@@ -88,10 +86,10 @@ export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 		<button type="button" className="stat stat--btn"
 		onClick={e => roll({
 			expression: d20Expr(sheet.initiativeDice ?? sheet.initiative), label: t("sheet.initiative"), kind: "initiative",
-			tags: INITIATIVE_TAGS, mode: modeOf(e)
+			tags: d20Tags.initiative, mode: modeOf(e)
 		})}>
 		<Label name="initiative" />
-			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={INITIATIVE_TAGS} /></span>
+			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={d20Tags.initiative} /></span>
 		</button>
 		<div className="stat">
 			<Label name="speed" />
@@ -191,7 +189,7 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 		return <div key={ab} className="ability-card">
 			<button type="button" className="ability-box--btn" title={t("sheet.rollCheck")}
 				onClick={e => roll({
-					expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: ["check", "ability", `check.${ab}`], mode: modeOf(e)
+					expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: d20Tags.check(ab), mode: modeOf(e)
 				})}>
 				<span className="abbr">
 					<span className="label__long">{name}</span>
@@ -201,10 +199,10 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 				<span className="small muted">{sheet.scores[ab]}</span>
 			</button>
 			<button type="button" className="ability-save" title={saveName}
-			aria-label={`${saveName} ${rollBonusText(saveBonus, sheet.rollMods, ["save", `save.${ab}`])}`}
-				onClick={e => roll({expression: d20Expr(saveBonus), label: `${name} save`, kind: "save", tags: ["save", `save.${ab}`], mode: modeOf(e)})}>
+			aria-label={`${saveName} ${rollBonusText(saveBonus, sheet.rollMods, d20Tags.save(ab))}`}
+				onClick={e => roll({expression: d20Expr(saveBonus), label: `${name} save`, kind: "save", tags: d20Tags.save(ab), mode: modeOf(e)})}>
 				<span className="ability-save__name">{save.prof ? <span className="prof-dot on" /> : null}{t("sheet.saveShort")}</span>{" "}
-				<b><RollBonus value={saveBonus} mods={sheet.rollMods} tags={["save", `save.${ab}`]} /></b>
+				<b><RollBonus value={saveBonus} mods={sheet.rollMods} tags={d20Tags.save(ab)} /></b>
 			</button>
 			{setState && !ABILITIES.includes(ab) ? <ScoreChange ab={ab} score={sheet.scores[ab]} change={scoreChange?.[ab] || 0} setState={setState} /> : null}
 		</div>;

@@ -22,16 +22,17 @@ const OWN = [
 	{id: "r", kind: "resist", value: "cold", note: "From the land"},
 	{id: "i", kind: "immune", value: "poison", note: null},
 	{id: "c", kind: "conditionImmune", value: "poisoned", note: null},
+	{id: "v", kind: "vulnerable", value: "fire", note: null},
 ];
 const hero = (customDefenses, extra = {}) => ({
 	...newCharacter({ruleset: "2024", name: "Own"}), species: {key: "testling|tst"}, levels: [{class: "fighter|tst", hp: null}],
 	...(customDefenses === undefined ? {} : {customDefenses}), ...extra,
 });
-const defenses = ({sheet}) => [sheet.resist, sheet.immune, sheet.conditionImmune];
+const defenses = ({sheet}) => [sheet.resist, sheet.immune, sheet.conditionImmune, sheet.vulnerable];
 
-test("own entries are in the three lists of the sheet", () => {
-	assert.deepEqual(defenses(evaluate(hero(OWN), idx)), [["cold"], ["poison"], ["poisoned"]]);
-	assert.deepEqual(defenses(evaluate(hero(), idx)), [[], [], []]);
+test("own entries are in the four lists of the sheet", () => {
+	assert.deepEqual(defenses(evaluate(hero(OWN), idx)), [["cold"], ["poison"], ["poisoned"], ["fire"]]);
+	assert.deepEqual(defenses(evaluate(hero(), idx)), [[], [], [], []]);
 });
 
 test("damage of the type changes as with a resistance of the data", () => {
@@ -57,7 +58,7 @@ test("the document keeps valid entries, and a character without them has no new 
 const entry = more => ({id: "x", kind: "resist", value: "fire", note: null, ...more});
 const BAD_IDS = [null, 7, "a b", ""].map(id => entry({id}));
 const BAD_ENTRIES = [
-	null, 7, "fire", [], {}, entry({kind: "vulnerable"}), entry({kind: "constructor"}), entry({kind: null}),
+	null, 7, "fire", [], {}, entry({kind: "absorb"}), entry({kind: "constructor"}), entry({kind: null}),
 	entry({value: null}), entry({value: ["fire"]}), entry({value: "Fire"}), entry({value: "unknown"}), entry({value: "constructor"}), entry({value: "poisoned"}),
 	entry({kind: "conditionImmune", value: ""}), entry({kind: "conditionImmune", value: "Poisoned"}), entry({kind: "conditionImmune", value: " poisoned"}), entry({kind: "conditionImmune", value: {}}),
 	entry({kind: "conditionImmune", value: "a".repeat(61)}), entry({kind: "conditionImmune", value: "a\nb"}), entry({kind: "conditionImmune", value: "a\u202eb"}), entry({kind: "conditionImmune", value: "{@b a}"}), entry({kind: "conditionImmune", value: "poisoned|tst"}),
@@ -76,7 +77,7 @@ test("the document refuses wrong types, unknown values, long notes, equal ids an
 
 test("a wrong type in the document never stops the sheet and changes nothing", () => {
 	for (const bad of [null, 7, "fire", true, {}, {length: 3}, ...BAD_ENTRIES.map(e => [e])]) {
-		assert.deepEqual(defenses(evaluate(hero(bad), idx)), [[], [], []], JSON.stringify(bad));
+		assert.deepEqual(defenses(evaluate(hero(bad), idx)), [[], [], [], []], JSON.stringify(bad));
 	}
 	assert.deepEqual(evaluate(hero([null, entry()]), idx).sheet.resist, ["fire"]);
 });
@@ -103,11 +104,11 @@ test("the PDF shows own entries", () => {
 test("Foundry: the actor has the traits, and export with import keeps the entries", () => {
 	const char = validateCharacter(hero(OWN));
 	const actor = exportFoundryActor(char, evaluate(char, idx), idx);
-	const {dr, di, ci} = actor.system.traits;
-	assert.deepEqual([dr, di, ci], [{value: ["cold"], custom: ""}, {value: ["poison"], custom: ""}, {value: ["poisoned"], custom: ""}]);
+	const {dr, di, ci, dv} = actor.system.traits;
+	assert.deepEqual([dr, di, ci, dv].map(({value, custom}) => [...value, custom]), [["cold", ""], ["poison", ""], ["poisoned", ""], ["fire", ""]]);
 	const back = importFoundryActor(JSON.parse(JSON.stringify(actor)), idx);
 	assert.deepEqual(back.char.customDefenses, OWN);
-	assert.deepEqual(defenses(back.result), [["cold"], ["poison"], ["poisoned"]]);
+	assert.deepEqual(defenses(back.result), [["cold"], ["poison"], ["poisoned"], ["fire"]]);
 	const plain = exportFoundryActor(hero(), evaluate(hero(), idx), idx);
 	assert.ok(!("customDefenses" in plain.flags["adventurers-ledger"]));
 	assert.ok(!("customDefenses" in importFoundryActor(JSON.parse(JSON.stringify(plain)), idx).char));
@@ -124,7 +125,7 @@ test("Foundry: a condition that it does not know is a text of the actor", () => 
 test("a copy, a backup and the page of the DM have the entries", async ctx => {
 	const {gm, player, hero: mine} = await table(ctx);
 	await change(player, mine.id, d => ({...d, customDefenses: OWN}));
-	await until(async () => (await load(gm, mine.id)).data.customDefenses?.length === 3, "the entries at the DM");
+	await until(async () => (await load(gm, mine.id)).data.customDefenses?.length === OWN.length, "the entries at the DM");
 	assert.deepEqual((await load(gm, mine.id)).data.customDefenses, OWN);
 	const {character} = await player.api("POST", `/api/characters/${mine.id}/clone`);
 	assert.deepEqual((await load(player, character.id)).data.customDefenses, OWN);

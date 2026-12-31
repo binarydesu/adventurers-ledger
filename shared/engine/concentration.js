@@ -4,6 +4,7 @@
 
 import {abilityMod} from "../util.js";
 import {damageWildShape} from "./companions.js";
+import {diesAtOnce, markDead} from "./damage.js";
 import {proficiencyRoll} from "./proficiency.js";
 import {endOwnEffects} from "./spell-effects.js";
 
@@ -93,6 +94,9 @@ export function correctHit (s, id, damage, ownMax) {
 		const next = damageWildShape({...s, ...from}, n, ownMax).state;
 		s.hp = {...s.hp, ...next.hp};
 		s.wildShape = next.wildShape;
+		// The marks of a sudden death belong to the damage.
+		if (diesAtOnce(from, n, ownMax)) markDead(s);
+		else if (diesAtOnce(from, check.damage, ownMax)) s.deathSaves = {success: 0, fail: 0};
 		after = hpSnapshot(s);
 	}
 	if (!n) closeCheck(s, id);
