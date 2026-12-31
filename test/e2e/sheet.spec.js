@@ -1,6 +1,8 @@
 // The top of the sheet, the dice and the journal.
 import {expect, test} from "@playwright/test";
 import {addCharacter, flow, noSideScrollNow, page, saved} from "../helpers/flows.mjs";
+import {layoutProblems} from "../helpers/layout.mjs";
+import {shoot} from "../helpers/shots.mjs";
 
 flow({hero: true});
 
@@ -162,6 +164,34 @@ test("sheet on a phone: the values fit above the tabs, and the tabs stay in view
 	await expect(page.getByRole("tab", {name: "Skills"})).toHaveCount(0);
 	await expect(page.getByRole("tab", {name: "Main"})).toHaveAttribute("aria-selected", "true");
 	await expect(page.locator(".skills-panel")).toBeVisible();
+});
+
+test("sheet on a phone: a save moves nothing, so no tap gets lost", async () => {
+	await page.setViewportSize({width: 320, height: 800});
+	const hero = page.url();
+	const {character} = await addCharacter({name: "Maximiliana of the Extraordinarily Long Names", levels: [{class: "fighter|tst", hp: null}]});
+	await page.goto(`/#/c/${character.id}/sheet`);
+	await expect(page.locator(".sheet-name")).toHaveText("Maximiliana of the Extraordinarily Long Names");
+	const isSave = url => url.pathname.startsWith("/api/characters/");
+	let release;
+	const held = new Promise(resolve => (release = resolve));
+	await page.route(isSave, async route => {
+		if (route.request().method() === "PATCH") await held;
+		await route.continue();
+	});
+	const topOf = () => page.locator(".roll-mode").evaluate(el => el.getBoundingClientRect().top + window.scrollY);
+	const before = await topOf();
+	await page.getByRole("button", {name: "Take damage", exact: true}).click();
+	await expect(page.getByText("Saving...")).toBeVisible();
+	expect(await topOf()).toBe(before);
+	expect(await layoutProblems(page)).toEqual([]);
+	await shoot(page, "saving-phone");
+	release();
+	await expect(page.getByText("Saving...")).toHaveCount(0);
+	expect(await topOf()).toBe(before);
+	await page.unroute(isSave);
+	await page.goto(hero);
+	await page.setViewportSize({width: 1280, height: 720});
 });
 
 test("sheet: change the character picture", async () => {

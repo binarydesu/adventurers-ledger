@@ -25,13 +25,10 @@ function NameBlock ({C, setState}) {
 	const stopXp = () => setState(s => {
 		delete s.xp;
 	});
-	let saved = null;
-	if (C.unsaved) saved = <span className="small text-danger no-print" role="status">{t("common.notSaved")}</span>;
-	else if (C.saving) saved = <span className="small muted no-print">{t("common.saving")}</span>;
 	return <div className="grow">
 		<div className="sheet-name-row">
 			<div className="sheet-name">{char.name || t("common.unnamed")}</div>
-			{saved}
+			{C.unsaved ? <span className="small text-danger no-print" role="status">{t("common.notSaved")}</span> : null}
 		</div>
 		<div className="muted">
 			{[sheet.species?.name, classes, sheet.background?.name].filter(Boolean).join(" · ")} <span className="pill">{char.ruleset}</span>{" "}
@@ -98,11 +95,14 @@ function SheetActions ({id, C, idx, setState, update, levelUp, onRest}) {
 
 /** `portraitSize` is smaller in a narrow window. */
 export function SheetHead ({id, C, idx, setState, update, portraitSize, levelUp, onRest}) {
+	const t = useT();
 	const {char, readOnly} = C;
 	const {sheet} = C.result;
 	const classNames = sheet.classes.map(c => c.name).join(" / ");
 	const setPicture = fields => update({...char, ...fields});
 	return <div className="sheet-head">
+		{/* It comes and goes with each change, so it takes no space. Else the page moves under the finger. */}
+		{C.saving && !C.unsaved ? <span className="sheet-saving muted no-print">{t("common.saving")}</span> : null}
 		<PortraitPicker id={id} char={char} classes={classNames} species={sheet.species?.name} size={portraitSize} onChange={readOnly ? null : setPicture} />
 		<NameBlock C={C} setState={setState} />
 		<SheetActions id={id} C={C} idx={idx} setState={setState} update={update} levelUp={levelUp} onRest={onRest} />
