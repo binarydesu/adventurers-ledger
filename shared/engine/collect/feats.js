@@ -7,8 +7,8 @@ const MAX_ROUND = 100;
 
 export class Feats {
 	/** It reads `featQueue`, and it fills the other collectors. */
-	constructor ({rules, notes, decisions, features, increases, grants, values, spells, optionPools, featQueue}) {
-		Object.assign(this, {rules, notes, decisions, features, increases, grants, values, spells, optionPools, featQueue});
+	constructor ({rules, notes, decisions, features, increases, grants, favored, values, spells, optionPools, featQueue}) {
+		Object.assign(this, {rules, notes, decisions, features, increases, grants, favored, values, spells, optionPools, featQueue});
 		this.masteries = 0; // the kinds of weapons for Weapon Mastery that feats add
 		this.read = []; // the entries of the queue, see Qualification. One with a feat also has `feat` and its `feature`.
 	}
@@ -36,6 +36,7 @@ export class Feats {
 		const idPrefix = `feat:${entry.originId}`;
 		entry.feat = feat;
 		entry.feature = this.features.add(feat, origin, {feat: true});
+		this.favored.add(entry.feature, idPrefix, origin);
 		chooseTraitOptions(feat, origin, {idPrefix, source: feat.source, flags: {feat: true}}, this);
 		this.increases.add(feat.ability, idPrefix, origin);
 		entry.partsAfter = this.increases.all.length;

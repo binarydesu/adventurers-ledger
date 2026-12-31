@@ -99,3 +99,13 @@ test("a free spell of a trait or a feat with uses in the data has one counter", 
 	assert.deepEqual(counters({traits: [named("Magic", text)]}), ["Magic 1/long"], "the data has no uses");
 	assert.deepEqual(counters({traits: [named("Magic", text)], feats: [{name: "Lore", entries: [], additionalSpells}]}).sort(), ["Magic 1/long", `${spell.name} 1/long`].sort(), "the free spell of another feature");
 });
+
+test("a feature can give each option of a kind another use", () => {
+	const once = "Once you invoke this sign, you can't do so again until you finish a short or long rest.";
+	const more = "You can invoke each sign you know from your Sign Maker feature twice, rather than once, and you regain all expended uses when you finish a short or long rest.";
+	for (const ruleset of RULESETS) {
+		const options = [{name: "Sun Sign", entries: [once]}, {name: "Moon Sign", entries: [once]}, {name: "Lamp", entries: [once]}];
+		assert.deepEqual(counters({ruleset, options}), ["Sun Sign 1/short", "Moon Sign 1/short", "Lamp 1/short"]);
+		assert.deepEqual(counters({ruleset, options, traits: [named("Sign Master", more)]}), ["Sun Sign 2/short", "Moon Sign 2/short", "Lamp 1/short"]);
+	}
+});

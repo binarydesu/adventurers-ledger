@@ -851,6 +851,7 @@ export default {
 	"choice.language": "Languages (choose {count})",
 	"choice.favoredEnemy": "Favored enemy (choose {count})",
 	"choice.favoredTerrain": "Favored terrain (choose {count})",
+	"choice.damageType": "Damage type (choose {count})",
 	"choice.tool": "Tools (choose {count})",
 	"choice.replaceSkill": "Another skill for {name} (choose {count})",
 	"choice.replaceTool": "Another tool for {name} (choose {count})",

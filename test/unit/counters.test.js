@@ -154,3 +154,16 @@ test("Flash of Genius of the 2024 artificer comes back on a short rest at higher
 	assert.deepEqual([flash(20)[0][2], flash(20, "efa", ring(false))[0][2]], ["short1", "short1"], "one use without an attuned item");
 	assert.deepEqual([flash(14, "tce")[0][2], flash(20, "tce", ring(true))[0][2]], ["long", "long"]);
 });
+
+test("features with limits that no text reader understands have their counters", () => {
+	const of = (name, cls, level, ruleset = "2014") => counters({
+		ruleset, classes: [{key: `${cls}|tst`, level, cls: {name: cls}}], features: [feature(name, cls)], mod: {int: 3}, pb: 3, totalLevel: level,
+	}).map(r => [r.name, r.max, r.recharge]);
+	for (const ruleset of ["2014", "2024"]) {
+		assert.deepEqual(of("Spell-Storing Item", "artificer", 11, ruleset), [["Spell-Storing Item", 6, "long"]]);
+		assert.deepEqual(of("Manifest Mind", "wizard", 6, ruleset), [["Manifest Mind", 1, "long"], ["Manifest Mind: Cast From Its Space", 3, "long"]]);
+		assert.deepEqual([1, 5, 6].map(level => of("Lunar Embodiment", "sorcerer", level, ruleset)[0][1]), [1, 1, 3]);
+	}
+	const weak = counters({classes: [{key: "artificer|tst", level: 11, cls: {name: "artificer"}}], features: [feature("Spell-Storing Item", "artificer")], mod: {int: 0}});
+	assert.equal(weak[0].max, 2, "at least two uses");
+});

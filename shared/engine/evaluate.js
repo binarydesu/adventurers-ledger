@@ -7,6 +7,7 @@
 import {abilityMod} from "../util.js";
 import {AbilityScores, checkBaseScores, customParts} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
+import {addArmorDefenses} from "./collect/armor-defenses.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
@@ -164,6 +165,7 @@ export function evaluate (char, idx, opts = {}) {
 
 	const inventory = readInventory(rules, notes);
 	addItemValues(collectors, inventory, species);
+	addArmorDefenses(collectors, inventory);
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
 	const states = addStates(collectors, inventory);
 	const switchedOn = readEffects(rules, states.effects);

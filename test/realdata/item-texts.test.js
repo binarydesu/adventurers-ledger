@@ -42,7 +42,7 @@ for (const ruleset of ["2014", "2024"]) {
 		};
 		const same = [];
 		for (const [key, item] of idx.items) {
-			const {twice, knownSkills, ...values} = itemValues(item);
+			const {twice, knownSkills, texts, ...values} = itemValues(item);
 			if (!listsOf(values).some(isFilled)) continue;
 			const without = {...idx, items: new Map(idx.items).set(key, {...item, entries: []})};
 			if (sheetWith(key) === sheetWith(key, without)) same.push(key);

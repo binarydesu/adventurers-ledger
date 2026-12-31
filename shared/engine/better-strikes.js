@@ -45,6 +45,10 @@ const BETTER_STRIKES = [
 	// "You can roll a d6 in place of the normal damage of your unarmed strike"
 	`^you can (?:roll|use) (?:an? )?(?:${DIE}|your (?<column>[a-z' ]{1,40}?) die)`
 		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,
+	// "The armor's gauntlets turn unarmed strikes with your hands into magic weapons that deal slashing damage, with a +1 bonus
+	// to attack and damage rolls and a damage die of 1d8"
+	`^(?:the|this|these|your) [^.,;:]{3,60} turns? (?:your )?unarmed strikes?(?: with your hands)? into (?:magic(?:al)? )?weapons that deal ${TYPE} damage,`
+		+ `(?: with an? \\+\\d+ bonus to (?:the )?attack and damage rolls)?,? (?:and|with) a damage die of ${DIE}(?=\\.|$)`,
 ].map(form => new RegExp(form, "i"));
 
 /** "This die changes as you gain monk levels, as shown in the Martial Arts column of the Monk table." */

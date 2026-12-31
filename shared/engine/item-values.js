@@ -13,7 +13,8 @@ import {textProficiencies} from "./text-proficiencies.js";
 
 const USING = "(?:wear(?:ing)?|hold(?:ing)?|carry(?:ing)?|wield(?:ing)?|grasp(?:ing)?|attuned to|bonded (?:to|with))";
 /** The item itself: "this armor", "it", "Snicker-Snack". Any other word can be a condition: "while wearing no armor". */
-const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted)\\b";
+const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted|indoors|outdoors"
+	+ "|(?:this|that) (?:state|form))\\b";
 const ITSELF = `(?:this|these|the|it|them|either|both|your|[A-Z])(?:(?!${OTHER_STATE})[^,.:;]){0,70}?`;
 const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}`
 	+ "(?: and (?:are )?attuned to it)?|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
@@ -21,8 +22,8 @@ const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urthermore|[Mm]
 /** "While you wear this cloak, " */
 const BEFORE = new RegExp(`^${JOINED}${IN_USE}(?:, | (?=you (?:have|gain|add|can)\\b))`);
 const ADDED = new RegExp(`^${JOINED}`);
-/** " while you wear this cloak" */
-const BEHIND = new RegExp(`,? ${IN_USE}(?=[.:]?$)`);
+/** " while you wear this cloak", also in "Whenever you roll Initiative while the bow is on your person, you can roll 1d10" */
+const BEHIND = new RegExp(`,? ${IN_USE}(?=[.:]?$|(?<=^[Ww]hen(?:ever)? you roll [Ii]nitiative .*), you )`);
 /** "The cloak grants you", "it grants a +2 bonus": the item gives it. */
 const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner)) )?(?=an? |resistance|immunity|darkvision|proficiency|advantage|the following)/i;
 const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|has|is|can)\b/i;
@@ -64,25 +65,63 @@ function linesOf (text) {
 	});
 }
 
-/** The entries in the words of a feature. A sentence with its own condition does not depend on the ones before it. */
-function asFeature (entries, onlyOwn, depth = 0) {
-	if (!Array.isArray(entries) || depth > 6) return [];
-	const own = [];
-	const rest = entries.map(entry => {
+const STATE_NAME = /\b(?:dormant|awakened|exalted|stirring|ascendant|slumbering|rank|level|form|cursed?|random)\b|\d/i;
+/** "You gain the following benefits:", when the words about the use are gone. */
+const LISTS_BENEFITS = /^you (?:also )?(?:gain|have) (?:all )?the following (?:additional )?benefits?[:.]+$/i;
+
+/** The player or the hour picks one of the parts: "choose one of the following options". */
+const ONE_OF_PARTS = /\b(?:choose|choice|one of the following|depending on|based on|transforms? into)\b/i;
+/** A named part that says what the item does. One such as "Awakened" is a state of the item. */
+const isNamedPart = ({type, name}) => [undefined, "entries"].includes(type) && Boolean(name) && !STATE_NAME.test(name);
+
+/** Whether a sentence binds its part to an action, a time or a choice. */
+const isBound = entry => typeof entry === "string" && (CONDITION.test(entry) || ONE_OF_PARTS.test(entry));
+
+/**
+ * The entries in the words of a feature: {own, apart, rest}. `apart` are named parts of their own. A sentence with its
+ * own condition does not depend on the ones before it. The same goes for a list behind it: "While you hold the pick, you
+ * gain the following benefits:".
+ */
+function splitOwn (entries, onlyOwn, depth) {
+	const [own, apart, rest] = [[], [], []];
+	if (!Array.isArray(entries) || depth > 6) return {own, apart, rest};
+	const isOneOf = entries.some(entry => typeof entry === "string" && ONE_OF_PARTS.test(entry));
+	let isOwnList = false;
+	for (const entry of entries) {
+		const isBehindOwn = isOwnList;
+		isOwnList = false;
 		if (typeof entry === "string") {
 			const lines = linesOf(entry);
-			own.push(...lines.filter(line => line.isOwn && !LIMITS.test(line.text)).map(line => line.text));
-			if (onlyOwn) return "";
-			return lines.filter(line => !line.isOwn || LIMITS.test(line.text)).map(line => line.text).join(" ");
+			const isFree = line => line.isOwn && !LIMITS.test(line.text);
+			own.push(...lines.filter(isFree).map(line => line.text));
+			isOwnList = Boolean(lines.at(-1)?.isOwn) && LISTS_BENEFITS.test(lines.at(-1).text);
+			if (!onlyOwn) rest.push(lines.filter(line => !isFree(line)).map(line => line.text).join(" "));
+			continue;
 		}
-		if (!entry || typeof entry !== "object") return entry;
+		if (!entry || typeof entry !== "object") {
+			rest.push(entry);
+			continue;
+		}
 		const inner = {...entry};
-		if (Array.isArray(entry.entries)) inner.entries = asFeature(entry.entries, onlyOwn, depth + 1);
+		if (Array.isArray(entry.entries)) {
+			const parts = splitOwn(entry.entries, onlyOwn, depth + 1);
+			// A part that says itself when its values count does not depend on the text before it.
+			const isApart = isNamedPart(entry) && !isOneOf && parts.own.length > 0 && !parts.own.some(isBound);
+			if (isApart) apart.push({...entry, entries: parts.own});
+			apart.push(...parts.apart);
+			inner.entries = [...(isApart ? [] : parts.own), ...parts.rest];
+		}
 		if (Array.isArray(entry.items)) inner.items = asFeature(entry.items, onlyOwn, depth + 1);
 		if (typeof entry.entry === "string") [inner.entry] = asFeature([entry.entry], onlyOwn, depth + 1).filter(text => typeof text === "string");
-		return inner;
-	});
-	return [...own, ...rest].filter(entry => entry !== "");
+		(isBehindOwn && entry.type === "list" ? own : rest).push(inner);
+	}
+	return {own, apart, rest: rest.filter(entry => entry !== "")};
+}
+
+/** The entries in the words of a feature, first what does not depend on the text before it. */
+function asFeature (entries, onlyOwn, depth = 0) {
+	const {own, apart, rest} = splitOwn(entries, onlyOwn, depth);
+	return apart.length ? [...apart, {type: "entries", entries: [...own, ...rest]}] : [...own, ...rest];
 }
 
 // ---------- Forms that only items have ----------
@@ -156,7 +195,7 @@ function withoutFields (rule, item) {
 const DRAWS_CARD = /\bdraw(?:s|n|ing)? (?:a|an|the|any|one|this|cards?)\b.*\bcards?\b|\bdraw this card\b/i;
 const NOTHING = {
 	resist: [], immune: [], vulnerable: [], conditionImmune: [], senses: [], speeds: [], rules: [], armorClass: null,
-	proficiencies: [], twice: [], knownSkills: [], canUse: false, others: [], rolls: {changes: [], notes: []},
+	texts: [], proficiencies: [], twice: [], knownSkills: [], canUse: false, others: [], rolls: {changes: [], notes: []},
 };
 
 /** The codes of the item types with attacks: melee, ranged and two for ammunition. */
@@ -180,7 +219,7 @@ function readTexts (entries) {
 	const ent = {entries: texts};
 	const {walk, rules, ...values} = fixedValues(ent);
 	const others = forOtherSpecies(entries).map(({species, entries: list}) => ({species, senses: fixedValues({entries: list}).senses}));
-	hit = {...values, ...forms, others, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants,
+	hit = {...values, ...forms, texts, others, rules: [...(walk ? [{speed: walk}] : []), ...rules], proficiencies: textProficiencies(ent).grants,
 		rolls: readLasting(ent).always};
 	cache.set(entries, hit);
 	return hit;
@@ -196,13 +235,14 @@ function readTexts (entries) {
  * - `canUse`: the character is proficient with the item itself
  * - `others`: [{species, senses}], the senses for a character of another species than the named ones
  * - `rolls`: {changes, notes}, see `rollsOf` in text-rolls.js
+ * - `texts`: the entries in the words of a feature, for the readers of attacks
  */
 export function itemValues (item) {
-	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls, ...found} = readTexts(item.entries);
+	const {senses, speeds, rules, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls, texts, ...found} = readTexts(item.entries);
 	return {
 		defenses: DEFENSE_KINDS.filter(kind => !item[kind]?.length).flatMap(kind => found[kind].map(value => ({kind, value}))),
 		speeds: item.modifySpeed ? [] : speeds,
 		rules: rules.map(rule => withoutFields(rule, item)).filter(Boolean),
-		senses, armorClass, proficiencies, twice, knownSkills, canUse, others, rolls: aboutItself(rolls, item),
+		senses, armorClass, proficiencies, twice, knownSkills, canUse, others, texts, rolls: aboutItself(rolls, item),
 	};
 }

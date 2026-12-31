@@ -44,7 +44,8 @@ const LISTS = [...DEFENSE_KINDS, "skills"];
 const SPEEDS = ["climb", "swim", "fly", "burrow"];
 
 /** One row of the values of a state in words. */
-function rowText (t, {kind, names, value, feet, times, of, attack, damage, words}) {
+function rowText (t, {kind, names, value, feet, times, of, attack, damage, words, note}) {
+	if (kind === "note") return rollNoteText(t, note);
 	if (kind === "saves") return t("states.saves", {names: names.map(name => t(`ability.${name}`)).join(", ")});
 	if (kind === "criticalFrom") return t("states.criticalFrom", {value});
 	if (times) return `${t(`states.${kind}`)} ${t("states.timesWalk", {times})}`;

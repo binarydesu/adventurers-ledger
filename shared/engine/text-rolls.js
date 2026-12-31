@@ -99,6 +99,18 @@ const WITH_PROFICIENCY = /^an ability check that (?:lets you add your proficienc
 /** "You gain a +5 bonus to Strength (Athletics) checks made to climb or swim." Without a condition, the number is in the value. */
 const BONUS = /^you(?: also)? (?:have|gain) an? \+(\d{1,2}) bonus (?:to|on) (.{5,200})$/i;
 
+/** "You add 1d10 to your Initiative rolls", "When you roll initiative, you can roll 1d10 and add the number rolled to the total" */
+const INITIATIVE_DIE = [
+	/^you (?:can )?add (?:an? )?(\d?d\d+) to (?:your )?initiative(?: rolls?)?(?: at the start of (?:every|each) combat)?$/i,
+	/^when(?:ever)? you roll (?:for )?initiative, you (?:can )?(?:roll|add) (?:an? )?(\d?d\d+)(?: and add (?:it|the (?:number rolled|result)))? to (?:the (?:total|roll|result)|(?:your )?initiative(?: roll)?)$/i,
+];
+
+/** A die that the character always adds to its initiative, in the form of `rollsOf`, or null. */
+function initiativeDieOf (line) {
+	const die = INITIATIVE_DIE.map(form => form.exec(line)?.[1]).find(Boolean);
+	return die ? {changes: [{target: "initiative", dice: `+${/^d/i.test(die) ? "1" : ""}${lc(die)}`}], notes: []} : null;
+}
+
 /** What the roll is for. The kind of weapon and the use of an item are no such condition: text-effects.js counts them. */
 const PURPOSE = /^(?:(?:you )?(?:make|made) (?!with\b|using\b)|that |to |against |related |involving )/i;
 
@@ -139,7 +151,7 @@ function fromModes (modes) {
 }
 
 /**
- * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages and disadvantages that always
+ * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages, disadvantages and dice that always
  * count, in the form of an effect. `notes` are for the player: {targets, kind, condition, value?}. `kind` is "advantage", "disadvantage",
  * "lowest" (a lower roll counts as `value`), "lucky" (a 1 can be rolled again) or "failed" (a failed roll can be rolled
  * again) or "bonus" (`value` is added). The target "proficient" stands for the skills and tools with a proficiency.
@@ -153,7 +165,7 @@ export function rollsOf (sentence) {
 	const [, failed, madeAndFailed] = FAILED.exec(line) || [];
 	const about = low || one || failed || madeAndFailed;
 	const rolls = about && rollsIn(about);
-	if (!rolls) return bonusOf(line);
+	if (!rolls) return initiativeDieOf(line) || bonusOf(line);
 	const kind = (low && "lowest") || (one && "lucky") || "failed";
 	return {changes: [], notes: [{...rolls, kind, ...(value ? {value: Number(value)} : {})}]};
 }

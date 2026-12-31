@@ -300,6 +300,9 @@ function readExpertise (text) {
 
 /** After such words, a value can depend on an action, a time or a rest. */
 const STARTS = /\bas an? (?:[a-z]+ )?(?:action|reaction)\b|\b(?:bonus|magic) action\b|\b(?:until|while|during|lasts?|expend|spend|transform)\b|\bfor (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?\b|\b(?:when|whenever|each time|after) you (?:finish|complete|take) a\b/;
+/** "you can ignore the effects of exhaustion until you suffer level 6 exhaustion": no state starts here. */
+const TO_THE_LAST_LEVEL = /\buntil you suffer level \d exhaustion\b/g;
+const startsSomething = line => STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""));
 const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line));
 const READ = {
 	...READING.uses,
@@ -312,7 +315,7 @@ const FROM_LEVEL = /^(?:also )?(?:(?:starting|beginning) )?(?:at|from|by|when yo
 const isLater = (text, level) => Boolean(level) && Number(FROM_LEVEL.exec(text)?.[1]) > level;
 
 function readBlock ({lines, above}, {className, level}, out) {
-	const isStarted = line => STARTS.test(lc(line)) || isOption(line);
+	const isStarted = line => startsSomething(lc(line)) || isOption(line);
 	if (above.some(isStarted)) return;
 	const grants = [];
 	const expertise = [];
@@ -354,7 +357,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 		const expert = readExpertise(text);
 		if (expert) expertise.push(...(expert === "same" ? namedSkills(last) : expert));
 		// What follows can depend on this sentence, and what stands before it does not.
-		else if (STARTS.test(lc(line))) break;
+		else if (startsSomething(lc(line))) break;
 		else if (isOption(line)) isAfterChoice = true;
 	}
 	out.grants.push(...grants);

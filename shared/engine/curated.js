@@ -224,6 +224,13 @@ export const FEATURE_RESOURCES = [
 		feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int),
 		recharge: (l, c) => (l < 14 || c.classKey !== "artificer|efa" ? "long" : l >= 20 && c.attuned ? "short" : "short1"),
 	},
+	// The stored spell works this many times. The next long rest stores a new one.
+	{feature: "Spell-Storing Item", cls: "artificer", uses: (l, c) => Math.max(2, 2 * c.mod.int), recharge: "long"},
+	// The feature has two limits: how often the mind appears, and how many spells the wizard casts from its place.
+	{feature: "Manifest Mind", cls: "wizard", uses: () => 1, recharge: "long"},
+	{feature: "Manifest Mind", cls: "wizard", label: "Manifest Mind: Cast From Its Space", uses: (l, c) => c.pb, recharge: "long"},
+	// One spell of the current phase, and from level 6 on one of each of the three phases.
+	{feature: "Lunar Embodiment", cls: "sorcerer", uses: l => (l >= 6 ? 3 : 1), recharge: "long"},
 	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
 	{feature: "Dread Lord", cls: "paladin", uses: () => 1, recharge: "long"},
 	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},

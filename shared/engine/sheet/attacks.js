@@ -18,6 +18,7 @@ import {clampInt} from "../numbers.js";
 import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {rollField} from "../proficiency.js";
 import {itemValues} from "../item-values.js";
+import {weaponAbilities} from "../weapon-abilities.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
 import {masteryNames} from "../weapon-mastery.js";
 import {attackFacts} from "../turn-attacks.js";
@@ -114,6 +115,13 @@ function ammoOfRow (ammo) {
 /** What a weapon or its ammunition adds to the attack roll or the damage by its magic. */
 const weaponBonus = (item, prop) => itemBonus(item, "bonusWeapon") + itemBonus(item, prop);
 
+/** The ability of a weapon by its properties. The text of an item in use can allow a better one. */
+function abilityOfWeapon ({mod}, {item, active}, {isRanged, canUseBoth}) {
+	const usual = isRanged ? ["dex"] : ["str", ...(canUseBoth ? ["dex"] : [])];
+	const all = active ? [...usual, ...weaponAbilities(itemValues(item).texts)] : usual;
+	return all.reduce((best, next) => (mod[next] > mod[best] ? next : best));
+}
+
 /** `own` {ability, optional} is an ability that the weapon uses instead, or that it can use (`optional`). */
 function weaponAttack (facts, style, {entry, item, active, own = null, isKnown = false}) {
 	const {mod, pb, prof, ruleset, inventory} = facts;
@@ -122,9 +130,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const isThrown = properties.includes("T");
 	const isMonk = isMonkWeapon(item, properties, ruleset);
 	const monkDie = isMonk ? style.martialArts : null;
-	let ability = isRanged ? "dex" : "str";
-	if (properties.includes("F") || monkDie) ability = mod.dex > mod.str ? "dex" : "str";
-
+	let ability = abilityOfWeapon(facts, {item, active}, {isRanged, canUseBoth: properties.includes("F") || monkDie});
 	if (own && (!own.optional || mod[own.ability] > mod[ability])) ({ability} = own);
 
 	const proficient = isKnown || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
@@ -262,6 +268,9 @@ function withLevels ({classes}, named) {
 	});
 }
 
+/** The items in use, each with its texts in the words of a feature. */
+const itemTexts = ({inventory}) => inventory.filter(row => row.active).map(({item}) => ({name: item.name, entries: itemValues(item).texts}));
+
 /** The unarmed strike with the highest damage. A feature can give a die that goes with its own ability only. */
 function bestStrike (facts, style) {
 	const {mod, pb, named, withUses, classes} = facts;
@@ -269,7 +278,7 @@ function bestStrike (facts, style) {
 	// The text of a natural weapon is about the row of this weapon.
 	const withWeapon = new Set(naturalWeapons(withLevels(facts, named), facts.totalLevel).map(weapon => weapon.feature));
 	const texts = withUses.filter(n => !withWeapon.has(n.name));
-	const better = betterStrikes(withLevels(facts, texts), classes, style, facts.totalLevel)
+	const better = betterStrikes([...withLevels(facts, texts), ...itemTexts(facts)], classes, style, facts.totalLevel)
 		.flatMap(({abilities, ...strike}) => abilities.map(ability => ({...strike, ability})));
 	return [strikeValues(facts, style), ...better].reduce((best, next) => (valueOf(next) > valueOf(best) ? next : best));
 }

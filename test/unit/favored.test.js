@@ -68,3 +68,22 @@ test("a feature can name the enemies, and other texts give nothing", () => {
 		assert.deepEqual(favoredOf({entries: [text]}), {picks: [], names: [], uses: []}, text);
 	}
 });
+
+test("a feat or an option can give a favored enemy too, and a feat can ask for a type of damage", () => {
+	const spells = "Spells you cast ignore resistance to damage of the chosen type.";
+	const list = "choose one of the following damage types: acid, cold, or fire.";
+	for (const ruleset of RULESETS) {
+		const change = data => {
+			data.feat.push({name: "Hot Hands", source: "HB", category: "O", entries: [`When you gain this feat, ${list}`, spells]});
+			data.feat.push({name: "Old Hunter", source: "HB", category: "O", entries: FOE.entries});
+			data.feat.push({name: "Ward", source: "HB", category: "O", entries: [`When you finish a long rest, ${list}`, spells]});
+			data.optionalfeature.push({name: "Young Hunter", source: "HB", featureType: ["EI"], entries: FOE.entries});
+		};
+		const hunter = choices => run({ruleset, change, char: {choices, pools: {"extra:feats": ["hot hands|hb", "old hunter|hb", "ward|hb"], "extra:options": ["young hunter|hb"]}}});
+		const open = favored(hunter({}));
+		assert.deepEqual(open.map(({labelKey}) => labelKey).sort(), ["choice.damageType", "choice.favoredEnemy", "choice.favoredEnemy"]);
+		const damage = open.find(({labelKey}) => labelKey === "choice.damageType");
+		assert.deepEqual(labels(damage), ["Acid", "Cold", "Fire"]);
+		assert.deepEqual(hunter({[damage.id]: ["fire"]}).features.find(({name}) => name === "Hot Hands").picked, ["Fire"]);
+	}
+});
