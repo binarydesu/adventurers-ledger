@@ -5,6 +5,7 @@
 // when it is on another version of the spell: the names count. An effect without the mark comes from another character, or
 // needs no concentration.
 import {SPELL_EFFECTS} from "./curated.js";
+import {makeSourceFilter, spellFitsRuleset} from "./sources.js";
 import {spellValues} from "./spell-values.js";
 import {lc} from "../util.js";
 
@@ -97,15 +98,21 @@ export function activeSpellEffects (state, idx, names = []) {
 }
 
 /**
- * What "+ Effect" offers: one row for each spell of the data with an effect. The version of the ruleset comes first.
- * When this version has no effect, the older one is not offered, because it does something else.
+ * What "+ Effect" offers: one row for each spell of the data with an effect. `policy` has the allowed sources, and the spell
+ * must belong to the ruleset. The version of the handbook comes first. When this version has no effect, the older one is not
+ * offered, because it does something else.
  */
-export function offeredSpellEffects (idx, ruleset) {
-	const first = ruleset === "2024" ? "xphb" : "phb";
+export function offeredSpellEffects (idx, ruleset, policy) {
+	const handbook = ruleset === "2024" ? "xphb" : "phb";
+	const allowed = makeSourceFilter(policy);
+	const isOffered = spell => allowed(spell.source) && spellFitsRuleset(idx, spell, ruleset);
+	const ofHandbook = key => idx.spells.get(`${nameOf(key)}|${handbook}`);
 	const byName = new Map();
 	for (const [key, spell] of idx.spells) {
+		if (!isOffered(spell)) continue;
 		const row = spellEffect(key, idx);
-		if (!row || (!key.endsWith(`|${first}`) && idx.spells.get(`${nameOf(key)}|${first}`))) continue;
+		const better = ofHandbook(key);
+		if (!row || (better && better !== spell && isOffered(better))) continue;
 		byName.set(nameOf(key), {
 			key,
 			name: spell.name,

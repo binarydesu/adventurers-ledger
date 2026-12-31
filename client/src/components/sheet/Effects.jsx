@@ -174,7 +174,7 @@ function EffectPicker ({char, sheet, idx, policy, update, setState, onNew, onEdi
 	const t = useT();
 	const [q, setQ] = useState("");
 	const fits = e => e.name.toLowerCase().includes(q.trim().toLowerCase());
-	const offered = useMemo(() => offeredSpellEffects(idx, char.ruleset), [idx, char.ruleset]);
+	const offered = useMemo(() => offeredSpellEffects(idx, char.ruleset, policy), [idx, char.ruleset, policy]);
 	const masteries = lastingMasteries(idx, {ruleset: char.ruleset, policy}).filter(fits);
 	const marks = char.state.masteryMarks || [];
 	const putMark = mark => {

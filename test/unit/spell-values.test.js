@@ -63,6 +63,24 @@ test("a spell of homebrew stands in the list of effects and changes the sheet, i
 	}
 });
 
+test("the list of effects has only allowed books and the own version of the rules", () => {
+	const bark = (source, name = "Moss Coat") => ({...spell(name, "Until the spell ends, the target gains a +1 bonus to AC."), source});
+	const data = fixtureData();
+	data.sources = [...(data.sources || []), {id: "OLD", edition: "2014"}, {id: "NEW", edition: "2024"}, {id: "HB", homebrew: true}];
+	data.spell.push(bark("OLD"), bark("NEW"), bark("HB", "Bark Coat"), bark("PHB", "Shield"), bark("XPHB", "Shield"), bark("HB", "Shield"));
+	const idx = createIndex(data);
+	const made = new Set(["moss coat", "bark coat", "shield"]);
+	const keysOf = (ruleset, policy) => offeredSpellEffects(idx, ruleset, policy).map(({key}) => key).filter(key => made.has(key.split("|")[0]));
+	const only = (...list) => ({mode: "whitelist", list});
+	for (const [ruleset, own, handbook] of [["2014", "old", "phb"], ["2024", "new", "xphb"]]) {
+		assert.deepEqual(keysOf(ruleset), ["bark coat|hb", `moss coat|${own}`, `shield|${handbook}`], ruleset);
+		assert.deepEqual(keysOf(ruleset, only(own)), [`moss coat|${own}`], ruleset);
+		// The version of a homebrew book counts when the book of the rules is not allowed.
+		assert.deepEqual(keysOf(ruleset, only("HB")), ["bark coat|hb", "shield|hb"], ruleset);
+		assert.deepEqual(keysOf(ruleset, {mode: "blacklist", list: ["HB"]}), [`moss coat|${own}`, `shield|${handbook}`], ruleset);
+	}
+});
+
 test("a spell with a choice needs one of its options", () => {
 	const ward = spell("Ward", "For the duration, the target has resistance to one damage type of your choice: acid, cold, or fire.");
 	const {idx} = sheetWith([ward]);

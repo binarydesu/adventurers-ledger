@@ -1447,7 +1447,7 @@ export default {
 	"marks.until.end": "until the end of the attacker's next turn",
 	"effects.spellsHelp": "The effect of a spell on you, also from another caster. It ends with ✕ or with a rest. When you concentrate on its spell, it also ends with the concentration.",
 	"effects.none": "Make an effect such as a blessing once, with its bonuses. Then switch it on and off here.",
-	"effects.noMatch": "No effect has this name.",
+	"effects.noMatch": "No effect of the allowed books has this name.",
 	"effects.addOf": "Add {name}",
 	"effects.end": "End",
 	"effects.endOf": "End {name}",
