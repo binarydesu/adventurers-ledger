@@ -98,12 +98,15 @@ export function PartyPage ({id, view}) {
 	const [table, setTable, tableAsked] = useTable(id);
 	const {party, setParty, log, addRoll, treasury, showTreasury, fight, load, error, connected} = usePartyData(id);
 	const firstOwn = party?.myCharacters[0] || null;
+	const criticalRule = party?.variants?.critical || null;
 	useEffect(() => {
 		if (!party) return undefined;
-		setRollTarget({partyId: party.id, partyName: party.name, dm: party.role === "dm", characterId: party.role === "dm" ? null : firstOwn});
+		setRollTarget({
+			partyId: party.id, partyName: party.name, dm: party.role === "dm", characterId: party.role === "dm" ? null : firstOwn, criticalRule,
+		});
 		return () => setRollTarget(null);
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- each answer of the server is a new object
-	}, [party?.id, party?.role, party?.name, firstOwn, setRollTarget]);
+	}, [party?.id, party?.role, party?.name, firstOwn, criticalRule, setRollTarget]);
 	const clocks = useClocks(id);
 	const sidekicks = useSidekicks(id);
 	// The table and the clocks stand above the buttons. If they came later, a button would move away under the finger.

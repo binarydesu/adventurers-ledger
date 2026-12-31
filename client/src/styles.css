@@ -660,6 +660,10 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .effect-dialog__row > button { width: auto; }
 @media (max-width: 520px) { .effect-dialog__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .effect-dialog__row > select:first-child { grid-column: 1 / -1; } }
 .attack-critical { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+/* The column of the damage is narrow on a tablet. */
+.attack-critical .btn { display: inline-block; height: auto; max-width: 100%; white-space: normal; text-align: left; }
+.attack-critical .btn b { white-space: nowrap; }
+.rd .attack-critical, .rd__roller + .attack-critical { display: inline-flex; margin: 0 4px; vertical-align: middle; }
 .item-dialog .invalid { border-color: var(--c-danger); }
 /* A spell scroll: below its name the spell, the state and the numbers, then the buttons. */
 .inv-scroll { margin-top: 2px; }

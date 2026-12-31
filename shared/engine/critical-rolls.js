@@ -58,6 +58,7 @@ function isInRange (scope, row, ruleset) {
 	const has = word => new RegExp(`\\b${word}`).test(scope.words);
 	if (scope.type && damageTypeName(row.damageType) !== scope.type) return false;
 	if ((has("melee") && !row.reach && !has("ranged")) || (has("ranged") && !row.range && !has("melee"))) return false;
+	if (row.isForm) return !(has("weapon") || has("unarmed") || has("spell")) || (has("weapon") && ruleFor(ruleset, "strikeIsWeaponAttack"));
 	if (row.isSpell) return has("spell") || !(has("weapon") || has("unarmed"));
 	if (isUnarmed(row)) return has("unarmed") || !(has("weapon") || has("spell")) || (has("weapon") && ruleFor(ruleset, "strikeIsWeaponAttack"));
 	return has("weapon") || !(has("unarmed") || has("spell"));
@@ -66,7 +67,7 @@ function isInRange (scope, row, ruleset) {
 /**
  * The lowest number on the d20 that makes an attack critical, with what gives it: {from, reasons}, or null for 20. The best
  * "19 or 20" counts, and what lowers the number comes on top. `own` are ranges of the weapon itself. `row` is an attack of
- * the sheet, or {isSpell: true} for the spell attacks.
+ * the sheet, {isSpell: true} for the spell attacks, or {isForm: true, reach} for the attacks of a Wild Shape form.
  */
 export function criticalOf (ranges, row, {ruleset, own = []}) {
 	const all = [...own, ...ranges.filter(one => isInRange(one.for, row, ruleset))];

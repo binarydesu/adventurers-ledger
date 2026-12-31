@@ -1,6 +1,6 @@
 // The rows of the box "Actions": a weapon, a spell and a feature. All of them have the same columns: the name, the to-hit
 // value or the save, the damage, the range, and at the end "Cast" or the uses. The rules are in @shared/engine/actions.js.
-import {useMemo, useState} from "react";
+import {Fragment, useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {damageType, isConcentration, spellLevelLabel, spellRangeShort} from "../../lib/format.js";
@@ -12,10 +12,12 @@ import {RollBonus} from "../RollBonus.jsx";
 import {Counter} from "../Counter.jsx";
 import {rollName} from "./CastDialog.jsx";
 import {AmmoField, DrinkButton} from "./Consumables.jsx";
+import {CriticalDamage, CriticalFrom, CriticalOfHit} from "../CriticalDamage.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
 import {StateButton, stateOfRow} from "./States.jsx";
-import {criticalDice, d20Expr} from "@shared/dice.js";
+import {d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
+import {isOfHit} from "./sheet-rolls.js";
 import {hasNick} from "@shared/engine/actions.js";
 import {timeText} from "@shared/engine/attack-time.js";
 import {masteryOf} from "@shared/engine/mastery-rules.js";
@@ -89,15 +91,15 @@ const hasDice = expression => /d/.test(expression || "");
 
 function WeaponDamage ({a, attacks}) {
 	const t = useT();
-	const {critical, damage, criticalDamage} = attacks;
+	const {critical, damage, criticalRoll, rule} = attacks;
 	/** Another damage of the weapon: with two hands or thrown. */
 	const other = (dice, suffix, title) => <button type="button" className="rollable" title={t(title)} onClick={() => damage(a, dice, suffix)}>
 		{dice}
 	</button>;
 	// The additional dice of a critical hit are dice of the weapon, so its extra damage has none.
 	const rolled = [
-		...[a.damage, a.versatile, a.thrownDamage].filter(hasDice).map(dice => ({dice, more: extraDice(a.criticalDice, dice)})),
-		...(a.extra || []).map(x => x.dice).filter(hasDice).map(dice => ({dice, more: ""})),
+		...[a.damage, a.versatile, a.thrownDamage].filter(Boolean).map(dice => ({dice, more: extraDice(a.criticalDice, dice), group: "weapon"})),
+		...(a.extra || []).map(x => ({dice: x.dice})),
 	];
 	return <>
 		{a.damage ? <button type="button" className="rollable" title={t("sheet.damage")} onClick={() => damage(a, a.damage)}>{a.damage}</button> : "—"}{" "}
@@ -110,18 +112,14 @@ function WeaponDamage ({a, attacks}) {
 			<button type="button" className="rollable" aria-label={t("sheet.offhandOf", {name: a.name})}
 				onClick={() => damage(a, a.offhand, " (off-hand)")}>{a.offhand}</button>
 		</div> : null}
-		{critical === a.id && hasDice(a.damage)
-			? <div className="attack-critical" role="status">
-				{rolled.map(({dice, more}, i) => <button key={i} type="button" className="btn btn-xs btn-primary" onClick={() => criticalDamage(a, dice, more)}>
-				{t("sheet.critical")}{" "}
-				<b>{criticalDice(dice)}{more}</b>
-			</button>)}
+		{critical?.of === a.id
+			? <CriticalDamage key={critical.roll} rolls={rolled} rule={rule} onRoll={one => criticalRoll({...one, tags: d20Tags.damage}, a.name)}>
 				{a.criticalDice ? <div className="small muted">
 					{t("why.criticalDice", {names: a.criticalDice.map(x => `${x.name} (+${x.count})`).join(", ")})}
 				</div> : null}
-			</div>
+			</CriticalDamage>
 			: null}
-		{a.critical ? <div className="small muted">{t("why.criticalFrom", {from: a.critical.from, names: a.critical.reasons.join(", ")})}</div> : null}
+		<CriticalFrom critical={a.critical} />
 		{a.duelingApplies ? <div className="small muted">{t("sheet.dueling")}</div> : null}
 	</>;
 }
@@ -221,15 +219,18 @@ export function WeaponRow ({a, sheet, features, idx, attacks, change, showEnd}) 
 	</>;
 }
 
-/** The dice of the classes, such as Sneak Attack. */
-export function ClassDice ({sheet, roll}) {
+/** The dice of the classes, such as Sneak Attack. After a critical hit, the ones that deal damage have a button for it. */
+export function ClassDice ({sheet, roll, attacks}) {
 	const t = useT();
 	return <div className="class-dice" role="group" aria-label={t("sheet.classDice")} data-testid="class-dice">
 		{sheet.classDice.map(d => {
 			const title = t("sheet.classDiceOf", {name: d.name, cls: d.className});
 			return d.dice
-				? <button key={d.id} type="button" className="btn btn-sm class-dice__die" title={title}
-					onClick={() => roll({expression: d.value, label: d.name, kind: d.damage ? "damage" : "other"})}>{d.name} <b>{d.value}</b></button>
+				? <Fragment key={d.id}>
+					<button type="button" className="btn btn-sm class-dice__die" title={title}
+						onClick={() => roll({expression: d.value, label: d.name, kind: d.damage ? "damage" : "other"})}>{d.name} <b>{d.value}</b></button>
+					{d.damage ? <CriticalOfHit attacks={attacks} dice={d.value} name={d.name} /> : null}
+				</Fragment>
 				: <span key={d.id} className="class-dice__bonus small" title={title}>{d.name} <b>{d.value}</b></span>;
 		})}
 	</div>;
@@ -285,14 +286,18 @@ const featureDetails = (row, sheet) => ({
 const ROW_NUMBERS = 3;
 
 /** The save DC, the healing, the temporary hit points and the damage that the text of a feature gives, for its row. */
-function RowNumber ({number: {kind, text, ability}, name, roll}) {
+function RowNumber ({number: {kind, text, ability}, name, roll, attacks = null}) {
 	const t = useT();
 	const words = kind === "dc" && ability
 		? t("mastery.save", {ability: t(`abilityShort.${ability}`), dc: text})
 		: t(`sheet.actions.number.${kind}`, {n: text});
 	if (!hasDice(text)) return words;
-	return <button type="button" className="rollable" title={t("entries.roll", {dice: text})}
-		onClick={() => roll({expression: text.replace(/\s/g, ""), label: name, kind: kind === "damage" ? "damage" : "other"})}>{words}</button>;
+	const expression = text.replace(/\s/g, "");
+	return <>
+		<button type="button" className="rollable" title={t("entries.roll", {dice: text})}
+			onClick={() => roll({expression, label: name, kind: kind === "damage" ? "damage" : "other"})}>{words}</button>
+		{attacks && kind === "damage" ? <CriticalOfHit attacks={attacks} dice={expression} name={name} /> : null}
+	</>;
 }
 
 /** The damage of an attack has its own column. */
@@ -322,12 +327,14 @@ export function FeatureRow ({row, resources, state, setState, potion = null, she
 	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
 	const place = row.attack?.isFromElsewhere ? [<Elsewhere key="elsewhere" />] : [];
 	const numbers = useMemo(() => rowNumbers(row, sheet), [row, sheet]);
+	// The damage of a saving throw has no critical hit.
+	const ofHit = numbers.some(({kind}) => kind === "dc") || !isOfHit(row.entries) ? null : attacks;
 	const starts = setState ? stateOfRow(sheet, row) : null;
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
 	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row, sheet))}
 		below={<WeaponPick row={row} onPick={onPick} />}
 		sub={[...featureOrigin(row, t), ...weapon, ...place, ...time,
-			...numbers.map(number => <RowNumber key={`${number.kind} ${number.text}`} number={number} name={row.name} roll={roll} />),
+			...numbers.map(number => <RowNumber key={`${number.kind} ${number.text}`} number={number} name={row.name} roll={roll} attacks={ofHit} />),
 			...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
 		end={resources.length || potion || starts ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
@@ -357,7 +364,7 @@ function spellNotes (row, sp, manyClasses, t) {
  * `values` come from spellValues. A cantrip rolls at once. A spell with a cost opens "Cast" first, so that no spell goes
  * without its slot. `onCast` is null for a viewer who cannot change the play state.
  */
-export function SpellRow ({row, sp, values, manyClasses, resources, state, setState, onCast, roll, modeOf, mods, showEnd}) {
+export function SpellRow ({row, sp, values, manyClasses, resources, state, setState, onCast, roll, modeOf, mods, attacks, spellCritical = null, showEnd}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const {attack, save, rolls, kinds, cast} = values;
@@ -377,9 +384,12 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 	dice.forEach((d, i) => {
 		if (i < Math.min(dice.length, 2) - 1 && d.kinds.join() === dice[i + 1].kinds.join()) d.kinds = [];
 	});
-	const rollAttack = e => roll({
-		expression: d20Expr(attack), label: `${sp.name} (spell attack)`, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)
-	});
+	const rollAttack = async e => {
+		const label = `${sp.name} (spell attack)`;
+		const entry = await roll({expression: d20Expr(attack), label, kind: "attack", tags: ["spellAttack"], mode: modeOf(e)});
+		attacks.rolled(row.id, entry, spellCritical?.from, true);
+	};
+	const {critical} = attacks;
 	/** The abilities of the saving throw in full, with the DC. */
 	const saveTitle = () => {
 		const names = save.abilities.map(a => t("effects.target.saveOf", {ability: t(`ability.${a}`)})).join(", ");
@@ -404,6 +414,9 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 				<span className="small muted">{names.filter(Boolean).join(" / ")}</span>
 			</span>)}
 			{dice.length > 2 ? <span className="small muted"> / …</span> : null}
+			{!cast && critical?.of === row.id ? <CriticalDamage key={critical.roll} rule={attacks.rule} onRoll={one => attacks.criticalRoll(one, sp.name)}
+				rolls={rolls.filter(r => r.kind === "damage").map(r => ({dice: r.expression}))} /> : null}
+			{attack == null ? null : <CriticalFrom critical={spellCritical} />}
 		</> : kinds.length ? <span className="small muted">{kinds.map(k => (k === "heal" ? t("sheet.actions.healing") : k)).join(", ")}</span> : "—"}
 		range={spellRangeShort(sp) || "—"} wideEnd={isWide(resources, MAX_SPELL_COUNTER)} showEnd={showEnd}
 		end={resources.length || onCast ? <>

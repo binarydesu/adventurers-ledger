@@ -27,10 +27,10 @@ const membersOf = async (app, base) => (await app.api("GET", base)).party.member
 const stateOf = (app, at) => app.api("GET", at);
 
 for (const ruleset of ["2014", "2024"]) test(`with the ${ruleset} rules, a character follows the party before the table opens, and joins it then`, async t => {
-	const {gm, player, link, party, base, at, join, openTable} = await prepared(t, {party: {ruleset, settings: {variants: {rests: "gritty"}}}});
+	const {gm, player, link, party, base, at, join, openTable} = await prepared(t, {party: {ruleset, settings: {variants: {rests: "gritty", critical: "double"}}}});
 	const seen = (await player.api("POST", "/api/parties/look", {code: link})).party;
 	assert.deepEqual([seen.name, seen.ruleset, seen.closed, seen.brews], ["Fellowship", ruleset, true, ["TST"]]);
-	assert.deepEqual([seen.sourcePolicy, seen.variants], [{mode: "whitelist", list: ["XPHB", "TST"]}, {rests: "gritty"}]);
+	assert.deepEqual([seen.sourcePolicy, seen.variants], [{mode: "whitelist", list: ["XPHB", "TST"]}, {rests: "gritty", critical: "double"}]);
 
 	const hero = await create(player, "Frodo", {ruleset});
 	const joined = await join(player, hero.id, link);

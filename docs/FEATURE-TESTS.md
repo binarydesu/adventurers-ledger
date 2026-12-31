@@ -387,6 +387,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/skills.test.js: a skill of a homebrew book counts when the character has it, with the ability of the book
 - The DM can choose variants
   - e2e/variants.spec.js: party settings: the DM chooses a variant of the rules, and every sheet of the party follows
+- Critical hits
+  - e2e/critical.spec.js: critical hits: a character without a party chooses the rule, and weapons, Sneak Attack, spells and companions follow
+  - unit/critical-dice.test.js: the rule of the table changes the dice of a critical hit, and additional dice roll once
 - Skills of a book
   - e2e/variants.spec.js: party settings: a book adds its skills to every sheet, and a new character takes one in the place of another
   - unit/skills.test.js: the variant of the party counts for every character, also for one of another book

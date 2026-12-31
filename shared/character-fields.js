@@ -9,14 +9,14 @@
 
 /** One field each, with one value. */
 const WHOLE = [
-	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "plan", "startingGear", "actionList",
+	"name", "ruleset", "sourcePolicy", "abilities", "species", "background", "levels", "plan", "startingGear", "actionList", "criticalRule",
 	"portrait", "crest", "avatar", "picture",
 	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration",
 	"state.inspiration", "state.wildShape", "state.xp", "state.spellPoints",
 	"state.turns", "state.ended", "state.cover",
 ];
 /** A document without a value for one of these does not have the field at all. The others have null. */
-const ABSENT_WHEN_EMPTY = ["startingGear", "actionList", "plan", "state.xp", "state.spellPoints", "state.turns", "state.ended", "state.cover"];
+const ABSENT_WHEN_EMPTY = ["startingGear", "actionList", "criticalRule", "plan", "state.xp", "state.spellPoints", "state.turns", "state.ended", "state.cover"];
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
 	"subclasses", "choices", "pools", "copiedSpells", "details", "currency",
@@ -67,11 +67,13 @@ export function parseField (field) {
 
 /** The groups of the play state that an older version does not know. The table of a DM with it refuses a whole request with one of them. */
 const NEW_STATE = ["modes", "spellEffects", "masteryMarks", "paid", "timers", "turns", "ended", "cover"];
-export const isNewField = field => NEW_STATE.some(k => String(field).split("/")[0] === `state.${k}`);
+/** The same for the other groups. */
+const NEW_GROUPS = ["criticalRule"];
+export const isNewField = field => [...NEW_STATE.map(k => `state.${k}`), ...NEW_GROUPS].includes(String(field).split("/")[0]);
 export function withoutNewFields (data) {
-	if (!isObj(data.state)) return data;
-	const known = Object.entries(data.state).filter(([group]) => !NEW_STATE.includes(group));
-	return {...data, state: Object.fromEntries(known)};
+	const without = (entries, groups) => Object.fromEntries(Object.entries(entries).filter(([group]) => !groups.includes(group)));
+	const known = without(data, NEW_GROUPS);
+	return isObj(data.state) ? {...known, state: without(data.state, NEW_STATE)} : known;
 }
 
 /** These belong to the player alone. The DM and the other players never get them. */

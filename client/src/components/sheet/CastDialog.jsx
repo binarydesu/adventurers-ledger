@@ -12,6 +12,8 @@ import {applyCast, castChoices, defaultChoice, spellRolls} from "@shared/engine/
 import {newState} from "@shared/character.js";
 import {PutOnMe, canPutOnMe} from "./Effects.jsx";
 import {RollBonus} from "../RollBonus.jsx";
+import {CriticalDamage, CriticalFrom} from "../CriticalDamage.jsx";
+import {isOfHit} from "./sheet-rolls.js";
 
 const DONE_TIME = 7000; // ms. Long enough to read the saving throw to the table.
 
@@ -26,6 +28,9 @@ function afterCast ({spell, row, done, sheet, idx}) {
 	const hasEffect = canPutOnMe(row.key, spell.name, sheet, idx);
 	return {...found, attack, isEmpty: done.kind !== "dice" && !found.rolls.length && !found.higher && !attack && !hasEffect};
 }
+
+/** Whether a spell adds its damage to the hit of a weapon, such as a smite: a bonus action without a saving throw. */
+const isWithHit = spell => !spell.savingThrow?.length && (spell.time || []).some(({unit}) => unit === "bonus") && isOfHit(spell.entries);
 
 /** The saving throw against the spell, or null. */
 function saveText (t, {spell, row}) {
@@ -83,7 +88,7 @@ export function rollName (t, r) {
  * `cast` is what the tab opened: {spell, row, choices, slotsFit, spent, done}. `done` is the choice that is already
  * applied, for a cantrip that needs no question, or null. `onDone(cast, choice)` is `finish` of useCast.
  */
-export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onDone, onClose}) {
+export function CastDialog ({cast, char, sheet, idx, setState, roll, attacks, modeOf, onDone, onClose}) {
 	const t = useT();
 	const {spell, row, choices, slotsFit} = cast;
 	const [picked, setPicked] = useState(() => defaultChoice(choices)?.id || "");
@@ -137,7 +142,13 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onD
 	const make = async (name, opts) => {
 		const entry = await roll({...opts, label: `${spell.name}: ${name}`.slice(0, 80)});
 		if (entry) setResults(list => [...list, {id: entry.id, name, total: entry.result.total, natural: entry.result.natural}]);
+		return entry;
 	};
+	const {critical, rule} = attacks;
+	const from = sheet.spellCritical?.from ?? 20;
+	const hasCritical = attack ? critical?.of === row.key : critical && !critical.isSpell && isWithHit(spell);
+	const criticalRolls = rolls.filter(r => r.kind === "damage").map(r => ({dice: r.expression, ...(rolls.length > 1 ? {name: rollName(t, r)} : {})}));
+	const rollCritical = one => make(t("sheet.criticalOf", {name: one.name || t("cast.damage")}), {expression: one.dice, kind: "damage", critical: true});
 	return <Modal title={title} onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.close")}</button>}>
 		<div className="cast-dialog">
 			<div className="alert alert-success" role="status">
@@ -147,9 +158,9 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onD
 			{save ? <p><b>{save}</b></p> : null}
 			{attack || rolls.length ? <div className="cast-rolls">
 				{attack ? <button type="button" className="btn"
-					onClick={e => make(t("cast.attack"), {
+					onClick={async e => attacks.rolled(row.key, await make(t("cast.attack"), {
 						expression: d20Expr(row.attackDice ?? row.attack), kind: "attack", tags: ["spellAttack"], mode: modeOf(e)
-					})}>{t("cast.attack")} <b>
+					}), from, true)}>{t("cast.attack")} <b>
 						<RollBonus value={row.attackDice ?? row.attack} mods={sheet.rollMods} tags={["spellAttack"]} />
 					</b></button> : null}
 				{rolls.map((r, i) => <button key={i} type="button" className="btn"
@@ -157,7 +168,9 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onD
 					{rollName(t, r)}{" "}
 					<b>{r.expression}</b>
 				</button>)}
+				{hasCritical ? <CriticalDamage key={critical.roll} rolls={criticalRolls} rule={rule} onRoll={rollCritical} /> : null}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
+			{attack ? <CriticalFrom critical={sheet.spellCritical} /> : null}
 			{done.kind === "dice" ? null : <PutOnMe spellKey={row.key} name={spell.name} sheet={sheet} idx={idx} setState={setState} />}
 			{either ? <p className="small" data-testid="cast-either">{t("cast.either")}</p> : null}
 			{rolls.some(r => r.missingAbility) ? <p className="small">{t("cast.addAbility")}</p> : null}

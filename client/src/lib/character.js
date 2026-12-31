@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {del, get, patch} from "./api.js";
 import {SaveQueue, makeSender} from "./save-queue.js";
 import {useMonsterStat} from "./monster-stats.js";
+import {effectivePolicy} from "./source-policy.js";
 import {computeSummary} from "./summary.js";
 import {evaluate} from "@shared/engine/evaluate.js";
 import {repairItemRefs} from "@shared/engine/equipment.js";
@@ -29,15 +30,6 @@ function levelingOf (id, char, party, idx) {
 	const now = {leveling: rule, granted, level: char?.levels?.length || 0, xp: char?.state?.xp ?? null};
 	const byXp = party?.leveling?.mode === "xp";
 	return {rule, steps, byXp, level: now.level, xp: now.xp, max: mayReach(now), ready: levelIsReady({...now, steps}), ownXp: !(byXp && rule)};
-}
-
-/**
- * The rules that apply to a character: the allowed sources of its party (if any) or its own, and the variants of the rules
- * that the party plays.
- */
-export function effectivePolicy (char, party) {
-	const policy = party?.sourcePolicy || char?.sourcePolicy || {mode: "all", list: []};
-	return party?.variants ? {...policy, variants: party.variants} : policy;
 }
 
 /**
@@ -138,7 +130,8 @@ export function useCharacter (id) {
 	}, [load]);
 
 	const ownPolicy = doc?.data?.sourcePolicy;
-	const policy = useMemo(() => effectivePolicy({sourcePolicy: ownPolicy}, party), [ownPolicy, party]);
+	const criticalRule = doc?.data?.criticalRule;
+	const policy = useMemo(() => effectivePolicy({sourcePolicy: ownPolicy, criticalRule}, party), [ownPolicy, criticalRule, party]);
 	// Own items that are only an item reference in text (from the starting equipment of some data) read as
 	// that item. The next change of the character stores them this way.
 	const data = useMemo(() => (doc && idx ? repairItemRefs(doc.data, idx) : doc?.data), [doc, idx]);

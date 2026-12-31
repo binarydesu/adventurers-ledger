@@ -8,6 +8,7 @@ import {ABILITIES, abilityMod} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {monsterAttacks, formExtras, plainEntry} from "@shared/engine/companions.js";
 import {damageType} from "../../lib/format.js";
+import {CriticalDamage, CriticalFrom, useCritical} from "../CriticalDamage.jsx";
 
 /** The columns of every table of attacks, so that the boxes of a page line up with each other. */
 function AttackColumns () {
@@ -17,6 +18,10 @@ function AttackColumns () {
 /** Damage of each hit: no alternative to it, and no extra under a condition. */
 const isAlways = damage => !damage.or && !damage.extra;
 
+/** The damage of a critical hit. Two alternatives are one group. Damage after a failed saving throw is not part of the hit. */
+const criticalRolls = damage => damage.filter(d => !/\bsav(?:e|ing)\b/i.test(d.when || ""))
+	.map((d, i, list) => ({dice: d.expr, ...(d.or || list[i + 1]?.or ? {group: "either"} : {})}));
+
 /**
  * What a monster can do, in the columns of the Attacks table of the sheet: to hit, damage and range. Its further
  * actions and its traits follow, with their text across the columns. A click on a name shows the full text.
@@ -25,11 +30,20 @@ const isAlways = damage => !damage.or && !damage.extra;
 export function MonsterActions ({stat, roll, who, modeOf, own}) {
 	const t = useT();
 	const toHit = a => a.toHit + (own?.effectBonus.attack || 0);
-	const {setPopover} = useApp();
+	const {setPopover, criticalRule: rule} = useApp();
 	const attacks = useMemo(() => monsterAttacks(stat), [stat]);
 	const extras = useMemo(() => formExtras(stat, attacks), [stat, attacks]);
 	const title = (name, entries) => <button type="button" className="plain-btn attack-name" title={t("common.details")}
 		onClick={() => setPopover({kind: "feature", entity: {name, entries}})}><b>{name}</b> <span className="small muted">ⓘ</span></button>;
+	const {critical, rolled} = useCritical();
+	const attack = async (e, a, i) => {
+		const opts = {expression: d20Expr(toHit(a)), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)};
+		rolled(i, await roll(opts), own?.formCritical?.from);
+	};
+	const criticalRoll = (a, {dice}) => {
+		const label = t("sheet.criticalOf", {name: `${who}: ${a.name}`}).slice(0, 80);
+		return roll({expression: dice, label, kind: "damage", critical: true});
+	};
 	const damage = (a, d) => <>
 		<button className="rollable" onClick={() => roll({expression: d.expr, label: `${who}: ${a.name} damage`, kind: "damage"})}>{d.expr}</button>{" "}
 		<span className="small muted">{d.type ? damageType(d.type) : ""}</span>
@@ -44,7 +58,7 @@ export function MonsterActions ({stat, roll, who, modeOf, own}) {
 					<td>{title(a.name, stat.actions.find(x => x.name === a.name)?.entries || [])}</td>
 					<td>
 						<button className="rollable" title={t("sheet.toHit")}
-							onClick={e => roll({expression: d20Expr(toHit(a)), label: `${who}: ${a.name} attack`, kind: "attack", mode: modeOf?.(e)})}>
+							onClick={e => attack(e, a, i)}>
 							{own ? <RollBonus value={toHit(a)} mods={own.rollMods} tags={["attack"]} /> : SIGN(a.toHit)}
 							</button>
 					</td>
@@ -58,6 +72,9 @@ export function MonsterActions ({stat, roll, who, modeOf, own}) {
 							{damage(a, d)}
 							{d.when ? <div className="small muted">{d.when}</div> : null}
 						</div>)}
+						{critical?.of === i ? <CriticalDamage key={critical.roll} rule={rule} onRoll={one => criticalRoll(a, one)}
+							rolls={criticalRolls(a.damage)} /> : null}
+						<CriticalFrom critical={own?.formCritical} />
 					</td>
 					<td className="small muted">{a.ranges.length ? a.ranges.map(r => `${r} ft.`).join(` ${t("comp.or")} `) : "—"}</td>
 				</tr>)}

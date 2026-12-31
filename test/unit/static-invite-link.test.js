@@ -10,7 +10,7 @@ const partyOf = more => ({id: "party0000001", name: "Die Gefährten 🐉", rules
 const roundTrip = (party, more = {}) => settingsOf(`https://site.example/ledger.html#/join/${packInvite(INVITE, {party: partyOf(party), dm: "Mira", ...more})}`);
 
 test("a link has the settings of the party, for both versions of the rules", () => {
-	for (const [ruleset, variants] of [["2014", {rests: "gritty"}], ["2024", {mastery: "off"}]]) {
+	for (const [ruleset, variants] of [["2014", {rests: "gritty", critical: "perkins"}], ["2024", {mastery: "off", critical: "double"}]]) {
 		const {party} = roundTrip({ruleset, variants, leveling: {mode: "milestone", averageHp: true, multiclass: false}, playersAddItems: false});
 		assert.deepEqual([party.id, party.name, party.dm, party.ruleset], ["party0000001", "Die Gefährten 🐉", "Mira", ruleset]);
 		assert.deepEqual(party.sourcePolicy, {mode: "whitelist", list: ["XPHB", "TST", "Größe"]});

@@ -186,7 +186,8 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	const manyClasses = sheet.spellcasting.classes.length > 1;
 	const spellProps = {
 		columns,
-		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, showEnd}),
+		rowProps: row => ({...state, manyClasses, resources: resourcesOf(row), onCast: cast && (() => cast(row)), roll, modeOf, mods: sheet.rollMods, attacks,
+			spellCritical: sheet.spellCritical, showEnd}),
 		moreProps: {state: char.state, manyClasses, resourcesOf, onShow: setPreview},
 	};
 	const weaponProps = {sheet, features, idx, attacks, change, showEnd};
@@ -228,7 +229,9 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 						rows={g.weapons.length || g.timed || g.dice ? <>
 							{g.weapons.map(weaponRow)}
 							{g.timed ? <TimedWeapons group={g.timed} columns={columns}>{g.timed.rows.map(weaponRow)}</TimedWeapons> : null}
-							{g.dice ? <tr className="action-cols__line"><td colSpan={columns}><ClassDice sheet={sheet} roll={roll} /></td></tr> : null}
+							{g.dice ? <tr className="action-cols__line"><td colSpan={columns}>
+								<ClassDice sheet={sheet} roll={roll} attacks={attacks} />
+							</td></tr> : null}
 						</> : null} />
 					<SpellPart list={g.spells} more={g.moreSpells} {...spellProps} />
 					<Part part="features" name={[...g.features, ...g.moreFeatures].some(row => row.origin?.type === "item") ? "featuresItems" : "features"}
@@ -247,6 +250,6 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 			cast(preview.row);
 		})} /> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
-			modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
+			attacks={attacks} modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
 	</div>;
 }

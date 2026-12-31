@@ -4,6 +4,8 @@
 
 **New**
 
+- Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.
+- Critical hits: spell attacks, companions, Wild Shape forms and the stat blocks of monsters have buttons for the damage of a critical hit too, as weapons have. Sneak Attack and other damage of a hit get one after a critical hit with a weapon. Each damage of a hit keeps its button until you roll it.
 - Attacks: each attack has its own lowest number for a critical hit, and the row names what gives it. A weapon such as the Sword of Kas counts only for itself, and an item or a feature counts for the attacks in its text. The best "19 or 20" counts, and what lowers the number comes on top. What counts only against one target gives nothing. This works for both rules versions, for partner content and for homebrew.
 - Sheet: in the box "Actions", the columns "Hit / DC", "Damage" and "Range" have their names again, once in each group.
 - Static edition: if your 5etools site runs as a Docker image, the folder `deploy/5etools-image` builds your own image with the Ledger. The build adds the menu entry and the files for use without a connection. It stops when 5etools changed one of these places.

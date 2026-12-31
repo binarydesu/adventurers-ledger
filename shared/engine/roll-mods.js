@@ -1,6 +1,6 @@
 // What changes a roll besides the numbers of the sheet: effects that are on, such as "+1d4 on saves", and conditions,
 // such as disadvantage on attacks. `rollMods` lists them for a character, and `adjustRoll` applies them to one roll.
-import {DICE_LIMITS, criticalDice, parseDice} from "../dice.js";
+import {CRITICAL_ROOM, DICE_LIMITS, criticalDice, parseDice} from "../dice.js";
 import {named} from "./parts.js";
 import {ruleFor} from "./rule-differences.js";
 
@@ -133,9 +133,11 @@ export function rollReasons (mods, tags) {
 /**
  * One roll with everything that changes it. `tags` says what the roll is, for example ["save", "save.con"]. `mode` is
  * the choice of the player. Advantage and disadvantage together give a normal roll, however many there are. A
- * `critical` roll has its dice twice, also those of an effect, and the dice in `more` once. `reasons` names what counts: [{name, mode?, fails?, note?}].
+ * `critical` roll follows `criticalRule` (criticalDice), also with the dice of an effect, and the dice in `more` roll once.
+ * `reasons` names what counts: [{name, mode?, fails?, note?}].
  */
-export function adjustRoll ({expression, mode = "normal", tags = [], critical = false, more = ""}, mods = [], {ignoreConditions = false} = {}) {
+export function adjustRoll ({expression, mode = "normal", tags = [], critical = false, criticalRule = null, more = ""}, mods = [], options = {}) {
+	const {ignoreConditions = false} = options;
 	const reasons = [];
 	const addReason = ({name, note, mode: change, fails}) => {
 		if (reasons.some(r => r.name === name && r.note === note && r.mode === change && Boolean(r.fails) === Boolean(fails))) return;
@@ -149,7 +151,8 @@ export function adjustRoll ({expression, mode = "normal", tags = [], critical = 
 		if (more) {
 			const next = `${text}${signed(more)}`;
 			// A roll that gets too long for the roller stays without the rest.
-			if (next.length > DICE_LIMITS.maxLength || parseDice(text).length >= DICE_LIMITS.maxTerms) continue;
+			const [room, terms] = critical ? [CRITICAL_ROOM, 2] : [0, 0];
+			if (next.length > DICE_LIMITS.maxLength - room || parseDice(text).length >= DICE_LIMITS.maxTerms - terms) continue;
 			text = next;
 		}
 		if (m.mode) modes.add(m.mode);
@@ -157,5 +160,5 @@ export function adjustRoll ({expression, mode = "normal", tags = [], critical = 
 	}
 	const [up, down] = [modes.has("advantage"), modes.has("disadvantage")];
 	const single = up ? "advantage" : "disadvantage";
-	return {expression: critical ? `${criticalDice(text)}${more}` : text, mode: up === down ? "normal" : single, reasons};
+	return {expression: critical ? criticalDice(text, {rule: criticalRule, more}) : text, mode: up === down ? "normal" : single, reasons};
 }

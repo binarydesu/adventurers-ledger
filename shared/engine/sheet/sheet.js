@@ -215,7 +215,9 @@ export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 	const attacksPerAction = Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named));
 	const attacksWithPact = Math.max(0, ...valuesOf(PACT_ATTACK_FEATURES, named));
 	for (const name of attacksWithLimit(facts)) warn("warn.data", {name, code: "limit", field: "attacks", value: ""});
-	const spellCritical = criticalOf(criticalRanges(facts), {isSpell: true}, {ruleset});
+	const ranges = criticalRanges(facts);
+	const spellCritical = criticalOf(ranges, {isSpell: true}, {ruleset});
+	const formCritical = facts.form ? criticalOf(ranges, {isForm: true, reach: 5}, {ruleset}) : null;
 	const actions = actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks});
 	return {
 		name: facts.char.name || "",
@@ -243,6 +245,8 @@ export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 		// The lowest number of all attacks. Each attack has its own in `critical`.
 		criticalFrom: Math.min(20, ...[...attacks, {critical: spellCritical}].map(({critical}) => critical?.from || 20)),
 		...(spellCritical ? {spellCritical} : {}),
+		...(formCritical ? {formCritical} : {}),
+		criticalRule: variants.critical || null, // see criticalDice in shared/dice.js
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),
 		immune: [...facts.immune].sort(),
