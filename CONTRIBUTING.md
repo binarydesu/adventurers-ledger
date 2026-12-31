@@ -64,6 +64,8 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 
 The linter finds errors such as an unknown name, an unused import or a wrong hook. `eslint.config.mjs` has its rules. If a rule is wrong at one place, write a comment with the reason there. A function has at most 150 lines, and a line of code at most 160 characters. When the linter names a function, split it.
 
+For the browser tests, the files that your change touches are enough on your computer. The CI runs all of them, in all editions and browsers. Wait until it is green for your last commit.
+
 The browser tests need `npx playwright install chromium` once.
 
 The CI also runs the hosted edition, the static edition and the phone tests of the server edition in WebKit and Firefox. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/helpers/phone-pages.mjs`.
