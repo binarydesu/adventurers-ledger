@@ -3,10 +3,9 @@
 // 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it". A sentence with another form gives nothing,
 // because it can have a condition that only the player knows.
 import {sentenceReader, withoutChoices} from "./feature-text.js";
+import {numberOf} from "./number-words.js";
 import {lc} from "../util.js";
 
-const NUMBERS = new Map([["one", 1], ["an", 1], ["two", 2], ["three", 3], ["four", 4]]);
-const numberOf = word => NUMBERS.get(word) || Number(word) || 1;
 const COUNT = "one|two|three|four|\\d";
 const DICE = `(${COUNT}|an) (?:additional|extra) (?:weapon )?(?:damage )?di(?:e|ce)`;
 const ROLL = "you (?:can |may |now )?(?:roll|add) ";

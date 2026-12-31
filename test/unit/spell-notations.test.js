@@ -90,8 +90,8 @@ const TABLES = {
 		colLabels: ["Cantrips Known", ...ORDINALS.map((label, i) => `{@filter ${label}|spells|level=${i + 1}}`), "Tricks"],
 		rows: LEVELS.map(l => [3, ...cellsOf(full, 9)(l).map(n => (n ? String(n) : "\u2014")), 1]),
 	},
-	// The slot after the plus is only for some spells, so it does not count as a usual slot.
-	"cells with a special slot": {colLabels: ORDINALS, rows: LEVELS.map(l => cellsOf(full, 9)(l).map(n => (n ? "2+1" : "-")))},
+	"cells with extra slots after a plus": {colLabels: ORDINALS, rows: LEVELS.map(l => cellsOf(full, 9)(l).map(n => (n ? "1+1" : "-")))},
+	"a label that is there twice by mistake": {colLabels: ["1st", "2nd", ...ORDINALS.slice(1)], rows: LEVELS.map(cellsOf(full, 9))},
 };
 
 for (const ruleset of ["2014", "2024"]) {

@@ -1,0 +1,85 @@
+// What a sentence gives in a state: values, changed rolls, or a pick of the player.
+import {ABILITY, abilityOf} from "./ability-words.js";
+import {sentenceValues} from "./sentence-values.js";
+import {pickedValues} from "./state-picks.js";
+import {DEPENDS, GRANTING, NEXT_PART, isAboutOthers, withYou} from "./state-words.js";
+import {advantageOf} from "./text-rolls.js";
+import {weaponAbility} from "./weapon-ability.js";
+import {lc} from "../util.js";
+
+/** "You gain a bonus to damage rolls against the cursed target. The bonus equals your proficiency bonus." is one value. */
+const BONUS_EQUALS = /\b(you gain a bonus to [^.]{3,80})\. The bonus equals (your [^.]{3,60})\./gi;
+export const inOneSentence = text => text.replace(BONUS_EQUALS, "$1 equal to $2.");
+
+const THE_TARGET = "(?:the|your) (?:[a-z]+ )?(?:target|creature|foe|enemy|quarry)";
+/** What counts only against the target of the state. The player switches the state off for another target. */
+const DAMAGE_TO_TARGET = new RegExp(`^you gain a bonus to damage rolls against ${THE_TARGET} equal to your proficiency bonus$`, "i");
+const CRITICAL_AT_TARGET = new RegExp(`^any attack rolls? you make against ${THE_TARGET} (?:is|are) (?:a )?critical hits?`
+	+ " on a roll of (18|19) or 20(?: on the d20)?$", "i");
+const FASTER_THAN_WALK = /^you (?:have|gain) an? (climb|swim|fly)(?:m?ing)? speed equal to twice your (?:walking )?speed$/i;
+const SAVE_PROFICIENCY = new RegExp(`^you (?:have|gain) proficiency in (${ABILITY}) saving throws(?: and one of the following benefits\\b.*)?$`, "i");
+/** "Darkvision with a range of 60 feet or increases the range of its Darkvision by 60 feet" */
+const WIDER_DARKVISION = /^you gain darkvision with a range of (\d+) feet or increases the range of its darkvision by (\d+) feet$/i;
+/** [form, match => values] */
+const ONLY_IN_STATES = [
+	[DAMAGE_TO_TARGET, () => ({changes: [{target: "damage", by: "pb"}]})],
+	[CRITICAL_AT_TARGET, ([, roll]) => ({rules: [{criticalFrom: Number(roll)}]})],
+	[FASTER_THAN_WALK, ([, mode]) => ({speeds: [{mode: lc(mode), feet: null, times: 2}]})],
+	[WIDER_DARKVISION, ([, feet, more]) => ({senses: [{sense: "darkvision", feet: Number(feet), more: Number(more)}]})],
+	[SAVE_PROFICIENCY, ([, ability]) => ({saves: [abilityOf(ability)]})],
+];
+
+/** Of the rolls with a condition, only the ones that ask who casts the spell count in a state: "against spells cast by fiends". */
+const FROM_WHOM = /^(?:against spells cast|you are forced to make) by \S/i;
+const TWICE_AS_FAST = /^your (?:walking )?speed (?:is doubled|doubles)$/i;
+/** The values and the changed rolls of one part of a sentence, or null. */
+function usualValues (part) {
+	const advantage = advantageOf(part);
+	if (advantage?.condition) {
+		const {targets, mode: kind, condition} = advantage;
+		return FROM_WHOM.test(condition) ? {notes: [{targets, kind, condition}]} : null;
+	}
+	if (advantage) return {changes: advantage.targets.map(target => ({target, mode: advantage.mode}))};
+	if (TWICE_AS_FAST.test(part)) return {rules: [{speedTimes: 2}]};
+	const [form, read] = ONLY_IN_STATES.find(([expr]) => expr.test(part)) || [];
+	return form ? read(form.exec(part)) : sentenceValues(part);
+}
+
+/** The same for a text with more forms, see `readMore` of readLasting. */
+export const valuesOf = (part, readMore) => usualValues(part) || readMore?.(part) || null;
+
+const LISTS = ["skills", "expertise", "saves", "resist", "immune", "vulnerable", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
+/** Adds the values of a sentence to the ones of a state. */
+export function merge (into, more) {
+	for (const field of LISTS) if (more[field]?.length) into[field] = [...(into[field] || []), ...more[field]];
+	if (more.walk) into.rules = [...(into.rules || []), {speed: more.walk}];
+	if (more.armorClass) into.armorClass = more.armorClass;
+	return into;
+}
+
+/** "You have a Fly Speed equal to your Speed if you aren't wearing any armor." */
+const NO_ARMOR = / (?:if|while|as long as) you (?:aren't|are not) wearing (?:any )?armor$/i;
+
+/** What a sentence gives in its state: {values, options}, or null. */
+export function readSentence (text, readMore) {
+	if (NO_ARMOR.test(text)) {
+		const values = valuesOf(text.replace(NO_ARMOR, ""), readMore);
+		return values?.speeds?.length ? {values: {speeds: values.speeds.map(speed => ({...speed, noArmor: true}))}, options: null} : null;
+	}
+	const attackBoost = weaponAbility(text);
+	if (attackBoost) return {values: {rules: [{attackBoost}]}, options: null};
+	if (DEPENDS.test(text)) return null;
+	const options = pickedValues(text);
+	if (options) return {values: null, options};
+	const parts = text.replace(GRANTING, ", you gain ").split(NEXT_PART).map(part => part.trim())
+		.filter((part, i, all) => !isAboutOthers(part, all.slice(0, i).join(", ")))
+		.map(part => valuesOf(withYou(part), readMore)).filter(Boolean);
+	const whole = valuesOf(text, readMore);
+	// The values of a whole sentence leave out the rolls: "You gain a +4 bonus to AC, and you have advantage on ...".
+	const hasOnlyNotes = whole?.notes?.length && Object.keys(whole).length === 1;
+	if (whole && !(hasOnlyNotes && parts.length)) {
+		const withRolls = parts.filter(({changes}) => changes && !whole.changes);
+		return {values: withRolls.reduce(merge, {...whole}), options: null};
+	}
+	return parts.length ? {values: parts.reduce(merge, {}), options: null} : null;
+}

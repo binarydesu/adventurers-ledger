@@ -5,7 +5,7 @@
 import {lc, stripTags} from "../util.js";
 import {allTexts, sentences} from "./feature-text.js";
 import {DEFENSE_KINDS} from "./own-defenses.js";
-import {fixedValues, LIMITS} from "./text-grants.js";
+import {fixedValues, LIMITS} from "./fixed-values.js";
 import {readLasting} from "./text-states.js";
 import {textProficiencies} from "./text-proficiencies.js";
 

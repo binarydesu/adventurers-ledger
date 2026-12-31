@@ -103,6 +103,8 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onD
 	const title = t("cast.title", {spell: spell.name});
 	if (!done) {
 		const noSlot = slotsFit && !choices.some(c => ["slot", "points", "pact"].includes(c.kind));
+		const {points, pact, slots} = sheet.spellcasting;
+		const hasSlots = Boolean(pact) || slots.some(n => n > 0);
 		return <Modal title={title} onClose={onClose} footer={<>
 			<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
 			<button type="button" className="btn btn-primary" disabled={!choice} onClick={confirm}>{t(choice?.kind === "dice"
@@ -115,7 +117,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onD
 					? <p className="alert alert-warning" role="alert">{t("cast.replaces", {spell: replaces})}</p>
 					: <p>{t("cast.needsConcentration")}</p> : null}
 				{noSlot ? <p className="alert alert-warning" data-testid="cast-no-slot">
-					{t(sheet.spellcasting.points ? "cast.noPoints" : "cast.noSlot", {level: spell.level})}
+					{t(points ? "cast.noPoints" : hasSlots ? "cast.noSlot" : "cast.withoutSlots", {level: spell.level})}
 				</p> : null}
 				{cast.spent && choices.every(c => c.kind === "dice")
 					? <p className="alert alert-warning" data-testid="cast-spent">{t("cast.spent", {name: cast.spent})}</p>

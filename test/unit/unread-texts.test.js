@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import {betterStrikes} from "../../shared/engine/better-strikes.js";
 import {featureWeapons} from "../../shared/engine/feature-weapons.js";
 import {naturalWeapons} from "../../shared/engine/natural-weapons.js";
-import {fixedValues} from "../../shared/engine/text-grants.js";
+import {fixedValues} from "../../shared/engine/fixed-values.js";
 import {textUses} from "../../shared/engine/text-uses.js";
 import {turnAttacks} from "../../shared/engine/turn-attacks.js";
 

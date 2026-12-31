@@ -7,7 +7,7 @@ import {clampInt, dataNumber, sum} from "../numbers.js";
 import {fromExtra, originLevel} from "../origins.js";
 import {labeled, named} from "../parts.js";
 import {effectValues} from "../roll-mods.js";
-import {abilityMaximum, maximumOverFixed} from "../text-grants.js";
+import {abilityMaximum, maximumOverFixed} from "../score-texts.js";
 
 /** The modifiers that the player set by hand for a target, such as "ac" or "ability.str", as parts of the value. */
 export function customParts (char, target) {

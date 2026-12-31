@@ -1,7 +1,7 @@
 // The resistances, immunities, senses and speeds that a character always has, and the effects that only a text gives.
 import {DEFENSE_KINDS} from "../own-defenses.js";
+import {fixedValues} from "../fixed-values.js";
 import {naturalArmor} from "../natural-armor.js";
-import {fixedValues} from "../text-grants.js";
 import {lc} from "../../util.js";
 
 const SPEED_KINDS = ["walk", "burrow", "climb", "fly", "swim"];

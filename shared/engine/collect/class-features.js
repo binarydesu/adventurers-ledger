@@ -3,7 +3,7 @@ import {slug, stripTags, summarizeEntries} from "../../util.js";
 import {getClassFeature, getSubclassFeature} from "../data-index.js";
 import {collectOptionBlocks} from "../feature-refs.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
-import {scoreIncreases} from "../text-grants.js";
+import {scoreIncreases} from "../score-texts.js";
 
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 

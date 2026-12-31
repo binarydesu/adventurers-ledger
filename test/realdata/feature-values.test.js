@@ -9,7 +9,7 @@ import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {fixedValues} from "../../shared/engine/text-grants.js";
+import {fixedValues} from "../../shared/engine/fixed-values.js";
 import {newCharacter} from "../../shared/character.js";
 
 const dir = process.env.FIVETOOLS_DIR;

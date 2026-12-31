@@ -28,6 +28,18 @@ test("actions: the main tab lists what the features give, and the player hides r
 	await expect(rows.first()).toContainText("Unarmed Strike");
 	await expect(rows.first().locator(".action-cols__hit")).toHaveText("+5");
 	await expect(rows.first().locator(".action-cols__range")).toHaveText("5 ft.");
+	// The columns have their names in each group with values. "Reaction" has only standard actions, so it has none.
+	const labels = type => box.locator(`.action-cols__type--${type} .action-cols__labels`);
+	await expect(labels("action").getByRole("columnheader")).toHaveText(["Hit / DC", "Damage", "Range"]);
+	await expect(labels("reaction")).toBeHidden();
+	// Each name stands above its values, also on a phone.
+	const left = async (scope, cell) => Math.round((await scope.locator(cell).first().boundingBox()).x);
+	for (const width of [390, 1280]) {
+		await page.setViewportSize({width, height: 900});
+		for (const [index, cell] of [".action-cols__hit", ".action-cols__damage"].entries()) {
+			expect(await left(labels("action"), `th >> nth=${index}`), `${cell} at ${width}`).toBe(await left(rows, cell));
+		}
+	}
 	await expect(box.locator(".action-cols__group").first()).toContainText("Attacks per Attack action: 1");
 	await expect(box.getByTestId("slot-line")).toHaveCount(0);
 	await expect(page.getByRole("heading", {name: "Attacks", exact: true})).toHaveCount(0);

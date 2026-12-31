@@ -62,8 +62,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - The builder, the level-up dialog and the randomizer all work on this list of decisions.
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
-  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
-  of classes and subclasses, it reads only resistances, immunities, senses, speeds, hit points for each level and
+  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text.
+- `fixed-values.js` reads what the text of a feature of a class or a subclass always gives. It finds out what a sentence
+  depends on, and `sentence-values.js` reads the value of the sentence. They read only resistances, immunities, senses, speeds, hit points for each level and
   formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
   armor class, the text wins over a row of `curated.js`. `text-effects.js` has the sentences for bonuses to initiative,
   saving throws and armor class. Feats, traits and options use the same readers.
@@ -86,7 +87,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
   not in use, so that a rest gives their uses back.
 - `text-states.js` reads the states of a feature, such as a rage, with their values, their options and the rest that ends
-  them. `text-rolls.js` reads what a text says about rolls: advantage, the lowest roll and repeated rolls.
+  them. `state-words.js` has the words around a value, `state-sentence.js` reads the values of a sentence, and
+  `state-picks.js` reads what the player picks. `text-rolls.js` reads what a text says about rolls: advantage, the lowest roll and repeated rolls.
   Advantage without a condition goes to `sheet.rollMods`, and the rest goes to `sheet.rollNotes` for the player. `collect/states.js` makes one switch for each state, and the
   play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
   with a condition that the app cannot check gives no value.
@@ -203,7 +205,7 @@ This separation makes the engine a candidate for reuse in other tools that read 
   edge from it, and `client/src/lib/used-actions.js` the start of the own turn.
 - `client/src/lib/init-sync.js` keeps the initiative of the DM and the one of the server in step. An open change stays in the
   session storage (`client/src/lib/init-draft.js`), which builds it again field by field. A new field of a figure needs an
-  entry there. `shared/initiative-clash.js` says when an open change would overwrite a newer value of the server.
+  entry there. `test/unit/field-lists.test.js` fails when this entry is missing. `shared/initiative-clash.js` says when an open change would overwrite a newer value of the server.
 - The image proxy fetches 5etools images on demand and caches them. Players never need credentials for the
   data source.
 - [SECURITY.md](../SECURITY.md) describes the protections.
