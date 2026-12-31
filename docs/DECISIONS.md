@@ -107,3 +107,11 @@ repository.
 - A missing requirement for a second class is a warning. It does not stop the player.
 - A missing prerequisite of a feat or an option is a warning too. What the data does not have and what the app cannot
   check gives no warning, because a wrong warning is worse than a missing one.
+
+## Play on the sheet
+
+- In a Wild Shape form, the whole sheet has the values of the form, not only a box beside it. Items merge with the form and
+  do not count. The ability scores Intelligence, Wisdom and Charisma keep what items give.
+- An effect whose time is over ends by itself, and "On again" brings it back. The app does not ask before.
+- What lasts longer than 1 minute has no duration, because nobody counts so many turns. A rest ends it.
+- A state that the player can extend each turn, such as the rage of the 2024 rules, does not end by itself.

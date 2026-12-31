@@ -44,6 +44,8 @@ All editions have the features on this page. What only one edition has is in its
 - The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
 - Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
+- A switch spends what the state costs, such as one use of a rage, and "Take back" gives it back.
+- Effects, conditions and states with a time of up to 1 minute end by themselves. The initiative of the party counts the turns, or "New turn" does. "On again" brings back what is over.
 - Switches for a lower attack roll with more damage, such as Great Weapon Master of 2014, and for one better weapon, such as Sacred Weapon. They change only the attacks that the text names.
 - Advantage and disadvantage that a feature or an item always gives count in the rolls. "Notes for rolls" names advantage and disadvantage under a condition, the lowest roll and rolls that you can repeat.
 - Each advantage and each disadvantage has its reason in the row of the skill or the attack, such as "Disadvantage: Plate Armor (no training)". If both cancel each other, the row says so.
@@ -70,6 +72,7 @@ All editions have the features on this page. What only one edition has is in its
 - Use a spell scroll with its ability check, or copy it into the spellbook of a wizard for the time and the coins.
 - A list for the armor model of an armorer. The sheet has the speed, the counters and the actions of this model only. The dialog of a rest also has the list.
 - Custom modifiers, counters, resistances and immunities for what the app does not know.
+- In a Wild Shape form, all values of the sheet follow the form, with the reason of each value. This works for the 2014 and the 2024 rules, which differ.
 - Companions and Wild Shape with a monster browser. It has the filters of the 5etools bestiary, for example ranges for CR, armor class and hit points.
 - The armor class and the hit points of a companion follow its character when the stat block has a formula for them. The attack bonus, the damage and the save DC in its texts do too. For a creature of a spell, the card has the level of the spell and the variant.
 - A star marks favorite forms and companions. One click assumes a favorite form.

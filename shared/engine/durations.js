@@ -16,7 +16,9 @@ const inRounds = (count, unit) => {
 
 const UNTIL_NEXT = /\b(?:until|before|through) the (start|end) of your next turn\b/;
 const UNTIL_START = /\buntil (?:your next turn|your turn starts)\b/;
-const FOR_ROUNDS = new RegExp(`\\b(?:for|lasts?)(?: for)? (?:up to |a duration of )?(\\d{1,2}|${[...WORDS.keys()].join("|")}) (round|minute)s?\\b`);
+const FOR_ROUNDS = new RegExp(`\\b(?:for|lasts?)(?: for)? (?:up to |a duration of )?(\\d{1,2}|${[...WORDS.keys()].join("|")}) (round|minute)s?\\b`
+	// "3 rounds for each level of the slot": the sheet does not know the slot.
+	+ "(?! (?:for each|per)\\b)");
 
 /** The duration that a sentence names, or null. */
 export function durationIn (sentence) {

@@ -26,6 +26,7 @@ test("a sentence names a duration in rounds, or the edge of the next turn", () =
 		"It stays until the start of your next turn.": "next-start",
 		"The form lasts for 10 minutes.": null,
 		"You glow for 1 hour.": null,
+		"The mask lasts for 3 rounds for each level of the slot.": null,
 		"You glow.": null,
 	};
 	for (const [line, duration] of Object.entries(known)) assert.equal(durationIn(line), duration, line);
