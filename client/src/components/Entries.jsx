@@ -209,13 +209,15 @@ function Table ({table, ctx}) {
 			title={t("dice.rollOn", {name, die: rollTable.die})} onClick={onRoll}><DieIcon size={14} /> {rollTable.die}</button>
 		: <RenderString str={String(label)} ctx={ctx} />);
 	return <>
-		<table className="rd__table">
-			{table.caption ? <caption><RenderString str={table.caption} ctx={ctx} /></caption> : null}
-			{table.colLabels ? <thead><tr>{table.colLabels.map((l, i) => <th key={i}>{head(l, i)}</th>)}</tr></thead> : null}
-			<tbody>{(table.rows || []).map((row, i) => <tr key={i} {...(hit?.at === i ? {ref: line, className: "rd__hit", "aria-current": "true"} : {})}>
-				{cellsOf(row).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}
-			</tr>)}</tbody>
-		</table>
+		<div className="rd__table-box">
+			<table className="rd__table">
+				{table.caption ? <caption><RenderString str={table.caption} ctx={ctx} /></caption> : null}
+				{table.colLabels ? <thead><tr>{table.colLabels.map((l, i) => <th key={i}>{head(l, i)}</th>)}</tr></thead> : null}
+				<tbody>{(table.rows || []).map((row, i) => <tr key={i} {...(hit?.at === i ? {ref: line, className: "rd__hit", "aria-current": "true"} : {})}>
+					{cellsOf(row).map((c, j) => <td key={j}><Cell cell={c} ctx={ctx} /></td>)}
+				</tr>)}</tbody>
+			</table>
+		</div>
 		{rollTable ? <p className="only-heard" role="status">{hit
 			? <span key={hit.id}>{t("dice.result", {total: hit.total, text: rollTable.lines[hit.at]?.text || ""})}</span>
 			: null}</p> : null}
