@@ -87,7 +87,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   Decision. `sheet.modes` has the Modes of the character. `sheet.idleCounters` has the counters of the options that are
   not in use, so that a rest gives their uses back.
 - `text-states.js` reads the states of a feature, such as a rage, with their values, their options and the rest that ends
-  them. `text-rolls.js` reads what a text says about rolls: advantage, the lowest roll and repeated rolls.
+  them. `state-words.js` has the words around a value, `state-sentence.js` reads the values of a sentence, and
+  `state-picks.js` reads what the player picks. `text-rolls.js` reads what a text says about rolls: advantage, the lowest roll and repeated rolls.
   Advantage without a condition goes to `sheet.rollMods`, and the rest goes to `sheet.rollNotes` for the player. `collect/states.js` makes one switch for each state, and the
   play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
   with a condition that the app cannot check gives no value.

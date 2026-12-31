@@ -4,7 +4,7 @@
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
 import {numberOf} from "./number-words.js";
-import {valuesOf} from "./text-states.js";
+import {valuesOf} from "./state-sentence.js";
 import {lc, stripTags} from "../util.js";
 
 const SHAPE = "wild ?shape(?:d|s)?|beast form|(?:the|this|that|your) form";
@@ -93,7 +93,7 @@ class FormReader {
 
 /**
  * What a feature gives in a Wild Shape form, or null: {values, armorClasses, tempHp}.
- * - `values`: lists as `valuesOf` in text-states.js gives them
+ * - `values`: lists as `valuesOf` in state-sentence.js gives them
  * - `armorClasses`: {base, ability} for "13 plus your Wisdom modifier"
  * - `tempHp`: {times, className} for "three times your Druid level", or null
  */
