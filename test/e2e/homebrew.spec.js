@@ -1,7 +1,7 @@
 // Homebrew files, and what the sheet shows of them.
 import {newCharacter, newState} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
-import {flow, importCharacter, page} from "../helpers/flows.mjs";
+import {addHomebrew, flow, importCharacter, page, send} from "../helpers/flows.mjs";
 
 flow();
 
@@ -350,3 +350,31 @@ test("conditions: the sheet has those of the allowed homebrew, and one whose hom
 		await page.request.delete(`/api/parties/${party.id}`, {headers});
 	}
 });
+
+// test/monkey found both texts.
+for (const [ruleset, edition, species] of [["2024", "one", "testling|tst"], ["2014", "classic", "oldling|ts1"]]) {
+	test(`a homebrew class for ${ruleset}: its save DC, its attack modifier and its extra spell name it`, async () => {
+		const source = `HBHEX${ruleset}`;
+		const formula = (type, name) => ({type, name, attributes: ["cha"]});
+		await addHomebrew(`hexer-${ruleset}.json`, {
+			_meta: {sources: [{json: source, full: `Hexer ${ruleset}`, abbreviation: source}], edition},
+			class: [{
+				name: "Hexer", source, edition, hd: {number: 1, faces: 8}, proficiency: ["wis", "cha"], startingProficiencies: {}, classFeatures: [`Hexing|Hexer|${source}|1`],
+				spellcastingAbility: "cha", casterProgression: "full", cantripProgression: Array(20).fill(2), spellsKnownProgressionFixedByLevel: {1: {1: 1}},
+				classTableGroups: [{title: "Spell Slots per Spell Level", colLabels: ["1"], rowsSpellProgression: Array(20).fill([2])}],
+			}],
+			classFeature: [{name: "Hexing", source, className: "Hexer", classSource: source, level: 1, entries: ["You hex.", formula("abilityDc", "Hex"), formula("abilityAttackMod", "{@b Hex}")]}],
+			spell: [{
+				name: "Small Hex", source, level: 1, school: "N", time: [{number: 1, unit: "action"}], range: {type: "point", distance: {type: "self"}}, components: {v: true},
+				duration: [{type: "instant"}], entries: ["A small hex."], classes: {fromClassList: [{name: "Hexer", source}]},
+			}],
+		});
+		const {character} = await send("post", "/api/characters", {data: {
+			...newCharacter({ruleset, name: "Hexa"}), species: {key: species}, levels: [{class: `hexer|${source.toLowerCase()}`, hp: null}],
+		}});
+		await page.goto(`/#/c/${character.id}/build/spells`);
+		await expect(page.locator(".choice", {hasText: "Mystic Arcanum"}).locator(".choice__origin")).toHaveText("Hexer");
+		await page.goto(`/#/c/${character.id}/print`);
+		await expect(page.locator(".rd__ability-formula")).toContainText(["Hex save DC = 8", "Hex attack modifier = your"]);
+	});
+}

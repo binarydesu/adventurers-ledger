@@ -18,6 +18,7 @@
     "test:e2e": "playwright test --config test/e2e/playwright.config.js",
     "test:static": "playwright test --config test/static/playwright.config.js",
     "test:hosted": "playwright test --config test/hosted/playwright.config.js",
+    "test:monkey": "node test/monkey/run.mjs",
     "test:realdata": "node --test --test-reporter=spec \"test/realdata/*.test.js\"",
     "test:links": "node --test --test-reporter=spec \"test/online/*.test.js\"",
     "lint": "eslint . --max-warnings 0",

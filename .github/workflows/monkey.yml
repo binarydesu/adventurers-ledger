@@ -1,0 +1,64 @@
+name: Monkey test
+
+# Presses random buttons in all editions, each night and by hand. See "Monkey test" in docs/MAINTENANCE.md. It is not a part
+# of "CI", so a problem that it finds stops no push, no deployment of the page and no update that waits for a green "CI".
+on:
+  schedule:
+    - cron: "41 1 * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes for each edition, at most 60"
+        default: "10"
+      seed:
+        description: "Only the walk with this seed"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monkey-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  monkey:
+    name: Random walks
+    runs-on: ubuntu-latest
+    # The walks take the minutes of the input for each of three editions. The last problems then need some more time.
+    timeout-minutes: ${{ inputs.minutes && 240 || 60 }}
+    env:
+      MINUTES: ${{ inputs.minutes || '10' }}
+      SEED: ${{ inputs.seed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Static edition
+        run: npm run build:static && npm run test:monkey -- --edition static --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
+      - name: Hosted edition
+        if: success() || failure()
+        run: npm run build:hosted && npm run test:monkey -- --edition hosted --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
+      - name: Server edition
+        if: success() || failure()
+        run: npm run build && npm run test:monkey -- --edition server --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
+      - name: Summary
+        if: always()
+        run: |
+          for file in test-results/monkey/*/report.txt; do
+            [ -f "$file" ] || continue
+            printf '```text\n%s\n```\n' "$(head -c 60000 "$file")" >> "$GITHUB_STEP_SUMMARY"
+          done
+      # The files have only the synthetic data of the tests.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: monkey-problems
+          path: test-results/monkey
+          retention-days: 14

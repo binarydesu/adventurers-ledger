@@ -268,16 +268,14 @@ export function Entry ({entry, depth = 0, ctx}) {
 			if (!f) return <p>{tagDisplayText("optfeature", entry.optionalfeature)}</p>;
 			return <NamedFeature feature={f} depth={depth} ctx={ctx} />;
 		}
-		case "abilityDc":
+		case "abilityDc": case "abilityAttackMod": {
+			const key = entry.type === "abilityDc" ? "entries.saveDc" : "entries.attackMod";
+			const abilities = (entry.attributes || []).join(t("entries.or"));
 			return <p className="rd__ability-formula">
-				<b>{t("entries.saveDc", {name})}</b> = {t("entries.saveDc.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}
+				<b>{t(key, {name: stripTags(entry.name)})}</b> = {t(`${key}.is`, {abilities})}
 				{entry.value === undefined ? null : <>{" "}<SheetNumber number={String(entry.value)} /></>}
 			</p>;
-		case "abilityAttackMod":
-			return <p className="rd__ability-formula">
-				<b>{t("entries.attackMod", {name})}</b> = {t("entries.attackMod.is", {abilities: (entry.attributes || []).join(t("entries.or"))})}
-				{entry.value === undefined ? null : <>{" "}<SheetNumber number={String(entry.value)} /></>}
-			</p>;
+		}
 		case "abilityGeneric":
 			return <p className="rd__ability-formula">{name ? <b>{name} = </b> : null}<RenderString str={entry.text || ""} ctx={ctx} /></p>;
 		case "inline": case "inlineBlock":

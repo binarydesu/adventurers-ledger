@@ -332,3 +332,23 @@ test("keyboard: the arrow keys change the tab of the sheet, and the first stop o
 	await page.getByRole("link", {name: "Adventurer's Ledger", exact: true}).press("Enter");
 	await expect(page).toHaveURL(/#\/$/);
 });
+
+// test/monkey found this: on a phone, a message covers the button that closes a dialog.
+test("a click goes through a message to what lies below it", async () => {
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	try {
+		await page.goto("/#/");
+		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+		await page.getByRole("button", {name: /^Strength saving throw/}).click();
+		const toast = page.locator(".toast").last();
+		await expect(toast).toBeVisible();
+		const hits = await toast.evaluate(el => {
+			const {left, top, width, height} = el.getBoundingClientRect();
+			return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+		});
+		expect(hits).toBe(false);
+	} finally {
+		await page.setViewportSize(size);
+	}
+});
