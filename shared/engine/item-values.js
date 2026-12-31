@@ -15,8 +15,8 @@ const USING = "(?:wear(?:ing)?|hold(?:ing)?|carry(?:ing)?|wield(?:ing)?|grasp(?:
 /** The item itself: "this armor", "it", "Snicker-Snack". Any other word can be a condition: "while wearing no armor". */
 const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted)\\b";
 const ITSELF = `(?:this|these|the|it|them|either|both|your|[A-Z])(?:(?!${OTHER_STATE})[^,.:;]){0,70}?`;
-const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}(?: and (?:are )?attuned to it)?`
-	+ "|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
+const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}`
+	+ "(?: and (?:are )?attuned to it)?|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
 const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urthermore|[Mm]oreover), )?";
 /** "While you wear this cloak, " */
 const BEFORE = new RegExp(`^${JOINED}${IN_USE}(?:, | (?=you (?:have|gain|add|can)\\b))`);

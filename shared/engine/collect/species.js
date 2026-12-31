@@ -39,11 +39,11 @@ function variantLabel ({group, required}) {
 
 /**
  * What the versions belong to, and the versions: the ones of the subrace that the player picked, else the ones of the
- * species. A subrace without a name has the key of its species.
+ * species. A subrace without a name has the key of its species, so its versions count while the subrace is open.
  */
 function versionsOf (base, race, idx) {
 	const all = ent => idx.versionsByBase.get(keyOf(ent)) || [];
-	const ofSubrace = race === base ? [] : all(race).filter(version => version._isOfSubrace);
+	const ofSubrace = all(race).filter(version => version._isOfSubrace);
 	return ofSubrace.length ? {parent: race, listed: ofSubrace} : {parent: base, listed: all(base).filter(version => !version._isOfSubrace)};
 }
 

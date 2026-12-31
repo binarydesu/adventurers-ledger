@@ -27,10 +27,11 @@ const choose = (from, count = 1) => ({choose: {from, count}});
 const isSkill = name => Boolean(SKILLS[name]);
 const CHOSEN = / ?(?:\(your choice\)|of your choice)$/;
 
+const ANY_SAVE = /^(?:one|another|one additional|one other) saving throw of your choice(?: that you (?:don't|do not) already have)?$/;
 /** The saving throws of "wisdom and charisma saving throws", or null for another text. */
 function readSaves (text) {
 	if (/^all saving throws$/.test(text)) return {save: named(ABILITIES)};
-	if (/^(?:one|another|one additional|one other) saving throw of your choice(?: that you (?:don't|do not) already have)?$/.test(text)) return {save: choose(ABILITIES)};
+	if (ANY_SAVE.test(text)) return {save: choose(ABILITIES)};
 	const [, picked] = /^one saving throw of your choice: (.{5,90})$/.exec(text) || [];
 	if (picked) return readSaves(`${picked} saving throws`);
 	const [, list] = /^(.{4,90}) (?:saving throws?|saves)(?: ?\(your choice\)| of your choice)?$/.exec(text) || [];
@@ -149,7 +150,8 @@ const LEVEL = "(?:the )?(?:\\d+(?:st|nd|rd|th) level|level \\d+)";
 const AT_CHOICE = `when you (?:choose|select|join|adopt|take|enter|reach|gain) [a-z' ]{1,60}?(?: at ${LEVEL})?`;
 /** Words before the value that change nothing: "At 6th level, ", "When you choose this domain at 1st level, ". */
 const LEAD = new RegExp([
-	`^(?:also |additionally )?(?:starting |beginning )?(?:at|from|by) ${LEVEL}(?: ${AT_CHOICE},|,| (?=you ))`, `^${AT_CHOICE},`, `^upon choosing [a-z' ]{1,60}?(?: at ${LEVEL})?,`,
+	`^(?:also |additionally )?(?:starting |beginning )?(?:at|from|by) ${LEVEL}(?: ${AT_CHOICE},|,| (?=you ))`, `^${AT_CHOICE},`,
+	`^upon choosing [a-z' ]{1,60}?(?: at ${LEVEL})?,`,
 	"^(?:in addition|additionally|also|moreover|furthermore|trained for [a-z]+),", "^you learn [a-z ,]{3,90}, and(?= you )",
 ].map(form => `${form} ?`).join("|"));
 const ALREADY = /,? if you (?:don't|do not|didn't|did not|aren't|are not) (?:already )?(?:have (?:it|them|this proficiency|these proficiencies)|proficient(?: (?:in|with) (?:it|them))?)(?: already| before)?$/;

@@ -387,7 +387,8 @@ function addressed (body, className) {
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
 function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
-	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "").replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
+	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "")
+		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;

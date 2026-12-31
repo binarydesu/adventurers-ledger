@@ -43,10 +43,13 @@ async function sheetOf (ruleset, key, choices = {}) {
 }
 
 for (const ruleset of ["2014", "2024"]) {
-	test(`versions of a subrace (${ruleset}): the player picks one after the subrace, and gets what it gives`, async () => {
+	test(`versions of a subrace (${ruleset}): the player picks one, and gets what it gives`, async () => {
 		const SUB = {"species:subrace": "newtling|tst"};
+		// The ones of the usual kind count while the subrace is open, so a character from before the new subraces keeps its color.
 		const before = await sheetOf(ruleset, "newtling|tst");
-		assert.deepEqual([before.open, before.version], [["species:subrace"], undefined], "first the subrace");
+		assert.deepEqual(before.open, ["species:subrace", "species:version"]);
+		const early = await sheetOf(ruleset, "newtling|tst", {"species:version": "newtling (white)|tst"});
+		assert.deepEqual([early.open, early.sheet.resist], [["species:subrace"], ["cold"]]);
 		const {open, version} = await sheetOf(ruleset, "newtling|tst", SUB);
 		assert.deepEqual([open, version.options.map(o => o.label)], [["species:version"], ["Red", "White"]], "one question, not a second one for the resistance");
 		const white = await sheetOf(ruleset, "newtling|tst", {...SUB, "species:version": "newtling (white)|tst"});
