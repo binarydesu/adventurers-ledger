@@ -310,6 +310,8 @@ test("a click goes through a message to what lies below it", async () => {
 	const size = page.viewportSize();
 	await page.setViewportSize({width: 390, height: 844});
 	try {
+		await page.goto("/#/");
+		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
 		await page.getByRole("button", {name: /^Strength saving throw/}).click();
 		const toast = page.locator(".toast").last();
 		await expect(toast).toBeVisible();

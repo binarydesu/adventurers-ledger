@@ -24,7 +24,8 @@ test("a page without a fault has no problem", async ({browser, baseURL}) => {
 
 for (const [name, what, problem] of [
 	["an exception", "throw new Error('planted')", /^error on the page: planted/],
-	["a rejected promise", "Promise.reject(new Error('planted'))", /^error on the page: planted/],
+	// WebKit puts the name of the error in front.
+	["a rejected promise", "Promise.reject(new Error('planted'))", /^error on the page: (Error: )?planted/],
 	["an error in the console", "console.error('planted')", /^error in the console: planted/],
 	["a number that is none", "document.querySelector('.sheet-name').textContent = 'Level NaN'", /^a wrong text: .*Level NaN/],
 	["an empty page", "document.querySelector('main').textContent = ''", /^the page is empty/],
