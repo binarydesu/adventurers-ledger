@@ -4,6 +4,7 @@
 
 **New**
 
+- Static edition: if your 5etools site runs as a Docker image, the folder `deploy/5etools-image` builds your own image with the Ledger. The build adds the menu entry and the files for use without a connection. It stops when 5etools changed one of these places.
 - Static and hosted edition: the DM can send the invite link while the table is closed. The link has the rules version, the allowed books, the variants and the names of the homebrew. Players make their characters with these settings, and the characters belong to the party at once. They join when the table is open and both apps are open. A player of the party can also add another character while the table is closed. This works for both rules versions.
 - Static and hosted edition: the page of an invite link names the homebrew of the DM that the player does not have, and loads it with one click. In a 5etools site, the site gets the files from its homebrew repository. In the hosted edition, they come from the repository that the DM used last.
 - Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
@@ -43,6 +44,7 @@
 - 2014 rules: the ranger chooses the favored enemies and the favored terrains, and can add the language of an enemy. The tab "Features" and "Notes for rolls" name them. This also works for homebrew. A ranger that you made before has these choices open.
 - Sheet: a list for what you choose again at a rest or inside a state, such as the damage type of Fiendish Resilience, the skill of Whispers of the Dead or the animal of a rage.
 - Sheet: "+ Effect" has many more spells, such as Haste, Barkskin, Mage Armor, Stoneskin, Fly, Aid and Enlarge/Reduce. They change the armor class, the speeds, the senses, the resistances and the hit points. For a spell of partner content or homebrew, the app reads the effect from the text.
+- Sheet: "+ Effect" and "Put it on me" know more than 100 spells of the books for each rules version, also those that weaken the character. New are, for example, Magic Weapon, Elemental Weapon, Holy Weapon and Shillelagh, which ask for the weapon, and Hunter's Mark, Hex, Spirit Shroud, Protection from Evil and Good, Skill Empowerment, Contagion and the penalty after Raise Dead, which each long rest makes smaller. The app also reads more from the texts of partner content and homebrew: extra damage dice, a lower speed, penalties, cover and notes for rolls. This works for both rules versions.
 - Sheet: advantage that a feature, a species, a feat or an item always gives counts in the roll, such as advantage on Initiative. It also adds 5 to a passive value, and disadvantage, for example from "Poisoned", takes 5 away.
 - Sheet: "Notes for rolls" below the skills names what you decide at the roll: advantage under a condition, such as "against being charmed", the lowest roll of Reliable Talent, and rolls that you can repeat, such as with Luck. The app does not change these rolls by itself.
 - Inventory: the carrying capacity counts features such as Powerful Build.
@@ -77,6 +79,8 @@
 
 **Fixed**
 
+- Static and hosted edition: when the two browsers of a table get no direct connection, the player reads this and what helps, for example the same Wi-Fi. Before, the page said that the table was not open.
+- Static and hosted edition: when the public service that joins the browsers does not answer, the DM reads this after about 10 seconds, and the player reads it too. Before, the page of the DM said "The table opens..." without an end.
 - 2014 rules: "Deft Explorer" asks for the skill with Expertise and for two languages. Other features with these words ask too.
 - Homebrew: a bite with a second damage of an "elemental" type, claws that hands turn into, and a bite attack with a bonus action are attacks on the sheet. A later feature also raises the second damage.
 - Homebrew: when a text allows only some melee weapons for an attack with a bonus action, the row offers no others.

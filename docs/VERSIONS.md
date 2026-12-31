@@ -136,7 +136,7 @@ Version 1.0 supports Foundry VTT 14 only.
 | Version | Subject |
 |---|---|
 | 1.0.x | Corrections |
-| 1.x | New functions, for example more ready-made effects ([#11](https://github.com/binarydesu/adventurers-ledger/issues/11)) and the menu entry in an own image of a 5etools site ([#12](https://github.com/binarydesu/adventurers-ledger/issues/12)). New books and new rules in the 5etools data, and wishes of the players |
+| 1.x | New functions, for example more ready-made effects ([#11](https://github.com/binarydesu/adventurers-ledger/issues/11)). New books and new rules in the 5etools data, and wishes of the players |
 | 2.0 | Only if a promise must change. No work is planned for it. |
 
 Only the newest version gets corrections and security updates. There are no branches for old versions.

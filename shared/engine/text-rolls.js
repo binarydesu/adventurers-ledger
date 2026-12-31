@@ -57,6 +57,9 @@ function readThings (text) {
 	return targets.every(Boolean) ? [...new Set(targets.flat())] : null;
 }
 
+/** The targets of a list of rolls in a text: "attack rolls and saving throws", or null when one of them is unknown. */
+export const rollTargets = text => readThings(lc(text).replace(/\b(?:its|their|all of your) /g, ""));
+
 /** Nobody plays an incapacitated character, so this is no condition. */
 const HARMLESS = / (?:unless you (?:have the incapacitated condition|are incapacitated)|(?:while|if|as long as) you (?:aren't|are not) incapacitated)$/i;
 /** "Thanks to your athleticism, you have", "your instincts are so honed that you have" */

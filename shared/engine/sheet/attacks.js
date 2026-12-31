@@ -57,6 +57,10 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		damage: modifierParts("damage"),
 		/** What the player switched on for this attack only, see attack-boosts.js. `kind` is "attack" or "damage". */
 		boost: (id, kind) => (boosts.get(id) || []).map(one => part(one.name, one[kind])),
+		/** The dice that it adds to a hit, each with its type and with the name of what gives it. */
+		boostDice: id => (boosts.get(id) || []).filter(one => one.dice).map(({name, dice, type}) => ({dice, type, from: name})),
+		/** {ability, die} of a weapon that a spell such as Shillelagh changes. */
+		changed: id => (boosts.get(id) || []).find(one => one.ability) || {},
 		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
 		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
 	};
@@ -123,8 +127,10 @@ function abilityOfWeapon ({mod}, {item, active}, {isRanged, canUseBoth}) {
 }
 
 /** `own` {ability, optional} is an ability that the weapon uses instead, or that it can use (`optional`). */
-function weaponAttack (facts, style, {entry, item, active, own = null, isKnown = false}) {
+function weaponAttack (facts, style, {entry, item: usual, active, own = null, isKnown = false}) {
 	const {mod, pb, prof, ruleset, inventory} = facts;
+	const changed = style.changed(entry.id);
+	const item = changed.die ? {...usual, dmg1: changed.die, ...(usual.dmg2 ? {dmg2: changed.die} : {})} : usual;
 	const properties = propertyCodes(item);
 	const isRanged = itemTypeCode(item) === "R";
 	const isThrown = properties.includes("T");
@@ -132,6 +138,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const monkDie = isMonk ? style.martialArts : null;
 	let ability = abilityOfWeapon(facts, {item, active}, {isRanged, canUseBoth: properties.includes("F") || monkDie});
 	if (own && (!own.optional || mod[own.ability] > mod[ability])) ({ability} = own);
+	if (changed.ability && mod[changed.ability] > mod[ability]) ({ability} = changed);
 
 	const proficient = isKnown || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
 	const ammo = weaponAmmo(entry, item, inventory);
@@ -176,7 +183,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 		// The item key, so the sheet can open the item details.
 		ref: entry.ref || null,
 		// An own item and a magic form have no key, so the item itself.
-		...(entry.ref ? {} : {item}),
+		...(entry.ref ? {} : {item: usual}),
 		ammo: ammoOfRow(ammo),
 	};
 }
@@ -443,7 +450,8 @@ function rowsOf (facts, style) {
 	const extras = criticalExtras([...facts.named, ...itemsInUse]);
 	const withExtras = row => {
 		const criticalDice = criticalExtrasOf(extras, row);
-		return criticalDice.length ? {...row, criticalDice} : row;
+		const extra = [...(row.extra || []), ...style.boostDice(row.id)];
+		return {...row, ...(extra.length ? {extra} : {}), ...(criticalDice.length ? {criticalDice} : {})};
 	};
 	return [...ofItems, ...ofFeatures.filter(a => !a.when), unarmedStrike(facts, style), ...ofFeatures.filter(a => a.when)].map(withExtras);
 }

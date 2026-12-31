@@ -54,7 +54,7 @@ test("a pick at a rest gives the resistance in both rules", opts, () => {
 test("the list of effects has the spells of the right version, and they change the sheet", opts, () => {
 	for (const [ruleset, source] of [["2014", "phb"], ["2024", "xphb"]]) {
 		const rows = offeredSpellEffects(idx, ruleset);
-		assert.ok(rows.length >= 45, `${ruleset}: ${rows.length}`);
+		assert.ok(rows.length >= 85, `${ruleset}: ${rows.length}`);
 		for (const name of ["Haste", "Barkskin", "Mage Armor", "Stoneskin", "Longstrider", "Fly", "Protection from Energy", "Aid"]) {
 			assert.equal(rows.find(row => row.name === name)?.key, `${name.toLowerCase()}|${source}`);
 		}
@@ -63,6 +63,24 @@ test("the list of effects has the spells of the right version, and they change t
 		assert.deepEqual([haste.ac.value - none.ac.value, haste.speed.walk], [2, none.speed.walk * 2], ruleset);
 		assert.equal(withSpell("fly").speed.fly, 60, ruleset);
 	}
+});
+
+/** Spells of the books with an effect in each version of the rules. A shorter list means that a table or a reader lost one. */
+const IN_BOTH = [
+	"Aid", "Aura of Purity", "Barkskin", "Beacon of Hope", "Bestow Curse", "Elemental Weapon", "Enhance Ability", "Enlarge/Reduce", "Glibness", "Haste", "Heat Metal",
+	"Hex", "Hunter's Mark", "Mage Armor", "Magic Weapon", "Raise Dead", "Shillelagh", "Slow", "Spirit Guardians", "Warding Bond",
+];
+
+test("the spells of the books that change numbers have an effect, and the others have none", opts, () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const names = new Set(offeredSpellEffects(idx, ruleset).map(({name}) => name));
+		for (const name of IN_BOTH) assert.ok(names.has(name), `${ruleset}: ${name}`);
+		// A condition, a roll of an enemy, one hit, another form and temporary hit points are no effects.
+		for (const name of ["Invisibility", "Blur", "Faerie Fire", "Thunderous Smite", "Polymorph", "False Life"]) assert.ok(!names.has(name), `${ruleset}: ${name}`);
+	}
+	// The Resistance of the 2024 rules reduces damage, and the one of the 2014 rules adds a die to a save.
+	const has = ruleset => offeredSpellEffects(idx, ruleset).some(({name}) => name === "Resistance");
+	assert.deepEqual([has("2014"), has("2024")], [true, false]);
 });
 
 test("advantage of a species or a class counts in the rolls, or stands in the notes", opts, () => {

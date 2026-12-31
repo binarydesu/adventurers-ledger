@@ -162,7 +162,7 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 		onEnd: setState && one.end, endLabel: t("effects.endOf", {name: one.name})
 	});
 	for (const e of activeEffects(t, sheet, setState)) marks.push({
-		key: `effect ${e.id}`, tone: effectTone(e.changes), name: e.name, text: e.text, mark: e.own ? <ConcentrationMark /> : null,
+		key: `effect ${e.id}`, tone: e.isHarmful ? "bad" : effectTone(e.changes), name: e.name, text: e.text, mark: e.own ? <ConcentrationMark /> : null,
 		onEnd: setState && e.end, endLabel: t("effects.endOf", {name: e.name})
 	});
 	for (const mark of st.masteryMarks || []) {
