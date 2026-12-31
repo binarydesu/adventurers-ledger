@@ -114,12 +114,15 @@ export function createTransport (site) {
 			};
 		},
 
-		/** Connect to the table with the id. A browser can fail to set up one connection, and the next one works. */
-		async connect (id) {
+		/**
+		 * Connect to the table with the id. A browser can fail to set up one connection, and the next one works. With `once`,
+		 * there is no second try: for a caller that has a good answer without the table and does not let the user wait.
+		 */
+		async connect (id, {once = false} = {}) {
 			await loadLibrary(site);
 			return connectOnce(id, FIRST_TRY_MS).catch(e => {
 				// Every other type is an answer of the broker, for example that nobody has this id.
-				if (e.type && e.type !== "webrtc") throw e;
+				if (once || (e.type && e.type !== "webrtc")) throw e;
 				return connectOnce(id, OPEN_MS);
 			});
 		},

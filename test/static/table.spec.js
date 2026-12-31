@@ -53,7 +53,7 @@ test("the game master makes a party and opens the table", async () => {
 	await gm.getByRole("button", {name: "Open the table"}).click();
 	await expect(gm.getByTestId("table")).toContainText("The table is open. Players connected: 0");
 	link = await gm.getByLabel("Invite link").inputValue();
-	expect(link).toMatch(/\/ledger\.html#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}$/);
+	expect(link).toMatch(/\/ledger\.html#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}\?p=[A-Za-z0-9_-]+$/);
 });
 
 test("the player joins with the link, and makes the character on the way", async () => {

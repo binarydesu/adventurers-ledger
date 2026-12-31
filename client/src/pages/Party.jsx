@@ -20,6 +20,7 @@ import {LevelsDialog} from "../components/party/Levels.jsx";
 import {PartyCards} from "../components/party/PartyCards.jsx";
 import {CreatePartyForm} from "../components/party/CreatePartyForm.jsx";
 import {JoinPartyForm} from "../components/party/JoinPartyForm.jsx";
+import {InviteHomebrew} from "../components/party/InviteHomebrew.jsx";
 import {OlderLinkNotice, useOlderLink} from "../components/party/older-link.jsx";
 import {BlockedJoinDialog} from "../components/party/BlockedJoinDialog.jsx";
 import {usePartyData} from "../components/party/party-data.js";
@@ -66,6 +67,7 @@ export function PartiesPage ({invite = ""}) {
 		<h2 className="section-title">{t("party.title")}</h2>
 		{STATIC ? <PlayerName player={player} /> : null}
 		{older ? <OlderLinkNotice party={older} /> : null}
+		{hasInvite ? <InviteHomebrew invite={join.code} /> : null}
 		{first ? <p className="muted">{t(STATIC ? "table.none" : "party.none")}</p> : <PartyCards parties={parties} />}
 		<div className="party-forms">
 			<CreatePartyForm player={player} open={first && !hasInvite} />

@@ -4,6 +4,8 @@
 
 **New**
 
+- Static and hosted edition: the DM can send the invite link while the table is closed. The link has the rules version, the allowed books, the variants and the names of the homebrew. Players make their characters with these settings, and the characters belong to the party at once. They join when the table is open and both apps are open. A player of the party can also add another character while the table is closed. This works for both rules versions.
+- Static and hosted edition: the page of an invite link names the homebrew of the DM that the player does not have, and loads it with one click. In a 5etools site, the site gets the files from its homebrew repository. In the hosted edition, they come from the repository that the DM used last.
 - Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
 - Static and hosted edition: "Save all to a file" also has the running fight, so the DM can move to another browser in the middle of it. The round, the turn, the hit points, the conditions and the monsters that wait come back. A character that joins again gets its place back if it has the same name. A file from before still loads.
 - Initiative: when a character joins the party, and the list has a player with the same name and no character, the two become one row. The conditions of this row go, because a character has them on its sheet.

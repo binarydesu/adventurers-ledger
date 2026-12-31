@@ -8,9 +8,10 @@ import {DEMO} from "../lib/edition.js";
 import {LedgerApp} from "./static/app.js";
 import {BrowserDb, DemoDb} from "./static/db.js";
 import {NO_ANSWER, loginHeaders} from "./static/fetch-loader.js";
+import {settingsOf} from "./static/invite.js";
 import {createTransport} from "./static/peer.js";
 import {StateCopy} from "./static/state-copy.js";
-import {gameData, openBuilt, readContent, readSource, sharing, siteStorage} from "@source";
+import {gameData, loadBrews, openBuilt, readContent, readSource, sharing, siteStorage} from "@source";
 // The name of this file has a hash of the code of the data build. So finished data of another version never counts.
 import WORKER from "./static/data-worker.js?worker&url";
 
@@ -77,6 +78,7 @@ function once (load) {
 
 const brewImages = new Map();
 let content = null;
+let homebrew = []; // the source abbreviations of the homebrew in the rules data
 /** Homebrew that breaks the build must not lock the user out of the characters. */
 let withoutBrews = false;
 
@@ -134,6 +136,7 @@ async function buildPart (part) {
 
 export async function loadBundle () {
 	const result = await loadPart("bundle");
+	homebrew = result.bundle.sources.filter(s => s.homebrew).map(s => s.id);
 	content = {...result.content, problems: [...read.problems, ...result.content.problems], other: read.other};
 	return result.bundle;
 }
@@ -154,6 +157,7 @@ const app = new LedgerApp({
 	compendium: once(() => loadPart("monsters")),
 	siteUrl: source?.website || null,
 	sharing,
+	homebrew: async () => homebrew,
 	dataState: source ? "ready" : "unconfigured",
 	channel: !DEMO && "BroadcastChannel" in globalThis ? new BroadcastChannel("adventurers-ledger") : null,
 });
@@ -175,6 +179,10 @@ export {gameData};
 
 /** The link that brings a player to the page for joining. */
 export const inviteUrl = invite => new URL(`${location.pathname.split("/").pop()}#/join/${invite}`, PAGE).href;
+
+/** The homebrew that an invite link names: {brews, repo}. `loadInviteBrews` loads it and gives the abbreviations that it does not find. */
+export const inviteBrews = invite => settingsOf(invite) || {brews: [], repo: null};
+export const loadInviteBrews = loadBrews;
 
 export const imageUrl = path => {
 	// A path can come from the table of somebody else.

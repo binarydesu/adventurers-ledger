@@ -12,27 +12,31 @@ export function useTable (partyId) {
 	useEffect(() => {
 		load();
 	}, [load]);
-	usePartyEvents(id, {table: load, hosting: load});
+	usePartyEvents(id, {table: load, hosting: load, party: load}); // the link has the settings of the party
 	return [table, setTable];
 }
 
 /** Whether a player waits for a table that is not open. */
 export const isAway = table => table?.role === "member" && table.state !== "online";
 
-const KEY = "ledger.invite";
-/** An invite link that waits until the player has a character. It lives as long as the tab. */
-export const waitingInvite = {
+/** A value that lives as long as the tab. */
+const ofTab = (key, none) => ({
 	get () {
 		try {
-			return sessionStorage.getItem(KEY) || "";
+			return JSON.parse(sessionStorage.getItem(key)) || none;
 		} catch {
-			return "";
+			return none;
 		}
 	},
-	set (invite) {
+	set (value) {
 		try {
-			if (invite) sessionStorage.setItem(KEY, invite);
-			else sessionStorage.removeItem(KEY);
+			if (value?.length) sessionStorage.setItem(key, JSON.stringify(value));
+			else sessionStorage.removeItem(key);
 		} catch { /* storage not available */ }
 	},
-};
+});
+
+/** An invite link that waits until the player has a character. */
+export const waitingInvite = ofTab("ledger.invite", "");
+/** The homebrew of an invite that no repository has, so that the page does not offer it again after its new start. */
+export const notFoundBrews = ofTab("ledger.notFoundBrews", []);

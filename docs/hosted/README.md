@@ -104,19 +104,31 @@ The app keeps the files in your browser. Everybody at a table needs the same fil
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
-2. The DM selects "Open the table" and sends the invite link to the players.
-3. Each player opens the link. A new player needs rules data first, and "Use the data of my DM" takes it over. Then the player selects a character and joins.
+2. The DM selects "Invite link" on the page of the party and sends the link to the players. The table can still be closed.
+3. Each player opens the link. A new player needs rules data first, and "Use the data of my DM" takes it over.
+4. If the page names missing homebrew, the player selects "Load the homebrew".
+5. The player makes a character, or selects one and joins.
+6. The DM selects "Open the table" for the game.
+
+### Prepare before the table opens
+
+The link has the rules version, the allowed books, the variants and the names of the homebrew. It also has the address of the rules data and of the homebrew repository that the DM used last, if the DM shares them. So the players make their characters with the right settings.
+
+- The DM allows the homebrew in the settings of the party first. The link has the settings of the moment when you copy it. A later change arrives when the table opens, or with a link that you copy again.
+- A character that waits joins by itself. For this, the table and the app of the player must be open at the same time once. Before that, the DM does not see the character.
+- "Load the homebrew" takes the files from the homebrew repository. The page names each file that is not there. The player gets such a file from the open table, or adds it on the page "Game data".
+- A link from an older version works only while the table is open.
 
 ### Take over the data of the DM
 
 A browser without rules data asks the table of the DM when it opens the invite link. The page shows the address of the data and the names of the homebrew files. Nothing changes before the player selects the button.
 
-- The table of the DM must be open.
-- The data itself still comes from the address, so the player must be able to reach it. The homebrew files come from the browser of the DM.
+- If the table of the DM is closed, the page shows the address from the link. The homebrew then comes from the homebrew repository.
+- The data itself still comes from the address, so the player must be able to reach it. At an open table, the homebrew files come from the browser of the DM.
 - For an address with a login, the player also enters the user name and the password. The app does not send them, so the DM tells them to the players.
 - Data from a ZIP file, or from an address on the computer of the DM, cannot go to the players. They take over only the homebrew, and choose their own rules data.
 - The homebrew comes file by file, and the page shows the progress. A file with more than 8 MB stays out, and the page names it.
-- The checkbox "New players can use my rules data and my homebrew" below the invite link switches this off.
+- The checkbox "New players can use my rules data and my homebrew" below the invite link switches this off. A link that you sent before still has the address.
 
 The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
 

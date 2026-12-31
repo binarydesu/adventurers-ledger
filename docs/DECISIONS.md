@@ -12,8 +12,9 @@ repository.
 - The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
-- Before 1.0, only four new parts still come: the safer way to keep the characters, weapon mastery, the check of the
-  2014 rules and a better builder and level-up. After them, there are only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
+- Before 1.0, only five new parts still come: the safer way to keep the characters, weapon mastery, the check of the
+  2014 rules, a better builder and level-up, and an invite link that works while the table is closed. After them, there are
+  only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
 - The game evenings before 1.0 use the static edition, as a page of a 5etools site. There are two, at least one week apart,
   with an update of the page between them, and one practice of the change of the browser of the DM.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
@@ -90,6 +91,8 @@ repository.
   old version.
 - The characters stay in the database of the browser. In a 5etools site, the storage of the site gets only a copy: "Load
   State from File" replaces that storage without a question.
+- The invite link has the settings of the party and the names of the homebrew, not the homebrew files. A file is too long
+  for a link. The app loads the files from the homebrew repository after one click.
 - The app has no login for a cloud service. A folder that a cloud program copies does the same in Chrome and Edge.
 - The app asks for a new file 7 days after the first change that no file has. In Safari without an app icon, it asks after
   one day, because Safari can delete the data of a page after 7 days.

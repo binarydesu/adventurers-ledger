@@ -20,6 +20,7 @@ import {ApiError} from "../../lib/api-error.js";
 import {addCounts} from "./counts.js";
 import {LOCAL_USER} from "./db.js";
 import {sha256} from "./sha256.js";
+import {withWaiting} from "./waiting.js";
 
 export const MAX_PARTIES = 100;
 const MAX_CHARACTER_BYTES = 1.5 * 1024 * 1024;
@@ -58,8 +59,9 @@ export class Ledger {
 
 	/** The rules of a party at the table of somebody else, so that a character here also follows them without the table. */
 	#awayParty (id) {
-		const party = this.store.tables.get(id)?.party;
-		if (!party) return null;
+		const table = this.store.tables.get(id);
+		if (!table) return null;
+		const party = withWaiting(table, table.party, characterId => this.store.characters.get(characterId), this.name);
 		const members = party.members.map(m => ({characterId: m.characterId, level: m.granted ?? undefined}));
 		return {ruleset: party.ruleset, leveling: party.leveling, dmId: null, members};
 	}

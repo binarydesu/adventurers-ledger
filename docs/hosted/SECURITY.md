@@ -34,6 +34,7 @@ The design assumes these actors:
 - The browser of a player builds every view and every live event again from the fields that it knows, with a limit for each. Other fields do not reach the pages.
 - A new player with a valid invite can read the address of the rules data and the homebrew files of the DM. The DM can switch this off for each party. Addresses that lead only to the computer of the DM stay out.
 - The browser of a new player shows the address of the DM and uses it only after a click. It goes through the same checks as a typed address, and the homebrew files go through the same validator as an upload.
+- The settings in an invite link are untrusted. The app checks each field, and it loads homebrew only after a click of the player. A link cannot give a player rights: when the table opens, its settings count.
 - A player can always leave a party, also while the table is closed. The table learns it at the next connection.
 - An uploaded picture has the hash of its content as its name. The browser of a player drops a picture with another hash.
 
@@ -88,6 +89,7 @@ The design assumes these actors:
 - A static web server sends no header against framing, so another page can show this one in a frame.
 - The host of the page and the host of the data learn the internet address of each visitor.
 - A browser without rules data connects to the table as soon as it opens an invite link. Both sides then learn the internet address of each other.
+- The invite link has the name of the party, the name of the DM, the allowed books and the names of the allowed homebrew in readable form. It also has the address of the rules data and of the homebrew repository, if the DM shares them. It has no login. Whoever has the link can read this, also while the table is closed.
 - Whoever has the invite link can join. Send it only to your players, and make a new link when it got into other hands.
 - The browsers at a table learn the internet address of each other. The broker of PeerJS learns the addresses and the time, but not the content. PeerJS also uses a server of Google and relay servers of PeerJS to find a way between the browsers. They learn the same, and the content stays encrypted.
 - The file of "Save all to a file" is not encrypted. It holds the journals of your characters, and the hidden notes, the hidden clocks, the encounters, the running fight with its hidden monsters and the prepared loot of your parties, your NPCs and your roll tables. Do not give it to your players. It has no invite link and no keys of players.

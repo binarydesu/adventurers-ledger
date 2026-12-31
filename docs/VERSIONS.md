@@ -84,7 +84,7 @@ the Ledger. A patch version of 5etools alone needs no check.
 |---|---|
 | Lost data, a security problem, or a 5etools version that breaks characters | As soon as the correction is tested |
 | Other corrections | Collect them. There is at most one release in two weeks. |
-| New functions | The four parts [below](#the-last-new-functions-before-10). Then no new function until 1.0, only corrections. |
+| New functions | The five parts [below](#the-last-new-functions-before-10). Then no new function until 1.0, only corrections. |
 
 The steps of a release are in [MAINTENANCE.md](MAINTENANCE.md#make-a-release).
 
@@ -92,7 +92,8 @@ The steps of a release are in [MAINTENANCE.md](MAINTENANCE.md#make-a-release).
 
 ### The last new functions before 1.0
 
-The owner decided on 2026-12-30 that these four parts still come before 1.0:
+The owner decided on 2026-12-30 that the first four parts still come before 1.0. The fifth part followed on 2026-12-31,
+because the players need it to prepare the game evenings:
 
 1. A safer way to keep the characters and the settings in the browser.
 2. Weapon mastery: the rule and its values in the row of the attack, marks on characters and monsters, and a switch for
@@ -100,6 +101,7 @@ The owner decided on 2026-12-30 that these four parts still come before 1.0:
 3. A check of the 2014 rules: classes, subclasses and species. What is missing gets added.
 4. A better builder and level-up: several classes with their own levels, own rolls for hit points, the text of the rule at
    each decision, and another skill or tool for one that comes twice in the 2014 rules.
+5. An invite link that works while the table of the DM is closed, with the settings and the homebrew of the party.
 
 After these parts, there is no new function until 1.0. There are only corrections.
 

@@ -1,5 +1,5 @@
 import {useApp} from "./lib/app.jsx";
-import {PARTY_VIEWS, useRoute, navigate} from "./lib/router.js";
+import {PARTY_VIEWS, inviteOf, useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
 import {DEMO, HOSTED, IN_SITE, STATIC, TEST_PAGE} from "./lib/edition.js";
 import {useT} from "./i18n/index.js";
@@ -120,7 +120,7 @@ function Page ({route}) {
 		// A 5etools site has these tools itself.
 		case "tools": return IN_SITE ? <NotFound /> : <ToolsPage />;
 		// The invite link of a table.
-		case "join": return STATIC ? <PartiesPage key={route.params.invite} invite={route.params.invite} /> : <NotFound />;
+		case "join": return STATIC ? <PartiesPage key={inviteOf(route)} invite={inviteOf(route)} /> : <NotFound />;
 		default: return STATIC ? <NotFound /> : <ServerPage route={route} />;
 	}
 }

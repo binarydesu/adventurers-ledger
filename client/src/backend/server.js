@@ -56,6 +56,8 @@ export function openEvents (partyId, onEvent, onState) {
 /** Only for the static edition. */
 export const inviteUrl = () => "";
 export const siteContentInfo = () => null;
+export const inviteBrews = () => ({brews: [], repo: null});
+export const loadInviteBrews = async sources => sources;
 export const openStateCopy = () => null;
 export const gameData = null;
 

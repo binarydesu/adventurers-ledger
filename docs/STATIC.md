@@ -43,8 +43,11 @@ flowchart TB
     sw -.->|"keeps the files"| ledger
 ```
 
-The Ledger changes no file of the site and no setting of the user there. It writes to the storage of the site at one
-place: a copy of the content of the Ledger, below the key `adventurers-ledger` (see part 8).
+The Ledger changes no file of the site and no setting of the user there. It writes to the storage of the site at two
+places:
+
+- a copy of the content of the Ledger, below the key `adventurers-ledger` (see part 8)
+- the homebrew of an invite link, with the functions of the site, only after a click of the player (see part 9)
 
 ## 2. All points of contact with the site
 
@@ -60,6 +63,7 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Pictures | `img/` | `imageUrl` in `backend/static.js` |
 | Homebrew | `BrewUtil2.pGetBrew()` | `static/site-content.js` |
 | Prerelease content | `PrereleaseUtil.pGetBrew()` | `static/site-content.js` |
+| Homebrew of an invite link | `pGetSourceUrl()` and `pAddBrewFromUrl()` of `BrewUtil2` and `PrereleaseUtil` | `addSiteBrews` in `static/site-content.js` |
 | Blocklist | `ExcludeUtil.pInitialise()` and `ExcludeUtil.getList()` | `static/site-content.js` |
 | State file | `StorageUtil.pGet()` and `StorageUtil.pSet()` | `siteStorage` in `static/site-source.js`, `static/state-copy.js` |
 | Wide mode | The class `style-switch__wide` on the element `html` | `client/public-static/css/ledger/site.css` |
@@ -339,6 +343,9 @@ this a *table*.
 | `static/channel.js` | Proves that both sides know the secret of the invite. Then it sends messages and counts their size. |
 | `static/table-host.js` | At the DM: gives the requests of a player to the API, as a normal user |
 | `static/tables.js` | At the player: holds the connection and keeps both copies of the character the same |
+| `static/invite.js` | Writes and reads the invite link with the settings of the party |
+| `static/invite-sources.js` | The list of books that keeps the link short |
+| `static/waiting.js` | At the player: how a party looks while its table was never open |
 | `static/answers.js` | At the player: builds each answer of the DM again, field by field |
 | `static/counts.js` | Adds coins and quantities that changed on both sides |
 
@@ -347,12 +354,32 @@ this a *table*.
 5etools has `lib/peerjs.js` for its own initiative tracker. The Ledger loads this file only when somebody opens or joins
 a table. If the file is missing, the app says so. The two browsers find each other through the public broker of PeerJS.
 
-The invite link is `ledger.html#/join/<code>.<secret>` on the same site. The players open the same site as the DM, so
+The invite link is `ledger.html#/join/<code>.<secret>?p=<settings>` on the same site. The players open the same site as the DM, so
 they have the same data files. For this reason, the table does not send rules data, and `sharing` in `site-source.js` is
 null.
 
 The homebrew is different: each player has the homebrew of their own browser. If the DM uses a homebrew file, each
 player must load it on the site too. The best way for a group is the folder `homebrew/` of the site.
+
+### Before the table opens
+
+The part `?p=` of the link has a copy of the settings: the name of the party, the name of the DM, the rules version, the
+variants, the allowed books and the names of the homebrew that the party allows. `static/invite.js` packs them into a
+short text. A link without this part still works, but only while the table is open.
+
+- A link is untrusted text. `settingsOf` checks each field with the same functions as an answer of a table.
+- Each book is one bit, at its place in `static/invite-sources.js`. **Add new books only at the end of this list.** Do not
+  remove or move an entry, or old links name wrong books. A book that is not in the list goes into the link with its name.
+- If nobody answers at the address, `tables.js` binds the character to the party and marks it as waiting. The character
+  joins at the first connection.
+- While a character waits, it can take each level. When it joins, the level counts as opened by the DM.
+- If the settings changed in the meantime, the settings of the table count from the join on.
+- A newer link of the same party replaces the older one, also for the characters that wait.
+- The DM does not see a character that waits. Both apps must be open at the same time once.
+
+The page of the invite names the homebrew that the player does not have. "Load the homebrew" asks the site for the address
+of each file and adds the file to the homebrew of the site. This works for the homebrew repository that is set on the
+site. The page names what this repository does not have.
 
 ### The way of one change
 
@@ -396,6 +423,7 @@ their hashes and writes it into `sw.js`.
 |---|---|
 | Start, frame, styles, night mode, homebrew, backup, two tabs | `test/static/static.spec.js` |
 | Party with two browsers | `test/static/table.spec.js` |
+| Invite link while the table is closed, for both rules versions | `test/static/closed-table.spec.js` |
 | Two evenings with the DM and three players, for the 2014 and the 2024 rules: a fight, a rest, loot, a lost connection, another browser of the DM | `test/static/evening.spec.js` |
 | Update of the site between two evenings | `test/static/update.spec.js`, which needs a build of an older version |
 | All pages and dialogs on a phone, in the frame of the site | `test/static/phone.spec.js` |

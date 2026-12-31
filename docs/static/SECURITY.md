@@ -31,6 +31,7 @@ The design assumes these actors:
 - Before the proof, a stranger can send at most 4 KB in all and has 15 seconds, and only 20 strangers can wait at the same time. The oldest one makes room for a new one. After the proof, the size, the number of values and the nesting of the messages have limits, and so does the amount in a period. The table also limits the requests of each player.
 - The browser of a player sends the character without the journal and the level plan. It takes from the table only changes of the play state, the inventory and the coins, and it validates them.
 - The browser of a player builds every view and every live event again from the fields that it knows, with a limit for each. Other fields do not reach the pages.
+- The settings in an invite link are untrusted. The app checks each field, and it loads homebrew only after a click of the player. A link cannot give a player rights: when the table opens, its settings count.
 - A player can always leave a party, also while the table is closed. The table learns it at the next connection.
 - An uploaded picture has the hash of its content as its name. The browser of a player drops a picture with another hash.
 
@@ -67,6 +68,7 @@ The design assumes these actors:
 ## Known limits
 
 - The characters, the parties and the keys of the players are in the browser storage of the 5etools site. Every script of that site can read them.
+- The invite link has the name of the party, the name of the DM, the allowed books and the names of the allowed homebrew in readable form. Whoever has the link can read this, also while the table is closed.
 - Whoever has the invite link can join. Send it only to your players, and make a new link when it got into other hands.
 - The browsers at a table learn the internet address of each other. The broker of PeerJS learns the addresses and the time, but not the content. PeerJS also uses a server of Google and relay servers of PeerJS to find a way between the browsers. They learn the same, and the content stays encrypted.
 - The file of "Save all to a file" is not encrypted. It holds the journals of your characters, and the hidden notes, the hidden clocks, the encounters, the running fight with its hidden monsters and the prepared loot of your parties, your NPCs and your roll tables. Do not give it to your players. It has no invite link and no keys of players.

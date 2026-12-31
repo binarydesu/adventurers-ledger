@@ -5,6 +5,8 @@ import {withAddress} from "../helpers/mdns.mjs";
  * browsers is real too. So the tests need no internet and see when a new version of PeerJS works in another way.
  */
 const peers = new Map();
+const EXPIRE_MS = 5000;
+
 export async function useBroker (context) {
 	await context.route("https://0.peerjs.com/**", route => route.fulfill({body: `peer-${Math.random().toString(36).slice(2)}`, headers: {"Access-Control-Allow-Origin": "*"}}));
 	await context.routeWebSocket("wss://0.peerjs.com/**", socket => {
@@ -14,7 +16,11 @@ export async function useBroker (context) {
 		socket.onClose(() => peers.delete(id));
 		socket.onMessage(text => {
 			const message = JSON.parse(context.browser().browserType().name() === "webkit" ? withAddress(text) : text);
-			if (message.dst) peers.get(message.dst)?.send(JSON.stringify({...message, src: id}));
+			if (!message.dst) return;
+			const target = peers.get(message.dst);
+			if (target) return void target.send(JSON.stringify({...message, src: id}));
+			// The real broker keeps the message for 5 seconds. Then it says that nobody came.
+			if (message.type === "OFFER") setTimeout(() => peers.get(id)?.send(JSON.stringify({type: "EXPIRE", src: message.dst, dst: id})), EXPIRE_MS);
 		});
 		socket.send(JSON.stringify({type: "OPEN"}));
 	});

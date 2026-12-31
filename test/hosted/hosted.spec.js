@@ -394,7 +394,7 @@ test("two browsers at one table: the player opens the link and takes over the da
 	const share = dm.getByLabel("New players can use my rules data and my homebrew");
 	await expect(share).toBeChecked();
 	const link = await dm.getByLabel("Invite link").inputValue();
-	expect(link).toMatch(/\/adventurers-ledger\/#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}$/);
+	expect(link).toMatch(/\/adventurers-ledger\/#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}\?p=[A-Za-z0-9_-]+$/);
 
 	// No other computer can read the address of the tests, so the player gets only the homebrew.
 	await expect(dm.getByTestId("table")).toContainText("Only this computer can read the address of your data");
