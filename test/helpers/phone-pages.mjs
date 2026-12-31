@@ -498,23 +498,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: `Staff ${LONG}`, exact: true}).first().click();
 	const item = page.getByRole("dialog");
-	await page.evaluate(() => {
-		window.__seen = [];
-		for (const type of ["pointerdown", "pointerup", "click"]) addEventListener(type, e => window.__seen.push(`${type} ${e.target.closest?.("button,tr,.modal-back")?.outerHTML.slice(0, 90)} @${Math.round(e.clientX)},${Math.round(e.clientY)} t${Math.round(e.timeStamp)}`), true);
-	});
-	const button = item.getByRole("button", {name: /^Roll d100/});
-	const before = await button.boundingBox();
-	await button.click();
-	try {
-		await expect(item.locator("tr[aria-current]")).toBeInViewport();
-	} catch (error) {
-		console.log("[DEBUG-rt1]", JSON.stringify(await page.evaluate(() => ({
-			seen: window.__seen, dialogs: document.querySelectorAll("[role=dialog]").length, tables: document.querySelectorAll(".modal .rd__table").length,
-			toasts: [...document.querySelectorAll("[class*=toast]")].map(e => e.textContent.slice(0, 120)),
-			dice: document.querySelector("[class*=dice]")?.textContent.slice(0, 300), scroll: document.querySelector(".modal__body")?.scrollTop,
-		}))), "before", JSON.stringify(before), "after", JSON.stringify(await button.boundingBox().catch(() => null)));
-		throw error;
-	}
+	await item.getByRole("button", {name: /^Roll d100/}).click();
+	await expect(item.locator("tr[aria-current]")).toBeInViewport();
 	await check("roll table in a dialog");
 	await page.keyboard.press("Escape");
 	await expect(item).toHaveCount(0);
