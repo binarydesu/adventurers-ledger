@@ -708,7 +708,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
 	await check("initiative, a monster arrives");
 	await page.goto(`${member}/sheet`);
-	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 1});
+	// All of the line, but for a part of a pixel: its height is no whole number with each font.
+	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 0.98});
 	await check("sheet in a fight");
 	await page.goto(`${party}/initiative`);
 	await page.getByRole("button", {name: "End the fight"}).click();
