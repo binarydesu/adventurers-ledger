@@ -8,6 +8,7 @@ import {pick} from "@shared/engine/decisions.js";
 import {classAbilityPriority, placeScores} from "@shared/engine/randomize.js";
 import {moreAbilities} from "@shared/engine/more-abilities.js";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
+import {coreFirst} from "@shared/engine/sources.js";
 import {ListDetail} from "../ListDetail.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {Entries} from "../Entries.jsx";
@@ -16,9 +17,9 @@ import {ClassLevels} from "./ClassLevels.jsx";
 import {PickStep} from "./PickStep.jsx";
 
 /** The rows of the list of classes, with the Hit Die in its own column. */
-function classItems (classes) {
+function classItems (classes, ruleset) {
 	const items = classes.map(c => ({key: classKey(c), name: c.name, source: c.source, values: originValues("class", c), value: `d${c.hd?.faces}`}));
-	return items.sort((a, b) => a.name.localeCompare(b.name) || a.source.localeCompare(b.source));
+	return items.sort(coreFirst(ruleset));
 }
 
 /** The text of a class, with a table of its features and the features of level 1. */
@@ -46,7 +47,7 @@ export function ClassStep ({ctx}) {
 	const {idx} = useApp();
 	const {char, update, result, opts} = ctx;
 	const levels = char.levels || [];
-	const items = useMemo(() => classItems(opts.classes), [opts]);
+	const items = useMemo(() => classItems(opts.classes, char.ruleset), [opts, char.ruleset]);
 	const filters = useMemo(() => originFilterDefs("class", items, t), [items, t]);
 	const firstKey = levels[0]?.class || null;
 	const choose = key => {

@@ -13,15 +13,15 @@ import {ShopPanel} from "./Shop.jsx";
  * The options that show, as {grant, key}, where the player must name an item and did not. `own` has the tools that the
  * player chose before (see `toolPicks`).
  */
-function emptyPicks (idx, source, sel, own) {
+function emptyPicks (idx, source, sel, own, policy) {
 	return equipmentLines(source).flatMap(line => {
 		const oi = line.options.length === 1 ? 0 : (sel.lines[line.id] ?? 0);
 		return (line.options[oi]?.grants || []).map((grant, gi) => ({grant, key: `${line.id}:${oi}:${gi}`}));
-	}).filter(({grant, key}) => grant.equipmentTypes && !(sel.picks[key] ?? own[key]?.item) && grantChoices(idx, sel.ruleset, grant).length);
+	}).filter(({grant, key}) => grant.equipmentTypes && !(sel.picks[key] ?? own[key]?.item) && grantChoices(idx, sel.ruleset, grant, policy).length);
 }
 
 /** One thing that an option gives. Where the data allows several items, the player picks one. */
-function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty}) {
+function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty, policy}) {
 	const t = useT();
 	const {idx} = useApp();
 	if (g.gold) return <li>{t("builder.goldOnly", {gp: g.gold / 100})}</li>;
@@ -30,7 +30,7 @@ function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty}) {
 	if (own[k]?.fixed) {
 		return <li>{count}{itemRefName(idx, own[k].item)} <span className="small muted">({t("builder.ownTool", {step: t(`builder.step.${step}`)})})</span></li>;
 	}
-	const choices = grantChoices(idx, sel.ruleset, g);
+	const choices = grantChoices(idx, sel.ruleset, g, policy);
 	// Two books can have an item of the same name. Then the list says the book.
 	const names = choices.map(c => getAnyItem(idx, c)?.name || c);
 	const bookOf = n => sourceText(idx, getAnyItem(idx, choices[n]).source);
@@ -59,7 +59,7 @@ function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty}) {
 	return <li>{count}{itemRefName(idx, g.ref)}</li>;
 }
 
-function EquipmentLines ({source, sel, setSel, label, own, step, empty}) {
+function EquipmentLines ({source, sel, setSel, label, own, step, empty, policy}) {
 	const t = useT();
 	const lines = equipmentLines(source);
 	if (!lines.length) return null;
@@ -75,7 +75,7 @@ function EquipmentLines ({source, sel, setSel, label, own, step, empty}) {
 				</div> : null}
 				{line.options.map((o, i) => (oi === i ? <ul key={i} className="rd__list">
 					{o.grants.map((g, gi) => <GrantRow key={gi} grant={g} itemKey={`${line.id}:${i}:${gi}`} sel={sel} setSel={setSel} own={own} step={step}
-						empty={empty} />)}
+						empty={empty} policy={policy} />)}
 				</ul> : null))}
 			</div>;
 		})}</div>
@@ -112,8 +112,8 @@ export function EquipmentStep ({ctx}) {
 	const ownCls = toolPicks(idx, char.ruleset, cls?.startingEquipment, result.choices, "class");
 	const ownBg = toolPicks(idx, char.ruleset, bg?.startingEquipment, result.choices, "background");
 	const missing = equipmentMissing(char, idx);
-	const emptyCls = missing ? emptyPicks(idx, cls?.startingEquipment, selCls, ownCls) : [];
-	const emptyBg = missing ? emptyPicks(idx, bg?.startingEquipment, selBg, ownBg) : [];
+	const emptyCls = missing ? emptyPicks(idx, cls?.startingEquipment, selCls, ownCls, ctx.policy) : [];
+	const emptyBg = missing ? emptyPicks(idx, bg?.startingEquipment, selBg, ownBg, ctx.policy) : [];
 	const add = () => {
 		const parts = [[cls, selCls, ownCls], [bg, selBg, ownBg]].filter(([source]) => source?.startingEquipment)
 			.map(([source, sel, own]) => [source.startingEquipment, withDefaults(source.startingEquipment, sel, own)]);
@@ -142,10 +142,12 @@ export function EquipmentStep ({ctx}) {
 			</select>
 		</div> : null}
 		{cls?.startingEquipment
-			? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class" empty={emptyCls} />
+			? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class"
+				empty={emptyCls} policy={ctx.policy} />
 			: null}
 		{bg?.startingEquipment
-			? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} own={ownBg} step="background" empty={emptyBg} />
+			? <EquipmentLines source={bg.startingEquipment} sel={selBg} setSel={setSelBg} label={bg.name} own={ownBg} step="background"
+				empty={emptyBg} policy={ctx.policy} />
 			: null}
 		{missing ? <p className="small"><span className="tag tag-open">{t("choice.openTag")}</span> {t("builder.equipmentNotAdded")}</p> : null}
 		<div className="row" data-open={missing ? "true" : "false"}>

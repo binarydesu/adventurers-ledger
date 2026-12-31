@@ -2,6 +2,7 @@
 // Pure functions: they return changed copies and never change what they get.
 import {isChanged} from "./own-items.js";
 import {newItemId} from "./item-id.js";
+import {isOfLaterAge} from "./items.js";
 import {removeEntries} from "./bags.js";
 import {reprintPasses} from "./sources.js";
 
@@ -49,15 +50,13 @@ export function priceOf (item) {
 	return typeof value === "number" && Number.isFinite(value) && value >= 1 ? Math.round(value) : null;
 }
 
-const LATER_AGES = new Set(["renaissance", "modern", "futuristic"]);
-
 /**
  * Is an item on sale for a character of a ruleset? It needs a price. Treasure (gems, art, coins) and goods of
  * later ages stay out. Many items of the 2024 books carry no edition mark, so the reprint and the year of the
  * source count too. `exists(uid)` tells whether the data has an item, `yearOf(source)` gives "2014" or "2024".
  */
 export function forSale (item, {ruleset, exists, yearOf}) {
-	if (priceOf(item) == null || LATER_AGES.has(item.age) || String(item.type || "").startsWith("$")) return false;
+	if (priceOf(item) == null || isOfLaterAge(item) || String(item.type || "").startsWith("$")) return false;
 	if (ruleset === "2024") {
 		if (item.edition === "classic") return false;
 		return item.edition === "one" || !reprintPasses(item, exists);
