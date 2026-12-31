@@ -177,15 +177,27 @@ function withWidestReach (values) {
 const withNumber = ({by, ...change}, rules) => (by ? {...change, value: rules[by]} : change);
 const withNumbers = (values, rules) => values.map(more => (more.changes ? {...more, changes: more.changes.map(change => withNumber(change, rules))} : more));
 
+/** The rules that a feature gives only in a state, also in one that is off: Map of the feature to its rules. */
+function rulesInStates (byName) {
+	const found = new Map();
+	for (const {feature, state} of [...byName.values()].flat()) {
+		const rules = [state.values, ...state.options.map(({values}) => values)].flatMap(({rules: own = []}) => own);
+		found.set(feature, [...(found.get(feature) || []), ...rules]);
+	}
+	return found;
+}
+
 /**
- * Reads the states and gives the values of the ones that are on to the collectors: {switches, effects, skills, saves, notes}. `effects`
+ * Reads the states and gives the values of the ones that are on to the collectors: {switches, effects, skills, saves, notes, onlyInState}.
+ * `onlyInState` is the result of `rulesInStates`. `effects`
  * have the changed rolls in the form of the effects of the character, also the ones that count without a state. `skills`
  * and `saves` are proficiencies for a time. `notes` are what the player has to know at a roll: {name, targets, kind, condition, value?}.
  */
 export function addStates (collectors, inventory) {
 	const {values: lasting} = collectors;
 	const always = inventory.active.map(item => ({name: item.name, ...itemValues(item).rolls}));
-	const switches = [...collectStates(collectors, inventory, always)].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
+	const byName = collectStates(collectors, inventory, always);
+	const switches = [...byName].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
 		.map(one => ({...one, values: [...(one.of ? [] : [{rules: tableRules(one.name, collectors)}]), ...one.values]}))
 		.map((one, _, all) => ({...one, isOn: isOn(one, all), values: withNumbers(withWidestReach(givenBy(one)), collectors.rules)}));
 	const effects = always.filter(({changes}) => changes.length).map(({name, changes}) => ({name, changes}));
@@ -201,5 +213,5 @@ export function addStates (collectors, inventory) {
 			if (more.changes?.length) effects.push({name, changes: more.changes});
 		}
 	}
-	return {switches, effects, skills, saves, notes: withoutTwins(notes)};
+	return {switches, effects, skills, saves, notes: withoutTwins(notes), onlyInState: rulesInStates(byName)};
 }

@@ -198,7 +198,7 @@ export function evaluate (char, idx, opts = {}) {
 
 	const withUses = namedFeatures(features.all, modes, classes);
 	const named = withUses.filter(n => !n.feature.state);
-	const effects = featureEffects(named, values.textEffects, classes, ruleset);
+	const effects = featureEffects(named, values.textEffects, {classes, ruleset, onlyInState: states.onlyInState});
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
 	for (const ability of [...states.saves, ...ofSpells.saves]) proficiencies.saves.add(ability);

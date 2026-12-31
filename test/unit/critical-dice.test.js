@@ -5,6 +5,7 @@ import {extraDice} from "../../shared/engine/critical-rolls.js";
 import {criticalRuleOf} from "../../shared/engine/text-criticals.js";
 import {adjustRoll} from "../../shared/engine/roll-mods.js";
 import {applyDeathSave} from "../../shared/engine/damage.js";
+import {newState} from "../../shared/character.js";
 import {runKeeper} from "../helpers/keeper.mjs";
 
 const both = (name, check) => {
@@ -81,4 +82,13 @@ both("a feature lets a lower number count as a 20", ruleset => {
 		return [applyDeathSave(state, {natural, total: natural, critical}), state.hp.current];
 	};
 	assert.deepEqual([roll(18, 18), roll(17, 18), roll(18, 20), roll(18, undefined)], [["up", 1], ["success", 0], ["success", 0], ["success", 0]]);
+});
+
+both("a die that a feature gives only in its state counts only while the state is on", ruleset => {
+	const list = (...items) => ({type: "list", items});
+	const fury = {name: "Fury", entries: ["As a bonus action, you enter a fury for 1 minute. While your fury is active, you gain the following benefits:", list("You have advantage on Strength checks.", SAVAGE)]};
+	const always = {name: "Wild Blows", entries: [SAVAGE]};
+	const dice = (state = {}) => runKeeper({ruleset, features: [fury, always], items: [AXE], char: {state: {...newState(), ...state}}}).sheet.attacks.find(one => one.name === "Long Axe").criticalDice;
+	assert.deepEqual(dice(), [{name: "Wild Blows", count: 1}]);
+	assert.deepEqual(dice({modes: {"state-fury": "on"}}).map(({name}) => name).sort(), ["Fury", "Wild Blows"]);
 });

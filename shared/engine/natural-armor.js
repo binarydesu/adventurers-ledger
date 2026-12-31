@@ -3,6 +3,7 @@
 import {stripTags, lc} from "../util.js";
 import {NATURAL_ARMOR_TRAITS} from "./curated.js";
 import {sentences} from "./feature-text.js";
+import {fixedValues} from "./fixed-values.js";
 
 /** The books write "AC" and "Armor Class" for the same thing. */
 const shortName = text => text.replace(/\barmor class\b/gi, "AC");
@@ -28,13 +29,17 @@ function wornArmorRule (text) {
 	return USELESS_ARMOR.test(text) ? "useless" : null;
 }
 
+/** The text of a trait in one line, as the forms about worn armor need it. */
+const oneLine = entries => shortName(stripTags(JSON.stringify(entries || [])));
+const besideArmor = text => ({overArmor: OVER_ARMOR.test(text), wornArmor: wornArmorRule(text)});
+
 /** The own way to an armor class in a text, or null. The order of the forms counts. */
 function readShell (entries) {
-	const text = shortName(stripTags(JSON.stringify(entries || [])));
+	const text = oneLine(entries);
 	const [, base, word] = BASE_AND_ABILITY.exec(text) || BASE_ONLY.map(form => form.exec(text)).find(Boolean) || [];
 	if (!Number(base)) return null;
 	const ability = ABILITY_WORDS[lc(word)];
-	return {base: Number(base), abilities: ability ? [ability] : [], shield: true, overArmor: OVER_ARMOR.test(text), wornArmor: wornArmorRule(text)};
+	return {base: Number(base), abilities: ability ? [ability] : [], shield: true, ...besideArmor(text)};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -66,11 +71,26 @@ function readBonus (entries) {
 }
 
 /**
+ * The same for a trait with another name. Nobody knows whether such a trait is natural armor, so an armor class counts only
+ * in the sentences that `fixedValues` knows, without an action, a time or a choice.
+ */
+function fromFixedValues (trait) {
+	const {rules, armorClass} = fixedValues(trait);
+	const fixed = rules.filter(rule => rule.ac);
+	const bonus = !fixed.length && readBonus(trait.entries);
+	return {
+		rules: bonus ? [bonus] : fixed,
+		armorClass: armorClass && {...armorClass, ...besideArmor(oneLine(trait.entries))},
+	};
+}
+
+/**
  * What a trait says about the armor class, in the form of `fixedValues`: {rules, armorClass}. `armorClass` can also have
  * `overArmor`: it counts beside worn armor too, and `wornArmor`: "useless", "forbidden" or null.
  */
-export function naturalArmor ({name, entries}, isOption = false) {
-	if (!isOption && !NATURAL_ARMOR_TRAITS.includes(lc(name))) return {rules: [], armorClass: null};
+export function naturalArmor (trait, isOption = false) {
+	const {name, entries} = trait;
+	if (!isOption && !NATURAL_ARMOR_TRAITS.includes(lc(name))) return fromFixedValues(trait);
 	const bonus = readBonus(entries);
 	return {rules: bonus ? [bonus] : [], armorClass: readShell(entries)};
 }

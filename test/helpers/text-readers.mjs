@@ -27,8 +27,10 @@ const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 const SCHOOLS = [..."ACDEVINT"];
 const STYLE = {isArmored: false, hasEmptyHands: true};
 
-/** What a row of the action list allows. */
-const rowValues = (m, row) => ({type: row.type, name: row.name, attacks: m.turnAttacks(row, FACTS), special: m.specialAttack(row, ATTACKS)});
+/** What a row of the action list allows, with the attacks for both rules versions. */
+const rowValues = (m, row) => ({
+	type: row.type, name: row.name, attacks: ["2014", "2024"].map(ruleset => m.turnAttacks(row, {...FACTS, ruleset})), special: m.specialAttack(row, ATTACKS),
+});
 
 /** The features that the sheet names, because their attack has no row. An older commit can have fewer of these functions. */
 const notes = (m, named) => ["limitedWeapons", "limitedCreations", "limitedStrikes"].map(name => m[name]?.(named, 20) || []);

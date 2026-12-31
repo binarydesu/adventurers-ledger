@@ -116,6 +116,8 @@
 
 **Fixed**
 
+- Armor class: natural armor and a bonus to the armor class of a species count under each name of the trait. Before, the app knew only six names, so homebrew species often stayed at 10 plus Dexterity. An armor class for a time, by an action or by a choice still gives nothing. This works for both rules versions.
+- Critical hits: when a feature gives additional dice only in a state, they count only while the switch of the state is on.
 - Initiative: a change that the DM made without a connection keeps the temporary hit points of the monsters after a reload.
 - Static and hosted edition: when the two browsers of a table get no direct connection, the player reads this and what helps, for example the same Wi-Fi. Before, the page said that the table was not open.
 - Static and hosted edition: when the public service that joins the browsers does not answer, the DM reads this after about 10 seconds, and the player reads it too. Before, the page of the DM said "The table opens..." without an end.
