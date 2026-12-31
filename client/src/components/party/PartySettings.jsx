@@ -1,5 +1,5 @@
 // The settings of a party, for the DM: name, rules, variants, sources and the end of the party. Each change saves itself.
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {del} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
@@ -52,12 +52,16 @@ function SaveState ({state, problem, onRetry}) {
 	</div>;
 }
 
-export function PartySettings ({saved, onParty}) {
+/** The page stays in the document while another page of the party shows. Then `active` is false. */
+export function PartySettings ({saved, onParty, active}) {
 	const t = useT();
 	const {toast} = useApp();
 	const {id} = saved;
 	const {party, change, state, problem, flush, nameDone, cancel} = useSettingsSave(saved, onParty);
 	const [confirm, setConfirm] = useState(false);
+	useEffect(() => {
+		if (!active) setConfirm(false); // after "Back", the question must not wait here
+	}, [active]);
 	const remove = async () => {
 		setConfirm(false);
 		cancel();

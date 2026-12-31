@@ -232,7 +232,7 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 4. If the pages look different, make new pictures for the README: `npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots` and at `client/preview.png`, the picture in the preview of a link.
 5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 6. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
-7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Type the tag of the last release into the field for the older version, so that the run also tests the update in Firefox and WebKit. Push to `main` only after it is green. The owner tries the version on the test page before that. See "Test page".
+7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Type the tag of the last release into the field for the older version, so that the run also tests the update in Firefox and WebKit. Push to `main` only after it is green. Start the workflow "Monkey test" on this branch too, with 30 minutes, and look at each problem that it finds. The owner tries the version on the test page before that. See "Test page".
 8. Wait for the run of "CI" on `main`. Then start the workflow "Release": "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself. The workflow stops when the newest run of "CI" for this commit is not green.
 9. After a new minor version, for example 1.1.0, run `node test/old-files/make.mjs v1.1.0` and commit the new folder. It has the files that this version saves. `test/server/old-files.test.js` loads the files of all versions with the code of today. The script stops when a character can have a field that its characters do not use. Then add the field in the script. Do not change the folder of an older version.
 
@@ -244,9 +244,27 @@ If you use the workflows on GitHub, know these things:
 
 - `ci.yml` starts on a push to the branch `main` and on each pull request. Each edition has a job of its own in each browser, and no job waits for another one. If one job fails, "Re-run failed jobs" repeats only this job.
 - A test can fail only now and then. Then start `ci.yml` by hand and type a part of the name of its file into the field `repeat`, for example `evening`. The run repeats only these tests of the static edition, 30 times in Firefox and 30 times in WebKit. When an evening fails, the message has the data of both browsers and the messages of their connection.
+- `monkey.yml` starts each night and by hand. It is not a part of `ci.yml`, so a problem that it finds stops nothing. See "Monkey test".
 - `release.yml` starts on a tag `v*`, or by hand on the branch `main`. By hand, it takes the version from `package.json` and stops when the tag exists. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
 - `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
 - `test-page.yml` puts a branch online for a test, before a release. See "Test page".
+
+### Monkey test
+
+The monkey test presses random buttons, types random values, closes dialogs, goes back and loads the page again. So it finds orders of steps that nobody thought of. It starts with random characters of both rules versions, on a phone, a tablet and a computer, and also with a DM and a player at one table. It uses only the synthetic data of the tests, and it reaches no other server.
+
+After each step, these rules must hold: no error on the page or in the console, no empty page, no text such as "NaN" or "undefined", and each dialog closes. After a reload, the characters and the open sheet are the same.
+
+1. Build the edition, and start the test: `npm run build:static && npm run test:monkey -- --minutes 10`. `--edition hosted` and `--edition server` test the other editions.
+2. If it finds a problem, it plays the steps again and leaves out the steps that the problem does not need. Then it prints the seed, the steps in words, and the command that repeats them. `test-results/monkey/<edition>` has a file with the steps and a picture for each problem, and `report.txt` with all pages that it saw.
+3. Repeat the problem: `npm run test:monkey -- --replay test-results/monkey/static/<seed>.json`. Add `--show` to watch it. The seed alone repeats the whole walk: `npm run test:monkey -- --seed <seed>`. The same seed gives other steps after a change of the pages or of the test data, so keep the file.
+4. Write a normal test for the problem, and see it fail. Then correct the problem.
+
+"It did not come again" means that the problem depends on the time, for example on a slow answer. The steps are then only a hint.
+
+The workflow `monkey.yml` does this each night, 10 minutes for each edition. Its summary has the problems, and "Artifacts" has the files. For a longer run before a release, start it by hand: "Actions", "Monkey test", "Run workflow".
+
+The rules are in `test/monkey/checks.mjs`, and the steps are in `test/monkey/steps.mjs`. `test/static/monkey.spec.js` puts faults into the page and checks that the monkey finds them.
 
 ### Legal notice and privacy notice
 

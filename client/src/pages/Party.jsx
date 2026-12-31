@@ -133,7 +133,9 @@ export function PartyPage ({id, view}) {
 			<div hidden={view !== "treasury"}><Treasury party={party} treasury={treasury} closed={away} onChange={showTreasury} /></div>
 		</ErrorBoundary>
 		{isDm && settingsSeen.current
-			? <ErrorBoundary><div hidden={view !== "settings"}><PartySettings key={party.id} saved={party} onParty={setParty} /></div></ErrorBoundary>
+			? <ErrorBoundary><div hidden={view !== "settings"}>
+				<PartySettings key={party.id} saved={party} onParty={setParty} active={view === "settings"} />
+			</div></ErrorBoundary>
 			: null}
 		{isDm ? <ErrorBoundary><div hidden={view !== "prepare"}>
 			<PartyPrepare party={party} sidekicks={sidekicks.list || []} onParty={setParty} onTreasury={showTreasury} active={view === "prepare"} />

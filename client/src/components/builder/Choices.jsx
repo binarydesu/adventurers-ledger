@@ -120,7 +120,7 @@ function ChosenAndList ({options, unmet, value, limit, onToggle, kind, startOpen
 function originLabel (t, o) {
 	if (!o) return "";
 	switch (o.type) {
-		case "class": return t("origin.class", {name: o.name, level: o.level});
+		case "class": return o.level == null ? o.name : t("origin.class", {name: o.name, level: o.level});
 		case "subclass": return o.name;
 		case "feat": return t("origin.feat", {name: o.name});
 		case "species": return `${t("origin.species")}: ${[o.name, o.feature].filter(Boolean).join(" · ")}`;

@@ -778,3 +778,18 @@ test("a sheet shows a change of another window that comes while the sheet opens"
 		await second.close();
 	}
 });
+
+// test/monkey found this: the question waited in the document and came again.
+test("after \"Back\" from the question about deleting the party, it does not come again", async () => {
+	const {party} = await send("post", "/api/parties", {name: "Way back", ruleset: "2024"});
+	await page.goto(`/#/party/${party.id}/notes`);
+	await partyPage("Settings").click();
+	await page.getByRole("button", {name: "Delete party"}).click();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.goBack();
+	await expect(page.getByText("No notes yet.")).toBeVisible();
+	await partyPage("Settings").click();
+	await expect(page.getByRole("button", {name: "Delete party"})).toBeVisible();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await send("delete", `/api/parties/${party.id}`);
+});

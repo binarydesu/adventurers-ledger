@@ -2,7 +2,8 @@
 //
 //   node test/static/site-server.mjs [folder of a 5etools site] [more folders]
 //
-// Without a folder it writes the synthetic test data to a temporary folder. The first folder that has a file wins.
+// Without a folder it writes the synthetic test data to a temporary folder. The first folder that has a file wins. The word
+// "stand-in" as the first folder is the frame of the site without data, for a second folder that has only the data.
 // PEERJS_FILE=/path/to/5etools/lib/peerjs.js uses the real PeerJS and its public broker in place of fake-peer.js.
 import fs from "node:fs/promises";
 import http from "node:http";
@@ -17,11 +18,16 @@ await fs.access(path.join(app, "ledger.html")).catch(() => {
 	throw new Error("client/dist-static is missing. Run: npm run build:static");
 });
 
-let roots = process.argv.slice(2).map(p => path.resolve(p));
-if (!roots.length) {
-	const dir = await writeFixtures(path.join(await fs.mkdtemp(path.join(os.tmpdir(), "ledger-static-")), "5etools"));
+const folders = process.argv.slice(2);
+const roots = folders.length && folders[0] !== "stand-in" ? [] : [await standIn(folders.length > 1)];
+roots.push(...folders.filter(name => name !== "stand-in").map(name => path.resolve(name)));
+
+/** The folder with the frame of the site, and with the synthetic data if no other folder has data. */
+async function standIn (onlyFrame) {
+	const dir = path.join(await fs.mkdtemp(path.join(os.tmpdir(), "ledger-static-")), "5etools");
+	if (!onlyFrame) await writeFixtures(dir);
 	await writeSite(dir);
-	roots = [dir];
+	return dir;
 }
 
 /** A small stand-in for the frame of the site: a menu, a box that scrolls, and styles that would break the app if they reached it. */

@@ -304,3 +304,21 @@ test("mobile: pages fit a phone screen", async () => {
 	await page.screenshot({path: "test-results/mobile-spells.png", fullPage: false});
 	await page.setViewportSize({width: 1280, height: 720});
 });
+
+// test/monkey found this: on a phone, a message covers the button that closes a dialog.
+test("a click goes through a message to what lies below it", async () => {
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	try {
+		await page.getByRole("button", {name: /^Strength saving throw/}).click();
+		const toast = page.locator(".toast").last();
+		await expect(toast).toBeVisible();
+		const hits = await toast.evaluate(el => {
+			const {left, top, width, height} = el.getBoundingClientRect();
+			return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+		});
+		expect(hits).toBe(false);
+	} finally {
+		await page.setViewportSize(size);
+	}
+});
