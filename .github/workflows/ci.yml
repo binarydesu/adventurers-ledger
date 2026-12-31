@@ -47,57 +47,22 @@ jobs:
       - name: Check the portable package
         run: node scripts/package-portable.mjs
 
-  e2e:
-    name: Browser tests
-    runs-on: ubuntu-latest
-    needs: test
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run build
-      - run: npm run test:e2e
-      - run: npm run build:static
-      - run: npm run test:static
-      - name: Build the hosted edition
-        run: npm run build:hosted
-        # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
-        # PAGE_ADDRESS is for the picture in the preview of a link.
-        env:
-          PAGE_ADDRESS: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-          LEGAL_NAME: ${{ secrets.LEGAL_NAME }}
-          LEGAL_ADDRESS: ${{ secrets.LEGAL_ADDRESS }}
-          LEGAL_EMAIL: ${{ secrets.LEGAL_EMAIL }}
-      - run: npm run test:hosted
-      - name: Keep the tested page for the deployment
-        if: github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: client/dist-hosted
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-results
-          path: test-results
-          retention-days: 7
-
-  # Safari and all browsers of an iPhone use WebKit. This job does not wait for the others, so the run takes no longer.
+  # One job for each edition and browser, and no job waits for another one. So a run takes as long as its slowest job, and
+  # after a failure "Re-run failed jobs" repeats only one edition in one browser. Chromium runs all tests of the server
+  # edition. Safari and all browsers of an iPhone use WebKit.
   browsers:
-    name: Browser tests (${{ matrix.browser }})
+    name: Browser tests (${{ matrix.edition }}, ${{ matrix.browser }})
     if: ${{ !inputs.repeat }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, firefox]
+        edition: [server, static, hosted]
+        browser: [chromium, webkit, firefox]
     env:
       PW_BROWSER: ${{ matrix.browser }}
+      # Chromium keeps the trace of a failed test. In the other browsers, it costs too much time.
+      TRACE: ${{ matrix.browser == 'chromium' && 'retain-on-failure' || 'off' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -108,12 +73,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps "$PW_BROWSER"
-      - run: npm run build:hosted
-      - run: npm run test:hosted -- --trace off
-      - if: success() || failure()
-        run: npm run build:static && npm run test:static -- --trace off
-      - if: (success() || failure()) && inputs.older
-        name: Test the update from an older version
+      - name: Server edition, all tests
+        if: matrix.edition == 'server' && matrix.browser == 'chromium'
+        run: npm run build && npm run test:e2e
+      - name: Server edition, the pages on phones and tablets
+        if: matrix.edition == 'server' && matrix.browser != 'chromium'
+        # One at a time: with three workers, WebKit once lost a click.
+        run: npm run build && npm run test:e2e -- phone --workers 1 --trace off
+      - name: Static edition
+        if: matrix.edition == 'static'
+        run: npm run build:static && npm run test:static -- --trace "$TRACE"
+      - name: Test the update of the static edition from an older version
+        if: (success() || failure()) && matrix.edition == 'static' && matrix.browser != 'chromium' && inputs.older
         env:
           OLDER: ${{ inputs.older }}
           OLDER_LEDGER: /tmp/older-ledger
@@ -121,13 +92,29 @@ jobs:
           git fetch --depth 1 origin "$OLDER"
           node scripts/build-older.mjs FETCH_HEAD "$OLDER_LEDGER"
           npm run test:static -- update --trace off
-      - if: success() || failure()
-        # One at a time: with three workers, WebKit once lost a click.
-        run: npm run build && npm run test:e2e -- phone --workers 1 --trace off
+      - name: Build the hosted edition
+        if: matrix.edition == 'hosted'
+        run: npm run build:hosted
+        # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
+        # PAGE_ADDRESS is for the picture in the preview of a link. Only the job in Chromium builds the page that goes online.
+        # The other two test the page of an operator who sets nothing.
+        env:
+          PAGE_ADDRESS: ${{ matrix.browser == 'chromium' && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || '' }}
+          LEGAL_NAME: ${{ matrix.browser == 'chromium' && secrets.LEGAL_NAME || '' }}
+          LEGAL_ADDRESS: ${{ matrix.browser == 'chromium' && secrets.LEGAL_ADDRESS || '' }}
+          LEGAL_EMAIL: ${{ matrix.browser == 'chromium' && secrets.LEGAL_EMAIL || '' }}
+      - name: Hosted edition
+        if: matrix.edition == 'hosted'
+        run: npm run test:hosted -- --trace "$TRACE"
+      - name: Keep the tested page for the deployment
+        if: github.ref == 'refs/heads/main' && matrix.edition == 'hosted' && matrix.browser == 'chromium'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: client/dist-hosted
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-results-${{ matrix.browser }}
+          name: playwright-results-${{ matrix.edition }}-${{ matrix.browser }}
           path: test-results
           retention-days: 7
 
@@ -159,8 +146,8 @@ jobs:
 
   docker:
     name: Docker image
+    if: ${{ !inputs.repeat }}
     runs-on: ubuntu-latest
-    needs: test
     steps:
       - uses: actions/checkout@v7
         with:
@@ -191,7 +178,7 @@ jobs:
   pages:
     name: GitHub Pages
     if: github.ref == 'refs/heads/main'
-    needs: [test, e2e, browsers, docker]
+    needs: [test, browsers, docker]
     permissions:
       contents: read
       pages: write
