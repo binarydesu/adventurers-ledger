@@ -147,6 +147,8 @@ export function textGrants (ent) {
 const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you reach) (\d+)(?:st|nd|rd|th) level, /i;
 /** "The spores in your body alter you: you can't be blinded" */
 const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
+/** "While wearing or carrying an object that bears this rune": the character always has its object with it. */
+const HAS_ITS_OBJECT = /^while (?:wearing or carrying|carrying or wearing) an object (?:inscribed with|that bears) this [a-z]{3,20}, (?=you\b)/i;
 /** The player sees this in the text. It limits nothing that stands before it. */
 const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
@@ -171,7 +173,7 @@ const SENSE_OR_MORE = new RegExp(`^you (?:have|gain) ${RANGE.replace("with a ran
 	+ "(?: of \\1)? if you already have that sense$", "i");
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
-const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
+const RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage$/i;
 /** "You have vulnerability to fire damage", "you are vulnerable to cold damage" */
 const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|(?:are|become) (?:also )?vulnerable) to ([a-z, ]{1,120}?) damage"
 	+ "(?:,? (?:but|and) (?:(?:are )?resistant|(?:have )?resistance) to ([a-z, ]{1,120}) damage"
@@ -184,10 +186,10 @@ export const isBrew = lines => lines.some(line => BREWS.test(line) || LEARNED.te
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
-const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
+const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
 /** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
-const RESISTS_SOME = /^you (?:have|gain) resistance to (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons))$/i;
+const RESISTS_SOME = /^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons))$/i;
 const CANNOT_BE = /^you can['’]t be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
@@ -383,7 +385,7 @@ function addressed (body, className) {
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
 function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
-	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(CRITICAL_IS_NORMAL, "");
+	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;
@@ -545,6 +547,14 @@ export function scoreIncreases ({ability, level, entries}) {
 }
 
 const ABILITY_BONUS = /^(?:(?:while|when) [^,]{1,100}, )?your (strength|dexterity|constitution|intelligence|wisdom|charisma)(?: score)? increases by (\w+), to a maximum of (\d+)(?=[.,]| while |$)/i;
+/** "Your Strength score increases by 4 and can exceed 20, but not 30": it counts on top of the fixed score of a belt. */
+const OVER_FIXED_SCORE = /\byour (?:strength|dexterity|constitution|intelligence|wisdom|charisma) score increases by \w+ and can exceed 20, but not (\d+)/i;
+/** The maximum of a bonus to an ability score that counts after the fixed scores of other items, or 0. */
+export function maximumOverFixed (entries) {
+	const line = allTexts(entries).flatMap(sentences).find(text => OVER_FIXED_SCORE.test(text));
+	return line ? Number(OVER_FIXED_SCORE.exec(line)[1]) : 0;
+}
+
 /**
  * The maximum that the text of an item names for its bonus to an ability score, for example "Your Strength score
  * increases by 2, to a maximum of 20." The data has no field for it. Infinity when no sentence has this form.

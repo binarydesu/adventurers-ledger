@@ -7,7 +7,7 @@ import {clampInt, dataNumber, sum} from "../numbers.js";
 import {fromExtra, originLevel} from "../origins.js";
 import {labeled, named} from "../parts.js";
 import {effectValues} from "../roll-mods.js";
-import {abilityMaximum} from "../text-grants.js";
+import {abilityMaximum, maximumOverFixed} from "../text-grants.js";
 
 /** The modifiers that the player set by hand for a target, such as "ac" or "ability.str", as parts of the value. */
 export function customParts (char, target) {
@@ -27,14 +27,16 @@ const withIncrease = (score, {amount, max}) => Math.min(score + amount, Math.max
 function withItems (score, ability, items) {
 	const bonuses = items.filter(item => typeof item.ability[ability] === "number").map(item => {
 		const amount = item.ability[ability];
-		return {amount, max: abilityMaximum(item.entries, ability, amount)};
+		const over = maximumOverFixed(item.entries);
+		return {amount, isLast: over > 0, max: over || abilityMaximum(item.entries, ability, amount)};
 	});
 	// A penalty counts first, and a bonus with a low maximum before one with a higher maximum.
 	bonuses.sort((a, b) => (a.amount > 0) - (b.amount > 0) || (a.max > b.max) - (a.max < b.max));
-	let result = score;
-	for (const {amount, max} of bonuses) result = amount > 0 ? Math.max(result, Math.min(result + amount, max)) : result + amount;
-	// First all bonuses, then the highest fixed score.
-	return Math.max(result, ...items.map(item => dataNumber(item.ability.static?.[ability])));
+	const add = (from, {amount, max}) => (amount > 0 ? Math.max(from, Math.min(from + amount, max)) : from + amount);
+	// First the bonuses, then the highest fixed score, and then what can go over it.
+	const own = bonuses.filter(({isLast}) => !isLast).reduce(add, score);
+	const fixed = Math.max(own, ...items.map(item => dataNumber(item.ability.static?.[ability])));
+	return bonuses.filter(({isLast}) => isLast).reduce(add, fixed);
 }
 
 export class AbilityScores {

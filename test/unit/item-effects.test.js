@@ -43,6 +43,16 @@ test("a fixed score and a bonus give the same score in every order", () => {
 	assert.equal(strOf(20, [FIXED, bonusItem(2)]), 22, "a fixed score never lowers a higher one");
 });
 
+test("a bonus that can go over 20 counts on top of a fixed score, in both rules", () => {
+	const hammer = bonusItem(4, "While you hold this hammer, your Strength score increases by 4 and can exceed 20, but not 30. It glows.");
+	for (const ruleset of ["2014", "2024"]) {
+		assert.equal(strOf(16, [FIXED, hammer], {ruleset}), 25);
+		assert.equal(strOf(16, [hammer, FIXED], {ruleset}), 25);
+		assert.equal(strOf(16, [hammer, {ability: {static: {str: 29}}}], {ruleset}), 30);
+		assert.equal(strOf(16, [hammer], {ruleset}), 20);
+	}
+});
+
 test("a bonus stops at the maximum that the text of the item names, and never lowers a score", () => {
 	assert.equal(strOf(17, [bonusItem(2, TO_20)]), 19);
 	assert.equal(strOf(19, [bonusItem(2, TO_20)]), 20);

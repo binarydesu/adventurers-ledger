@@ -62,6 +62,8 @@ const BEHIND = new RegExp(`,? (?:${IN_STATE})(?=\\.?$)`, "i");
 const TO_GAIN = /^you can (?:use|take|expend|spend) [^.;]{3,80}? to (?:gain|give yourself|grant yourself|have) /i;
 /** "you gain the ability to sprout a pair of wings from your back, gaining" */
 const ABLE_TO_GAIN = /^(?:(?:starting )?at \d+(?:st|nd|rd|th) level, )?you (?:gain|have) the ability to (?:sprout|grow|manifest|create) [^.,;]{3,60}, gaining /i;
+/** "In addition, you can invoke the rune as a bonus action, gaining" */
+const STARTED_BY_ACTION = /^(?:in addition, )?you can (?:invoke|activate) (?:the|this) [a-z ]{3,25} as an? (?:bonus )?action, gaining /i;
 const CAN_GAIN = /^you can (?:gain|have|(?:give|grant) yourself) /i;
 /** "This spectral cloak grants you", "granting you", "which gives you" */
 const GRANTING = /,? (?:and |which |that )?(?:grant(?:ing|s)?|giv(?:ing|es|e)) you (?=an? |the |resistance|immunity|advantage)/gi;
@@ -105,6 +107,7 @@ function withoutState (sentence) {
 	cut(BEHIND);
 	cut(TO_GAIN, "you gain ");
 	cut(ABLE_TO_GAIN, "you gain ");
+	cut(STARTED_BY_ACTION, "you gain ");
 	text = text.replace(CAN_GAIN, "you gain ").replace(JOINED, "");
 	return {text: ITSELF.reduce((words, [form, by]) => words.replace(form, by), text), isInState};
 }

@@ -161,6 +161,13 @@ inBothRules("a state has the number and the advantage of one sentence", ({sheet}
 	assert.deepEqual(on.rollMods.flatMap(mod => mod.targets), ["save.str", "save.con"]);
 });
 
+inBothRules("a resistance against damage counts, and an action starts another one for a time", ({sheet}) => {
+	const sign = named("Hill Sign", "While wearing or carrying an object that bears this sign, you have advantage on saving throws against being {@condition poisoned}, and you have resistance against poison damage. In addition, you can invoke the sign as a bonus action, gaining resistance to bludgeoning and slashing damage for 1 minute. Once you invoke this sign, you can't do so again until you finish a short or long rest.");
+	const [off, on] = [{}, switchedOn("hill-sign")].map(char => sheet({features: [sign], char}));
+	assert.deepEqual(off.resist, ["poison"]);
+	assert.deepEqual([...on.resist].sort(), ["bludgeoning", "poison", "slashing"]);
+});
+
 /* Backgrounds */
 
 inBothRules("a background gives the tools and languages that only its list has, and a field counts first", ({ruleset, run}) => {
