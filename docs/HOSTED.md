@@ -398,6 +398,7 @@ The test page and the real page have the same origin, so they would share one st
 | `test/hosted/demo.spec.js` | The demo, and that it leaves the data of the user alone |
 | `test/hosted/parts.spec.js` | The pages and dialogs that load later, also when they do not load |
 | `test/hosted/closed-table.spec.js` | The invite link while the table is closed: rules data, homebrew, and the later join |
+| `test/hosted/no-connection.spec.js` | What the DM and the player read when the broker is silent, or when no direct way opens |
 | `test/hosted/keep.spec.js` | The ways to keep the characters |
 | `test/hosted/offline.spec.js` | The service worker, with two versions of the page |
 | `test/hosted/phone.spec.js` | All pages and dialogs in the size of a phone |
