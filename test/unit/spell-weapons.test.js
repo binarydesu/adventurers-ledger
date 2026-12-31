@@ -176,3 +176,11 @@ test("the stages of a curse are options, not one sum", () => {
 	const curse = read(["The target is cursed.", stage(1, "Strength"), stage(2, "Dexterity")]);
 	assert.deepEqual([curse.changes, curse.options.map(({label}) => label)], [[], ["Stage 1", "Stage 2"]]);
 });
+
+test("Silence protects from thunder in both rules, and only the Friends of the 2014 rules helps with checks", () => {
+	for (const [ruleset, source] of RULES) {
+		const {sheet, idx} = heroWith(ruleset, [spell("Silence", source), spell("Friends", source)], [[named("Silence", source)]]);
+		assert.deepEqual(sheet.immune, ["thunder"], ruleset);
+		assert.equal(offeredSpellEffects(idx, ruleset).some(({name}) => name === "Friends"), ruleset === "2014");
+	}
+});

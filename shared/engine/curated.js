@@ -134,6 +134,8 @@ export const SPELL_EFFECTS = {
 		{value: "dedication", label: "Dedication", changes: die("1d4", "save")},
 		{value: "wedding", label: "Wedding", changes: plus(2, "ac"), afterLongRest: "wedding"},
 	]},
+	"cacophonic shield|frhof": {values: {resist: ["thunder"]}},
+	"compelled duel|phb": {harmful: true, values: {notes: [note("disadvantage", ["attack", "spellAttack"], "against anyone but the caster")]}},
 	"conjure minor elementals|xphb": {options: slots(4, 9).map(([value, label, more]) => ({value, label, changes: die(`${2 + more}d8`, "damage")}))},
 	"contagion|phb": DISEASES,
 	"contagion|xphb": {long: true, options: forDays(worseWith("save"))},
@@ -148,6 +150,7 @@ export const SPELL_EFFECTS = {
 	"flame arrows|xge": {onWeapon: "ranged", boost: {dice: "1d6", type: "fire"}},
 	"fount of moonlight|xphb": {values: {resist: ["radiant"], rules: [onHit("melee", "2d6", "radiant")]}},
 	"freedom of movement|xphb": {values: {speeds: [{mode: "swim", feet: null}]}},
+	"friends|phb": {values: {notes: [note("advantage", ["check.cha"], "directed at the creature that you chose")]}},
 	...both("glibness", GLIBNESS),
 	"guardian of nature|xge": {options: [
 		{
@@ -170,6 +173,8 @@ export const SPELL_EFFECTS = {
 	"investiture of wind|xge": {values: {speeds: [{mode: "fly", feet: 60}]}},
 	"invulnerability|xge": {values: {immune: ["all damage"]}},
 	...both("mage armor", {long: true, values: {armorClass: {base: 13, abilities: ["dex"], shield: true}}}),
+	"inflict doubt|au": {harmful: true, changes: down(...D20_ROLLS)},
+	"invulnerability|au": {values: {immune: ["all damage"]}},
 	"magic weapon|phb": magicWeapon(["level 2 or 3", "level 4 or 5", "level 6 or higher"]),
 	"magic weapon|xphb": magicWeapon(["level 2", "level 3 to 5", "level 6 or higher"]),
 	...both("meld into stone", {values: {notes: [note("disadvantage", ["skill.perception"], "to hear sounds outside the stone")]}}),
@@ -185,6 +190,7 @@ export const SPELL_EFFECTS = {
 	...both("resurrection", WEAK_FROM_DEATH),
 	"shillelagh|phb": shillelagh([[1, "1d8"]]),
 	"shillelagh|xphb": shillelagh([[17, "2d6"], [11, "1d12"], [5, "1d10"], [1, "1d8"]]),
+	...both("silence", {values: {immune: ["thunder"]}}),
 	"skill empowerment|xge": {options: anySkill("expertise")},
 	...both("slow", {harmful: true, changes: plus(-2, "ac", "save.dex"), values: HALF_SPEED}),
 	...both("spider climb", {values: {speeds: [{mode: "climb", feet: null}]}}),
