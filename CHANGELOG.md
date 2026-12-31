@@ -49,6 +49,9 @@
 - Damage: vulnerabilities double the damage, also the ones that stand only in the text of a species, a feature or an item. The sheet, the PDF and the Foundry export name them. A message says what changed the damage, and when the damage kills at once.
 - Sheet: Petrified gives its resistance and its immunity.
 - Attacks: a critical hit adds the dice of features and items, such as Brutal Critical. This works for both rules versions, for partner content and for homebrew.
+- Static and hosted edition: the page of an invite says who invites you, to which party, and which rules and books it uses. In the server edition, the form does this for a complete code.
+- Joining a party: your only free character is selected already, and "New character for this party" stands beside the list. The list has only the characters of the rules version of the party.
+- Builder: "Randomize" asks before it replaces a choice that you made. It does not ask about its own result.
 
 **Changed**
 
@@ -68,6 +71,11 @@
 - Hosted edition: "Try the demo" on the first page has the color of a main action.
 - Hosted edition: a link to the page has a preview with a text and a picture in a chat.
 - Server edition: `docker-compose.yml` takes the finished image of the newest release, so Docker does not need the source code. If you build the image yourself, change the two lines that the file names. The data in the volume stays.
+- Builder, step "Spells & Options": the decisions of your class come first, and only the first open list is unfolded. A choice of spells names what gives it, such as "Cantrip from Magic Initiate".
+- Sheet and builder: the notices about open decisions and about parts that the party does not allow are one line. "Details" shows the rest. A notice that you close comes back only when it has something new.
+- Sheet on a phone: the tabs are on the first screen, also in a party. The symbols of the Hit Dice show from a tablet on.
+- The same thing has the same name on all pages: "Only these books" and "All but these books" for the allowed books, "Save as a file" and "Load from a file" for characters, and "Show list" and "Hide list" in the builder.
+- Books and lists: when several entries have the same name, the one of the core book comes first. "Quick build" and "Random" take subclasses and subspecies from the core books, if these have one.
 
 **Fixed**
 
@@ -156,6 +164,13 @@
 - "+ Effect": 2014 rules: Aura of Life, Mind Blank, True Seeing, Invulnerability and Tenser's Transformation. Both rules: Aura of Purity, Bestow Curse, Heroes' Feast, Hex and Slow.
 - Sheet: more wordings of partner content and homebrew count, for example "a climbing speed equal to your base walking speed", "you cannot be charmed", "advantage on initiative checks" and "Expertise in Arcana checks".
 - Sheet: a created weapon does not get the range of a property that the player only can choose. Its damage can use the higher of two abilities.
+- Level-up: the current hit points grow as much as the maximum, also when a decision of the new level raises it.
+- Sheet: the tabs no longer move sideways while you scroll. Before, a click on a tab could go wrong.
+- Sheet, builder and the page "Prepare": the content no longer moves down after the page shows.
+- Starting equipment: "any martial weapon" and similar choices offer only weapons of the allowed books, and no firearms of later ages. This also counts for "Quick build" and "Random".
+- Builder on a phone: the list of the steps shows the current step in the middle.
+- The notice about parts that the party does not allow also names the feature of an own background and the optional features of a class.
+- Colors and targets: links, warnings and dangerous buttons have more contrast on gray and marked rows, by day and by night. Dice in a text, spell slots and spell names are easier to tap.
 
 ## 0.11.0 (2026-12-29)
 

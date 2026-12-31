@@ -383,6 +383,38 @@ test("a sheet comes together with what its party says about it, so nothing on it
 	await end();
 });
 
+test("on a phone, the messages of the sheet are one line, close for good and leave the tabs on the first screen", async () => {
+	const ofLevel = n => ({levels: Array.from({length: n}, () => ({class: "priest|tst", hp: null})), subclasses: {"priest|tst": "priest|tst|dawn|tst"}});
+	const char = await newChar("Phone Hero", ofLevel(3));
+	const party = await newParty("Phone Party");
+	await api("PUT", `/api/parties/${party.id}`, {sourcePolicy: {mode: "whitelist", list: ["XPHB"]}});
+	await api("POST", "/api/parties/join", {partyId: party.id, characterId: char.id});
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	await open(`/c/${char.id}/sheet`);
+	const [blocked, pending] = ["blocked-parts", "pending-decisions"].map(id => page.getByTestId(id));
+	for (const notice of [blocked, pending]) {
+		await expect(notice).toBeVisible();
+		expect((await notice.boundingBox()).height).toBeLessThanOrEqual(44);
+	}
+	expect(await topOf(page.locator(".sheet-tabs"))).toBeLessThan(700);
+	await expect(blocked).not.toContainText("Dawn");
+	await blocked.getByRole("button", {name: "Details"}).click();
+	await expect(blocked).toContainText("Phone Party does not allow some parts of this character: Dawn (TST)");
+
+	for (const notice of [blocked, pending]) await notice.getByRole("button", {name: "Dismiss"}).click();
+	await open(`/c/${char.id}/sheet`);
+	await expect(page.locator(".sheet-tabs")).toBeVisible();
+	await expect(blocked.or(pending)).toHaveCount(0);
+	// A new level has new decisions, so the message about them is back.
+	const {character: {version, data}} = await api("GET", `/api/characters/${char.id}`);
+	await api("PUT", `/api/characters/${char.id}`, {version, data: {...data, ...ofLevel(4)}});
+	await open(`/c/${char.id}/sheet`);
+	await expect(pending).toBeVisible();
+	await expect(blocked).toHaveCount(0);
+	await page.setViewportSize(size);
+});
+
 test("the page \"Prepare\" shows its buttons where they stay", async () => {
 	const party = await newParty("Planner Party");
 	const end = await slow("/api/data/monsters", {ms: 700});

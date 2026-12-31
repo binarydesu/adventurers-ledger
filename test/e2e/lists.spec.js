@@ -129,6 +129,8 @@ test("spells: 5etools-style list with search, filters and selection", async () =
 	await listRow("Wizard").click();
 	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
+	// Only the first open list is unfolded: the cantrips.
+	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
 	const list = page.locator(".flist").first();
 	await expect(list).toBeVisible();
 	await filterButton(list).click();
@@ -153,6 +155,8 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await listRow("Wizard").click();
 	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
+	// Only the first open list is unfolded: the cantrips.
+	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
 	const list = page.locator(".flist").first();
 	const count = async () => Number((await list.locator(".flist__count").textContent()).split("/")[0]);
 	const total = Number((await list.locator(".flist__count").textContent()).split("/")[1]);
@@ -245,6 +249,8 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await listRow("Wizard").click();
 	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
+	// Only the first open list is unfolded: the cantrips.
+	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
 	const list = page.locator(".flist").first();
 	const rows = list.locator(".flist__table tbody tr");
 	// On a narrow list the text opens in a window.

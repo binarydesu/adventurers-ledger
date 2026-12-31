@@ -146,7 +146,7 @@ test("mastery: the DM switches the masteries off for the party, and on again wit
 	await page.keyboard.press("Escape");
 	await page.goto(`/#/c/${character.id}/build/spells`);
 	await expect(page.locator(".builder, main").first()).not.toContainText("Weapon Mastery");
-	await setMastery("None - the standard rules");
+	await setMastery("Standard rules");
 	await openSheet();
 	await expect(page.locator(".mastery-name")).toHaveText(["Scrape", "Tumble", "Sap"]);
 	await send("delete", `/api/parties/${party.id}`);

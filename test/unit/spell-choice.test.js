@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
+import {t} from "../../client/src/i18n/index.js";
 import {collectorsFor} from "../helpers/collectors.mjs";
 
 let idx;
@@ -100,4 +101,15 @@ test("a spell that the data does not have is one note for each origin, with all 
 	spells.add([block], "gift", {type: "feat", name: "Gift"});
 	assert.deepEqual(notes.list.map(n => [n.key, n.params.spell, n.params.from]), [["warn.unknownSpell", "Lost Word", "Gift"]]);
 	assert.deepEqual(spells.addMissing([]).map(row => row.usage), [[{id: "known"}, {id: "longRest", count: 1}]]);
+});
+
+test("a choice of spells names what the player picks and what gives it", () => {
+	const name = spec => {
+		const {labelKey, params} = run(spec).choice;
+		return t(labelKey, params);
+	};
+	assert.equal(name({choose: {from: ["spark", "light"], count: 1}}), "Cantrip from Gift");
+	assert.equal(name({choose: {from: ["spark", "light"], count: 2}}), "2 cantrips from Gift");
+	assert.equal(name({choose: "level=1|class=Wizard"}), "Level 1 spell from Gift");
+	assert.equal(name({choose: "level=0;1|class=Wizard", count: 3}), "3 spells from Gift");
 });

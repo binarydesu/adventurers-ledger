@@ -1,6 +1,6 @@
 # Version plan
 
-State: 2026-12-30. The current version is 0.11.0. The tested 5etools version is 2.42.1.
+State: 2026-12-31. The current version is 0.11.0. The tested 5etools version is 2.42.1.
 
 This page says how the versions get their numbers, how they follow the versions of 5etools, and what comes next. The
 owner decides on each release and its number.
@@ -84,30 +84,32 @@ the Ledger. A patch version of 5etools alone needs no check.
 |---|---|
 | Lost data, a security problem, or a 5etools version that breaks characters | As soon as the correction is tested |
 | Other corrections | Collect them. There is at most one release in two weeks. |
-| New functions | The five parts [below](#the-last-new-functions-before-10). Then no new function until 1.0, only corrections. |
+| New functions | With the next normal release. They also come [before 1.0](#new-functions-before-10). |
 
 The steps of a release are in [MAINTENANCE.md](MAINTENANCE.md#make-a-release).
 
 ## What comes next
 
-### The last new functions before 1.0
+### New functions before 1.0
 
-The owner decided on 2026-12-30 that the first four parts still come before 1.0. The fifth part followed on 2026-12-31,
-because the players need it to prepare the game evenings:
+The owner decided on 2026-12-31 that version 1.0 is complete. So new functions still come before 1.0, and the stop for new
+functions comes after it. This replaces the earlier plan with a stop before 1.0.
+
+These five parts are done:
 
 1. A safer way to keep the characters and the settings in the browser.
 2. Weapon mastery: the rule and its values in the row of the attack, marks on characters and monsters, and a switch for
    the whole party.
-3. A check of the 2014 rules: classes, subclasses and species. What is missing gets added.
+3. A check of the 2014 rules: classes, subclasses and species.
 4. A better builder and level-up: several classes with their own levels, own rolls for hit points, the text of the rule at
    each decision, and another skill or tool for one that comes twice in the 2014 rules.
 5. An invite link that works while the table of the DM is closed, with the settings and the homebrew of the party.
 
-After these parts, there is no new function until 1.0. There are only corrections.
+The owner decides which parts still come. This page gets the list when it is fixed.
 
 ### Then: the devices and the evening
 
-These two issues need people and real devices. They come after the safer way to keep the characters, because they test it:
+These two issues need people and real devices. They come after the new functions, because they test them:
 
 - [#9](https://github.com/binarydesu/adventurers-ledger/issues/9): test the ways to keep the data on an iPhone, an Android phone and a computer
 - [#10](https://github.com/binarydesu/adventurers-ledger/issues/10): play two game evenings in the static edition, as a page of a 5etools site.
@@ -136,7 +138,7 @@ Version 1.0 supports Foundry VTT 14 only.
 | Version | Subject |
 |---|---|
 | 1.0.x | Corrections |
-| 1.x | New functions, for example more ready-made effects ([#11](https://github.com/binarydesu/adventurers-ledger/issues/11)) and the menu entry in an own image of a 5etools site ([#12](https://github.com/binarydesu/adventurers-ledger/issues/12)). New books and new rules in the 5etools data, and wishes of the players |
+| 1.x | New books and new rules in the 5etools data, and wishes of the players |
 | 2.0 | Only if a promise must change. No work is planned for it. |
 
 Only the newest version gets corrections and security updates. There are no branches for old versions.

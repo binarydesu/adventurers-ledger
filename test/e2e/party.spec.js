@@ -778,3 +778,29 @@ test("a sheet shows a change of another window that comes while the sheet opens"
 		await second.close();
 	}
 });
+
+test("join a party: the form names the party and offers only the characters of its rules version", async () => {
+	const headers = {"X-Requested-With": "ledger"};
+	for (const [ruleset, other] of [["2014", "2024"], ["2024", "2014"]]) {
+		const {party} = await (await page.request.post("/api/parties", {headers, data: {name: `Rules ${ruleset}`, ruleset}})).json();
+		const ids = [];
+		for (const version of [ruleset, other]) {
+			const data = {name: `Joiner ${version}`, ruleset: version, levels: []};
+			ids.push((await (await page.request.post("/api/characters", {headers, data: {data, summary: {}}})).json()).character.id);
+		}
+		try {
+			await page.goto("/#/");
+			await page.goto("/#/parties");
+			const form = page.locator("details", {has: page.locator("#pj-code")});
+			if (await form.getAttribute("open") === null) await form.locator("summary").click();
+			await page.fill("#pj-code", party.inviteCode);
+			await expect(form.getByTestId("invite-line")).toHaveText(new RegExp(`^\\S+ invites you to the party Rules ${ruleset}\\. ${ruleset} rules, all sources\\.$`));
+			await expect(form.locator(`#pj-char option[value="${ids[0]}"]`)).toHaveCount(1);
+			await expect(form.locator(`#pj-char option[value="${ids[1]}"]`)).toHaveCount(0);
+			await expect(form).toContainText(`The party plays by the ${ruleset} rules.`);
+		} finally {
+			await page.request.delete(`/api/parties/${party.id}`, {headers});
+			for (const id of ids) await page.request.delete(`/api/characters/${id}`, {headers});
+		}
+	}
+});

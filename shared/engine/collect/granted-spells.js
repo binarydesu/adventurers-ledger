@@ -152,7 +152,7 @@ export class GrantedSpells {
 		const options = found.filter(o => isInReach(spells.get(o.value)));
 		const count = ownCount || choose.count || 1;
 		const picked = this.decisions.choose({
-			id, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin: grant.origin, options,
+			id, type: "pick", kind: "spell", count, ...this.#spellLabel(count, grant.origin, options), origin: grant.origin, options,
 		});
 		// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
 		const onlyRitual = isFilter && /components & miscellaneous=[^|]*ritual/i.test(choose);
@@ -161,6 +161,15 @@ export class GrantedSpells {
 			this.#push(grant, {key, name, source, ...(onlyRitual ? {uses: {ritual: true}, slots: false} : {})});
 		}
 		return count;
+	}
+
+	/** The name of a Choice of spells: what the player picks, and what gives it, such as "Cantrip from High Elf". */
+	#spellLabel (count, origin, options) {
+		if (!origin?.name) return {labelKey: "choice.spell", params: {count}};
+		const levels = new Set(options.map(o => this.rules.idx.spells.get(o.value)?.level));
+		const [level] = levels.size === 1 ? levels : [];
+		const kind = level === undefined ? "spell" : level === 0 ? "cantrip" : "level";
+		return {labelKey: `choice.spellFrom.${kind}${count === 1 ? "" : "s"}`, params: {count, level, name: origin.name}};
 	}
 
 	/** Every spell matching the filter (e.g. Divine Soul: all cleric spells join the sorcerer list). */
@@ -186,7 +195,7 @@ export class GrantedSpells {
 			return !before.includes(spell) && (spell.level === 0 || classesOf(spell).some(c => known.has(c)));
 		});
 		const [key] = this.decisions.choose({
-			id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options,
+			id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, ...this.#spellLabel(1, origin, options), origin, options,
 		});
 		if (!key) return;
 		const spell = spells.get(key);

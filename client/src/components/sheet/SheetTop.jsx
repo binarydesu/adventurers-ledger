@@ -150,7 +150,7 @@ export function Inspiration ({st, setState, canEdit, ruleset}) {
 		onClick={() => setState(s => {
 			s.inspiration = !s.inspiration;
 		})}>
-		{ruleset === "2024" ? <Label name="inspiration" /> : <span className="label">{t("sheet.inspiration2014")}</span>}
+		<Label name={ruleset === "2024" ? "inspiration" : "inspiration2014"} />
 		<span className="value"><Icon name="star" size={26} /></span>
 	</button>;
 }
