@@ -41,6 +41,26 @@ test("level-up decisions stay visible after they are made", async () => {
 	await expect(page.locator("details.feature .name", {hasText: style.replace(/ \(.*/, "")}).first()).toBeVisible();
 });
 
+test("level-up: the hit points grow as much as the maximum, also through a decision of the new level", async () => {
+	const headers = {"Content-Type": "application/json", "X-Requested-With": "ledger"};
+	const data = {
+		name: "Hurt Hero", ruleset: "2024", abilities: {method: "manual", base: {str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10}},
+		levels: [1, 2, 3].map(() => ({class: "fighter|tst", hp: null})), state: {hp: {current: 5, temp: 0}},
+	};
+	const {character: {id}} = await (await page.request.post("/api/characters", {headers, data: {data, summary: {}}})).json();
+	const hitPoints = async () => (await (await page.request.get(`/api/characters/${id}`)).json()).character.data.state.hp.current;
+	await page.goto(`/#/c/${id}/levelup`);
+	await page.locator(".btn-primary", {hasText: "Level up"}).click();
+	await expect.poll(hitPoints).toBe(5 + 8);
+	const box = page.getByTestId("levelup-new").locator(".choice");
+	await box.first().locator("select").first().selectOption({label: "Ability Score Improvement (TST)"});
+	// Two more in Constitution are one hit point more for each of the four levels.
+	const increase = box.filter({hasText: "Ability score increases"});
+	await increase.getByRole("button", {name: "1× +2"}).click();
+	await increase.getByRole("button", {name: "CON"}).click();
+	await expect.poll(hitPoints).toBe(5 + 8 + 4);
+});
+
 test("level-up: the decisions of the new level stand apart from the older open ones", async () => {
 	await page.goto("/#/");
 	// A fighter of level 3 with nothing chosen, so that several decisions are open already.
@@ -633,4 +653,64 @@ test("builder: a sign at the options that need something else, and a note at the
 	} finally {
 		await page.request.delete(`/api/homebrew/${id}`, {headers});
 	}
+});
+
+test("builder: on the step of the spells, the class comes first and only the first open list is unfolded", async () => {
+	await page.goto("/#/");
+	const species = {key: "oldling|ts1"};
+	const choices = {"species:subrace": "oldling (high)|ts1"};
+	await importCharacter({schema: 1, name: "Folded Lists", ruleset: "2024", species, choices, levels: [{class: "wizard|tst", hp: null}]});
+	await page.goto(page.url().replace(/\/sheet.*$/, "/build/spells"));
+	const boxes = page.locator(".builder__main > .choices > .choice");
+	await expect(boxes.locator(".choice__label")).toHaveText([/^Cantrips/, /^Spellbook/, /^Prepared/, /^Cantrip from .*Oldling/]);
+	const unfolded = boxes.locator(".choice__head button[aria-expanded=true]");
+	await expect(unfolded).toHaveCount(1);
+	await expect(boxes.first().locator(".choice__head button[aria-expanded=true]")).toBeVisible();
+});
+
+test("builder: on a phone, the current step is in the middle of the list of the steps", async () => {
+	const before = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	try {
+		await page.goto("/#/");
+		await importCharacter({schema: 1, name: "Step List", ruleset: "2024", levels: [{class: "wizard|tst", hp: null}]});
+		await page.goto(page.url().replace(/\/sheet.*$/, "/build/class"));
+		for (const name of ["Equipment", "Spells", "Review", "Class"]) {
+			const link = page.locator(".steps a", {hasText: name});
+			await link.click();
+			await expect(link).toHaveAttribute("aria-current", "step");
+			// At the ends of the list, the step cannot reach the middle.
+			await expect(link).toBeInViewport({ratio: 0.98}); // a part of a pixel can be outside
+			const off = await link.evaluate(a => {
+				const [step, list] = [a, a.parentElement].map(e => e.getBoundingClientRect());
+				const {scrollLeft, scrollWidth, clientWidth} = a.parentElement;
+				const atEnd = scrollLeft < 1 || scrollLeft + clientWidth > scrollWidth - 1;
+				return atEnd ? 0 : Math.abs((step.left + step.right) / 2 - (list.left + list.right) / 2);
+			});
+			expect(off, name).toBeLessThan(2);
+		}
+	} finally {
+		await page.setViewportSize(before);
+	}
+});
+
+test("builder: \"Randomize\" asks before it replaces an own choice, and does not ask about its own result", async () => {
+	await page.goto("/#/");
+	await importCharacter({schema: 1, name: "Own Choice", ruleset: "2024", levels: [{class: "wizard|tst", hp: null}]});
+	await page.goto(page.url().replace(/\/sheet.*$/, "/build/class"));
+	const box = page.locator(".choice", {hasText: "Skills (choose 2)"});
+	const chosen = box.locator("[aria-pressed=true]");
+	const dice = box.getByRole("button", {name: "Randomize"});
+	const dialog = page.getByRole("dialog");
+	for (const name of ["Arcana", "History"]) await box.getByRole("button", {name, exact: true}).click();
+	await dice.click();
+	await expect(dialog).toContainText("This replaces your own choice in \"Skills (choose 2)\".");
+	await dialog.getByRole("button", {name: "Cancel"}).click();
+	await expect(chosen).toHaveText(["Arcana", "History"]);
+	await dice.click();
+	await dialog.getByRole("button", {name: "Randomize"}).click();
+	await expect(dialog).toHaveCount(0);
+	await dice.click();
+	await expect(dialog).toHaveCount(0);
+	await expect(chosen).toHaveCount(2);
 });

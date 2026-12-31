@@ -60,6 +60,7 @@ const MISSING = {
 	feat: (held, uid) => held.lacksFeat(uid),
 	optionalfeature: (held, uid) => held.lacksOption(uid),
 	pact: (held, name) => held.lacksPact(name),
+	spell: (held, wanted) => held.lacksSpell(wanted),
 	feature: (held, name) => held.lacksFeature(name),
 	background: (held, background) => Boolean(background?.name ?? background) && held.lacksBackground(background.name ?? background),
 	level: (held, level) => typeof level === "object" && held.lacksClassLevel(level),

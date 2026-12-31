@@ -347,3 +347,82 @@ test("a step of the builder does not load the character again, and an open chang
 		page.off("request", note);
 	}
 });
+
+/** Requests to `path` wait for `delay.ms` until the returned function runs. It also ends the requests that still wait. */
+const slow = async (path, delay) => {
+	await page.route(url => url.pathname === path, async route => {
+		await new Promise(resolve => {
+			setTimeout(resolve, delay.ms);
+		});
+		await route.continue();
+	});
+	return () => page.unrouteAll({behavior: "ignoreErrors"});
+};
+const topOf = async part => (await part.boundingBox()).y;
+
+test("a sheet comes together with what its party says about it, so nothing on it moves", async () => {
+	const char = await newChar("Slow Hero", {levels: Array.from({length: 3}, () => ({class: "priest|tst", hp: null})), subclasses: {"priest|tst": "priest|tst|dawn|tst"}});
+	const party = await newParty("Slow Party");
+	await api("PUT", `/api/parties/${party.id}`, {sourcePolicy: {mode: "whitelist", list: ["XPHB"]}});
+	await api("POST", "/api/parties/join", {partyId: party.id, characterId: char.id});
+	const delay = {ms: 500};
+	const end = await slow(`/api/parties/${party.id}`, delay);
+	const notice = page.getByTestId("blocked-parts");
+	await open(`/c/${char.id}/sheet`);
+	const vitals = page.locator(".sheet-vitals");
+	await expect(vitals).toBeVisible();
+	const before = await topOf(vitals);
+	await expect(notice).toBeVisible();
+	expect(await topOf(vitals)).toBe(before);
+
+	// A party that does not answer does not hide the sheet.
+	delay.ms = 6000;
+	await open(`/c/${char.id}/sheet`);
+	await expect(vitals).toBeVisible({timeout: 4000});
+	await expect(notice).toBeVisible({timeout: 15_000});
+	await end();
+});
+
+test("on a phone, the messages of the sheet are one line, close for good and leave the tabs on the first screen", async () => {
+	const ofLevel = n => ({levels: Array.from({length: n}, () => ({class: "priest|tst", hp: null})), subclasses: {"priest|tst": "priest|tst|dawn|tst"}});
+	const char = await newChar("Phone Hero", ofLevel(3));
+	const party = await newParty("Phone Party");
+	await api("PUT", `/api/parties/${party.id}`, {sourcePolicy: {mode: "whitelist", list: ["XPHB"]}});
+	await api("POST", "/api/parties/join", {partyId: party.id, characterId: char.id});
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	await open(`/c/${char.id}/sheet`);
+	const [blocked, pending] = ["blocked-parts", "pending-decisions"].map(id => page.getByTestId(id));
+	for (const notice of [blocked, pending]) {
+		await expect(notice).toBeVisible();
+		expect((await notice.boundingBox()).height).toBeLessThanOrEqual(44);
+	}
+	expect(await topOf(page.locator(".sheet-tabs"))).toBeLessThan(700);
+	await expect(blocked).not.toContainText("Dawn");
+	await blocked.getByRole("button", {name: "Details"}).click();
+	await expect(blocked).toContainText("Phone Party does not allow some parts of this character: Dawn (TST)");
+
+	for (const notice of [blocked, pending]) await notice.getByRole("button", {name: "Dismiss"}).click();
+	await open(`/c/${char.id}/sheet`);
+	await expect(page.locator(".sheet-tabs")).toBeVisible();
+	await expect(blocked.or(pending)).toHaveCount(0);
+	// A new level has new decisions, so the message about them is back.
+	const {character: {version, data}} = await api("GET", `/api/characters/${char.id}`);
+	await api("PUT", `/api/characters/${char.id}`, {version, data: {...data, ...ofLevel(4)}});
+	await open(`/c/${char.id}/sheet`);
+	await expect(pending).toBeVisible();
+	await expect(blocked).toHaveCount(0);
+	await page.setViewportSize(size);
+});
+
+test("the page \"Prepare\" shows its buttons where they stay", async () => {
+	const party = await newParty("Planner Party");
+	const end = await slow("/api/data/monsters", {ms: 700});
+	await open(`/party/${party.id}/prepare`);
+	const button = page.getByRole("button", {name: "New roll table"});
+	await expect(button).toBeVisible();
+	const before = await topOf(button);
+	await expect(page.getByLabel("Name of the new encounter")).toBeVisible();
+	expect(await topOf(button)).toBe(before);
+	await end();
+});

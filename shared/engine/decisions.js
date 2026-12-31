@@ -9,6 +9,7 @@ import {classKey} from "./data-index.js";
 import {
 	availableOptions, classAbilityPriority, fillScores, pickMany, pickOne, placeScores, randomChoiceValue, rollAbilityScores, rollMore,
 } from "./randomize.js";
+import {onlyCore} from "./sources.js";
 import {moreAbilities} from "./more-abilities.js";
 
 /** A value of a Decision that the player did not choose. */
@@ -242,6 +243,9 @@ function offeredOf (choice, taken, gained) {
 	return fresh.filter(o => !o.more).length >= (choice.count || 1) ? fresh : options;
 }
 
+/** The kinds that `prefersCore` counts for. */
+const CORE_KINDS = new Set(["subclass", "subrace"]);
+
 /** The most rounds of `fill`. Each round with a change answers at least a part of one Decision. */
 const MAX_ROUNDS = 100;
 
@@ -251,9 +255,10 @@ const MAX_ROUNDS = 100;
  * Decision stays open.
  * A spell, skill, tool or language that the character has is not picked again from another list.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
- * `opts`: `{ids, rand, sourcePolicy}`. Returns `{char, result}` like `answer`.
+ * With `prefersCore`, a subclass and a subspecies come from the core books of the rules version, if these have one.
+ * `opts`: `{ids, rand, sourcePolicy, prefersCore}`. Returns `{char, result}` like `answer`.
  */
-export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePolicy} = {}) {
+export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePolicy, prefersCore = false} = {}) {
 	const char = structuredClone(charIn);
 	char.choices = char.choices || {};
 	char.pools = char.pools || {};
@@ -283,7 +288,9 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		let hasNewFeat = false;
 		for (const c of res.choices) {
 			if (!isOpen(c) || PICK_TYPES.has(c.type) || (hasNewFeat && c.unmet)) continue;
-			const v = randomChoiceValue({...c, options: offeredOf(c, taken, gained)}, {...res, idx}, primary, rand);
+			const offered = offeredOf(c, taken, gained);
+			const usual = prefersCore && CORE_KINDS.has(c.kind) ? onlyCore(offered, char.ruleset, o => o.source) : offered;
+			const v = randomChoiceValue({...c, options: usual}, {...res, idx}, primary, rand);
 			if (v === undefined) continue;
 			if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
 			if (gainKey(c, "")) for (const value of [v].flat()) gained.add(gainKey(c, value));

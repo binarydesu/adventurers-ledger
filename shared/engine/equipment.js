@@ -98,9 +98,12 @@ export function humanizeEquipmentType (type) {
 	return words ? words[0].toUpperCase() + words.slice(1) : "";
 }
 
-/** The items that the player can choose for a grant: of its types ("a martial weapon") or of its item group. */
-export function grantChoices (idx, ruleset, grant) {
-	if (grant.equipmentTypes) return [...new Set(grant.equipmentTypes.flatMap(type => equipmentTypeOptions(idx, ruleset, type)))].sort();
+/**
+ * The items that the player can choose for a grant: of its types ("a martial weapon") or of its item group. `policy` has
+ * the allowed sources for the types.
+ */
+export function grantChoices (idx, ruleset, grant, policy) {
+	if (grant.equipmentTypes) return [...new Set(grant.equipmentTypes.flatMap(type => equipmentTypeOptions(idx, ruleset, type, policy)))].sort();
 	return grant.ref && !getAnyItem(idx, grant.ref) ? itemGroupChoices(idx, grant.ref) || [] : [];
 }
 

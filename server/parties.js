@@ -144,7 +144,7 @@ export function registerParties (router, deps, helpers) {
 /** Characters join a party and leave it. */
 export function registerMembers (router, deps, helpers) {
 	const {store, live} = deps;
-	const {requireUser, limit, partyRole, getParty, getChar, partyView, undoMember, afterMember, sidekicks} = helpers;
+	const {requireUser, limit, partyRole, getParty, getChar, usernameOf, partyView, undoMember, afterMember, sidekicks} = helpers;
 
 	const partyOfCode = text => {
 		const code = textOf(text).toUpperCase().trim();
@@ -159,8 +159,8 @@ export function registerMembers (router, deps, helpers) {
 		const user = requireUser(ctx);
 		limit(`look:${user.id}`, 10, 15 * 60e3);
 		limit(`look-ip:${ctx.ip}`, 30, 15 * 60e3);
-		const {name, ruleset, sourcePolicy, variants} = partyOfCode((await readJson(ctx.req)).code);
-		sendJson(ctx.res, 200, {party: {name, ruleset, sourcePolicy, variants: readVariants(variants)}});
+		const {name, dmId, ruleset, sourcePolicy, variants} = partyOfCode((await readJson(ctx.req)).code);
+		sendJson(ctx.res, 200, {party: {name, dm: usernameOf(dmId), ruleset, sourcePolicy, variants: readVariants(variants)}});
 	});
 
 	router.add("POST", "/api/parties/join", async ctx => {

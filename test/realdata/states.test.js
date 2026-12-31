@@ -45,6 +45,23 @@ test("a bladesong counts the Intelligence modifier in the armor class", opts, ()
 	assert.deepEqual([on.ac.value - off.ac.value, on.speed.walk - off.speed.walk], [3, 10]);
 });
 
+test("a feature lets weapons attack with another ability, all of a kind or the one that the player picks", opts, () => {
+	const abilities = {method: "manual", base: {...BASE, str: 8, dex: 10, int: 18, cha: 18}};
+	const abilityOf = (ruleset, cls, sub, more, weapon) => {
+		const char = {...newCharacter({ruleset}), abilities, levels: Array.from({length: 5}, () => ({class: cls, hp: null})), subclasses: sub ? {[cls]: `${cls}|${sub}`} : {},
+			inventory: [{id: "w", ref: weapon, qty: 1, equipped: true, attuned: true}], pools: more.pools || {}, state: {...newState(), modes: more.on || {}}};
+		const [{ability, toHit}] = evaluate(char, idx).sheet.attacks;
+		return [ability, toHit];
+	};
+	const pact = {pools: {"extra:options": ["pact of the blade|xphb"]}};
+	assert.deepEqual(abilityOf("2014", "warlock|phb", "hexblade|xge", {on: {"state-hex-warrior": "w"}}, "quarterstaff|phb"), ["cha", 7]);
+	assert.deepEqual(abilityOf("2014", "warlock|phb", "hexblade|xge", {}, "quarterstaff|phb"), ["str", 2]);
+	assert.deepEqual(abilityOf("2024", "warlock|xphb", null, {...pact, on: {"state-pact-of-the-blade": "w"}}, "greatsword|xphb"), ["cha", 7]);
+	assert.deepEqual(abilityOf("2014", "artificer|tce", "battle smith|tce", {}, "staff of the adder|dmg")[0], "int");
+	assert.deepEqual(abilityOf("2014", "artificer|tce", "battle smith|tce", {}, "quarterstaff|phb")[0], "str");
+	assert.deepEqual(abilityOf("2024", "wizard|xphb", "bladesinger|frhof", {on: {"state-bladesong": "on"}}, "quarterstaff|xphb"), ["int", 7]);
+});
+
 test("a pick at a rest gives the resistance in both rules", opts, () => {
 	for (const [ruleset, cls, sub] of [["2014", "warlock|phb", "fiend|phb"], ["2024", "warlock|xphb", "fiend|xphb"]]) {
 		assert.deepEqual(sheetOf(ruleset, cls, 10, sub, {on: {"state-fiendish-resilience": "cold"}}).resist, ["cold"], ruleset);

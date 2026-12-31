@@ -5,6 +5,7 @@ import {sourceText} from "../../lib/source-text.js";
 import {addClass, removeClass, setClassLevel} from "@shared/engine/class-list.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {meetsRequirement, multiclassRequirement, requirementText} from "@shared/engine/multiclass.js";
+import {coreFirst} from "@shared/engine/sources.js";
 import {SourceBadge} from "../ui.jsx";
 import {HpLevels} from "../HpLevels.jsx";
 
@@ -64,7 +65,7 @@ export function ClassLevels ({ctx}) {
 	const total = char.levels.length;
 	const top = Math.max(leveling.max, total);
 	const has = new Set(char.levels.map(l => l.class));
-	const others = opts.classes.filter(c => !has.has(classKey(c))).sort((a, b) => a.name.localeCompare(b.name));
+	const others = opts.classes.filter(c => !has.has(classKey(c))).sort(coreFirst(char.ruleset));
 	const canAdd = total < top && leveling.rule?.multiclass !== false && others.length > 0;
 	const averageOnly = Boolean(leveling.rule?.averageHp);
 	const isMulticlass = sheet.classes.length > 1;

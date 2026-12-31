@@ -7,7 +7,7 @@ import {averageOf, withMod} from "./damage-text.js";
 import {DIE as PLAIN_DIE, TYPES} from "./damage-words.js";
 import {ABILITY} from "./ability-words.js";
 import {blocksOf, findForm, READING} from "./feature-text.js";
-import {isWeapon, propertyCodes} from "./items.js";
+import {isMagicWeapon, isWeapon, propertyCodes} from "./items.js";
 import {fullDie} from "./level-dice.js";
 import {lc} from "../util.js";
 
@@ -185,6 +185,7 @@ export function attackFacts (attacks, inventory, idx, {mod, ruleset}) {
 		mod,
 		ruleset,
 		namesOf: ({id}) => (items.has(id) ? namesOf(items.get(id)) : []),
+		isMagic: ({id}) => items.has(id) && isMagicWeapon(items.get(id)),
 		isSimple: ({id}) => items.get(id)?.weaponCategory === "simple",
 		isWeaponName: word => (names ||= new Set([...idx.baseitems.values()].filter(isWeapon).map(item => lc(item.name)))).has(word),
 	};

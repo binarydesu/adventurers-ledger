@@ -115,3 +115,26 @@ export function defaultCoreSources (ruleset) {
 	// With the Monster Manual: the sources of a party also decide which companions and Wild Shape forms show.
 	return ruleset === "2024" ? ["XPHB", "XDMG", "XMM"] : ["PHB", "DMG", "MM", "XGE", "TCE"];
 }
+
+const HANDBOOKS = {__proto__: null, "2014": "phb", "2024": "xphb"};
+
+/** 0 for the handbook of a rules version, 1 for its other core books, 2 for all other books. */
+function rankOf (source, ruleset) {
+	const id = lc(source);
+	if (id === HANDBOOKS[ruleset]) return 0;
+	return defaultCoreSources(ruleset).some(core => lc(core) === id) ? 1 : 2;
+}
+
+/** Whether a source is a core book of any rules version. */
+export const isCoreBook = source => RULESETS.some(ruleset => rankOf(source, ruleset) < 2);
+
+/** Sorts entries by name. Of the same name, the one of the core books of the rules version stands first. */
+export const coreFirst = ruleset => (a, b) => a.name.localeCompare(b.name) || rankOf(a.source, ruleset) - rankOf(b.source, ruleset)
+	|| a.source.localeCompare(b.source);
+
+/** The items of `list` from the best books in it: the handbook, else the other core books, else all. */
+export function onlyCore (list, ruleset, sourceOf) {
+	const ranks = list.map(item => rankOf(sourceOf(item), ruleset));
+	const best = Math.min(...ranks);
+	return list.filter((_, i) => ranks[i] === best);
+}

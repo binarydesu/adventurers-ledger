@@ -31,8 +31,8 @@ export function quickBuild (idx, {ruleset, sourcePolicy, level, lock, name}) {
 	data.background = {key: lock.bg};
 	data.levels = Array.from({length: level}, () => ({class: classKey(cls), hp: null}));
 	data.abilities = {method: "standard", base: assignArray(STANDARD_ARRAY, classAbilityPriority(cls))};
-	data = fill(data, idx, {sourcePolicy}).char;
-	data = randomStartingEquipment(data, idx);
+	data = fill(data, idx, {sourcePolicy, prefersCore: true}).char;
+	data = randomStartingEquipment(data, idx, {sourcePolicy});
 	data.name = name || randomName(idx, {species: idx.races.get(lock.species)?.name}) || "New character";
 	return data;
 }

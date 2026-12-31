@@ -180,6 +180,9 @@ export {gameData};
 /** The link that brings a player to the page for joining. */
 export const inviteUrl = invite => new URL(`${location.pathname.split("/").pop()}#/join/${invite}`, PAGE).href;
 
+/** The party that an invite link names, with the name of the DM, or null. A link of an older version does not have it. */
+export const inviteParty = invite => settingsOf(invite)?.party || null;
+
 /** The homebrew that an invite link names: {brews, repo}. `loadInviteBrews` loads it and gives the abbreviations that it does not find. */
 export const inviteBrews = invite => settingsOf(invite) || {brews: [], repo: null};
 export const loadInviteBrews = loadBrews;

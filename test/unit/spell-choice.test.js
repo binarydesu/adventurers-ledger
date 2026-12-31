@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
+import {t} from "../../client/src/i18n/index.js";
 import {collectorsFor} from "../helpers/collectors.mjs";
 
 let idx;
@@ -68,6 +69,7 @@ test("spells that a class feature gives as known count against the spells known"
 });
 
 test("the options of a choice between groups of spells name the spells when the data gives no name", () => {
+	idx.spells.set("leaf test|tst", {name: "Leaf Test", source: "TST", level: 1, entries: ["Test."], _classes: ["druid|ts1"]}); // else the druid list has no spell
 	const labels = blocks => {
 		const {spells, decisions} = collectorsFor(validateCharacter(newCharacter({ruleset: "2024", name: "Alt"})), idx);
 		spells.add(blocks, "gift", {type: "race", name: "Gift"});
@@ -100,4 +102,27 @@ test("a spell that the data does not have is one note for each origin, with all 
 	spells.add([block], "gift", {type: "feat", name: "Gift"});
 	assert.deepEqual(notes.list.map(n => [n.key, n.params.spell, n.params.from]), [["warn.unknownSpell", "Lost Word", "Gift"]]);
 	assert.deepEqual(spells.addMissing([]).map(row => row.usage), [[{id: "known"}, {id: "longRest", count: 1}]]);
+});
+
+test("a choice of spells names what the player picks and what gives it", () => {
+	const name = spec => {
+		const {labelKey, params} = run(spec).choice;
+		return t(labelKey, params);
+	};
+	assert.equal(name({choose: {from: ["spark", "light"], count: 1}}), "Cantrip from Gift");
+	assert.equal(name({choose: {from: ["spark", "light"], count: 2}}), "2 cantrips from Gift");
+	assert.equal(name({choose: "level=1|class=Wizard"}), "Level 1 spell from Gift");
+	assert.equal(name({choose: "level=0;1|class=Wizard", count: 3}), "3 spells from Gift");
+});
+
+test("of several spell lists, one without a fitting spell is not offered, in both rules", () => {
+	const list = (name, filter) => ({name, known: {_: [{choose: filter}]}});
+	const blocks = [list("Nobody", "level=0|class=Nobody"), list("Wizard", "level=0|class=Wizard"), {name: "Fixed", known: {_: ["spark|tst"]}}];
+	for (const ruleset of ["2014", "2024"]) {
+		idx.spells.set("old spark|ts1", {name: "Old Spark", source: "TS1", level: 0, entries: ["Test."], _classes: ["wizard|tst"]});
+		const {spells, decisions} = collectorsFor(validateCharacter(newCharacter({ruleset, name: "List"})), idx);
+		spells.add(blocks, "gift", {type: "feat", name: "Gift"});
+		// The values stay the places in the data, so stored answers keep their meaning.
+		assert.deepEqual(decisions.choices.find(c => c.id === "gift:spells:alt").options.map(o => [o.value, o.label]), [[1, "Wizard"], [2, "Fixed"]], ruleset);
+	}
 });

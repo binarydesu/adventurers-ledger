@@ -43,9 +43,10 @@ export function effectText (t, changes) {
 const LISTS = [...DEFENSE_KINDS, "skills", "expertise"];
 const SPEEDS = ["climb", "swim", "fly", "burrow"];
 
-/** What some attacks get: "+2 to the attack roll, +1d6 fire damage (melee weapons)". The option of the spell names another ability. */
-function boostText (t, {attack, damage, dice, type, of, words}) {
+/** What some attacks get: "+2 to the attack roll, +1d6 fire damage (melee weapons)" or "Charisma for the attack and damage rolls". */
+function boostText (t, {attack, damage, dice, type, of, words, ability}) {
 	const more = [
+		ability ? t("states.attackAbility", {ability: t(`ability.${ability}`)}) : null,
 		attack ? t("states.attackRoll", {value: fmtMod(attack)}) : null,
 		damage ? t("states.damage", {value: fmtMod(damage)}) : null,
 		dice ? t("states.damage", {value: [`+${dice}`, type].filter(Boolean).join(" ")}) : null,

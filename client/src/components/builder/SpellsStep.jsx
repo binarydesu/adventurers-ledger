@@ -21,7 +21,7 @@ export function SpellsStep ({ctx}) {
 	return <>
 		{sc.classes.map(b => <p key={b.classKey} className="small"><b>{b.className}</b>: {numbers(b)}</p>)}
 		{hasAny
-			? <ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells" && !isExtra(c)} poolFilter={own}
+			? <ChoiceList result={result} char={char} onChange={update} filter={c => stepOf(c) === "spells" && !isExtra(c)} poolFilter={own} classFirst
 				sourcePolicy={ctx.policy} />
 			: <p className="muted">{t("builder.spellsNone")}</p>}
 		<section className="extras" data-testid="extras">

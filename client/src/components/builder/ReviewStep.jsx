@@ -16,7 +16,7 @@ export function ReviewStep ({ctx}) {
 	const noGear = equipmentMissing(char, idx);
 	const fillAll = () => {
 		const next = fill(char, idx, {sourcePolicy: ctx.policy}).char;
-		update(equipmentMissing(next, idx) ? randomStartingEquipment(next, idx) : next);
+		update(equipmentMissing(next, idx) ? randomStartingEquipment(next, idx, {sourcePolicy: ctx.policy}) : next);
 	};
 	return <>
 		<h3 className="section-title">{t("builder.readyTitle")}</h3>
