@@ -706,6 +706,10 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	for (let i = await page.locator(".init-row").count(); i > 0; i--) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
 	await check("initiative, a monster arrives");
+	await page.goto(`${home}/sheet`);
+	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 1});
+	await check("sheet in a fight");
+	await page.goto(`${party}/initiative`);
 	await page.getByRole("button", {name: "End the fight"}).click();
 	await check("the end of a fight");
 	await page.getByRole("dialog").getByRole("button", {name: "Save as a note"}).click();

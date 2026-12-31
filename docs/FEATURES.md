@@ -39,6 +39,7 @@ All editions have the features on this page. What only one edition has is in its
 - Hit points with a typed field ("-5" damage, "+8" healing), temporary hit points, hit dice, death saves, rests.
 - A Constitution saving throw after damage during concentration. A wrong damage number can be corrected.
 - Switches for the action, the bonus action and the reaction that you used in this turn. In a fight of the party, they clear when your turn starts.
+- A line at the lower edge of the sheet while a fight of the party runs: the round, whose turn it is, and who is next. It calls out your own turn, and a click opens the initiative. It says no more than that page, so a hidden monster stays hidden.
 - One list for the turn: weapons, spells and features by action, bonus action and reaction, with the to-hit value or the save, the damage and the range. The spell slots are above it.
 - The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.

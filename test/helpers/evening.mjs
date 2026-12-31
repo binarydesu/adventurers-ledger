@@ -170,6 +170,8 @@ export async function moveDmInFight (browser, table, file) {
 	await expect(goblin(dm)).toHaveValue("5");
 	await expect(dm.locator(".init-bar")).toContainText("Round 2");
 	await expect(dm.locator(".init-row")).toHaveCount(4);
+	await openSheets(moved);
+	for (const [i, page] of moved.players.entries()) await expect(fightLineOf(page)).toContainText(i ? `Turn: ${names[0]}` : "Your turn");
 	await playersOpen(moved, "/initiative");
 	for (const page of moved.players) await expect(page.locator(".init-row.current")).toContainText(names[0]);
 	await moved.players[2].locator(".init-mine input").fill("19");
@@ -197,11 +199,14 @@ export const openSheets = ({players, ids}) => Promise.all(players.map(async (pag
 	await openPage(page, `/c/${ids[i]}/sheet`);
 	await expect(hpField(page)).toBeVisible();
 }));
+/** The line of an open sheet about the running fight. */
+export const fightLineOf = page => page.getByTestId("fight-line").getByRole("link");
 const playersOpen = ({players, id}, part) => Promise.all(players.map(page => openPage(page, `/party/${id}${part}`)));
 
-/** All players send their initiative at the same moment, and the fight goes into its second round. */
+/** All players send their initiative at the same moment, and the fight goes into its second round. The last player looks at the own sheet. */
 export async function fight (table) {
-	const {dm, players, id, names} = table;
+	const {dm, players, ids, id, names} = table;
+	const [atSheet, atList] = [players[2], players.slice(0, 2)];
 	await openPage(dm, `/party/${id}/initiative`);
 	await dm.getByRole("button", {name: "Add the party"}).click();
 	await dm.getByPlaceholder("Search monsters...").fill("test gob");
@@ -215,15 +220,23 @@ export async function fight (table) {
 	for (const [i, name] of names.entries()) await expect(value(name)).toHaveValue(String(20 - i));
 	await value("Test Goblin").fill("5");
 	await value("Test Goblin").press("Enter");
+	await openPage(atSheet, `/c/${ids[2]}/sheet`);
+	await expect(hpField(atSheet)).toBeVisible();
+	await expect(fightLineOf(atSheet)).toHaveCount(0);
 	await dm.getByRole("button", {name: "Start the fight"}).click();
+	await expect(fightLineOf(atSheet)).toContainText(`Turn: ${names[0]}`);
 	for (const name of [...names.slice(1), "Test Goblin", names[0]]) {
 		await dm.getByRole("button", {name: /^Next turn/}).click();
-		for (const page of players) await expect(page.locator(".init-row.current")).toContainText(name);
+		for (const page of atList) await expect(page.locator(".init-row.current")).toContainText(name);
+		await expect(fightLineOf(atSheet)).toContainText(name === names[2] ? "Your turn" : `Turn: ${name}`);
 	}
-	for (const page of players) await expect(page.locator(".init-bar")).toContainText("Round 2");
+	for (const page of atList) await expect(page.locator(".init-bar")).toContainText("Round 2");
+	await expect(fightLineOf(atSheet)).toContainText("Round 2");
 }
 
-export async function endFight ({dm, players, id}) {
+export async function endFight ({dm, players, ids, id}) {
+	await openPage(players[0], `/c/${ids[0]}/sheet`);
+	await expect(fightLineOf(players[0])).toContainText("Round 2");
 	await openPage(dm, `/party/${id}/initiative`);
 	await dm.getByRole("button", {name: "End the fight"}).click();
 	await dm.getByRole("dialog").getByRole("button", {name: "End the fight"}).click();
@@ -232,6 +245,7 @@ export async function endFight ({dm, players, id}) {
 	if (await ask.isVisible()) await ask.click();
 	await expect(dm.locator(".init-row")).toHaveCount(0);
 	for (const page of players) await expect(page.locator(".init-row")).toHaveCount(0);
+	await expect(fightLineOf(players[0])).toHaveCount(0);
 	// The list shows a change before the app has it. The next page has the mark of a fight until then.
 	await openPage(dm, `/party/${id}`);
 	await expect(dm.locator(".party-nav")).toBeVisible();

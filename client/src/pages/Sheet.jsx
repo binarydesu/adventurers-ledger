@@ -7,6 +7,7 @@ import {newCharacterId} from "../lib/new-character.js";
 import {BlockedParts} from "../components/sources/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {useMissedEvents, usePartyEvents} from "../lib/live.js";
+import {usePartyFight} from "../lib/party-fight.js";
 import {useUsedActions} from "../lib/used-actions.js";
 import {isGated} from "../components/party/Levels.jsx";
 import {PageWait} from "../components/ui.jsx";
@@ -21,6 +22,7 @@ import {useNarrow} from "../lib/narrow.js";
 import {AbilityCards, SheetTabs, acOf} from "../components/sheet/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/sheet/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/sheet/RestDialog.jsx";
+import {FightLine} from "../components/sheet/FightLine.jsx";
 import {OnYou} from "../components/sheet/OnYou.jsx";
 import {replaceState, samePlayState} from "@shared/engine/rest.js";
 import {currentHp} from "../lib/hp-input.js";
@@ -100,7 +102,9 @@ export function SheetPage ({id}) {
 
 	useSheetRollTarget(C);
 
-	const usedActions = useUsedActions(id, C.readOnly ? null : C.doc?.partyId);
+	const ownPartyId = C.readOnly ? null : C.doc?.partyId || null;
+	const fight = usePartyFight(ownPartyId);
+	const usedActions = useUsedActions(id, fight.init);
 	const partySignal = usePartySignal(id, C.party);
 	const connected = usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
@@ -220,5 +224,6 @@ export function SheetPage ({id}) {
 				{tabContent()}
 			</div>
 		</div>
+		{ownPartyId ? <FightLine partyId={ownPartyId} characterId={id} fight={fight} /> : null}
 	</div></FavoritesProvider>;
 }
