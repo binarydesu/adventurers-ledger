@@ -1103,6 +1103,7 @@ export default {
 	"sheet.actions.more.weapons": "More weapons:",
 	"sheet.actions.more.spells": "More spells:",
 	"sheet.actions.more.features": "More features:",
+	"sheet.actions.hitOrDc": "Hit / DC",
 	"sheet.actions.levels": "Spell level",
 	"sheet.actions.more": "{n} more",
 	"sheet.actions.fewer": "Fewer",
