@@ -19,7 +19,8 @@ const ABSENT_WHEN_EMPTY = ["startingGear", "actionList", "plan", "state.xp", "st
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
 	"subclasses", "choices", "pools", "copiedSpells", "details", "currency",
-	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp", "state.scoreChange", "state.modes", "state.spellEffects",
+	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp", "state.scoreChange", "state.modes", "state.paid",
+	"state.spellEffects",
 ];
 /** Lists of objects with an id. Each entry is a field. */
 const LISTS = [

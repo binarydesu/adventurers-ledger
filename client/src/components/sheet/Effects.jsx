@@ -165,7 +165,7 @@ function EffectPicker ({char, sheet, idx, policy, update, setState, onNew, onEdi
 			<input type="search" placeholder={t("common.search")} aria-label={t("effects.search")} value={q} onChange={e => setQ(e.target.value)} />
 			{states.length ? <><h4 className="section-title">{t("states.title")}</h4>
 				<p className="small muted">{t("states.help")}</p>
-				<StateList states={states} sheet={sheet} setState={setState} /></> : null}
+				<StateList states={states} state={char.state} sheet={sheet} setState={setState} /></> : null}
 			{own.length ? <><h4 className="section-title">{t("effects.own")}</h4>
 				<ul className="list-plain">{own.map(e => <li key={e.id} className="effect-row">
 					<span className="grow">

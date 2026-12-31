@@ -11,6 +11,8 @@ import {ID_RE, LIMITS, ValidationError, int, isInherited, isObj, key, moreValues
 const MODE_RE = /^[a-z0-9-]{1,60}$/;
 const MAX_COUNTERS = 200;
 const MAX_COUNTER_KEY = 200;
+/** How many counters a state can cost. */
+const MAX_COSTS = 5;
 
 export function newState () {
 	return {
@@ -92,6 +94,14 @@ function checkModes (picked) {
 	return modes.length ? Object.fromEntries(modes) : null;
 }
 
+/** What the player paid for the states that are on (shared/engine/state-cost.js), or null. */
+function checkPaid (paid, modes) {
+	const counts = map => Object.fromEntries(Object.entries(isObj(map) ? map : {}).slice(0, MAX_COSTS)
+		.filter(([id]) => id.length <= MAX_COUNTER_KEY && !isInherited(id)).map(([id, n]) => [id, int(n, 1, 99, `state.paid.${id}`)]));
+	const known = Object.entries(paid).filter(([id]) => modes && Object.hasOwn(modes, id));
+	return known.length ? Object.fromEntries(known.map(([id, map]) => [id, counts(map)])) : null;
+}
+
 function checkConditions (conditions) {
 	if (conditions.length > LIMITS.conditions) throw new ValidationError("too many conditions", "state.conditions");
 	return [...new Set(conditions.map((name, i) => key(name, `state.conditions[${i}]`)))];
@@ -170,12 +180,14 @@ export function validateState (s, owner = null) {
 	if (isObj(st.hitDiceUsed)) out.hitDiceUsed = checkHitDice(st.hitDiceUsed);
 	if (Array.isArray(st.slotsUsed)) out.slotsUsed = out.slotsUsed.map((_, i) => int(st.slotsUsed[i], 0, 20, `state.slotsUsed[${i}]`));
 	out.pactUsed = int(st.pactUsed, 0, 10, "state.pactUsed");
-	// Some fields are only there for a character that uses them: spellPoints, modes, xp, scoreChange,
+	// Some fields are only there for a character that uses them: spellPoints, modes, paid, xp, scoreChange,
 	// masteryMarks and spellEffects.
 	if (isObj(st.spellPoints)) out.spellPoints = checkSpellPoints(st.spellPoints);
 	if (isObj(st.resourcesUsed)) out.resourcesUsed = checkCounters(st.resourcesUsed);
 	const modes = isObj(st.modes) ? checkModes(st.modes) : null;
 	if (modes) out.modes = modes;
+	const paid = isObj(st.paid) ? checkPaid(st.paid, modes) : null;
+	if (paid) out.paid = paid;
 	if (Array.isArray(st.conditions)) out.conditions = checkConditions(st.conditions);
 	Object.assign(out, marksField(st.masteryMarks));
 	out.exhaustion = int(st.exhaustion, 0, 10, "state.exhaustion");

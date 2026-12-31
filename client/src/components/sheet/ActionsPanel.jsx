@@ -8,6 +8,7 @@ import {useT} from "../../i18n/index.js";
 import {spellLevelLabel} from "../../lib/format.js";
 import {ClassDice, FeatureChips, FeatureRow, PartLabel, SpellChips, SpellPreview, SpellRow, WeaponChips, WeaponRow} from "./ActionRows.jsx";
 import {Icon} from "../ui.jsx";
+import {stateOfRow} from "./States.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {ActionPicker} from "./ActionPicker.jsx";
 import {SlotLine} from "./SpellSlots.jsx";
@@ -162,7 +163,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	].some(x => x.length));
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
 	const potionOf = row => (change && row.itemId && sheet.inventory.find(it => it.id === row.itemId)) || null;
-	const showEnd = rows.some(row => (row.spell ? canEditState : row.uses?.length || potionOf(row)));
+	const showEnd = rows.some(row => (row.spell ? canEditState : row.uses?.length || potionOf(row) || (canEditState && stateOfRow(sheet, row))));
 	const columns = 4 + (showEnd ? 1 : 0);
 	const state = {state: char.state, setState: canEditState ? setState : null};
 	const cast = canEditState ? row => casting.open(row.spell.row, sheet.spellcasting.classes.find(b => b.classKey === row.spell.classKey) || null) : null;

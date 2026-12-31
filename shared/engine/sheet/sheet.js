@@ -4,6 +4,7 @@ import {stateRows} from "../state-values.js";
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
+import {stateCost} from "../state-cost.js";
 import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES, PACT_ATTACK_FEATURES} from "../curated.js";
 import {subclassKey} from "../data-index.js";
 import {hitDice, hitPoints} from "../hit-points.js";
@@ -156,13 +157,14 @@ function effectFields ({char, activeEffects, spellEffects, rollMods, withoutEffe
 }
 
 /** The switches for the states of the character. Only a character with one has the field. */
-function stateFields ({states, mod, pb, attunedCount}) {
+function stateFields ({states, mod, pb, attunedCount}, resources) {
 	if (!states.length) return {};
 	return {states: states.map(({values, options, ...one}) => ({
 		...one,
 		options: options.map(({value, label}) => ({value, label})),
 		gives: stateRows(values, {mod, pb, attuned: attunedCount}),
 		changes: values.flatMap(more => more.changes || []),
+		cost: stateCost(one, resources),
 	}))};
 }
 
@@ -219,7 +221,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		hitDice: hitDice(facts.hpLevelRolls),
 		...speeds(facts),
 		...effectFields(facts),
-		...stateFields(facts),
+		...stateFields(facts, resources),
 		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named), ...facts.effects.map(({rule}) => rule.criticalFrom || 20)),
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),

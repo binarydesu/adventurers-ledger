@@ -122,4 +122,13 @@ export function setMode (state, id, value) {
 	const modes = value ? {...others, [id]: value} : others;
 	if (Object.keys(modes).length) state.modes = modes;
 	else delete state.modes;
+	if (!value) forgetPaid(state, id);
+}
+
+/** A state that is over gives nothing back any more (state-cost.js). */
+function forgetPaid (state, id) {
+	if (!state.paid) return;
+	const {[id]: _old, ...others} = state.paid;
+	if (Object.keys(others).length) state.paid = others;
+	else delete state.paid;
 }

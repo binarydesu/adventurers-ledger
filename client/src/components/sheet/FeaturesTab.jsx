@@ -64,7 +64,7 @@ export function FeaturesTab ({char, idx, result, setState}) {
 				{categoryButton(t("sheet.collapseCategory"), "▸", false, label)}</div>
 			<div className="panel__body">
 				<ModeList modes={modes} setState={setState} sheet={result.sheet} />
-				<StateList states={states} setState={setState} sheet={result.sheet} />
+				<StateList states={states} state={char.state || {}} setState={setState} sheet={result.sheet} />
 				{features.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
 					<summary>
 						<span className="name">{f.name}</span>
