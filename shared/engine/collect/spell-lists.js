@@ -67,3 +67,28 @@ export function spellLists (block, isReached) {
 	}
 	return lists.filter(({spells}) => Array.isArray(spells));
 }
+
+/** The spell level that a key stands for, when it is no class level: the level itself, or the level where a full caster gets it. */
+const LEVEL_OF_KEY = [key => key, key => (key + 1) / 2];
+
+/** The value that most entries of a list have, or null. */
+function mostCommon (values) {
+	const countOf = value => values.filter(v => v === value).length;
+	return values.length ? values.reduce((best, value) => (countOf(value) > countOf(best) ? value : best)) : null;
+}
+
+/**
+ * Whether the keys of `known` or `prepared` are really the levels of the spells: {1: [level 1], 2: [level 2], 3: [level 3]}.
+ * Homebrew also gives a half caster the keys of a full caster: {1: …, 3: [level 2], 5: [level 3]}. Such a table follows the
+ * slots of the class. One key can differ. `levelOf` gives the level of a named spell.
+ */
+export function followsSpellLevels (byLevel, levelOf) {
+	const rows = Object.entries(byLevel || {}).filter(([key, spells]) => /^\d+$/.test(key) && Array.isArray(spells)).map(([key, spells]) => {
+		const levels = spells.filter(spell => typeof spell === "string").map(levelOf);
+		return {key: Number(key), level: mostCommon(levels.filter(level => level > 0))};
+	});
+	return LEVEL_OF_KEY.some(levelFor => {
+		const fitting = rows.filter(({key, level}) => levelFor(key) === level).length;
+		return fitting >= 3 && fitting >= rows.length - 1;
+	});
+}

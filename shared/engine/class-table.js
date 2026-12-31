@@ -2,7 +2,8 @@
 // `level` is the class level.
 import {stripTags} from "../util.js";
 
-const labelOf = column => stripTags(column).toLowerCase();
+/** The label of a column in lower case. Homebrew also writes it with a no-break space. */
+const labelOf = column => stripTags(column).replace(/\s+/g, " ").trim().toLowerCase();
 
 /** The cell of a column at a level. `label` is in lower case. null when the class has no such column. */
 function tableValue (cls, label, level) {
@@ -13,26 +14,56 @@ function tableValue (cls, label, level) {
 	return null;
 }
 
-/** The spell slots of a class or subclass by spell level. null without a table of slots. */
-export function slotRowAt (caster, level) {
-	const groups = [...(caster.classTableGroups || []), ...(caster.subclassTableGroups || [])];
-	const table = groups.find(group => Array.isArray(group.rowsSpellProgression));
-	return table ? (table.rowsSpellProgression[level - 1] || []).map(n => Number(n) || 0) : null;
+const groupsOf = caster => [...(caster.classTableGroups || []), ...(caster.subclassTableGroups || [])].filter(Boolean);
+
+/** The number in a cell, such as 3 in 3 and "3rd". 0 for a dash and for an empty cell. In "3+1", the slot after the plus is only for some spells. */
+const numberIn = cell => (typeof cell === "number" ? cell : parseInt(stripTags(String(cell ?? "")), 10) || 0);
+
+/**
+ * The slots in a table with plain columns "1st", "2nd", "3rd", …, as homebrew writes them, also between other columns.
+ * null when a column is missing between them.
+ */
+function plainSlots (groups, level) {
+	for (const {colLabels, rows} of groups) {
+		const labels = (colLabels || []).map(labelOf);
+		const columns = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"].map(label => labels.indexOf(label));
+		const count = columns.findLastIndex(column => column >= 0) + 1;
+		if (count < 2 || columns.slice(0, count).includes(-1)) continue;
+		return columns.slice(0, count).map(column => numberIn(rows?.[level - 1]?.[column]));
+	}
+	return null;
 }
 
-/** The Pact Magic slots of a class: {count, level}. All of them have the same level. null without such a table. */
-export function pactSlotsAt (cls, level) {
-	for (const group of cls.classTableGroups || []) {
-		const labels = (group.colLabels || []).map(labelOf);
-		const [countColumn, levelColumn] = [labels.indexOf("spell slots"), labels.indexOf("slot level")];
+/** The spell slots of a class or subclass by spell level. null without a table of slots. */
+export function slotRowAt (caster, level) {
+	const groups = groupsOf(caster);
+	const table = groups.find(group => Array.isArray(group.rowsSpellProgression));
+	return table ? (table.rowsSpellProgression[level - 1] || []).map(n => Number(n) || 0) : plainSlots(groups, level);
+}
+
+/** The names of the column with the level of the Pact Magic slots. */
+const PACT_LEVEL = ["slot level", "spell slot level", "spell level"];
+
+/** The Pact Magic slots of a class or subclass: {count, level}. All of them have the same level. null without such a table. */
+export function pactSlotsAt (caster, level) {
+	for (const {colLabels, rows} of groupsOf(caster)) {
+		const labels = (colLabels || []).map(labelOf);
+		const [countColumn, levelColumn] = [labels.indexOf("spell slots"), labels.findIndex(label => PACT_LEVEL.includes(label))];
 		if (countColumn < 0 || levelColumn < 0) continue;
-		const row = group.rows?.[level - 1];
-		if (!row) return null;
-		const slotLevel = row[levelColumn];
-		return {
-			count: Number(row[countColumn]) || 0,
-			level: typeof slotLevel === "number" ? slotLevel : parseInt(stripTags(String(slotLevel)), 10) || 0,
-		};
+		const row = rows?.[level - 1];
+		return row ? {count: numberIn(row[countColumn]), level: numberIn(row[levelColumn])} : null;
+	}
+	return null;
+}
+
+/** A class that pays for its spells with points has no slots, and a column has the highest level of its spells. */
+const HIGHEST_LEVEL = /^(?:(?:max|maximum|highest) )?(?:spell|slot) level$|^(?:spell|mental) limit$/;
+
+/** The highest level of a spell in such a column. null without one. */
+function highestSpellAt (caster, level) {
+	for (const {colLabels, rows} of groupsOf(caster)) {
+		const column = (colLabels || []).findIndex(label => HIGHEST_LEVEL.test(labelOf(label)));
+		if (column >= 0) return numberIn(rows?.[level - 1]?.[column]);
 	}
 	return null;
 }
@@ -56,11 +87,15 @@ export function casterOf ({cls, subclass}) {
 	return subclass?.casterProgression ? subclass : null;
 }
 
-/** The highest level of the spell slots that a class has at its level. 0: no slots yet. null: no spellcasting, or no table of slots. */
+/** Whether the slots of a caster are Pact Magic. Homebrew also names a class "pact" that has a table of usual slots. */
+export const isPactCaster = (caster, level) => caster.casterProgression === "pact" && (Boolean(pactSlotsAt(caster, level)) || !slotRowAt(caster, level));
+
+/** The highest level of the spells that a class can cast at its level. 0: no slots yet. null: no spellcasting, or no table that says it. */
 export function slotLevelOf ({cls, subclass, level}) {
 	const caster = casterOf({cls, subclass});
 	if (!caster) return null;
-	if (caster.casterProgression === "pact") return pactSlotsAt(cls, level)?.level ?? null;
+	const pact = isPactCaster(caster, level) ? pactSlotsAt(caster, level) : null;
+	if (pact) return pact.level;
 	const slots = slotRowAt(caster, level);
-	return slots ? slots.findLastIndex(n => n > 0) + 1 : null;
+	return slots ? slots.findLastIndex(n => n > 0) + 1 : highestSpellAt(caster, level);
 }

@@ -1,7 +1,7 @@
 // The spells of a character: for each class its limits, its numbers and its Pools, then the slots, and the spells that
 // come from other places.
 import {ABILITIES, progressionAt} from "../../util.js";
-import {casterOf, pactSlotsAt, slotLevelOf, slotRowAt} from "../class-table.js";
+import {casterOf, isPactCaster, pactSlotsAt, slotLevelOf, slotRowAt} from "../class-table.js";
 import {freeUseCounters, itemSpellUseId} from "../counters.js";
 import {MULTICLASS_SLOTS} from "../curated.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
@@ -255,8 +255,8 @@ export function characterSpells (facts, {choose, addPool}) {
 		grants.push(...chooseArcana(facts, caster, own.box.ability, choose));
 	}
 
-	const isPact = c => c.caster.casterProgression === "pact";
-	const pact = casters.filter(isPact).map(c => pactSlotsAt(c.cls, c.level)).findLast(Boolean) || null;
+	const isPact = c => isPactCaster(c.caster, c.level);
+	const pact = casters.filter(isPact).map(c => pactSlotsAt(c.caster, c.level)).findLast(Boolean) || null;
 	const slots = spellSlots(casters.filter(c => !isPact(c)), facts.ruleset);
 	const points = facts.variants.spells === "points" ? pointPool(slots) : null;
 	const hasSlots = Boolean(pact) || slots.some(n => n > 0);
