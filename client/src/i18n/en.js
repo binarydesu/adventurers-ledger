@@ -2861,6 +2861,7 @@ export default {
 	"cast.needsConcentration": "The spell needs concentration. The sheet starts your concentration on it.",
 	"cast.replaces": "The spell needs concentration. When you cast it, your concentration on {spell} ends.",
 	"cast.noSlot": "No spell slot of level {level} or higher is free.",
+	"cast.withoutSlots": "You have no spell slots. The text of the class or feature says what the spell costs. Mark this cost yourself.",
 	"cast.noPoints": "Your spell points cannot make a slot of level {level} or higher now.",
 	"cast.spend": "What the cast spends",
 	"cast.choice.slot": "{level}-level spell slot ({left} of {max} free)",
