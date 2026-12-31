@@ -568,6 +568,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(page.getByRole("dialog")).toContainText("The app deletes this new character");
 	await check("builder, discard");
 	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	const member = page.url().replace(/\/build.*$/, "");
 	await page.goto(party);
 	await expect(page.locator(".crew-row")).toHaveCount(1);
 	await check("party with a character");
@@ -706,7 +707,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	for (let i = await page.locator(".init-row").count(); i > 0; i--) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
 	await check("initiative, a monster arrives");
-	await page.goto(`${home}/sheet`);
+	await page.goto(`${member}/sheet`);
 	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 1});
 	await check("sheet in a fight");
 	await page.goto(`${party}/initiative`);
