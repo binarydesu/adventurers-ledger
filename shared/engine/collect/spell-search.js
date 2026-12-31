@@ -53,6 +53,12 @@ export function spellsOfFilter (rules, text) {
 	return optionsOf([...rules.idx.spells.values()].filter(spell => rules.allowsSpell(spell) && fits(spell)));
 }
 
+/** Whether at least one spell fits such a filter. */
+export function hasSpellOfFilter (rules, text) {
+	const fits = spellFilter(rules, text);
+	return [...rules.idx.spells.values()].some(spell => fits(spell) && rules.allowsSpell(spell));
+}
+
 /**
  * The spells of a fixed list, each as "name" or "name|source", with an optional "#c" for a cantrip. A name without
  * a source means the core book of the ruleset. Where the data has no spell under that key, as for a homebrew list

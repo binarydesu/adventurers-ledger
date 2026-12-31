@@ -680,7 +680,7 @@ test("builder: on a phone, the current step is in the middle of the list of the 
 			await link.click();
 			await expect(link).toHaveAttribute("aria-current", "step");
 			// At the ends of the list, the step cannot reach the middle.
-			await expect(link).toBeInViewport({ratio: 1});
+			await expect(link).toBeInViewport({ratio: 0.98}); // a part of a pixel can be outside
 			const off = await link.evaluate(a => {
 				const [step, list] = [a, a.parentElement].map(e => e.getBoundingClientRect());
 				const {scrollLeft, scrollWidth, clientWidth} = a.parentElement;

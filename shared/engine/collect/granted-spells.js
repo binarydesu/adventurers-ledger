@@ -4,7 +4,7 @@ import {slotLevelOf} from "../class-table.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
 import {spellLists} from "./spell-lists.js";
-import {findSpell, spellsOfFilter, spellsOfList} from "./spell-search.js";
+import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([
@@ -63,9 +63,24 @@ export class GrantedSpells {
 	#chooseBlock (blocks, idPrefix, origin) {
 		if (!Array.isArray(blocks) || !blocks.length) return null;
 		if (blocks.length === 1) return blocks[0];
-		const options = this.#blockOptions(blocks);
+		const all = this.#blockOptions(blocks);
+		const useful = all.filter(({value}) => !this.#isDeadEnd(blocks[value]));
+		const options = useful.length ? useful : all;
 		const index = this.decisions.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options});
 		return index === null ? null : blocks[index];
+	}
+
+	/**
+	 * Whether a block only lets the player choose, and no spell fits. For example, the bard of the 2014 core book has no
+	 * cantrip with an attack roll for Spell Sniper.
+	 */
+	#isDeadEnd (block) {
+		const entries = spellLists(block, () => true).flatMap(({spells}) => (Array.isArray(spells) ? spells : [{}]));
+		const isEmpty = ({choose} = {}) => {
+			if (Array.isArray(choose?.from)) return !spellsOfList(this.rules, choose.from).length;
+			return typeof choose === "string" && !hasSpellOfFilter(this.rules, choose);
+		};
+		return entries.length > 0 && entries.every(entry => typeof entry !== "string" && isEmpty(entry ?? {}));
 	}
 
 	/** The alternatives of `additionalSpells`. One without a name says which spells it gives. */

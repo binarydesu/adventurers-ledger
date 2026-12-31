@@ -170,6 +170,7 @@
 - Starting equipment: "any martial weapon" and similar choices offer only weapons of the allowed books, and no firearms of later ages. This also counts for "Quick build" and "Random".
 - Builder on a phone: the list of the steps shows the current step in the middle.
 - The notice about parts that the party does not allow also names the feature of an own background and the optional features of a class.
+- Feats with several spell lists, such as Spell Sniper of 2014, do not offer a list without a fitting spell. "Random" could take one, and the character then had no spell.
 - Colors and targets: links, warnings and dangerous buttons have more contrast on gray and marked rows, by day and by night. Dice in a text, spell slots and spell names are easier to tap.
 
 ## 0.11.0 (2026-12-29)

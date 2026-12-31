@@ -138,7 +138,8 @@ test("sheet on a phone: the values fit above the tabs, and the tabs stay in view
 	const boxes = await page.locator(".ability-card").evaluateAll(els => els.map(el => el.getBoundingClientRect().top));
 	expect(new Set(boxes).size).toBe(1);
 	const mini = page.getByRole("button", {name: /hit points, armor class/});
-	await expect(mini).toHaveCount(0);
+	// The short values are always there, so that the tabs do not move when the page scrolls.
+	await expect(mini).toBeVisible();
 	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 	// Chrome 161 puts a sticky bar on whole pixels of its parent, so up to half a pixel of the 44 can be outside.
 	await expect(tabs).toBeInViewport({ratio: 43.5 / 44});
@@ -148,7 +149,7 @@ test("sheet on a phone: the values fit above the tabs, and the tabs stay in view
 	await expect(page.locator(".skills-panel").getByRole("heading", {name: "Skills"})).toBeInViewport();
 	await noSideScrollNow();
 	await mini.click();
-	await expect(mini).toHaveCount(0);
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 	// The menu has the actions that a wide window shows as buttons.
 	const more = page.getByRole("button", {name: "More", exact: true});
 	await expect(page.getByRole("button", {name: "Long rest", exact: true})).toHaveCount(0);
@@ -297,6 +298,7 @@ test("mobile: pages fit a phone screen", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Spellbook"}).getByRole("button", {name: "Build"}).click();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
+	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
 	await expect(page.locator(".flist").first()).toBeVisible();
 	await noSideScroll();
 	await expect(page.locator(".action-bar")).toBeInViewport();
