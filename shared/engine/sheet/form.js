@@ -43,13 +43,8 @@ export function orPrinted (parts, printed, {form}) {
 	return {parts: isPrinted ? [part(form.name, printed)] : parts, isPrinted};
 }
 
-/** The ways to an armor class in a form: the stat block, and what a feature gives instead, such as "13 plus your Wisdom modifier". */
-export function formArmor ({form, mod}) {
-	return [
-		{label: form.name, value: form.ac ?? 10 + mod.dex},
-		...form.armorClasses.map(({name, base, ability}) => ({label: name, value: base + mod[ability]})),
-	];
-}
+/** The armor class of the stat block. What a feature gives instead, such as "13 plus your Wisdom modifier", is a text effect. */
+export const formArmor = ({form, mod}) => ({label: form.name, value: form.ac ?? 10 + mod.dex});
 
 /** What the page says about the form. Only a character in one has the field. */
 export const formFields = ({form}) => (form ? {form: {name: form.name, casts: form.casts}} : {});

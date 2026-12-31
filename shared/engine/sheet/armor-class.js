@@ -43,7 +43,7 @@ const wayOf = (label, {base, abilities}, mod) => ({label, value: base + sum(abil
 /** The ways of the rules without armor: [{label, value}], with the value before shield and bonuses. A form has its own way. */
 function unarmoredWays (facts, shield) {
 	const {form, mod, withUses, textEffects, ruleset} = facts;
-	const ways = form ? formArmor(facts) : [{label: "unarmored", value: 10 + mod.dex}];
+	const ways = [form ? formArmor(facts) : {label: "unarmored", value: 10 + mod.dex}];
 	// Nobody gets "Unarmored Defense" again from another class. The features stand in the order of the levels.
 	const isDefense = n => lc(n.name) === "unarmored defense";
 	const named = withUses.filter(n => !n.feature.state || n.feature.state === "unarmored");

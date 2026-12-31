@@ -35,6 +35,12 @@ const rowValues = (m, row) => ({
 /** The features that the sheet names, because their attack has no row. An older commit can have fewer of these functions. */
 const notes = (m, named) => ["limitedWeapons", "limitedCreations", "limitedStrikes"].map(name => m[name]?.(named, 20) || []);
 
+/** How many items more than usual the features let the character attune to. An older commit reads them with another function. */
+function attunementOf (m, named) {
+	if (m.attunementLimit) return m.attunementLimit(named) - DEFAULT_ATTUNEMENT;
+	return Math.max(0, ...named.flatMap(({entries}) => m.gearRules(entries)).map(({attuneTo = 0}) => attuneTo - DEFAULT_ATTUNEMENT));
+}
+
 /** For each reader that takes all features of a character, what it gives. `m` has the modules of `loadReaders`. */
 export const GROUP_READERS = {
 	"natural-weapons": (m, named) => LEVELS.map(level => m.naturalWeapons(named, level)),
@@ -42,7 +48,7 @@ export const GROUP_READERS = {
 	"feature-weapons": (m, named, findItem) => m.featureWeapons(named, findItem),
 	"text-uses": (m, named) => [...m.textUses(named).values()],
 	"attack-notes": notes,
-	"attunement": (m, named) => m.attunementLimit(named) - DEFAULT_ATTUNEMENT,
+	"attunement": attunementOf,
 	"class-spells": (m, named) => {
 		const rituals = m.ritualRule("2014", named.map(({feature}) => feature));
 		const halved = SCHOOLS.filter(school => m.copyCost({level: 1, school}, named, named[0].classKey).gp < m.COPY_PER_LEVEL.gp);
@@ -82,6 +88,23 @@ function armorInText (m, entries) {
 	};
 }
 
+/** A character with an armor and a heavy weapon that both give a disadvantage. */
+const HARD_GEAR = ["LA", "MA", "HA"].map(type => ({entry: {equipped: true}, item: {name: "Armor", type, stealth: true, entries: []}}));
+const HARD_WEAPON = {name: "Maul", type: "M", property: ["2H", "H"]};
+/** Whether a text takes the disadvantage of each kind of armor and of a heavy weapon away. */
+function gearValues (m, one) {
+	const facts = {ruleset: "2014", size: "S", named: [one], effects: (m.gearRules?.(one.entries) || []).map(rule => ({rule, named: one}))};
+	const prof = {armor: new Set(["light", "medium", "heavy"])};
+	return [HARD_GEAR.map(row => m.armorMods({...facts, inventory: [row], prof}).ignored), !m.heavyMods(facts, HARD_WEAPON).length];
+}
+
+/** What a text gives in a Wild Shape form. An older commit has the armor class in a list of its own. */
+function inForm (m, {entries}) {
+	const {values = [], armorClasses = [], tempHp} = m.formValues({entries}) || {};
+	const ways = armorClasses.map(({base, ability}) => ({armorClass: {base, abilities: [ability], shield: true}}));
+	return [values.filter(one => !one.armorClass), [...ways, ...values.filter(one => one.armorClass)], tempHp];
+}
+
 const NO_BOOKS = {items: new Map(), sourceById: new Map()};
 
 /** For each reader, what it gives for one text of `featureTexts`. */
@@ -102,6 +125,8 @@ export const READERS = {
 	"item-values": (m, one) => m.itemValues?.(one) ?? null,
 	"roll-notes": (m, one) => (m.rollsOf ? m.allTexts(one.entries || []).flatMap(m.sentences).map(m.rollsOf).filter(Boolean) : null),
 	"armor-and-slots": (m, {feature: {entries = []}}) => [armorInText(m, entries), m.allowsSlots(entries) || null],
+	"gear": gearValues,
+	"wild-shape-values": inForm,
 	"ability-maximum": (m, one) => ABILITIES.map(ability => m.abilityMaximum(one.entries, ability, 2)).map(max => (Number.isFinite(max) ? max : null)),
 	"scrolls": (m, one) => Object.values(m.scrollNumbers(NO_BOOKS, "2014", one)),
 	"sidekicks": (m, one) => sidekickLevel(m, one),
@@ -122,7 +147,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "fixed-values", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "item-values", "text-rolls", "feature-text",
+	"natural-armor", "fixed-values", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

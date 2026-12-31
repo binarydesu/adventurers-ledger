@@ -3,6 +3,7 @@
 import {unarmoredMovement} from "../class-table.js";
 import {FLAT_EFFECTS, matchesRule} from "../curated.js";
 import {criticalRules} from "../text-criticals.js";
+import {gearRules} from "../text-gear.js";
 import {lc} from "../../util.js";
 
 /** The other types of an origin, such as "subclass", count as the class. */
@@ -97,6 +98,9 @@ export function featureEffects (named, texts, {classes, ruleset, onlyInState}) {
 		const named = {name, origin: classKey ? "class" : origin, cls: null, classKey: classKey || null};
 		return rules.filter(rule => !isInTable(named, rule)).map(rule => ({rule, named}));
 	});
-	const criticals = named.flatMap(one => criticalRules(one.entries).filter(rule => !isOnlyInState(rule, one, onlyInState)).map(rule => ({rule, named: one})));
-	return [...curated, ...criticals, ...fromTexts];
+	const ofReaders = named.flatMap(one => {
+		const rules = [...criticalRules(one.entries), ...gearRules(one.entries)];
+		return rules.filter(rule => !isOnlyInState(rule, one, onlyInState)).map(rule => ({rule, named: one}));
+	});
+	return [...curated, ...ofReaders, ...fromTexts];
 }

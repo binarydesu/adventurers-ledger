@@ -35,7 +35,7 @@ function temporaryHp (found, {classes}) {
 	return all.reduce((best, one) => (one.value > (best?.value || 0) ? one : best), null);
 }
 
-/** What the features say about a form: [{name, values, armorClasses, tempHp}]. A merged item counts only with such a text. */
+/** What the features say about a form: [{name, values, tempHp}]. A merged item counts only with such a text. */
 function textsAboutForms ({rules, features}, inventory) {
 	const own = features.all.filter(feature => !feature.state && !isLostInForm(rules, feature));
 	const items = inventory.active.map(item => ({name: item.name, entries: item.entries, isItem: true}));
@@ -58,7 +58,7 @@ const numbersOf = rows => new Map((rows || []).map(([name, bonus]) => [lc(name),
 
 /**
  * Puts the form of `rules.form` in the place of the body, and returns what the sheet needs to know about it, or null without one:
- * {name, ac, size, scores, saves, skills, initiative, armorClasses, casts, effects, jumps}. `saves` and `skills` are Maps with the bonuses of
+ * {name, ac, size, scores, saves, skills, initiative, casts, effects, jumps}. `saves` and `skills` are Maps with the bonuses of
  * the stat block. `effects` have the changed rolls.
  */
 export function enterForm (collectors, inventory) {
@@ -81,7 +81,6 @@ export function enterForm (collectors, inventory) {
 		saves: numbersOf(stat.saves),
 		skills: numbersOf(stat.skills),
 		initiative: Number(stat.initiative) || 0,
-		armorClasses: texts.flatMap(({name, armorClasses}) => armorClasses.map(way => ({name, ...way}))),
 		casts: castingInForm(collectors),
 		effects: texts.filter(({values: given}) => changesOf(given).length).map(({name, values: given}) => ({name, changes: changesOf(given)})),
 		jumps,

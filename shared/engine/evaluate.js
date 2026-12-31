@@ -99,16 +99,16 @@ function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, 
 const wearsArmor = ({rows}) => rows.some(({entry, item}) => entry.equipped && isArmor(item));
 
 /** What changes the rolls and the numbers of a character, each with the name of what does it. */
-function rollFacts ({char, ruleset, inventory, proficiencies, state: {activeEffects: effects, conditionRules, exhaustion, immuneTo}, named}) {
+function rollFacts ({char, ruleset, inventory, proficiencies, state: {activeEffects, conditionRules, exhaustion, immuneTo}, effects}) {
 	// A form does not wear the armor.
-	const gear = armorMods({inventory: char.state?.wildShape ? [] : inventory.rows, prof: proficiencies, ruleset, named});
-	const modifierParts = target => [...customParts(char, target), ...effectParts(effects, target)];
+	const gear = armorMods({inventory: char.state?.wildShape ? [] : inventory.rows, prof: proficiencies, ruleset, effects});
+	const modifierParts = target => [...customParts(char, target), ...effectParts(activeEffects, target)];
 	return {
-		rollMods: [...rollMods(effects, conditionRules), ...gear.mods],
+		rollMods: [...rollMods(activeEffects, conditionRules), ...gear.mods],
 		withoutEffect: [...immuneTo, ...gear.ignored],
 		d20Parts: shownParts([part(exhaustionName(exhaustion), 0 - exhaustionLoss(ruleset, exhaustion).d20)]),
 		modifierParts,
-		effectParts: target => effectParts(effects, target),
+		effectParts: target => effectParts(activeEffects, target),
 		modifier: target => totalOf(modifierParts(target)),
 	};
 }
@@ -151,7 +151,7 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, sp
 		spellGrants: spells.list,
 		knownReserved: spells.reserved,
 		...state,
-		...rollFacts({char, ruleset, inventory, proficiencies, state, named: found.named}),
+		...rollFacts({char, ruleset, inventory, proficiencies, state, effects: found.effects}),
 		isUsableSpell: rules.allowsSpell,
 		findSpell: ref => findSpell(rules, ref),
 	};
