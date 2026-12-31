@@ -40,14 +40,14 @@ export function sheetRolls ({sheet, t, rollDice, rollMode, ignoreConditions, onR
 }
 
 /** The rolls of the attacks, for the box "Actions". `change` is null in a read-only view. */
-export function attackRolls ({sheet, roll, modeOf, change, critical, setCritical, t}) {
+export function attackRolls ({roll, modeOf, change, critical, setCritical, t}) {
 	return {
 		critical,
 		attack: async (e, a) => {
 			const expression = d20Expr(a.toHitDice ?? a.toHit);
 			const entry = await roll({expression, label: `${a.name} attack`, kind: "attack", tags: d20Tags.attack(a.ability), mods: a.mods, mode: modeOf(e)});
 			if (!entry) return;
-			setCritical(entry.result.natural >= sheet.criticalFrom ? a.id : null);
+			setCritical(entry.result.natural >= (a.critical?.from ?? 20) ? a.id : null);
 			if (change && a.ammo?.id && a.ammo.qty > 0) change(c => shoot(c, a.ammo.id));
 		},
 		damage: (a, expression, note = "") => roll({expression, label: `${a.name} damage${note}`, kind: "damage", tags: ["damage"]}),

@@ -145,7 +145,7 @@ export function SheetPage ({id}) {
 	const onRolled = () => setIgnoreConditions(false);
 	const {roll, modeOf, rollSkill} = sheetRolls({sheet, t, rollDice, rollMode, ignoreConditions, onRolled});
 	const ownChange = readOnly ? null : change;
-	const attacks = attackRolls({sheet, roll, modeOf, change: ownChange, critical, setCritical, t});
+	const attacks = attackRolls({roll, modeOf, change: ownChange, critical, setCritical, t});
 	const st = char.state || newState();
 	const playChar = {...char, state: st}; // for the parts that need the play state also before the first change
 

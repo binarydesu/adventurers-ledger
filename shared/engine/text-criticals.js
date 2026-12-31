@@ -4,6 +4,7 @@
 // because it can have a condition that only the player knows.
 import {sentenceReader, withoutChoices} from "./feature-text.js";
 import {numberOf} from "./number-words.js";
+import {criticalRangeOf} from "./text-critical-range.js";
 import {lc} from "../util.js";
 
 const COUNT = "one|two|three|four|\\d";
@@ -58,15 +59,18 @@ export const CRITICAL_FORMS = [
 ];
 
 const AT_LEVEL = /^(?:(?:starting|beginning) )?(?:at|from) \d+(?:st|nd|rd|th) level,? /i;
+/** The level of the feature itself: "Beginning when you choose this archetype at 3rd level, " */
+const OWN_LEVEL = /^(?:beginning|starting) when you choose this [a-z]+ at \d+(?:st|nd|rd|th) level, /i;
 /** "While wearing this ring, " */
 const IN_USE = /^(?:while|when) (?:(?:you are|you're) )?(?:wearing|holding|wielding|carrying|attuned to) (?:this|the|these) [a-z' -]{2,40}, /i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 
 /** The rule of one sentence of a feature, or null. */
 export function criticalRuleOf (sentence) {
-	const line = sentence.replace(/\.$/, "").replace(AT_LEVEL, "").replace(JOINED, "").replace(IN_USE, "");
+	const line = sentence.replace(/\.$/, "").replace(OWN_LEVEL, "").replace(AT_LEVEL, "").replace(JOINED, "").replace(IN_USE, "");
 	const [expr, read] = CRITICAL_FORMS.find(([one]) => one.test(line)) || [];
-	return expr ? read(expr.exec(line).slice(1).map(group => group && lc(group))) : null;
+	if (expr) return read(expr.exec(line).slice(1).map(group => group && lc(group)));
+	return AT_LEVEL.test(sentence) ? null : criticalRangeOf(line); // fixed-values.js compares the level
 }
 
 /** The rules for critical hits and death saves in the entries of a feature. A choice of the player gives none. */

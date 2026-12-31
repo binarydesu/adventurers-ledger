@@ -121,6 +121,7 @@ function WeaponDamage ({a, attacks}) {
 				</div> : null}
 			</div>
 			: null}
+		{a.critical ? <div className="small muted">{t("why.criticalFrom", {from: a.critical.from, names: a.critical.reasons.join(", ")})}</div> : null}
 		{a.duelingApplies ? <div className="small muted">{t("sheet.dueling")}</div> : null}
 	</>;
 }

@@ -225,6 +225,23 @@ function readTexts (entries) {
 	return hit;
 }
 
+/** "Until the target finishes a long rest, attack rolls against it score a critical hit on a roll of 19 or 20" */
+const LIMITED_CRITICAL = /\b(?:until|against|during|while|for (?:the next|1|one))\b[^.]*\bcritical\b|\bcritical\b[^.]*\b(?:until|against|during|while)\b/i;
+/** Whether the only sentences of an item about its lower number for a critical hit have a condition. */
+function isCriticalLimited (entries) {
+	const lines = allTexts(entries || []).flatMap(sentences).filter(line => /\bcritical/i.test(line) && /\b1\d\b/.test(line));
+	return lines.length > 0 && lines.every(line => LIMITED_CRITICAL.test(line));
+}
+
+/** The rules for the critical hits of a weapon that are only for its own attacks. The text counts before the field of the data. */
+export function ownCriticalRanges (item) {
+	const inText = readTexts(item.entries).rules.filter(({criticalFor}) => criticalFor?.isOwn);
+	const field = Number(item.critThreshold);
+	if (inText.some(({criticalFrom}) => criticalFrom)) return inText;
+	if (!(field >= 2 && field < 20) || !WITH_ATTACKS[String(item.type || "").split("|")[0]] || isCriticalLimited(item.entries)) return inText;
+	return [{criticalFrom: field}, ...inText.filter(({criticalLess}) => criticalLess)];
+}
+
 /**
  * What the text of an item gives while the item is in use. What a field of the data has is not in it.
  * - `defenses`: [{kind, value}]

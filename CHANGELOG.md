@@ -4,6 +4,7 @@
 
 **New**
 
+- Attacks: each attack has its own lowest number for a critical hit, and the row names what gives it. A weapon such as the Sword of Kas counts only for itself, and an item or a feature counts for the attacks in its text. The best "19 or 20" counts, and what lowers the number comes on top. What counts only against one target gives nothing. This works for both rules versions, for partner content and for homebrew.
 - Sheet: in the box "Actions", the columns "Hit / DC", "Damage" and "Range" have their names again, once in each group.
 - Static edition: if your 5etools site runs as a Docker image, the folder `deploy/5etools-image` builds your own image with the Ledger. The build adds the menu entry and the files for use without a connection. It stops when 5etools changed one of these places.
 - Static and hosted edition: the DM can send the invite link while the table is closed. The link has the rules version, the allowed books, the variants and the names of the homebrew. Players make their characters with these settings, and the characters belong to the party at once. They join when the table is open and both apps are open. A player of the party can also add another character while the table is closed. This works for both rules versions.

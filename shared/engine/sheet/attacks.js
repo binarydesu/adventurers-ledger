@@ -5,7 +5,7 @@ import {betterStrikes, limitedStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
-import {criticalExtras, criticalExtrasOf} from "../critical-rolls.js";
+import {criticalExtras, criticalExtrasOf, criticalOf, criticalRanges} from "../critical-rolls.js";
 import {STRIKE_COLUMNS} from "../curated.js";
 import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
@@ -17,7 +17,7 @@ import {limitedWeapons, naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {rollField} from "../proficiency.js";
-import {itemValues} from "../item-values.js";
+import {itemValues, ownCriticalRanges} from "../item-values.js";
 import {weaponAbilities} from "../weapon-abilities.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
 import {masteryNames} from "../weapon-mastery.js";
@@ -449,16 +449,24 @@ export function attacksWithLimit (facts) {
 	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named), ...limitedStrikes(withLevels(facts, facts.withUses))])];
 }
 
+/** The number for a critical hit that a weapon has itself, by the id of its row: [{name, from, less}]. */
+function ownRanges ({inventory}, id) {
+	const {item, active} = inventory.find(({entry}) => entry.id === id) || {};
+	return active ? ownCriticalRanges(item).map(rule => ({name: itemLabel(item), from: rule.criticalFrom || 20, less: rule.criticalLess || 0})) : [];
+}
+
 function rowsOf (facts, style) {
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const ofItems = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
 	const ofFeatures = attacksOfFeatures(facts, style);
 	const extras = criticalExtras(facts.effects);
+	const ranges = criticalRanges(facts);
 	const withExtras = row => {
+		const critical = criticalOf(ranges, row, {ruleset: facts.ruleset, own: ownRanges(facts, row.id)});
 		const criticalDice = criticalExtrasOf(extras, row);
 		const extra = [...(row.extra || []), ...style.boostDice(row.id)];
-		return {...row, ...(extra.length ? {extra} : {}), ...(criticalDice.length ? {criticalDice} : {})};
+		return {...row, ...(extra.length ? {extra} : {}), ...(criticalDice.length ? {criticalDice} : {}), ...(critical ? {critical} : {})};
 	};
 	return [...ofItems, ...ofFeatures.filter(a => !a.when), unarmedStrike(facts, style), ...ofFeatures.filter(a => a.when)].map(withExtras);
 }
