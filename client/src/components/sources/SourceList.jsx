@@ -2,7 +2,7 @@
 // As in 5etools, a search and filters make the list short, and a box selects a whole group.
 import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
-import {RULESETS} from "@shared/engine/sources.js";
+import {RULESETS} from "@shared/engine/rules-version.js";
 
 /** The groups that 5etools knows, in the order of the list. A source of any other group is in "Other". */
 const GROUPS = ["core", "supplement", "setting", "setting-alt", "supplement-alt", "adventure", "ua", "homebrew", "other"];

@@ -145,3 +145,10 @@ test("the choices of the character do not change with a form", () => {
 	}
 	assert.ok(runKeeper({}).sheet);
 });
+
+test("a form has the lower number for a critical hit when the text fits the attack of a beast", () => {
+	for (const ruleset of RULESETS) {
+		const from = attacks => sheets([`Your ${attacks} score a critical hit on a roll of 19 or 20.`], {ruleset}).inForm.formCritical?.from;
+		assert.deepEqual([from("attack rolls"), from("spell attacks"), from("weapon attacks")], [19, undefined, ruleset === "2014" ? 19 : undefined], ruleset);
+	}
+});

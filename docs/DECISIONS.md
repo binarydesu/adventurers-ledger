@@ -115,6 +115,9 @@ repository.
 
 - In a Wild Shape form, the whole sheet has the values of the form, not only a box beside it. Items merge with the form and
   do not count. The ability scores Intelligence, Wisdom and Charisma keep what items give.
+- There are three rules for the damage of a critical hit and no more: the one of the books, Perkins (one set of the dice counts
+  as its highest number) and double everything. The books are the default. The DM chooses for the whole party, also for the
+  monsters. More dice that only a critical hit has, such as Brutal Critical, roll once under each rule.
 - An effect whose time is over ends by itself, and "On again" brings it back. The app does not ask before.
 - What lasts longer than 1 minute has no duration, because nobody counts so many turns. A rest ends it.
 - A state that the player can extend each turn, such as the rage of the 2024 rules, does not end by itself.

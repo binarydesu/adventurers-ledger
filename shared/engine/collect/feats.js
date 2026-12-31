@@ -1,6 +1,7 @@
 // The feats of a character: what each one of the queue gives.
 import {progressionAt, slug, lc} from "../../util.js";
 import {chooseTraitOptions} from "./trait-choices.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** The most feats of one round. A feat can give another feat. */
 const MAX_ROUND = 100;
@@ -49,7 +50,7 @@ export class Feats {
 		this.featQueue.chooseByLevel(feat, idPrefix, origin, entry.level, progression => progressionAt(progression, level));
 		this.spells.add(feat.additionalSpells, idPrefix, origin, {inherited: ability, entries: feat.entries});
 		this.optionPools.open(feat, `feat|${slug(entry.originId)}`, level, origin);
-		if (lc(feat.name) === "weapon master" && this.rules.ruleset === "2024") this.masteries += 1;
+		if (lc(feat.name) === "weapon master" && ruleFor(this.rules.ruleset, "hasWeaponMasteries")) this.masteries += 1;
 	}
 
 	/** The ability that the player increases with a feat. */

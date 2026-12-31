@@ -40,6 +40,7 @@ import {ResourcesPanel} from "../components/sheet/ResourcesPanel.jsx";
 import {FeaturesTab} from "../components/sheet/FeaturesTab.jsx";
 import {InventoryTab} from "../components/sheet/InventoryTab.jsx";
 import {SettingsTab} from "../components/sheet/SettingsTab.jsx";
+import {useCritical} from "../components/CriticalDamage.jsx";
 import {attackRolls, sheetRolls} from "../components/sheet/sheet-rolls.js";
 import {usePartySignal} from "../components/sheet/party-signal.js";
 import {useRestUndo} from "../components/sheet/rest-undo.js";
@@ -68,6 +69,7 @@ function DetailsText ({details}) {
 /** Tells the dice who rolls, and for which party, while the sheet of this character is open. */
 function useSheetRollTarget (C) {
 	const {setRollTarget} = useApp();
+	const criticalRule = C.policy.variants?.critical || null;
 	useEffect(() => {
 		if (!C.doc) return undefined;
 		setRollTarget({
@@ -76,10 +78,11 @@ function useSheetRollTarget (C) {
 			dm: C.party?.role === "dm",
 			characterId: C.doc.access === "owner" ? C.doc.id : null,
 			characterName: C.doc.data.name,
+			criticalRule,
 		});
 		return () => setRollTarget(null);
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- the document is a new object after each change
-	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.party?.role, C.doc?.data?.name, setRollTarget]);
+	}, [C.doc?.id, C.doc?.partyId, C.party?.name, C.party?.role, C.doc?.data?.name, criticalRule, setRollTarget]);
 }
 
 export function SheetPage ({id}) {
@@ -106,7 +109,7 @@ export function SheetPage ({id}) {
 		latest.current = withTimers(latest.current, fn(latest.current), facts.current);
 		updateChar(latest.current);
 	}, [updateChar]);
-	const [critical, setCritical] = useState(null); // the attack whose last roll was a critical hit
+	const {critical, rolled} = useCritical();
 
 	useSheetRollTarget(C);
 
@@ -145,7 +148,7 @@ export function SheetPage ({id}) {
 	const onRolled = () => setIgnoreConditions(false);
 	const {roll, modeOf, rollSkill} = sheetRolls({sheet, t, rollDice, rollMode, ignoreConditions, onRolled});
 	const ownChange = readOnly ? null : change;
-	const attacks = attackRolls({sheet, roll, modeOf, change: ownChange, critical, setCritical, t});
+	const attacks = attackRolls({roll, modeOf, change: ownChange, critical, rolled, t, rule: sheet.criticalRule});
 	const st = char.state || newState();
 	const playChar = {...char, state: st}; // for the parts that need the play state also before the first change
 
@@ -186,7 +189,7 @@ export function SheetPage ({id}) {
 			case "skills": return <SkillsPanel sheet={sheet} rollSkill={rollSkill} roll={roll} modeOf={modeOf} />;
 			case "main": return mainTab();
 			case "spells": return <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={ownUpdate} policy={C.policy} roll={roll}
-				modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} />;
+				attacks={attacks} modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} />;
 			case "features": return <FeaturesTab char={char} idx={idx} result={result} setState={playState} />;
 			case "inventory": return <>
 				<MoneyPanel char={char} update={update} readOnly={readOnly} />
@@ -197,7 +200,7 @@ export function SheetPage ({id}) {
 				readOnly={readOnly} canEditState={C.canEditState} sources={sources} />;
 			case "details": return readOnly ? <DetailsText details={char.details} /> : <DetailsEditor id={id} char={char} update={update} result={C.result} />;
 			case "journal": return <JournalTab char={char} update={update} />;
-			case "settings": return <SettingsTab char={char} sheet={C.result.sheet} update={update} idx={idx} />;
+			case "settings": return <SettingsTab char={char} sheet={C.result.sheet} inParty={Boolean(C.doc?.partyId)} update={update} idx={idx} />;
 			default: return null;
 		}
 	};

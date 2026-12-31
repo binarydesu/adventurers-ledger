@@ -1,9 +1,15 @@
 // The names of the data, so that the data check finds what an entry refers to.
 import {entKey, parseUid, plainName, lc} from "../../util.js";
 import {classFeatureId, parseClassFeatureRef, parseSubclassFeatureRef, subclassFeatureId} from "../data-index.js";
+import {guideOf, handbookOf} from "../core-books.js";
+import {markedVersion, RULESETS} from "../rules-version.js";
 import {addedSkills} from "../skills.js";
 
-const CORE_BOOKS = {2014: ["phb", "dmg", "xphb", "xdmg"], 2024: ["xphb", "xdmg", "phb", "dmg"]};
+/** The handbook and the guide of the rules version of `ent`, then the ones of the other version. */
+function coreBooksFor (ent) {
+	const own = markedVersion(ent) || "2024";
+	return [own, ...RULESETS.filter(ruleset => ruleset !== own)].flatMap(ruleset => [handbookOf(ruleset), guideOf(ruleset)]).map(lc);
+}
 
 /** The kinds of features: how to read a reference, its exact id, a loose id without the books, and how to write it. */
 const FEATURES = [
@@ -25,7 +31,7 @@ const FEATURES = [
 
 /** The entry of the same book comes first, then the core book of the rules year of the entry `ent` that names it. */
 function best (found, ent) {
-	const order = [lc(ent.source), ...CORE_BOOKS[ent.edition === "classic" ? "2014" : "2024"]];
+	const order = [lc(ent.source), ...coreBooksFor(ent)];
 	const rank = e => (order.includes(lc(e.source)) ? order.indexOf(lc(e.source)) : order.length);
 	return [...found].sort((a, b) => rank(a) - rank(b))[0];
 }

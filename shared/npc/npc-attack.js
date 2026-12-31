@@ -3,6 +3,7 @@
 // write again with the same words. All other attacks stay free text, and no number changes.
 import {DICE_LIMITS, parseDice} from "../dice.js";
 import {DAMAGE_TYPES} from "../util.js";
+import {ruleFor} from "../engine/rule-differences.js";
 
 /** Melee or ranged, with a weapon or a spell, as in the tags of 5etools. The 2024 form does not name the weapon or spell. */
 export const ATTACK_KINDS = ["mw", "rw", "mw,rw", "ms", "rs", "ms,rs"];
@@ -48,7 +49,7 @@ function damagePart ({dice, type}, old) {
 
 /** The entries of an attack for a stat block of these rules. */
 export function writeAttack ({kind, toHit, reach, range, target, damage, extra}, ruleset) {
-	const old = ruleset === "2014";
+	const old = ruleFor(ruleset, "attackText") === "long";
 	const far = [reach != null && `reach ${reach} ft.`, range && `range ${range} ft.`].filter(Boolean).join(" or ");
 	const who = target || (old ? TARGET : "");
 	const head = old ? `{@atk ${kind}} {@hit ${toHit}} to hit` : `{@atkr ${kind.replace(/[ws]/g, "")}} {@hit ${toHit}}`;

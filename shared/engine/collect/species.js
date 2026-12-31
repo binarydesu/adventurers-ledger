@@ -3,6 +3,7 @@ import {entKey, lc, SIZE_NAMES} from "../../util.js";
 import {settleVariant, speciesTraits, speciesVariants, variantOfOptions, withoutVariantOptions} from "../species.js";
 import {addTraitPool} from "./species-traits.js";
 import {chooseTraitOptions} from "./trait-choices.js";
+import {ruleFor} from "../rule-differences.js";
 
 const keyOf = ent => entKey(ent.name, ent.source);
 
@@ -111,9 +112,8 @@ export function addSpecies (collectors) {
 	const idPrefix = "species";
 	const size = chooseSize(race, origin, decisions);
 	values.setSpeeds(race.speed);
-	// 2024: ability increases come from the background. Species from older books lose theirs
-	// (PHB 2024, "Backgrounds and Species from Older Books").
-	if (rules.ruleset !== "2024") increases.add(race.ability, idPrefix, origin);
+	// With the 2024 rules, species from older books lose their increases (PHB 2024, "Backgrounds and Species from Older Books").
+	if (ruleFor(rules.ruleset, "abilityIncreasesFrom") === "species") increases.add(race.ability, idPrefix, origin);
 	notes.addChecked(race);
 	grants.add(race, idPrefix, origin);
 	featQueue.addGranted(race.feats, idPrefix, origin, 1);

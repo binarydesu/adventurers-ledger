@@ -5,7 +5,7 @@ import {betterStrikes, limitedStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
 import {weaponAmmo} from "../consumables.js";
-import {criticalExtras, criticalExtrasOf} from "../critical-rolls.js";
+import {criticalExtras, criticalExtrasOf, criticalOf, criticalRanges} from "../critical-rolls.js";
 import {STRIKE_COLUMNS} from "../curated.js";
 import {averageOf, withMod} from "../damage-text.js";
 import {getAnyItem} from "../data-index.js";
@@ -17,7 +17,7 @@ import {limitedWeapons, naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
 import {named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {rollField} from "../proficiency.js";
-import {itemValues} from "../item-values.js";
+import {itemValues, ownCriticalRanges} from "../item-values.js";
 import {weaponAbilities} from "../weapon-abilities.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
 import {masteryNames} from "../weapon-mastery.js";
@@ -25,6 +25,7 @@ import {attackFacts} from "../turn-attacks.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
 import {abilityPart} from "./form.js";
 import {entKey, lc} from "../../util.js";
+import {ruleFor} from "../rule-differences.js";
 
 const MELEE_REACH = 5;
 
@@ -39,7 +40,7 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const isArmored = equipped.some(({item}) => isArmor(item) || isShield(item));
 	const partsOf = field => shownParts(effects.map(({rule, named: {name}}) => part(name, rule[field] || 0)));
-	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleset === "2024" || itemTypeCode(item) === "M");
+	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleFor(ruleset, "lightRangedWeapons") || itemTypeCode(item) === "M");
 	return {
 		isArmored,
 		hasEmptyHands: !equipped.some(({item}) => isWeapon(item) || isShield(item)),
@@ -64,17 +65,19 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		changedDie: id => (boosts.get(id) || []).find(one => one.die)?.die,
 		/** What gives the weapon another ability or the proficiency: [{name, ability, canUse}]. */
 		abilities: id => (boosts.get(id) || []).filter(one => one.ability),
-		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
-		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
+		/** A bonus such as the one of a rage. */
+		ofStrength: (ability, isRanged = false) => (ability === "str" && (!isRanged || ruleFor(ruleset, "rageDamageAtRange")) ? partsOf("strengthDamage") : []),
 	};
 }
 
 
 function isMonkWeapon (item, properties, ruleset) {
 	if (itemTypeCode(item) !== "M") return false;
-	const [isSimple, isMartial] = [item.weaponCategory === "simple", item.weaponCategory === "martial"];
-	if (ruleset === "2024") return isSimple || (isMartial && properties.includes("L"));
-	return (isSimple && !properties.includes("2H") && !properties.includes("H")) || ruleNames(item).includes("shortsword");
+	return ruleFor(ruleset, "isMonkWeapon")({
+		isSimple: item.weaponCategory === "simple", isMartial: item.weaponCategory === "martial",
+		isLight: properties.includes("L"), isHeavy: properties.includes("H"), isTwoHanded: properties.includes("2H"),
+		isShortsword: ruleNames(item).includes("shortsword"),
+	});
 }
 
 /**
@@ -446,17 +449,24 @@ export function attacksWithLimit (facts) {
 	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named), ...limitedStrikes(withLevels(facts, facts.withUses))])];
 }
 
+/** The number for a critical hit that a weapon has itself, by the id of its row: [{name, from, less}]. */
+function ownRanges ({inventory}, id) {
+	const {item, active} = inventory.find(({entry}) => entry.id === id) || {};
+	return active ? ownCriticalRanges(item).map(rule => ({name: itemLabel(item), from: rule.criticalFrom || 20, less: rule.criticalLess || 0})) : [];
+}
+
 function rowsOf (facts, style) {
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const ofItems = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
 	const ofFeatures = attacksOfFeatures(facts, style);
-	const itemsInUse = facts.inventory.filter(row => row.active).map(({item}) => ({name: item.name, entries: item.entries}));
-	const extras = criticalExtras([...facts.named, ...itemsInUse]);
+	const extras = criticalExtras(facts.effects);
+	const ranges = criticalRanges(facts);
 	const withExtras = row => {
+		const critical = criticalOf(ranges, row, {ruleset: facts.ruleset, own: ownRanges(facts, row.id)});
 		const criticalDice = criticalExtrasOf(extras, row);
 		const extra = [...(row.extra || []), ...style.boostDice(row.id)];
-		return {...row, ...(extra.length ? {extra} : {}), ...(criticalDice.length ? {criticalDice} : {})};
+		return {...row, ...(extra.length ? {extra} : {}), ...(criticalDice.length ? {criticalDice} : {}), ...(critical ? {critical} : {})};
 	};
 	return [...ofItems, ...ofFeatures.filter(a => !a.when), unarmedStrike(facts, style), ...ofFeatures.filter(a => a.when)].map(withExtras);
 }

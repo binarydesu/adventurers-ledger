@@ -1,5 +1,6 @@
 // The Decision for the subclass of a class.
 import {classKey, subclassKey} from "../data-index.js";
+import {bookVersion, isBookOf} from "../rules-version.js";
 import {lc} from "../../util.js";
 
 /** The keys of the classes whose subclasses a class can take. A reskinned class also takes the ones of its base class. */
@@ -17,15 +18,14 @@ const optionOf = subclass => {
 /** The subclasses that a class can take. `stored` is the key of the Answer. */
 function subclassOptions ({idx, ruleset, allowsSource}, cls, stored) {
 	const parents = parentKeys(cls);
-	const editionOf = subclass => idx.sourceById.get(lc(subclass.source))?.edition;
-	const isOfYear = subclass => (editionOf(subclass) === "2024") === (ruleset === "2024");
+	const versionOf = subclass => bookVersion(idx, subclass.source);
 	// The same subclass can exist in a 2014 and a 2024 book: offer the version of the ruleset.
 	const byName = new Map();
 	for (const subclass of parents.flatMap(key => idx.subclassesByClass.get(key) || [])) {
 		if (!allowsSource(subclass.source)) continue;
 		const name = lc(subclass.name);
 		const other = byName.get(name);
-		if (!other || (isOfYear(subclass) && editionOf(subclass) !== editionOf(other))) byName.set(name, subclass);
+		if (!other || (isBookOf(idx, subclass.source, ruleset) && versionOf(subclass) !== versionOf(other))) byName.set(name, subclass);
 	}
 	const options = [...byName.values()].map(optionOf).sort((a, b) => a.label.localeCompare(b.label));
 

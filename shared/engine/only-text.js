@@ -6,6 +6,7 @@ import {unarmoredMovement} from "./class-table.js";
 import {classFeatureId, subclassFeatureId} from "./data-index.js";
 import {isMagicWeapon} from "./items.js";
 import {PROMISES, promisesIn} from "./promises.js";
+import {isBookOf} from "./rules-version.js";
 import {entKey, lc} from "../util.js";
 
 // ---------- The parts of the sheet that show a value ----------
@@ -71,8 +72,7 @@ const PROBES = [
 
 /** Some values count only in armor, without it, or with a weapon. So each probe has other equipment. */
 function probesOf (char, idx) {
-	const edition = char.ruleset === "2024" ? "2024" : "2014";
-	const isRightBook = item => (idx.sourceById.get(lc(item.source))?.edition === "2024" ? "2024" : "2014") === edition;
+	const isRightBook = item => isBookOf(idx, item.source, char.ruleset);
 	const items = [...idx.baseitems.values(), ...idx.items.values()];
 	const pick = fits => items.find(item => fits(item) && isRightBook(item)) || items.find(fits);
 	const gear = kinds => kinds.map(pick).filter(Boolean)

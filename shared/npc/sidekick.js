@@ -10,7 +10,7 @@ import {NPC_LISTS, parseNpc} from "./npc.js";
 import {canCompute, computedValue, hitDie, hitDiceCount, valueKeys, valueOf} from "./npc-values.js";
 import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp, missingSpells, sidekickCasting} from "./sidekick-data.js";
 import {getClassFeature} from "../engine/data-index.js";
-import {spellFitsRuleset} from "../engine/sources.js";
+import {spellFitsRuleset} from "../engine/rules-version.js";
 import {sentences} from "../engine/feature-text.js";
 import {numberOf} from "../engine/number-words.js";
 

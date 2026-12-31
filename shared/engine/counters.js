@@ -4,11 +4,12 @@
 // `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
 import {displayName, slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
-import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, SHARED_BY_CLASSES, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
+import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
 import {sentenceReader} from "./feature-text.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
 import {textUses} from "./text-uses.js";
+import {ruleFor} from "./rule-differences.js";
 
 // -------------------------------------------------------------------------------------------------
 // What a counter belongs to
@@ -311,7 +312,7 @@ function counterList (ruleset, own) {
 		const mine = TAKES_OWN_COUNTER.has(lc(name)) && own.find(c => !taken.has(c) && lc(c.name).trim() === lc(name));
 		if (mine) taken.add(mine);
 		// Another class can have this counter already. Then the first one keeps its id, and the higher number counts.
-		const isShared = owner && SHARED_BY_CLASSES[ruleset]?.includes(lc(name));
+		const isShared = owner && ruleFor(ruleset, "sharedCounters").includes(lc(name));
 		const first = isShared ? counters.find(c => lc(c.name) === lc(name)) : null;
 		if (!first) counters.push({id: mine ? `${OWN}${mine.id}` : id, name, max, recharge, origin});
 		else if (!first.unlimited && max > first.max) Object.assign(first, {max, recharge});

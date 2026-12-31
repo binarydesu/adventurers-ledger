@@ -6,12 +6,13 @@ import assert from "node:assert/strict";
 import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
-import {assess, budgets, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES} from "../../shared/engine/encounter.js";
+import {assess, budgets, suggestEncounters, suggestionPool, xpTable} from "../../shared/engine/encounter.js";
 import {THEMES, carriedLoot, hoardLoot} from "../../shared/engine/loot-generator.js";
 import {parseDrop} from "../../shared/loot.js";
 import {resolveItem} from "../../shared/engine/items.js";
 import {decodeMonsterList} from "../../client/src/lib/monster-list.js";
 import {seededRand} from "../helpers/helpers.mjs";
+import {RULES} from "../../shared/engine/rule-differences.js";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
@@ -33,7 +34,7 @@ test("every table is there and in order", opts, () => {
 	for (const ruleset of ["2014", "2024"]) {
 		assert.equal(tables.budget[ruleset].length, 20);
 		assert.ok(tables.budget[ruleset].every(rising));
-		assert.equal(budgets(tables, ruleset, [3, 3]).length, DIFFICULTIES[ruleset].length);
+		assert.equal(budgets(tables, ruleset, [3, 3]).length, RULES.difficulties[ruleset].length);
 		const loot = tables.loot[ruleset];
 		assert.deepEqual([loot.individual.length, loot.hoard.length], [4, 4]);
 		assert.ok([...loot.gems, ...loot.art].every(([value, list]) => value > 0 && list.length > 0));
@@ -53,7 +54,7 @@ test("there is a suggestion for every level and difficulty", opts, () => {
 		const pool = suggestionPool(monsters.filter(m => m.source === source), {ruleset, yearOf, xpOf: xpTable(tables)});
 		assert.ok(pool.length > 300);
 		for (let level = 1; level <= 20; level++) {
-			for (const difficulty of DIFFICULTIES[ruleset]) {
+			for (const difficulty of RULES.difficulties[ruleset]) {
 				const found = suggestEncounters({pool, levels: Array(4).fill(level), tables, ruleset, difficulty, rand});
 				assert.ok(found.length >= 1, `${ruleset}, level ${level}, ${difficulty}`);
 				for (const s of found) assert.equal(assess({levels: Array(4).fill(level), monsters: s.monsters, ruleset, tables}).rating, difficulty);

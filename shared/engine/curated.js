@@ -209,82 +209,6 @@ export const SPELL_EFFECTS = {
 	...both("warding bond", {changes: plus(1, "ac", "save"), values: {resist: ["all damage"]}}),
 };
 
-/**
- * What a condition does to the rolls and the speed of the character, by its name. attack, check, save and initiative:
- * the roll mode. saveOf: abilities whose saves have disadvantage. fails: abilities whose saves fail. still: speed 0.
- * A condition without a row changes nothing. What depends on the target or on sight is not in the table.
- */
-const BAD = "disadvantage";
-export const CONDITION_RULES = {
-	"2014": {
-		blinded: {attack: BAD},
-		frightened: {attack: BAD, check: BAD},
-		grappled: {still: true},
-		invisible: {attack: "advantage"},
-		paralyzed: {still: true, fails: ["str", "dex"]},
-		petrified: {
-			still: true, fails: ["str", "dex"], resist: ["all damage"], immune: ["poison"], conditionImmune: ["poisoned", "disease"],
-		},
-		poisoned: {attack: BAD, check: BAD},
-		prone: {attack: BAD},
-		restrained: {still: true, attack: BAD, saveOf: ["dex"]},
-		stunned: {still: true, fails: ["str", "dex"]},
-		unconscious: {still: true, fails: ["str", "dex"]},
-	},
-	"2024": {
-		blinded: {attack: BAD},
-		frightened: {attack: BAD, check: BAD},
-		grappled: {still: true},
-		incapacitated: {initiative: BAD},
-		invisible: {attack: "advantage", initiative: "advantage"},
-		paralyzed: {still: true, initiative: BAD, fails: ["str", "dex"]},
-		petrified: {still: true, initiative: BAD, fails: ["str", "dex"], resist: ["all damage"], conditionImmune: ["poisoned"]},
-		poisoned: {attack: BAD, check: BAD},
-		prone: {attack: BAD},
-		restrained: {still: true, attack: BAD, saveOf: ["dex"]},
-		stunned: {initiative: BAD, fails: ["str", "dex"]},
-		unconscious: {still: true, initiative: BAD, attack: BAD, fails: ["str", "dex"]},
-	},
-};
-
-/** The roll modes of 2014 exhaustion. 2024 exhaustion lowers the numbers, so it needs no mode. */
-export function exhaustionRule (ruleset, level) {
-	if (ruleset !== "2014" || !(level >= 1)) return null;
-	return {check: BAD, ...(level >= 3 ? {attack: BAD, save: BAD} : {})};
-}
-
-/** What 2024 exhaustion takes from each d20 roll and from each speed. 2014 exhaustion has roll modes and other steps. */
-export const exhaustionLoss = (ruleset, level) => (ruleset === "2024" && level >= 1 ? {d20: 2 * level, speed: 5 * level} : {d20: 0, speed: 0});
-
-/**
- * What a new level of a class lets the player replace, one entry of each. "cantrips", "known" and "prepared" are the
- * spell pools of the class. A short code is the type of an option, such as EI for invocations. "fighting style" is the
- * name of a feature. Classes that change their spells at a long rest do that with the spellbook of the sheet.
- */
-export const LEVEL_SWAPS = {
-	"2014": {
-		artificer: ["cantrips", "AI"],
-		bard: ["known"],
-		fighter: ["known", "RN"],
-		ranger: ["known"],
-		rogue: ["known"],
-		sorcerer: ["known"],
-		warlock: ["known", "EI"],
-	},
-	"2024": {
-		// Infusions and runes are in books of the 2014 rules that a group with the 2024 rules can use.
-		artificer: ["AI"],
-		bard: ["cantrips", "prepared"],
-		cleric: ["cantrips"],
-		druid: ["cantrips"],
-		fighter: ["cantrips", "prepared", "fighting style", "RN"],
-		monk: ["cantrips", "prepared"],
-		rogue: ["cantrips", "prepared"],
-		sorcerer: ["cantrips", "prepared", "MM"],
-		warlock: ["cantrips", "prepared", "EI"],
-	},
-};
-
 /** Features that make a weapon attack a critical hit on a lower roll than 20. */
 export const CRITICAL_FEATURES = {__proto__: null, "improved critical": 19, "superior critical": 18};
 
@@ -308,9 +232,6 @@ export const RESOURCE_COLUMNS = {
  * the counter of the rules its id, so the sheet has one counter and the spent uses stay.
  */
 export const TAKES_OWN_COUNTER = new Set(["psionic energy dice"]);
-
-/** Counters that all classes of a character share. A second class with the feature gives its effects, but no more uses. */
-export const SHARED_BY_CLASSES = {"2014": ["channel divinity"]};
 
 /**
  * Feature-based resources. `uses` receives (classLevel, ctx) where ctx = {mod, pb, totalLevel}.

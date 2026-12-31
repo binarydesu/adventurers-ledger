@@ -18,7 +18,7 @@ import {fill} from "../../shared/engine/decisions.js";
 import {collectorsFor} from "../helpers/collectors.mjs";
 import {seededRand} from "../helpers/helpers.mjs";
 import {packParts, unpackEntry} from "../../shared/engine/packs.js";
-import {LEVEL_SWAPS} from "../../shared/engine/curated.js";
+import {RULES} from "../../shared/engine/rule-differences.js";
 import {levelSwaps} from "../../shared/engine/level-changes.js";
 
 const dir = process.env.FIVETOOLS_DIR;
@@ -289,7 +289,7 @@ test("each class that replaces a choice at a new level offers it", opts, () => {
 	const abilities = {method: "manual", base: {str: 14, dex: 14, con: 14, int: 16, wis: 16, cha: 16}};
 	const build = (ruleset, cls, level, pools, choices) => validateCharacter({ruleset, abilities, species: {key: null}, background: {key: null}, choices, pools, inventory: [], levels: Array.from({length: level}, () => ({class: cls}))});
 	for (const [ruleset, source] of [["2014", "phb"], ["2024", "xphb"]]) {
-		for (const [name, rules] of Object.entries(LEVEL_SWAPS[ruleset])) {
+		for (const [name, rules] of Object.entries(RULES.levelSwaps[ruleset])) {
 			const cls = name === "artificer" ? "artificer|tce" : `${name}|${source}`;
 			const before = {pools: {}, choices: {}};
 			// Fill each list of the class, so that there is something to replace.

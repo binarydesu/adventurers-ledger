@@ -2,6 +2,7 @@
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {sentenceValues} from "./sentence-values.js";
 import {pickedValues} from "./state-picks.js";
+import {criticalRuleOf} from "./text-criticals.js";
 import {DEPENDS, GRANTING, NEXT_PART, isAboutOthers, withYou} from "./state-words.js";
 import {advantageOf} from "./text-rolls.js";
 import {weaponAbility} from "./weapon-ability.js";
@@ -68,6 +69,8 @@ export function readSentence (text, readMore) {
 	}
 	const attackBoost = weaponAbility(text);
 	if (attackBoost) return {values: {rules: [{attackBoost}]}, options: null};
+	const critical = criticalRuleOf(text); // "When you score a critical hit, ..." depends on nothing else
+	if (critical) return {values: {rules: [critical]}, options: null};
 	if (DEPENDS.test(text)) return null;
 	const options = pickedValues(text);
 	if (options) return {values: null, options};

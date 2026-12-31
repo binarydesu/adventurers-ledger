@@ -16,6 +16,7 @@ import {PICTURES, featurePicture} from "./pictures.js";
 import {addSpells} from "./spell-items.js";
 import {textToHtml} from "./text.js";
 import {placeCounters, usesField} from "./uses.js";
+import {exhaustionLoss} from "../engine/rule-differences.js";
 
 // The keys of these tables come from the data. `__proto__: null` keeps "constructor" and the like out.
 const ARMOR_PROF = Object.freeze({__proto__: null, light: "lgt", medium: "med", heavy: "hvy", shield: "shl"});
@@ -87,7 +88,7 @@ function addItems (documents, char, result, idx, walk) {
 // --- Values of the sheet ---------------------------------------------------------------------------------------
 
 /** What Foundry 6 takes off each roll by itself, for the exhaustion of the 2024 rules. */
-const exhaustionPenalty = (sheet, ruleset) => (ruleset === "2024" ? 2 * sheet.exhaustion : 0);
+const exhaustionPenalty = (sheet, ruleset) => exhaustionLoss(ruleset, sheet.exhaustion).d20;
 
 /** What the total of the sheet has more than Foundry computes, such as half the proficiency bonus or an aura. */
 function bonusBeyond (sheet, penalty, {total, ability, proficiency}) {

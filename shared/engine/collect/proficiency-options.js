@@ -3,6 +3,7 @@
 import {displayName, entKey, summarizeEntries, lc} from "../../util.js";
 import {isWeapon, toolOptionItems} from "../items.js";
 import {withFreeAbilities} from "../more-abilities.js";
+import {bookVersion, isNewerBook} from "../rules-version.js";
 import {fitsWeaponFilter, readWeaponFilter} from "../weapon-proficiency.js";
 import {languageOptions} from "./language-options.js";
 
@@ -36,10 +37,10 @@ function weaponOptions ({idx, ruleset, allowsSource}, filterText, chosen) {
 	for (const weapon of idx.baseitems.values()) {
 		if (!isWeapon(weapon) || !weapon.weaponCategory || !allowsSource(weapon.source)) continue;
 		if (filter.categories.length && !filter.categories.includes(lc(weapon.weaponCategory))) continue;
-		const is2024 = idx.sourceById.get(lc(weapon.source))?.edition === "2024";
-		if (is2024 && ruleset === "2014") continue;
+		const version = bookVersion(idx, weapon.source);
+		if (isNewerBook(version, ruleset)) continue;
 		const name = lc(weapon.name);
-		if (!byName.has(name) || is2024) byName.set(name, weapon);
+		if (!byName.has(name) || version === "2024") byName.set(name, weapon);
 	}
 	const names = [...byName.keys()].filter(name => before.has(name) || fitsWeaponFilter(byName.get(name), filter));
 	return names.sort().map(name => ({value: name, label: byName.get(name).name || displayName(name)}));

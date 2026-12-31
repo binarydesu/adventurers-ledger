@@ -29,7 +29,7 @@ export const fullCharacter = {
 	], currency: {cp: 1, sp: 1, ep: 1, gp: 1, pp: 1}, startingGear: {ids: ["i1"], cp: 1},
 	customModifiers: [{id: "m1", target: "ac", value: 1}], customDefenses: [{id: "d1", kind: "resist", value: "fire"}], favorites: ["skill:arcana"],
 	effects: [{id: "e1", name: "Effect", until: null, changes: [{target: "ac", value: 1}]}], customResources: [{id: "r1", name: "Luck", max: 2}],
-	companions: [{id: "c1", monster: "wolf|tst", name: "Rex"}], actionList: {hidden: ["a"], added: []}, details: Object.fromEntries([
+	companions: [{id: "c1", monster: "wolf|tst", name: "Rex"}], actionList: {hidden: ["a"], added: []}, criticalRule: "perkins", details: Object.fromEntries([
 		"alignment", "age", "height", "weight", "eyes", "skin", "hair", "faith", "appearance", "personality", "ideals", "bonds", "flaws",
 		"backstory", "allies", "notes", "player",
 	].map(field => [field, "text"])),

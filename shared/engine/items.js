@@ -1,7 +1,7 @@
 // Inventory item resolution (base items, magic items, magic variants) and helpers.
 
 import {getAnyItem} from "./data-index.js";
-import {entKey, DMG_TYPE_CODES, stripTags, lc} from "../util.js";
+import {entKey, DMG_TYPE_CODES, lc} from "../util.js";
 import {ITEM_NAME_MAX, cleanWeight} from "./own-items.js";
 import {named} from "./parts.js";
 import {readItemRules} from "./item-rules.js";
@@ -9,7 +9,10 @@ import {rulesOfItem} from "./item-template.js";
 import {ruledItem} from "./ruled-item.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
-import {isCoreBook, makeSourceFilter} from "./sources.js";
+import {isCoreBook} from "./core-books.js";
+import {fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
+import {ruleFor} from "./rule-differences.js";
 
 /** "M|XPHB" -> "M" */
 export function itemTypeCode (item) {
@@ -61,7 +64,7 @@ export function ruleNames (item) {
 }
 
 /** The common items of a ruleset. One without an edition belongs to both. */
-export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => it.edition !== (ruleset === "2024" ? "classic" : "one"));
+export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => fitsRuleset(it, ruleset));
 
 /** An item for its details: with the name that the player sees, and without a source when it is an own one. */
 export const shownItem = item => item && {...item, name: itemLabel(item), source: item.custom ? null : item.source};
@@ -216,24 +219,6 @@ export function meleeOnlyMastery (feature) {
 	return ofWeapons.length > 0 && ofWeapons.every(f => /melee weapon=/i.test(f));
 }
 
-const ATTUNE_TEXT = /\battune to up to (four|five|six|[4-6]) magic items\b/gi;
-const ATTUNE_NUMBERS = new Map([["four", 4], ["five", 5], ["six", 6], ["4", 4], ["5", 5], ["6", 6]]);
-
-/**
- * How many magic items a character can attune to: 3, or the most that the text of a feature gives. The data has no
- * field for this. The artificer and the 2024 thief say "attune to up to four magic items".
- */
-export function attunementLimit (features) {
-	let max = 3;
-	const read = (node, depth) => {
-		if (typeof node === "string") {
-			for (const [, number] of stripTags(node).matchAll(ATTUNE_TEXT)) max = Math.max(max, ATTUNE_NUMBERS.get(number.toLowerCase()));
-		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) read(child, depth + 1);
-	};
-	for (const feature of features) read(feature?.entries, 0);
-	return max;
-}
-
 export const isRangedWeapon = weapon => String(weapon?.type || "").split("|")[0].toUpperCase() === "R";
 
 /**
@@ -258,13 +243,8 @@ export function weaponKinds (weapons) {
 
 /** Weapons a character could use with Weapon Mastery (base weapons that have a mastery property). */
 export function masteryWeapons (idx, ruleset) {
-	const out = [];
-	for (const it of idx.baseitems.values()) {
-		if (!Array.isArray(it.mastery) || !it.mastery.length) continue;
-		if (ruleset === "2014") continue;
-		out.push(it);
-	}
-	return out.sort((a, b) => a.name.localeCompare(b.name));
+	if (!ruleFor(ruleset, "hasWeaponMasteries")) return [];
+	return [...idx.baseitems.values()].filter(it => Array.isArray(it.mastery) && it.mastery.length).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Tool items by category for proficiency choices: [{name (lower case), item}], sorted by name. */
@@ -275,8 +255,7 @@ export function toolOptionItems (idx, ruleset, category) {
 	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {
 		if (!codes.includes(itemTypeCode(it))) continue;
 		if (it.rarity && it.rarity !== "none") continue;
-		if (ruleset === "2024" && it.edition === "classic") continue;
-		if (ruleset === "2014" && it.edition === "one") continue;
+		if (!fitsRuleset(it, ruleset)) continue;
 		const name = lc(it.name);
 		if (seen.has(name)) continue;
 		seen.add(name);
@@ -318,9 +297,7 @@ export function equipmentTypeOptions (idx, ruleset, equipmentType, policy) {
 	if (!pred) return [];
 	const fitting = [...idx.baseitems.values(), ...idx.items.values()].filter(it => {
 		if (it.rarity && it.rarity !== "none") return false;
-		if (ruleset === "2024" && it.edition === "classic") return false;
-		if (ruleset === "2014" && it.edition === "one") return false;
-		return pred(it);
+		return fitsRuleset(it, ruleset) && pred(it);
 	});
 	const isAllowed = makeSourceFilter(policy);
 	const isNamed = source => policy?.mode === "whitelist" && isAllowed(source) && !isCoreBook(source);

@@ -2,6 +2,7 @@
 // another one of the same kind instead (PHB 2014, chapter 4, "Proficiencies"). The 2024 rules have no such rule.
 import {displayName, slug} from "../../util.js";
 import {grantChoice} from "./proficiency-options.js";
+import {ruleFor} from "../rule-differences.js";
 
 const LABELS = {skill: "choice.replaceSkill", tool: "choice.replaceTool"};
 /** What a new character starts with. */
@@ -24,7 +25,7 @@ export function addReplacements ({rules, notes, decisions, proficiencies}) {
 		const places = LABELS[kind] ? placesOf(sources) : [];
 		if (places.length < 2) continue;
 		const name = displayName(value);
-		if (rules.ruleset !== "2014") {
+		if (ruleFor(rules.ruleset, "sameProficiencyTwice") === "note") {
 			notes.add("warn.sameTwice", {name, places: places.map(origin => origin.name).join(", ")});
 			continue;
 		}

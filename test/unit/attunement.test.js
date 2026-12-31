@@ -3,7 +3,8 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
-import {attunementLimit} from "../../shared/engine/items.js";
+import {gearRules} from "../../shared/engine/text-gear.js";
+import {attunement} from "../../shared/engine/sheet/inventory.js";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -13,6 +14,7 @@ before(async () => {
 });
 
 test("the largest number of a feature text counts, also when it is nested", () => {
+	const attunementLimit = features => attunement({attunedCount: 0, effects: features.flatMap(({entries}) => gearRules(entries)).map(rule => ({rule}))}).max;
 	assert.equal(attunementLimit([]), 3);
 	assert.equal(attunementLimit([{entries: ["You can now attune to up to {@b four} magic items at once."]}]), 4);
 	assert.equal(attunementLimit([{entries: [{type: "list", items: ["You can attune to up to five magic items at once."]}]}, {entries: ["attune to up to 4 magic items"]}]), 5);

@@ -8,7 +8,7 @@ import {pick} from "@shared/engine/decisions.js";
 import {classAbilityPriority, placeScores} from "@shared/engine/randomize.js";
 import {moreAbilities} from "@shared/engine/more-abilities.js";
 import {getClassFeature, classKey} from "@shared/engine/data-index.js";
-import {coreFirst} from "@shared/engine/sources.js";
+import {coreFirst} from "@shared/engine/core-books.js";
 import {ListDetail} from "../ListDetail.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {Entries} from "../Entries.jsx";

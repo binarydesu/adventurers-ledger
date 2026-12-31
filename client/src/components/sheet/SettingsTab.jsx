@@ -1,6 +1,7 @@
 // The settings of one character: own modifiers, defenses and resources, and the hit points of each level.
 import {useState} from "react";
 import {useT} from "../../i18n/index.js";
+import {CRITICAL_RULES} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {HpLevels} from "../HpLevels.jsx";
@@ -69,12 +70,30 @@ function CustomResourcesPanel ({char, update}) {
 	</div></div>;
 }
 
-export function SettingsTab ({char, sheet, update, idx}) {
+/** The rule for the damage of a critical hit. In a party, the DM chooses it, so the character only shows it. */
+function CriticalRulePanel ({char, sheet, inParty, update}) {
+	const t = useT();
+	const nameOf = rule => (rule ? t(`variant.critical.${rule}`) : t("variant.none"));
+	return <div className="panel" data-testid="critical-rule"><div className="panel__head"><h3 className="panel__title">{t("variant.critical")}</h3></div>
+		<div className="panel__body">
+			{inParty
+				? <p>{t("sheet.criticalRule.party", {rule: nameOf(sheet.criticalRule)})}</p>
+				: <select aria-label={t("variant.critical")} aria-describedby="critical-rule-hint" value={char.criticalRule || ""} onChange={e => {
+					const {criticalRule: _, ...rest} = char;
+					update(e.target.value ? {...rest, criticalRule: e.target.value} : rest);
+				}}>{["", ...CRITICAL_RULES].map(rule => <option key={rule} value={rule}>{nameOf(rule)}</option>)}</select>}
+			<p id="critical-rule-hint" className="small muted mt">{t("variant.critical.hint")}</p>
+		</div>
+	</div>;
+}
+
+export function SettingsTab ({char, sheet, inParty, update, idx}) {
 	const t = useT();
 	return <>
 		<ModifiersPanel char={char} sheet={sheet} update={update} />
 		<DefensesPanel char={char} update={update} idx={idx} />
 		<CustomResourcesPanel char={char} update={update} />
+		<CriticalRulePanel char={char} sheet={sheet} inParty={inParty} update={update} />
 		<div className="panel">
 			<div className="panel__head"><h3 className="panel__title">{t("sheet.hpLevels")}</h3></div>
 			<div className="panel__body"><HpLevels char={char} sheet={sheet} update={update} /></div>

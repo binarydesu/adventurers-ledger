@@ -105,7 +105,7 @@ test("natural armor whose text does not clearly allow worn armor works as before
 		"Your shell gives you a base AC of 17. While you swim, you gain no benefit from wearing armor.",
 		"Your shell gives you a base AC of 17. You gain no benefit from wearing armor that is made of wood.",
 	]) assert.deepEqual(ac(lizard(["leather armor|tst"]), withTrait([text])).candidates, [{label: "Leather Armor", value: 13}], text);
-	assert.deepEqual(labels(ac(lizard(["leather armor|tst"]), withTrait([SCALES, OVER], "Thick Skin"))), ["Leather Armor"], "a trait with an unknown name");
+	assert.deepEqual(labels(ac(lizard(["leather armor|tst"]), withTrait([SCALES, OVER], "Thick Skin"))), ["Leather Armor", "Thick Skin"], "the name of the trait does not count");
 });
 
 test("a shell that leaves worn armor without a benefit counts in its place", () => {
@@ -178,5 +178,30 @@ test("a sentence behind the formula can say that a shield ends the benefit", () 
 	assert.deepEqual([shieldOf(formula), shieldOf(formula, "You can use a shield and still gain this benefit.")], [true, true]);
 	for (const end of ["You can't use a shield and gain the benefit.", "You can't use a shield and still gain this benefit."]) {
 		assert.deepEqual([shieldOf(`${formula} ${end}`), shieldOf(formula, end)], [false, false], end);
+	}
+});
+
+test("natural armor counts under each name of the trait, in both rules", () => {
+	const trait = text => withTrait([text], "Chitin Shell");
+	const values = (text, ruleset) => [[], ["shield|tst"], ["leather armor|tst"]].map(worn => ac(hero(["fighter|tst"], {}, {...LIZARD, ...wear(...worn), ruleset}), trait(text)).value);
+	for (const ruleset of ["2014", "2024"]) {
+		assert.deepEqual(values("When you aren't wearing armor, your AC is 13 + your Dexterity modifier.", ruleset), [15, 17, 13], ruleset);
+		assert.deepEqual(values("While you aren't wearing armor, your base Armor Class is 13 + your Dexterity modifier. You can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.", ruleset), [15, 17, 15], ruleset);
+		assert.deepEqual(values("When you aren't wearing armour, your AC is 12 + your Constitution modifier. You can use your natural armour to determine your AC if the armour you wear would leave you with a lower AC.", ruleset), [16, 18, 16], ruleset);
+		assert.deepEqual(values("Your thick shell grants you a +1 bonus to AC.", ruleset), [13, 15, 14], ruleset);
+	}
+});
+
+test("a trait with another name gives no armor class for a time, by an action or by choice", () => {
+	const texts = [
+		"As an action, you can harden your shell. Until the end of your next turn, your AC is 17.",
+		"As a bonus action, you grow scales for 1 minute. When you aren't wearing armor, your AC is 13 + your Dexterity modifier.",
+		"You can withdraw into your shell as an action. Until you emerge, you gain a +4 bonus to AC.",
+		"Choose one of the following. You gain a +1 bonus to AC.",
+	];
+	for (const ruleset of ["2014", "2024"]) {
+		for (const text of texts) assert.equal(ac(hero(["fighter|tst"], {}, {...LIZARD, ruleset}), withTrait([text], "Chitin Shell")).value, 12, text);
+		const parts = withTrait([{type: "entries", name: "Scaled Skin", entries: ["When unarmored, your AC is equal to 11 + your Dexterity modifier."]}], "Variant Feature (Choose 1)");
+		assert.equal(ac(hero(["fighter|tst"], {}, {...LIZARD, ruleset}), parts).value, 12, "one of several parts");
 	}
 });

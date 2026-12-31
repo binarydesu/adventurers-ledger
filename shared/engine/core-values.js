@@ -6,6 +6,7 @@
 // value than usual. `share` is about half of the usual share or less, so new books do not matter.
 // test/realdata/core-values.test.js compares the shares with real data.
 
+import {markedVersion} from "./rules-version.js";
 import {lc} from "../util.js";
 
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -112,7 +113,6 @@ const CHECKS = [
 /** The names of all checks. Each has a text "data.missing.<name>". */
 export const CORE_VALUES = [...new Set([...CHECKS.map(c => c.what), "edition", "action"])];
 
-const YEAR = {__proto__: null, one: "2024", classic: "2014"};
 /** A copy with fewer classes is a part of the data, for example for tests. It says nothing about the format. */
 const MIN_CLASSES = 8;
 const MIN_ENTRIES = 8;
@@ -123,12 +123,12 @@ const MIN_ENTRIES = 8;
  */
 export function measureCoreValues (lists, sources = []) {
 	const years = new Map(sources.map(s => [lc(s.id), s.edition]));
-	const yearOf = e => YEAR[e.edition] || years.get(lc(e.source)) || null;
+	const yearOf = e => markedVersion(e) || years.get(lc(e.source)) || null;
 	const of = kind => list(lists[kind]).filter(isObj);
 	const shareOf = (entries, has) => entries.filter(e => has(e)).length / entries.length;
 	const classes = of("class");
 	if (classes.length < MIN_CLASSES) return [];
-	const withEdition = shareOf(classes, e => e.edition === "one" || e.edition === "classic");
+	const withEdition = shareOf(classes, markedVersion);
 	const out = [{what: "edition", kind: "class", rules: null, n: classes.length, share: 0.5, found: withEdition}];
 	for (const {what, kind, share, has, rules, counts} of CHECKS) {
 		const all = of(kind).filter(e => !counts || counts(e));

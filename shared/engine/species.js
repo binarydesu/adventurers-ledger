@@ -3,7 +3,7 @@
 // species, such as a list of resistances. The player must decide only once.
 import {parseUid, stripTags, lc} from "../util.js";
 import {numberOf} from "./number-words.js";
-import {fitsRuleset, reprintPasses} from "./sources.js";
+import {reprintPasses} from "./rules-version.js";
 import {getEntity} from "./data-index.js";
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -93,8 +93,6 @@ export function isOlderPrint (idx, ent, list) {
 		return Boolean(hit) && hit !== ent && list.has(hit);
 	});
 }
-
-export const speciesFits = (idx, ent, ruleset) => fitsRuleset(ent, ruleset, uid => getEntity(idx, "race", parseUid(uid).key));
 
 const NTH = "(\\d+)(?:st|nd|rd|th) level";
 const TRAIT_OPTIONS = new RegExp(`^at ${NTH}, .*\\bchoose one of (the options you didn['’]t take at ${NTH}, or one of )?the following options:$`, "i");

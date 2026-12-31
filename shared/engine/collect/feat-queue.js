@@ -3,6 +3,7 @@
 import {featCategoryName} from "../../prerequisite.js";
 import {entKey, parseUid, progressionAt, slug} from "../../util.js";
 import {featLevel, isEpicBoon} from "../prerequisites.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** The most feats that one level table gives at once. The data check does not limit its numbers. */
 const MAX_FEATS = 20;
@@ -71,8 +72,7 @@ export class FeatQueue {
 	chooseByLevel (ent, idPrefix, origin, level, countAt, numbers = new Map()) {
 		for (const {name, category, progression} of ent.featProgression || []) {
 			const idPart = slug(name);
-			// In the 2024 rules, the "Epic Boon" feature of a class also lets the player take another feat.
-			const isAny = this.rules.ruleset === "2024" && origin.type === "class" && isEpicBoon(name);
+			const isAny = ruleFor(this.rules.ruleset, "epicBoonTakesAnyFeat") && origin.type === "class" && isEpicBoon(name);
 			for (let left = Math.min(countAt(progression), MAX_FEATS); left > 0; --left) {
 				const number = numbers.get(idPart) || 0;
 				numbers.set(idPart, number + 1);

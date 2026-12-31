@@ -5,7 +5,7 @@ import {sourceText} from "../../lib/source-text.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {stepLabel} from "../../lib/builder-steps.js";
-import {coreFirst} from "@shared/engine/sources.js";
+import {coreFirst} from "@shared/engine/core-books.js";
 import {IntField} from "../ui.jsx";
 import {INVITE, NOTHING} from "./new-party.js";
 

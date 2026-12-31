@@ -173,7 +173,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   and the server does not take them from a list that the page sends. So the page of the DM changes the hit points at the
   card, and the undo of such a step goes there too. A sidekick that stops to travel with the party stays in the fight as a
   monster with its last values.
-- Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list.
+- Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list. `rules-version.js` decides alone which entries belong to a ruleset, and `core-books.js` knows the core books.
+- `rule-differences.js` has each rule that is different in 2014 and 2024, with both answers. The other modules do not compare the ruleset themselves.
 
 This separation makes the engine a candidate for reuse in other tools that read 5etools data.
 

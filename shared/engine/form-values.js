@@ -35,23 +35,20 @@ const TEMP_HP = new RegExp("\\bgain (?:a number of )?temporary hit points equal 
 
 const half = n => Math.floor(n / 2);
 
-/** What one part of a sentence gives: {armorClass}, {values}, or {}. */
+/** What one part of a sentence gives in the form of `valuesOf` in state-sentence.js, or null. */
 function readPart (part) {
 	const ways = ARMOR_CLASS.exec(part);
-	if (ways) return {armorClass: {base: Number(ways[1]), ability: abilityOf(ways[2])}};
+	if (ways) return {armorClass: {base: Number(ways[1]), abilities: [abilityOf(ways[2])], shield: true}};
 	const byBonus = AC_BY_BONUS.exec(part);
-	if (byBonus) return {values: {rules: [{acBonus: byBonus[1] ? ({pb}) => half(pb) : ({pb}) => pb}]}};
+	if (byBonus) return {rules: [{acBonus: byBonus[1] ? ({pb}) => half(pb) : ({pb}) => pb}]};
 	const [, feet, more] = DARKVISION.exec(part) || [];
-	if (feet) return {values: {senses: [{sense: "darkvision", feet: Number(feet), more: Number(more) || 0}]}};
-	const text = part.replace(RESISTANT, "you have resistance to ").replace(LOOKS, "");
-	const values = valuesOf(text);
-	return values ? {values} : {};
+	if (feet) return {senses: [{sense: "darkvision", feet: Number(feet), more: Number(more) || 0}]};
+	return valuesOf(part.replace(RESISTANT, "you have resistance to ").replace(LOOKS, ""));
 }
 
 class FormReader {
 	constructor () {
 		this.values = [];
-		this.armorClasses = [];
 		this.tempHp = null; // {times, className}
 		this.isElsewhere = false;
 	}
@@ -62,11 +59,8 @@ class FormReader {
 		if (!isInForm || NOT_SURE.test(line.replace(/ if (?:that total is higher than|it already has) .*$/i, ""))) return;
 		const plain = line.replace(/\.$/, "").replace(START, "");
 		const armor = readPart(plain.replace(/^until you leave the form, /i, ""));
-		const parts = armor.armorClass ? [armor] : plain.replace(END, "").split(JOINED).map(readPart);
-		for (const {armorClass, values} of parts) {
-			if (armorClass) this.armorClasses.push(armorClass);
-			if (values) this.values.push(values);
-		}
+		const parts = armor?.armorClass ? [armor] : plain.replace(END, "").split(JOINED).map(readPart);
+		this.values.push(...parts.filter(Boolean));
 	}
 
 	/** `isInForm`: the text around these entries is about the time in a form. */
@@ -92,16 +86,15 @@ class FormReader {
 }
 
 /**
- * What a feature gives in a Wild Shape form, or null: {values, armorClasses, tempHp}.
+ * What a feature gives in a Wild Shape form, or null: {values, tempHp}.
  * - `values`: lists as `valuesOf` in state-sentence.js gives them
- * - `armorClasses`: {base, ability} for "13 plus your Wisdom modifier"
  * - `tempHp`: {times, className} for "three times your Druid level", or null
  */
 export function formValues ({entries}) {
 	if (!ABOUT_WILD_SHAPE.test(JSON.stringify(entries || []))) return null;
 	const reader = new FormReader();
 	reader.read(entries);
-	return reader.isElsewhere ? null : {values: reader.values, armorClasses: reader.armorClasses, tempHp: reader.tempHp};
+	return reader.isElsewhere ? null : {values: reader.values, tempHp: reader.tempHp};
 }
 
 /** "You can cast many of your druid spells in any shape you assume using Wild Shape", "While using Wild Shape, you can cast spells" */

@@ -1,9 +1,14 @@
 // More dice for a critical hit, and a death save that counts as a 20. The texts have the form of the books with other names.
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {criticalDiceOf, extraDice} from "../../shared/engine/critical-rolls.js";
+import {extraDice} from "../../shared/engine/critical-rolls.js";
+import {criticalRuleOf} from "../../shared/engine/text-criticals.js";
 import {adjustRoll} from "../../shared/engine/roll-mods.js";
 import {applyDeathSave} from "../../shared/engine/damage.js";
+import {rollDice} from "../../shared/dice.js";
+import {newCharacter, newState, validateCharacter} from "../../shared/character.js";
+import {isNewField, withoutNewFields} from "../../shared/character-fields.js";
+import {effectivePolicy} from "../../client/src/lib/source-policy.js";
 import {runKeeper} from "../helpers/keeper.mjs";
 
 const both = (name, check) => {
@@ -20,11 +25,12 @@ const diceOf = (ruleset, features) => {
 };
 
 test("a sentence with another form gives no dice", () => {
-	assert.deepEqual(criticalDiceOf(SAVAGE), {count: 1, attack: "a melee weapon attack", type: null});
-	assert.deepEqual(criticalDiceOf(PIERCE), {count: 1, attack: "", type: "piercing"});
-	assert.equal(criticalDiceOf("When you score a critical hit with a melee attack against an undead, you can roll one additional damage die."), null);
-	assert.equal(criticalDiceOf("Once per turn, you can roll one additional weapon damage die."), null);
-	assert.equal(criticalDiceOf(`When ${"you ".repeat(5000)}`), null);
+	const diceIn = sentence => criticalRuleOf(sentence)?.criticalDice ?? null;
+	assert.deepEqual(diceIn(SAVAGE), {count: 1, attack: "a melee weapon attack", type: null});
+	assert.deepEqual(diceIn(PIERCE), {count: 1, attack: "", type: "piercing"});
+	assert.equal(diceIn("When you score a critical hit with a melee attack against an undead, you can roll one additional damage die."), null);
+	assert.equal(diceIn("Once per turn, you can roll one additional weapon damage die."), null);
+	assert.equal(diceIn(`When ${"you ".repeat(5000)}`), null);
 });
 
 both("the higher level of a feature counts, only for melee weapons and with its name", ruleset => {
@@ -49,6 +55,37 @@ test("the roll has the dice of the weapon twice and the additional dice once", (
 	assert.equal(adjustRoll({expression: "1d12+4", tags: ["damage"], critical: true, more}, []).expression, "2d12+4+3d12");
 	assert.equal(adjustRoll({expression: "1d12+4", tags: ["damage"], more}, []).expression, "1d12+4");
 	assert.equal(extraDice(undefined, "1d12"), "");
+});
+
+test("the rule of the table changes the dice of a critical hit, and additional dice roll once", () => {
+	const roll = (criticalRule, expression = "1d8+4", more = "") => adjustRoll({expression, tags: ["damage"], critical: true, criticalRule, more}, []).expression;
+	assert.deepEqual([null, "perkins", "double", "other"].map(rule => roll(rule)), ["2d8+4", "8+1d8+4", "(1d8+4)*2", "2d8+4"]);
+	assert.deepEqual(["perkins", "double"].map(rule => roll(rule, "1d12+4", "+1d12")), ["12+1d12+4+1d12", "(1d12+4)*2+1d12"]);
+	assert.deepEqual(["perkins", "double"].map(rule => roll(rule, "3")), ["3", "(3)*2"], "a damage without dice");
+	assert.equal(roll("perkins", "2d6kh1-1d4"), "2+2d6kh1-1d4");
+	const mods = Array.from({length: 20}, (_, i) => ({name: `E${i}`, source: "effect", targets: ["damage"], dice: "1d4"}));
+	for (const criticalRule of [null, "perkins", "double"]) {
+		const long = adjustRoll({expression: "10d10+10d10", tags: ["damage"], critical: true, criticalRule, more: "+12d12"}, mods).expression;
+		assert.ok(rollDice(long).total > 0, "the longest one is still a valid roll");
+	}
+});
+
+both("the party or the character names the rule on the sheet", ruleset => {
+	const ruleOf = variants => runKeeper({ruleset, opts: {sourcePolicy: {mode: "all", list: [], ...(variants ? {variants} : {})}}}).sheet.criticalRule;
+	assert.deepEqual([ruleOf(null), ruleOf({critical: "perkins"})], [null, "perkins"]);
+	const own = {criticalRule: "double"};
+	assert.deepEqual(effectivePolicy(own, null).variants, {critical: "double"});
+	assert.equal(effectivePolicy(own, {}).variants, undefined, "a party with the standard rules has them for all");
+	assert.deepEqual(effectivePolicy(own, {variants: {critical: "perkins"}}).variants, {critical: "perkins"});
+	assert.equal(effectivePolicy({}, null).variants, undefined);
+});
+
+test("the own rule of a character is a known one, and the table of an older version does not get it", () => {
+	const ruleOf = criticalRule => validateCharacter({...newCharacter({name: "A"}), criticalRule}).criticalRule;
+	assert.deepEqual(["perkins", "double", "other", 7, null].map(ruleOf), ["perkins", "double", undefined, undefined, undefined]);
+	assert.equal(isNewField("criticalRule"), true);
+	assert.equal("criticalRule" in withoutNewFields({name: "A", criticalRule: "double"}), false);
+	assert.deepEqual(withoutNewFields({name: "A", state: {turns: 1, hp: 2}}), {name: "A", state: {hp: 2}});
 });
 
 const SURVIVE = {name: "Not Today", entries: ["You have advantage on Death Saving Throws. Moreover, when you roll 18–20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."]};
@@ -79,4 +116,13 @@ both("a feature lets a lower number count as a 20", ruleset => {
 		return [applyDeathSave(state, {natural, total: natural, critical}), state.hp.current];
 	};
 	assert.deepEqual([roll(18, 18), roll(17, 18), roll(18, 20), roll(18, undefined)], [["up", 1], ["success", 0], ["success", 0], ["success", 0]]);
+});
+
+both("a die that a feature gives only in its state counts only while the state is on", ruleset => {
+	const list = (...items) => ({type: "list", items});
+	const fury = {name: "Fury", entries: ["As a bonus action, you enter a fury for 1 minute. While your fury is active, you gain the following benefits:", list("You have advantage on Strength checks.", SAVAGE)]};
+	const always = {name: "Wild Blows", entries: [SAVAGE]};
+	const dice = (state = {}) => runKeeper({ruleset, features: [fury, always], items: [AXE], char: {state: {...newState(), ...state}}}).sheet.attacks.find(one => one.name === "Long Axe").criticalDice;
+	assert.deepEqual(dice(), [{name: "Wild Blows", count: 1}]);
+	assert.deepEqual(dice({modes: {"state-fury": "on"}}).map(({name}) => name).sort(), ["Fury", "Wild Blows"]);
 });

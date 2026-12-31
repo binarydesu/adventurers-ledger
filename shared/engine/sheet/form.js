@@ -2,6 +2,7 @@
 // facts with the body of the form.
 import {labeled, named as part, totalOf} from "../parts.js";
 import {abilityMod} from "../../util.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** The custom modifiers of the player for these are about the own body and its armor. Effects count in a form too. */
 const OF_BODY = ["ac", "speed"];
@@ -13,7 +14,7 @@ const OF_BODY = ["ac", "speed"];
 export function factsInForm (facts) {
 	const {form, ruleset, scores, mod, modifierParts, effectParts} = facts;
 	if (!form) return facts;
-	const keeps = origin => ruleset === "2014" || origin !== "species";
+	const keeps = origin => ruleFor(ruleset, "wildShape").keepsSpecies || origin !== "species";
 	const body = Object.fromEntries(Object.entries(form.scores).map(([ability, score]) => [ability, abilityMod(score)]));
 	return {
 		...facts,
@@ -42,13 +43,8 @@ export function orPrinted (parts, printed, {form}) {
 	return {parts: isPrinted ? [part(form.name, printed)] : parts, isPrinted};
 }
 
-/** The ways to an armor class in a form: the stat block, and what a feature gives instead, such as "13 plus your Wisdom modifier". */
-export function formArmor ({form, mod}) {
-	return [
-		{label: form.name, value: form.ac ?? 10 + mod.dex},
-		...form.armorClasses.map(({name, base, ability}) => ({label: name, value: base + mod[ability]})),
-	];
-}
+/** The armor class of the stat block. What a feature gives instead, such as "13 plus your Wisdom modifier", is a text effect. */
+export const formArmor = ({form, mod}) => ({label: form.name, value: form.ac ?? 10 + mod.dex});
 
 /** What the page says about the form. Only a character in one has the field. */
 export const formFields = ({form}) => (form ? {form: {name: form.name, casts: form.casts}} : {});

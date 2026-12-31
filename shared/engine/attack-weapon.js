@@ -1,6 +1,7 @@
 // Which attacks of the sheet the words for a weapon mean: "a light melee weapon", "your bite or claw", "the same weapon".
 // attack-sentence.js finds these words in the text. Words that are not clear mean no attack.
 import {lc} from "../util.js";
+import {ruleFor} from "./rule-differences.js";
 
 /** The words of the rules, with the codes of the data. */
 const PROPERTY_CODES = {finesse: "F", light: "L", thrown: "T", reach: "R", heavy: "H", "two-handed": "2H", loading: "LD", reload: "RLD", versatile: "V"};
@@ -109,7 +110,7 @@ function ofWeaponOrStrike (attacks, {kind, group, limb}, facts) {
 
 /** In the rules of 2024, a weapon attack is an attack with a weapon. In 2014, an unarmed strike can be one too. */
 function ofWeaponAttack (attacks, orStrike, facts) {
-	if (facts.ruleset !== "2024" || orStrike === "unarmed strike") return attacks;
+	if (ruleFor(facts.ruleset, "strikeIsWeaponAttack") || orStrike === "unarmed strike") return attacks;
 	const strikes = orStrike ? ofNames(attacks.filter(isStrike), orStrike, facts) : [];
 	return attacks.filter(attack => !isStrike(attack) || strikes.includes(attack));
 }

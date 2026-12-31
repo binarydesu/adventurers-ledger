@@ -9,6 +9,7 @@ import {CoinName, COIN_ORDER} from "../Coins.jsx";
 import {EntryName} from "./LootEntry.jsx";
 import {THEMES, carriedLoot, hoardLoot, lootTables} from "@shared/engine/loot-generator.js";
 import {makeSourceFilter} from "@shared/engine/sources.js";
+import {ruleFor} from "@shared/engine/rule-differences.js";
 
 const bandOf = (bands, cr) => Math.max(0, bands.findIndex(b => cr >= b.min && cr <= b.max));
 const levelOf = party => {
@@ -41,7 +42,7 @@ export function LootGenerator ({party, monsters = null, cr = null, level = level
 	const roll = () => setLoot(carried
 		? carriedLoot(base, monsters.filter(m => m.carries))
 		: hoardLoot(base, {cr: bands[at].min, level, theme: theme || null}));
-	const tier = party.ruleset === "2024" ? tables.itemsByTier?.find(x => level >= x.from && level <= x.to) : null;
+	const tier = ruleFor(party.ruleset, "hasItemsByTier") ? tables.itemsByTier?.find(x => level >= x.from && level <= x.to) : null;
 	const money = loot ? COIN_ORDER.filter(c => loot.coins[c] > 0) : [];
 	return <div className="gen">
 		<div className="row wrap gen__form">

@@ -7,7 +7,7 @@ import {entKey} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {MAX_ENTRIES, unpackNew} from "@shared/engine/packs.js";
 import {baseItemsFor} from "@shared/engine/items.js";
-import {formFits} from "@shared/engine/loot-generator.js";
+import {fitsRuleset} from "@shared/engine/rules-version.js";
 import {variantKey} from "@shared/engine/data-index.js";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../FilterList.jsx";
 import {EntityView} from "../EntityView.jsx";
@@ -47,7 +47,7 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source), idx)), [allItems, idx]);
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
 	const variants = useMemo(() => {
-		const fitting = [...idx.magicvariants.values()].filter(v => formFits(v, ruleset));
+		const fitting = [...idx.magicvariants.values()].filter(v => fitsRuleset(v, ruleset));
 		return fitting.sort((a, b) => a.name.localeCompare(b.name));
 	}, [idx, ruleset]);
 	if (off) return null;

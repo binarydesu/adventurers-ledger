@@ -1,5 +1,6 @@
 // The variants of the rules that the DM chooses for a party. They count for all characters of the party. A party stores
 // {kind: value}, and only the kinds that differ from the standard rules. The engine gets them as `sourcePolicy.variants`.
+import {CRITICAL_RULES} from "./dice.js";
 import {SKILL_VARIANTS} from "./engine/curated.js";
 
 /**
@@ -16,6 +17,7 @@ export const VARIANTS = {
 	sanity: ["on"],
 	mastery: ["off"],
 	encumbrance: ["on"],
+	critical: CRITICAL_RULES,
 };
 
 /** The kinds that only one version of the rules has. */
