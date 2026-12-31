@@ -14,10 +14,12 @@ const USE_IT = `(?:use|take|do) (?:it|so|${THIS})`;
 const USE_AGAIN = `(?:you can ${USE_IT}|using (?:it|${THIS})) again`;
 /** Some limits also end at the start of a fight, which the player marks by hand. */
 const OR_FIGHT = "(?:roll initiative(?: at the start of combat)? or (?:until you )?)?";
-const AGAIN = `(?:you can't ${USE_IT} again until you ${OR_FIGHT}(?:finish|take) ${REST}|you must (?:finish|take) ${REST} before ${USE_AGAIN})`;
+const AGAIN = `(?:you can't ${USE_IT} again until you ${OR_FIGHT}(?:finish|take|start) ${REST}|`
+	+ `you must (?:finish|take) ${REST} before ${USE_AGAIN})`;
 /** One use, and the text then lets the player pay for more: "unless you expend a spell slot to use it again". */
 const PAY = "(?:, at which point [^.]{1,80}| or (?:until )?you cast an? [^.]{1,80}"
-	+ "|,? though you can still cast it [^.]{1,80}|,? unless you (?:expend|spend|destroy) [^.]{1,120}|,? or (?:until you )?expend a spell slot[^.]{0,60})?";
+	+ "|,? though you can still cast it [^.]{1,80}|,? unless you (?:expend|spend|destroy) [^.]{1,120}|,? or (?:until you )?expend a spell slot[^.]{0,60}"
+	+ "|, and you know the [^,.]{3,40} until you start [a-z ]{5,20}rest)?";
 const MODIFIER = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma) modifier(?:,? \\((?:a )?minimum of (?:once|one|1)\\))?";
 const BONUS = `(?:proficiency bonus|${MODIFIER})`;
 const TIMES = `(once|twice|(?:two|three|four|five|six|\\d) times|a (?:total )?number of times equal to your ${BONUS})`;
@@ -143,6 +145,27 @@ function amountOf (text) {
 	return {times: {...what, plus: /one|1/.test(before) ? 1 : 0, factor: before === "twice" ? 2 : 1, min: minimum ? 1 : 0}};
 }
 
+/**
+ * "Whenever you finish a long rest, you can cook a number of treats equal to your proficiency bonus." The things that a
+ * feature makes are a stock with a number, when the feature has no other limit.
+ */
+const WITH_TOOLS = "(?:(?:use|with) [^,.:;]{3,60} to |spend (?:one|1) hour to )?";
+const MAKES = `you (?:can|may) ${WITH_TOOLS}(?:cook|create|craft|make|brew|produce|prepare|bake) (?:up to )?a (number of) `
+	+ `(?!spells\\b|attacks\\b|additional\\b)(?:[a-z'-]+ ){1,6}(equal to your ${BONUS})(?:,? (?:if|provided|using|each|which|and they) [^.]{1,160})?`;
+const STOCK = complete([
+	[
+		`(?:with (?:one|1) hour of work or )?(?:when(?:ever)?|each time) you finish ${REST}, ${MAKES}`,
+		m => ({times: `${m[2]} times ${m[3]}`, rest: m[1]}),
+	],
+	[`at the end of (?:each|every|a) (long rest|short or long rest), ${MAKES}`, m => ({times: `${m[2]} times ${m[3]}`, rest: `a ${m[1]}`})],
+	// Without a rest, the player counts them back after the work.
+	[`with (?:one|1) hour of work[^,.;:]{0,120}, ${MAKES}`, m => ({times: `${m[1]} times ${m[2]}`, rest: "work"})],
+]);
+
+/** "You can invoke each rune you know from your Rune Carver feature twice, rather than once": all options with this last word. */
+const EACH_KNOWN = new RegExp("^you can [a-z]+ each ([a-z]+) you know (?:from your [^,.]{2,60} feature )?(twice|(?:two|three) times)"
+	+ `(?:,? rather than once)?[,.] ?(?:and you ${ALL_BACK} ${AT_REST}\\.)?$`);
+
 /** The name of another feature. */
 const OTHER = "(?:your )?([^,.]{2,60}?)(?: feature)?";
 /** A later feature that gives the uses of another one back sooner: match => {name, recharge}. */
@@ -195,10 +218,16 @@ function firstMatch (rules, line) {
 function readPart (lines) {
 	const out = {};
 	let isWhole = false;
+	let stock = null;
 	const isPool = lines.some(line => firstMatch(POOL_RULES, line)?.times);
 	const rules = isPool ? POOL_RULES : RULES;
 	for (const line of lines.map(text => text.replace(LEAD, "").replace(/:$/, "."))) {
 		if (EXTRA.test(line) || FOR_TARGET.test(line)) continue;
+		const made = firstMatch(STOCK, line);
+		if (made) {
+			stock ||= made;
+			continue;
+		}
 		const found = firstMatch(rules, line);
 		if (!found) {
 			const text = line.replace(DURATION, "");
@@ -211,7 +240,7 @@ function readPart (lines) {
 			out[key] = value;
 		}
 	}
-	if (!out.times && !out.rest) return null;
+	if (!out.times && !out.rest) return stock;
 	return out.times && out.rest ? {...out, isWhole} : false;
 }
 
@@ -227,6 +256,7 @@ function numberIn (times) {
 /** When the uses come back, as in the counters. `rest` is a text of REST, or "one" for one use on a short rest. */
 function rechargeOf (rest) {
 	if (rest === "one") return "short1";
+	if (rest === "work") return "none";
 	return /short|^a rest$/.test(rest) ? "short" : "long";
 }
 
@@ -254,26 +284,29 @@ const cache = new WeakMap();
 /**
  * What the text of a feature says about uses. `own` is null without a limit, false with one that is not clear, or
  * {count} or {pb} or {ability, min} with `recharge` like the counters, and `part` when the limit is only for the block
- * with this name. `sooner` and `changes` are about other features, and `spells` has the names of the spells in the text.
+ * with this name. `sooner`, `changes` and `each` are about other features, and `spells` has the names of the spells in the text.
  */
 function readUses (entries) {
-	if (!Array.isArray(entries)) return {own: null, sooner: [], changes: [], spells: new Set()};
+	if (!Array.isArray(entries)) return {own: null, sooner: [], changes: [], each: [], spells: new Set()};
 	let hit = cache.get(entries);
 	if (hit) return hit;
 	const sooner = [];
 	const changes = [];
+	const each = [];
 	const parts = blocksOf(null, entries, READING.uses);
 	const isAboutThis = line => {
 		const found = firstMatch(SOONER, line);
-		if (found) sooner.push(found);
+		const [, word, times] = EACH_KNOWN.exec(line) || [];
+		if (word) each.push({word, ...numberIn(times)});
+		else if (found) sooner.push(found);
 		else if (!EXTRA.test(line) && CHANGE.some(rx => rx.test(line))) changes.push(line);
-		return !found;
+		return !found && !word;
 	};
 	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.filter(isAboutThis)})));
 	const spells = new Set(parts.flatMap(part => part.raw).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1]))));
 	// With more spells than uses, or with one that the player picks, the text does not say which spell has the free use.
 	const own = uses?.isCast && spells.size !== uses.count ? false : uses;
-	hit = {own, sooner, changes, spells};
+	hit = {own, sooner, changes, each, spells};
 	cache.set(entries, hit);
 	return hit;
 }
@@ -285,6 +318,15 @@ const isAbout = (line, name, owner) => (owner.includes(name) ? line.replaceAll(o
 function soonestRest ({part, recharge}, name, all) {
 	const sooner = all.flatMap(o => o.text.sooner).filter(s => s.name === name || (part && s.name === lc(part))).map(s => s.recharge);
 	return [recharge, ...sooner].includes("short") ? "short" : sooner[0] || recharge;
+}
+
+/** Gives each option of a kind, such as every "… Rune", the number of uses that another feature names for all of them. */
+function countEach (uses, byClass) {
+	for (const {word, count} of [...byClass.values()].flat().flatMap(({text}) => text.each)) {
+		for (const [f, one] of uses) {
+			if (f.origin === "optionalfeature" && lc(f.name).endsWith(` ${word}`) && one.count < count) uses.set(f, {...one, count});
+		}
+	}
 }
 
 /**
@@ -314,5 +356,6 @@ export function textUses (features) {
 			out.set(f, {...(last.own.parts ? {parts: withRest} : withRest[0]), spells: last.spells, isChanged});
 		}
 	}
+	countEach(out, byClass);
 	return out;
 }
