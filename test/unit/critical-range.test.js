@@ -25,16 +25,21 @@ test("the forms of a sentence, and which attacks they name", () => {
 	assert.equal(criticalRangeOf("The whip scores a critical on a roll of 18, 19, or 20").criticalFrom, 18);
 	assert.deepEqual(criticalRangeOf("Your critical hit range increases by 1"), {criticalLess: 1});
 	assert.deepEqual(criticalRangeOf("The number needed to score a critical hit with this weapon is reduced by 1"), {criticalLess: 1, criticalFor: {isOwn: true}});
+	for (const text of [
+		"A 19 or 20 on an attack roll is now a critical hit", "Attack rolls of 19 and 20 are treated as critical hits", "A critical hit occurs on a roll of 19 or 20",
+		"You score a critical hit on an attack roll d20 result of 19 or 20", "Your attack rolls score a critical hit on a 19 or 20",
+	]) assert.deepEqual(criticalRangeOf(text), {criticalFrom: 19}, text);
 	const own = {criticalFrom: 19, criticalFor: {isOwn: true}};
 	for (const text of [
 		`You gain a +3 bonus to attack rolls made with this weapon, and your attacks with this weapon ${ON_19}`,
 		"The shears are a martial weapon that deals 1d12 slashing damage on a hit and scores a critical hit on a 19 or 20",
 		"Attacks you make with this magic weapon score a critical hit at an increased range of 19-20 attack roll results",
 		"Attacks with this weapon score a critical hit on a 19 or 20 unless it has a wider range",
+		"You gain a +3 bonus to attack rolls made with this magic weapon and your attacks are considered a critical hit on a roll of 19-20",
 	]) assert.deepEqual(criticalRangeOf(text), own, text);
 	assert.deepEqual(criticalRangeOf("Your spell attack critical range increases by 1"), {criticalLess: 1, criticalFor: {words: "spell attack"}});
 	assert.deepEqual(criticalRangeOf("You also expand your critical hit range by 1 for all weapon attacks"), {criticalLess: 1, criticalFor: {words: "all weapon attacks"}});
-	for (const text of [`While raging, you have resistance to cold damage, and your weapon attacks ${ON_19}`, `The beast's attacks ${ON_19}`]) assert.equal(criticalRangeOf(text), null, text);
+	for (const text of [`While raging, you have resistance to cold damage, and your weapon attacks ${ON_19}`, `The beast's attacks ${ON_19}`, `Your attack scores a critical hit on a roll of 18-20`, "Your weapon attacks score a critical hit on a roll of 7 or 20 on the d20"]) assert.equal(criticalRangeOf(text), null, text);
 	for (const text of [`Attack rolls against it ${ON_19}`, `Your attacks with a longbow ${ON_19}`, `Your weapon attacks against undead ${ON_19}`, "You score a critical hit on a 20", `A ${"your ".repeat(4000)}`]) {
 		assert.equal(criticalRangeOf(text), null, text.slice(0, 80));
 	}

@@ -62,7 +62,7 @@ const AT_LEVEL = /^(?:(?:starting|beginning) )?(?:at|from) \d+(?:st|nd|rd|th) le
 /** The level of the feature itself: "Beginning when you choose this archetype at 3rd level, " */
 const OWN_LEVEL = /^(?:beginning|starting) when you choose this [a-z]+ at \d+(?:st|nd|rd|th) level, /i;
 /** "While wearing this ring, " */
-const IN_USE = /^(?:while|when) (?:(?:you are|you're) )?(?:wearing|holding|wielding|carrying|attuned to) (?:this|the|these) [a-z' -]{2,40}, /i;
+const IN_USE = /^(?:while|when) (?:(?:you are|you're) )?(?:wearing|holding|wielding|carrying|attuned to) (?:this|the|these) (?:(?! and )[a-z' -]){2,40}, /i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 
 /** The rule of one sentence of a feature, or null. */

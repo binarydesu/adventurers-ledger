@@ -9,7 +9,7 @@ const SCORES = "(?:(?:can |will |now |also |instead )*(?:scores?|deals?|lands?|m
 const NUMBERS = "(?:natural )?(1[0-9]|[2-9])(?:(?: ?(?:[-–—]|to|through|or|and) ?|, (?:1\\d, )*(?:or |and )?)(?:a )?(?:natural )?"
 	+ "(?:1\\d|20|higher|above|better|more|greater))+";
 /** "on a roll of 19 or 20 on the d20", "at an increased range of 19-20 attack roll results" */
-const ON_ROLL = "(?:on (?:an? |any )?(?:(?:d20|attack|unmodified) )?(?:die |dice )?(?:(?:rolls?|results?) of )?(?:an? )?"
+const ON_ROLL = "(?:on (?:an? |any )?(?:(?:d20|attack|unmodified|die|dice|roll) ){0,3}(?:(?:rolls?|results?) (?:of )?)?(?:an? )?"
 	+ "|at an (?:increased|expanded) range of )"
 	+ `${NUMBERS}(?: on (?:the |a )?(?:d20|die|roll)(?: roll)?| attack roll results)?`;
 const REST = "(?:(?: instead| rather)?(?: (?:of|than) (?:only |just )?(?:a |on a )?(?:natural )?20)?)?"
@@ -17,7 +17,7 @@ const REST = "(?:(?: instead| rather)?(?: (?:of|than) (?:only |just )?(?:a |on a
 	+ "(?:, or [^,.]* against [^,.]*)?";
 
 /** Attacks in the words of a text. Its group has the words that `criticalWords` reads. */
-const ATTACKS = "((?:all (?:of )?)?(?:your?|the (?:sidekick|character|wearer|wielder|bearer|owner)['’]s) (?:[a-z]+ ){0,4}?(?:attacks?|strikes?)(?: rolls?)?"
+const ATTACKS = "((?:all (?:of )?)?(?:your?|the (?:sidekick|character|wearer|wielder|bearer|owner)['’]s) (?:[a-z]+ ){0,4}?(?:attacks|strikes|attack rolls?)"
 	+ "(?: (?:with|using|made with|that deals?) [a-z' ,]{3,60}?)?)";
 const WITH = "(?:(?: with| using| made with) ([a-z' ,]{3,60}?))?";
 /** A name of an item. "Attacks against the target" and "your attacks with a longbow" are none. */
@@ -40,6 +40,12 @@ const form = (...parts) => new RegExp(`^${parts.join("")}(?:,? (?:and|but) [^.]*
  */
 const FORMS = [
 	[form(ATTACKS, " ", SCORES, " (?:an? )?", HIT, " ", ON_ROLL, REST), ([words, from]) => ({criticalFrom: Number(from), ...forAttacks(words)})],
+	[
+		form("(?:an? |attack rolls of |any (?:attack )?roll of )", NUMBERS, "(?: on an attack roll)? (?:is|are|counts?|becomes?) (?:now |also )?",
+			"(?:considered |treated )?(?:as )?(?:an? )?", HIT),
+		([from]) => ({criticalFrom: Number(from)}),
+	],
+	[form("an? critical hit (?:now )?occurs ", ON_ROLL), ([from]) => ({criticalFrom: Number(from)})],
 	[
 		form(START, "you (?:can |now |also )*(?:score|land|deal|make) (?:an? )?", HIT, WITH, " ", ON_ROLL, REST, WITH),
 		([before, middle, from, behind]) => ({criticalFrom: Number(from), ...forAttacks(before || middle || behind)}),
@@ -76,6 +82,14 @@ function forAttacks (words = "") {
 	return isLimited ? {criticalFor: {words: lc(words).trim(), ...(type ? {type: lc(type)} : {})}} : {};
 }
 
+const NEXT = "(?:, (?:and |or )?| (?:and|or) )(?:an? )?(?:natural )?";
+const LIST = new RegExp(`(?<![-–—\\d])\\b1?\\d(?:${NEXT}1\\d){0,8}${NEXT}20\\b`);
+/** "On a roll of 7 or 20" names two numbers and not all from 7 on. */
+function hasGap (sentence) {
+	const numbers = LIST.exec(sentence)?.[0].match(/\d+/g).map(Number) || [];
+	return numbers.some((n, i) => i > 0 && n !== numbers[i - 1] + 1);
+}
+
 /** "You gain a +3 bonus to attack rolls made with this weapon, and " before the part about critical hits. */
 const BEFORE = /^(?:(?!\bcritical)[^.])*,? and (?=(?:your|it|this|attack|attacks|scores?)\b(?:(?! and ).)*\bcritical)/i;
 /** A part before with a condition or a time makes the number depend on it. */
@@ -85,6 +99,9 @@ function rangePart (sentence) {
 	const [before] = BEFORE.exec(sentence) || [];
 	if (!before || HAS_LIMIT.test(before)) return sentence;
 	const rest = sentence.slice(before.length);
+	// "a bonus to attack rolls made with this magic weapon and your attacks score ..." speaks of the weapon.
+	const isOfWeapon = /^your\b/i.test(rest) && /\bwith this [a-z ]*?(?:weapon|item)\b/i.test(before);
+	if (isOfWeapon) return rest.replace(/^your attacks(?= (?:score|are|count))/i, "attacks with this weapon");
 	if (!/^scores?\b/i.test(rest)) return rest;
 	const subject = /^(?:your attacks? with this [a-z]+|(?:this|the|it)(?: [a-z'-]+){0,3}?(?= (?:is|are|deals?|has|gains?)\b))/i.exec(before)?.[0];
 	return subject ? `${subject} ${rest}` : sentence;
@@ -94,6 +111,7 @@ function rangePart (sentence) {
 export function criticalRangeOf (text) {
 	const sentence = rangePart(text);
 	const [expr, read] = FORMS.find(([one]) => one.test(sentence)) || [];
+	if (expr && hasGap(sentence)) return null;
 	const {isUnclear, ...rule} = expr ? read(expr.exec(sentence).slice(1).map(group => group && lc(group))) : {isUnclear: true};
 	return isUnclear || (rule.criticalFrom && rule.criticalFrom < 2) ? null : rule;
 }
