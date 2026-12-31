@@ -2,6 +2,7 @@
 // A Decision is a Choice or a Pool (see GLOSSARY.md). Every call takes a document and the data index,
 // and returns the next document with a fresh `evaluate` result, so no caller holds a stale result.
 import {evaluate} from "./evaluate.js";
+import {TakenFeats} from "./feat-once.js";
 import {gainKey} from "./gains.js";
 import {cryptoRandInt} from "../dice.js";
 import {entKey} from "../util.js";
@@ -231,9 +232,16 @@ function qualified ({options, unmet}) {
 	return options.filter(o => !missing.has(o.value));
 }
 
-/** The options that `fill` can pick for a Choice. `taken` are the spells of the character, `gained` the new skills and so on. */
-function offeredOf (choice, taken, gained) {
+/** Whether a Choice has feats among its options. An ability score increase of the 2014 rules has them too. */
+const hasFeats = ({kind, type}) => kind === "feat" || type === "asi";
+
+/**
+ * The options that `fill` can pick for a Choice. `taken` are the spells of the character,
+ * `feats` its feats and `gained` the new skills and so on.
+ */
+function offeredOf (choice, {taken, feats, gained}) {
 	const options = qualified(choice);
+	if (hasFeats(choice)) return options.filter(o => feats.allows(o.value));
 	if (choice.kind === "spell") {
 		const allowed = new Set(freshOnly(options.map(o => o.value), asksFor(choice), taken));
 		return options.filter(o => allowed.has(o.value));
@@ -254,6 +262,7 @@ const MAX_ROUNDS = 100;
  * A feat or an option whose prerequisites the character does not meet is never picked. When nothing else is left, the
  * Decision stays open.
  * A spell, skill, tool or language that the character has is not picked again from another list.
+ * A feat that the character has is not picked again, unless the feat allows it.
  * With `ids`, only those Decisions change, and each one is cleared first (a re-roll). "abilities" rolls new scores.
  * With `prefersCore`, a subclass and a subspecies come from the core books of the rules version, if these have one.
  * `opts`: `{ids, rand, sourcePolicy, prefersCore}`. Returns `{char, result}` like `answer`.
@@ -271,6 +280,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		let changed = false;
 		const primary = classAbilityPriority(idx.classes.get(char.levels?.[0]?.class));
 		const taken = spellsOf(res);
+		const feats = new TakenFeats(res.features, idx.feats);
 		const gained = new Set(); // The skills, tools and languages of this round.
 		const options = new Set(); // The optional features of this round. The next round does not offer them again.
 		const isOpen = d => d.missing && (!only || only.has(d.id));
@@ -288,11 +298,12 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 		let hasNewFeat = false;
 		for (const c of res.choices) {
 			if (!isOpen(c) || PICK_TYPES.has(c.type) || (hasNewFeat && c.unmet)) continue;
-			const offered = offeredOf(c, taken, gained);
+			const offered = offeredOf(c, {taken, feats, gained});
 			const usual = prefersCore && CORE_KINDS.has(c.kind) ? onlyCore(offered, char.ruleset, o => o.source) : offered;
 			const v = randomChoiceValue({...c, options: usual}, {...res, idx}, primary, rand);
 			if (v === undefined) continue;
 			if (c.kind === "spell") for (const key of [v].flat()) taken.add(key);
+			if (hasFeats(c)) feats.add(v);
 			if (gainKey(c, "")) for (const value of [v].flat()) gained.add(gainKey(c, value));
 			if (c.storage === "subclasses") char.subclasses[c.id.slice("subclass:".length)] = v;
 			else char.choices[c.id] = v;
@@ -304,7 +315,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			// One option can be the prerequisite of another one of the same Pool, so these come one by one.
 			const most = p.unmet?.length ? 1 : Infinity;
 			const need = Math.min(most, Math.min(p.limit, p.options.length) - p.value.length);
-			const left = qualified(p).map(o => o.value).filter(v => !p.value.includes(v) && !options.has(v));
+			const left = qualified(p).map(o => o.value).filter(v => !p.value.includes(v) && !options.has(v) && (p.kind !== "feat" || feats.allows(v)));
 			const remaining = p.kind === "spell" ? freshOnly(left, need, taken) : left;
 			if (need <= 0 || !remaining.length) continue;
 			// A species with usual traits gets these. Random traits would make no typical member of the species.
@@ -314,6 +325,7 @@ export function fill (charIn, idx, {ids = null, rand = cryptoRandInt, sourcePoli
 			if (!added.length) continue;
 			char.pools[p.id] = [...p.value, ...added];
 			if (p.kind === "spell") for (const key of added) taken.add(key);
+			if (p.kind === "feat") for (const key of added) feats.add(key);
 			if (p.kind === "optionalfeature") for (const key of added) options.add(key);
 			changed = true;
 		}

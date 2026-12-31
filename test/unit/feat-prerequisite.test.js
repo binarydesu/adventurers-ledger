@@ -124,7 +124,7 @@ test("the random character takes no feat that the sheet warns about", () => {
 		}
 	}
 	// With the increase of an earlier level, the feat is open to it.
-	const taken = Array.from({length: 40}, (_, i) => fill(hero(12, {choices: {[L4]: "might|tst"}}), own, {ids: [L8], rand: seededRand(i + 1)}).char.choices[L8]);
+	const taken = Array.from({length: 120}, (_, i) => fill(hero(12, {choices: {[L4]: "might|tst"}}), own, {ids: [L8], rand: seededRand(i + 1)}).char.choices[L8]);
 	assert.ok(taken.includes("needs might|tst"));
 });
 
