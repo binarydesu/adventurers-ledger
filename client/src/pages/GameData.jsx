@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {addBrew, addBrewFrom, brewAddress, chooseAddress, chooseZip, currentChoice, deleteBrews, keepBrewAddress, lastBrewAddress, listBrews,
 	loginFor, takeBrews} from "../backend/static/hosted-source.js";
-import {MAX_BREWS_SIZE} from "../backend/static/tables.js";
+import {MAX_BREWS_SIZE} from "../backend/static/table-invite.js";
 import {loginHeaders} from "../backend/static/fetch-loader.js";
 import {get, post} from "../lib/api.js";
 import {useApp} from "../lib/app.jsx";
