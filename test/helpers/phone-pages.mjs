@@ -533,8 +533,9 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("Foundry dialog");
 	await page.keyboard.press("Escape");
 
-	// The print view: the sheet is for paper, so only the choice of the spell cards is checked.
 	await page.goto(`${home}/print`);
+	await expect(page.locator(".print-page").first()).toBeVisible();
+	await check("print, sheet");
 	await page.getByRole("button", {name: "Spell cards", exact: true}).click();
 	await expect(page.locator(".spell-cards-choice").getByRole("status")).toContainText("Cards:");
 	for (const more of await page.locator(".spell-cards-choice summary").all()) await more.click();

@@ -227,9 +227,16 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .rd__list--plain { list-style: none; padding-left: 8px; }
 .rd__list li { margin-bottom: 3px; }
 .rd__table { border-collapse: collapse; margin: 6px 0 10px; width: 100%; font-size: 13px; }
+/* A table that is wider than its place scrolls on its own, so the page keeps its width. */
+.rd__table-box { margin: 6px 0 10px; overflow-x: auto; }
+.rd__table-box .rd__table { margin: 0; }
 .rd__table caption { font-weight: 700; text-align: left; padding: 3px 0; }
 .rd__table th { text-align: left; border-bottom: 1px solid var(--c-border); padding: 2px 6px; font-weight: 700; }
 .rd__table td { padding: 2px 6px; vertical-align: top; }
+@media (max-width: 370px) {
+	.rd__table { font-size: 12px; }
+	.rd__table th, .rd__table td { padding: 2px 3px; }
+}
 .rd__table tbody tr:nth-child(odd) { background: var(--c-stripe); }
 /* The line that a roll on the table gave. The space around it keeps it clear of the dice log at the bottom. */
 .rd__hit { scroll-margin: 60px 0 190px; }
@@ -1018,6 +1025,7 @@ main:has(~ .dice-panel--last .roll__text) { padding-bottom: 290px; }
 	.print-page { page-break-after: always; }
 	.panel, .stat, .crew-row { break-inside: avoid; }
 	a { color: #000; }
+	.rd__table-box { overflow: visible; }
 	.rd__table-die { padding: 0; border: 0; background: none; color: inherit; }
 	.rd__table-die svg { display: none; }
 	.rd__table tbody tr.rd__hit { outline: 0; background: none; }

@@ -6,7 +6,7 @@ import {longSpell} from "../fixtures/spell-fixtures.mjs";
 import {wordsOfEntries, wordsOfText} from "../helpers/spell-words.mjs";
 import {expect, test} from "@playwright/test";
 import fs from "node:fs/promises";
-import {cardMenu, flow, importCharacter, page, priestCharacter} from "../helpers/flows.mjs";
+import {addHomebrew, cardMenu, flow, importCharacter, noSideScrollNow, page, priestCharacter} from "../helpers/flows.mjs";
 
 flow({hero: true});
 
@@ -31,6 +31,33 @@ test("print view: every spell of the character, each once and with what gives it
 	const fighter = await printed({...priestCharacter("Paper Fighter"), subclasses: {}, pools: {}, inventory: [lamp], levels: [{class: "fighter|tst", hp: null}]});
 	await expect(fighter.spells).toContainText("Other spells");
 	await expect(fighter.spells).not.toContainText("Spell slots");
+});
+
+// test/monkey found this: the table made the page wider than the phone, and the button that closes a dialog was off the screen.
+test("print view on a phone: a wide table of a feature scrolls in its own box, and paper shows all of it", async () => {
+	const labels = ["Emberdraconic", "Bronzewingspan", "Obsidianscales", "Verdantblossom", "Chronowarden"];
+	await addHomebrew("wide-table.json", {
+		_meta: {sources: [{json: "HBWIDE", full: "Wide Table", abbreviation: "HBWIDE"}]},
+		race: [{name: "Widefolk", source: "HBWIDE", size: ["M"], speed: 30, entries: [
+			{type: "entries", name: "Wide Lore", entries: [{type: "table", caption: "Lore", colLabels: labels, rows: [labels]}]},
+		]}],
+	});
+	await importCharacter({...priestCharacter("Paper Phone"), species: {key: "widefolk|hbwide"}});
+	const size = page.viewportSize();
+	await page.setViewportSize({width: 390, height: 844});
+	try {
+		await page.goto(page.url().replace(/\/sheet.*$/, "/print"));
+		const table = page.locator(".rd__table", {hasText: "Chronowarden"});
+		await expect(table).toBeVisible();
+		await noSideScrollNow();
+		await table.getByText("Chronowarden").last().scrollIntoViewIfNeeded();
+		await expect(table.getByText("Chronowarden").last()).toBeInViewport({ratio: 0.9});
+		await page.emulateMedia({media: "print"});
+		expect(await table.evaluate(el => getComputedStyle(el.parentElement).overflowX)).toBe("visible");
+	} finally {
+		await page.emulateMedia({media: null});
+		await page.setViewportSize(size);
+	}
 });
 
 test("print view: spell cards, with the choice of the spells, the count and the whole text", async () => {
