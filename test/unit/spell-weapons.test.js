@@ -7,7 +7,7 @@ import {fixtureData} from "../helpers/keeper.mjs";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {restState} from "../../shared/engine/rest.js";
-import {adjustRoll} from "../../shared/engine/roll-mods.js";
+import {addedDice, adjustRoll, d20Tags} from "../../shared/engine/roll-mods.js";
 import {activeSpellEffects, helpfulOptions, isHarmful, offeredSpellEffects, putSpellEffect, spellEffect, weaponsForSpell} from "../../shared/engine/spell-effects.js";
 import {spellValues} from "../../shared/engine/spell-values.js";
 import {newCharacter, newState, validateState} from "../../shared/character.js";
@@ -139,6 +139,7 @@ test("Hunter's Mark gives the extra damage and the note, in both rules", () => {
 	for (const [ruleset, source] of RULES) {
 		const {sheet, char, idx} = heroWith(ruleset, [spell("Hunter's Mark", source)], [[named("Hunter's Mark", source)]]);
 		assert.equal(adjustRoll({expression: "1d8", tags: ["damage"]}, sheet.rollMods).expression, "1d8+1d6", ruleset);
+		assert.deepEqual(addedDice(sheet.rollMods, d20Tags.damage), [{name: "Hunter's Mark", dice: "+1d6", note: "marked"}]);
 		assert.ok(sheet.rollNotes.some(({name, targets}) => name === "Hunter's Mark" && targets.includes("skill.survival")));
 		assert.equal(activeSpellEffects(char.state, idx)[0].name, "Hunter's Mark");
 	}
@@ -183,4 +184,33 @@ test("Silence protects from thunder in both rules, and only the Friends of the 2
 		assert.deepEqual(sheet.immune, ["thunder"], ruleset);
 		assert.equal(offeredSpellEffects(idx, ruleset).some(({name}) => name === "Friends"), ruleset === "2014");
 	}
+});
+
+test("the extra damage of a mark in homebrew names its target too, and the one for all attacks has no note", () => {
+	const [mark] = read("Until the spell ends, you deal an extra {@damage 1d8} cold damage to the target whenever you hit it with a weapon attack.").changes;
+	assert.deepEqual(mark, {target: "damage", dice: "1d8", note: "marked"});
+	assert.equal(read("For the duration, you deal an extra {@damage 1d8} cold damage when you hit with a weapon attack.").changes[0].note, undefined);
+});
+
+test("what weakens the target does not count for the caster of the same spell", () => {
+	const leech = read("On a failed save, the creature takes a -2 penalty to AC and you gain a +2 bonus to AC for the duration of the spell.");
+	assert.deepEqual([leech.values, leech.changes, leech.harmful], [{rules: [{ac: 2}]}, [], undefined]);
+	const duel = read("For the duration, you gain a +2 bonus to AC, the target has disadvantage on attack rolls against creatures other than you, and the first time the target flees, they must succeed on a Charisma saving throw.");
+	assert.deepEqual(duel.values, {rules: [{ac: 2}]});
+	// One creature can have both.
+	const bone = read("For the duration, the target's speed is halved, and it has resistance to piercing damage.");
+	assert.deepEqual(bone.values, {resist: ["piercing"], rules: [{speedTimes: 0.5}]});
+});
+
+test("an effect that goes on in the next sentence ends at the next turn too", () => {
+	const mist = "must succeed on a Charisma saving throw or be sad until the end of its next turn. An affected creature's speed is halved, and it has disadvantage on attack rolls.";
+	assert.equal(read(`Each creature in the mist ${mist}`), null);
+	assert.equal(read("Each target can be affected for the duration. An affected target's speed is halved.").values.rules[0].speedTimes, 0.5);
+});
+
+test("a form that the data has inside the other one is an option of its own", () => {
+	const warrior = {type: "entries", name: "Red Form", entries: ["You gain a +1 bonus to AC."]};
+	const scholar = {type: "entries", name: "Blue Form", entries: ["You have advantage on Wisdom saving throws.", warrior]};
+	const {values, changes, options} = read(["You choose one of the following forms: Blue Form or Red Form.", scholar]);
+	assert.deepEqual([values, changes, options.map(({label}) => label)], [{}, [], ["Blue Form", "Red Form"]]);
 });
