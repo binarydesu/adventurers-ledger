@@ -523,6 +523,7 @@ test("a character without a party has its own allowed sources", async ({browser}
 	await expect(source("TST")).toBeChecked();
 	await save().click();
 	const off = page.getByTestId("blocked-parts");
+	await off.getByRole("button", {name: "Details"}).click();
 	await expect(off).toContainText("Your allowed sources switch off some parts of this character");
 	// The app saves a moment after the change. A reload before that would lose it.
 	await expect.poll(() => page.evaluate(() => new Promise(resolve => {

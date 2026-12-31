@@ -181,7 +181,7 @@ test("party settings: Honor and Sanity are abilities of each character, from the
 		await expect.poll(async () => (await call("get", `/characters/${character.id}`)).character.data.state.scoreChange).toEqual({san: -1});
 
 		// Without Honor, its score stays in the document. Later the DM takes it back in.
-		await setVariant("Honor", "None - the standard rules");
+		await setVariant("Honor", "Standard rules");
 		await page.goto(`/#/c/${character.id}/sheet`);
 		await expect(page.locator(".ability-card")).toHaveCount(7);
 		expect((await call("get", `/characters/${character.id}`)).character.data.abilities.more).toEqual({hon: 11, san: 15});
@@ -237,7 +237,7 @@ test("party settings: with spell points, a cast spends points, and without them 
 		await page.goto(`/#/party/${party.id}`);
 		await expect(page.locator(".crew-row")).toContainText("Spell points 1/14");
 		// Without the variant, the slots are as they were.
-		await setVariant("None - the standard rules");
+		await setVariant("Standard rules");
 		await openSpells();
 		await expect(panel).toHaveCount(0);
 		await expect(page.getByRole("group", {name: "1st slots"}).locator(".pip.used")).toHaveCount(1);
@@ -260,7 +260,7 @@ test("party settings: a book adds its skills to every sheet, and a new character
 		await page.goto(`/#/party/${party.id}/settings`);
 		await page.reload();
 		const list = page.getByLabel("Skills", {exact: true});
-		await expect(list.locator("option")).toHaveText(["None - the standard rules", "Arcadia Issue 11"]);
+		await expect(list.locator("option")).toHaveText(["Standard rules", "Arcadia Issue 11"]);
 		await list.selectOption({label: "Arcadia Issue 11"});
 		await expect(page.getByText("Saved", {exact: true})).toBeVisible();
 		await page.goto(`/#/c/${character.id}/sheet`);

@@ -12,9 +12,8 @@ repository.
 - The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
-- Before 1.0, only five new parts still come: the safer way to keep the characters, weapon mastery, the check of the
-  2014 rules, a better builder and level-up, and an invite link that works while the table is closed. After them, there are
-  only corrections until 1.0. See [VERSIONS.md](VERSIONS.md).
+- Version 1.0 is complete: new functions still come before it. The stop for new functions comes after 1.0. See
+  [VERSIONS.md](VERSIONS.md).
 - The game evenings before 1.0 use the static edition, as a page of a 5etools site. There are two, at least one week apart,
   with an update of the page between them, and one practice of the change of the browser of the DM.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.

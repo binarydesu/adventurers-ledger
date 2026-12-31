@@ -181,7 +181,7 @@ test("party: a member cannot act as the DM", async () => {
 	assert.equal((await bob.req("POST", "/api/parties/join", {body: {code: "AAAAAAAA", characterId: bobChar.id}})).status, 404);
 	// A new character asks first what the party allows.
 	const looked = await bob.req("POST", "/api/parties/look", {body: {code: party.inviteCode.toLowerCase()}});
-	assert.deepEqual(looked.data, {party: {name: "Table", ruleset: "2024", sourcePolicy: party.sourcePolicy, variants: null}});
+	assert.deepEqual(looked.data, {party: {name: "Table", dm: "alice", ruleset: "2024", sourcePolicy: party.sourcePolicy, variants: null}});
 	assert.equal((await bob.req("POST", "/api/parties/look", {body: {code: "AAAAAAAA"}})).status, 404);
 	assert.equal((await bob.req("POST", "/api/parties/look", {body: {code: "no"}})).status, 400);
 	const joined = await bob.req("POST", "/api/parties/join", {body: {code: party.inviteCode, characterId: bobChar.id}});

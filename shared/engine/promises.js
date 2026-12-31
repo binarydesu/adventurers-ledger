@@ -77,6 +77,14 @@ export const PROMISES = {
 		facets: ["senses"],
 	},
 	attack: {form: anyOf(raw`${NUMBER}\battack rolls?\b`), not: /\bsubtract/i, facets: ["attacks", "spellcasting"]},
+	attackAbility: {
+		form: anyOf(
+			raw`\byou (?:can|may|must) (?:choose to )?(?:use|add) (?:your|its|the) [^.]{3,40}\bmodifier\b[^.]*`
+				+ raw`\b(?:instead of|in place of|rather than)\b[^.]*\b(?:strength|dexterity)\b`,
+		),
+		not: /^(?![^.]*\battack)|\b(?:checks?|saving throws?)\b/i,
+		facets: ["attacks"],
+	},
 	damage: {
 		form: anyOf(raw`${NUMBER}\bdamage rolls?\b`, raw`\b(?:deals?|takes?) (?:an )?(?:extra|additional) (?:\d|${DAMAGE}|damage)`),
 		facets: ["attacks", "spellcasting", "classDice"],

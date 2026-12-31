@@ -59,8 +59,10 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		boost: (id, kind) => (boosts.get(id) || []).map(one => part(one.name, one[kind])),
 		/** The dice that it adds to a hit, each with its type and with the name of what gives it. */
 		boostDice: id => (boosts.get(id) || []).filter(one => one.dice).map(({name, dice, type}) => ({dice, type, from: name})),
-		/** {ability, die} of a weapon that a spell such as Shillelagh changes. */
-		changed: id => (boosts.get(id) || []).find(one => one.ability) || {},
+		/** The die that a spell such as Shillelagh gives the weapon, or undefined. */
+		changedDie: id => (boosts.get(id) || []).find(one => one.die)?.die,
+		/** What gives the weapon another ability or the proficiency: [{name, ability, canUse}]. */
+		abilities: id => (boosts.get(id) || []).filter(one => one.ability),
 		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
 		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
 	};
@@ -129,8 +131,8 @@ function abilityOfWeapon ({mod}, {item, active}, {isRanged, canUseBoth}) {
 /** `own` {ability, optional} is an ability that the weapon uses instead, or that it can use (`optional`). */
 function weaponAttack (facts, style, {entry, item: usual, active, own = null, isKnown = false}) {
 	const {mod, pb, prof, ruleset, inventory} = facts;
-	const changed = style.changed(entry.id);
-	const item = changed.die ? {...usual, dmg1: changed.die, ...(usual.dmg2 ? {dmg2: changed.die} : {})} : usual;
+	const die = style.changedDie(entry.id);
+	const item = die ? {...usual, dmg1: die, ...(usual.dmg2 ? {dmg2: die} : {})} : usual;
 	const properties = propertyCodes(item);
 	const isRanged = itemTypeCode(item) === "R";
 	const isThrown = properties.includes("T");
@@ -138,9 +140,12 @@ function weaponAttack (facts, style, {entry, item: usual, active, own = null, is
 	const monkDie = isMonk ? style.martialArts : null;
 	let ability = abilityOfWeapon(facts, {item, active}, {isRanged, canUseBoth: properties.includes("F") || monkDie});
 	if (own && (!own.optional || mod[own.ability] > mod[ability])) ({ability} = own);
-	if (changed.ability && mod[changed.ability] > mod[ability]) ({ability} = changed);
+	const others = style.abilities(entry.id);
+	const better = others.filter(one => mod[one.ability] > mod[ability]).sort((a, b) => mod[b.ability] - mod[a.ability])[0];
+	if (better) ({ability} = better);
+	const ofAbility = {...abilityPart(facts, ability), ...(better ? {from: better.name} : {})};
 
-	const proficient = isKnown || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
+	const proficient = isKnown || others.some(one => one.canUse) || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
 	const ammo = weaponAmmo(entry, item, inventory);
 	const magicParts = prop => [
 		part(itemLabel(item), active ? weaponBonus(item, prop) : 0), ...(ammo?.item ? [part(itemLabel(ammo.item), weaponBonus(ammo.item, prop))] : []),
@@ -148,14 +153,14 @@ function weaponAttack (facts, style, {entry, item: usual, active, own = null, is
 	const [magicAttack, magicDamage] = [magicParts("bonusWeaponAttack"), magicParts("bonusWeaponDamage")];
 	const magic = {attack: totalOf(magicAttack), damage: totalOf(magicDamage)};
 	const toHitParts = [
-		abilityPart(facts, ability), proficiencyPart(proficient ? pb : 0), ...magicAttack, ...(isRanged ? style.ranged : []), ...style.toHit,
+		ofAbility, proficiencyPart(proficient ? pb : 0), ...magicAttack, ...(isRanged ? style.ranged : []), ...style.toHit,
 		...style.boost(entry.id, "attack"),
 	];
 	const toHit = totalOf(toHitParts);
 	const ofTexts = facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name)))
 		.map(({rule, named: {name}}) => part(name, rule.weaponDamage));
 	const damageParts = [
-		abilityPart(facts, ability), ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
+		ofAbility, ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
 		...(isThrown && isRanged ? style.thrown : []), ...style.boost(entry.id, "damage"),
 	];
 	const bonus = totalOf(damageParts);

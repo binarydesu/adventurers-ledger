@@ -85,3 +85,14 @@ export function applyHeal (s, amount, max) {
 	s.hp.current = Math.min(max, (s.hp.current ?? max) + amount);
 	if (s.hp.current > 0) s.deathSaves = {success: 0, fail: 0};
 }
+
+/**
+ * The character after its maximum of hit points has changed for good, for example at a new level. The damage that it has
+ * stays the same, so the hit points go up and down with the maximum. A character at 0 hit points stays there.
+ */
+export function withSameDamage (char, maxBefore, maxAfter) {
+	const current = char.state?.hp?.current;
+	if (current == null || current <= 0) return char;
+	const hitPoints = Math.min(maxAfter, Math.max(1, current + maxAfter - maxBefore));
+	return {...char, state: {...char.state, hp: {...char.state.hp, current: hitPoints}}};
+}

@@ -20,6 +20,7 @@ import {LevelsDialog} from "../components/party/Levels.jsx";
 import {PartyCards} from "../components/party/PartyCards.jsx";
 import {CreatePartyForm} from "../components/party/CreatePartyForm.jsx";
 import {JoinPartyForm} from "../components/party/JoinPartyForm.jsx";
+import {InviteLine, useInviteParty} from "../components/party/InviteLine.jsx";
 import {InviteHomebrew} from "../components/party/InviteHomebrew.jsx";
 import {OlderLinkNotice, useOlderLink} from "../components/party/older-link.jsx";
 import {BlockedJoinDialog} from "../components/party/BlockedJoinDialog.jsx";
@@ -39,9 +40,10 @@ export function PartiesPage ({invite = ""}) {
 	const player = usePlayerName();
 	const [join, setJoin] = useState({code: invite || waitingInvite.get(), characterId: ""});
 	const [restored, setRestored] = useState(null); // the name of a party that came back from the trash
-	const [joined, setJoined] = useState(null); // {party, parts}: joined, but the party does not allow some parts
+	const [joined, setJoined] = useState(null); // {party, parts, characterId}: joined, but the party does not allow some parts
 	// A player of the party opens the link again, the party has a new address, or the DM moved to another browser.
 	const older = useOlderLink(join.code, invite);
+	const invited = useInviteParty(join.code);
 	const {load, error} = usePageLoad(useCallback(async () => {
 		const [p, c] = await Promise.all([get("/api/parties"), get("/api/characters")]);
 		setParties(p.parties);
@@ -65,19 +67,21 @@ export function PartiesPage ({invite = ""}) {
 	};
 	return <div>
 		<h2 className="section-title">{t("party.title")}</h2>
+		{invited && STATIC ? <InviteLine party={invited} /> : null}
 		{STATIC ? <PlayerName player={player} /> : null}
 		{older ? <OlderLinkNotice party={older} /> : null}
 		{hasInvite ? <InviteHomebrew invite={join.code} /> : null}
 		{first ? <p className="muted">{t(STATIC ? "table.none" : "party.none")}</p> : <PartyCards parties={parties} />}
 		<div className="party-forms">
 			<CreatePartyForm player={player} open={first && !hasInvite} />
-			{DEMO ? null : <JoinPartyForm join={join} setJoin={setJoin} free={free} player={player} open={first || hasInvite} onBlocked={setJoined} />}
+			{DEMO ? null : <JoinPartyForm join={join} setJoin={setJoin} invited={invited} free={free} player={player} open={first || hasInvite}
+				onBlocked={setJoined} />}
 		</div>
 		<div className="roster-foot">
 			{restored ? <Banner onClose={() => setRestored(null)}>{t(STATIC ? "trash.partyBackTable" : "trash.partyBack", {name: restored})}</Banner> : null}
 			<Trash kind="parties" list={parties} onRestored={restore} />
 		</div>
-		{joined ? <BlockedJoinDialog joined={joined} characterId={join.characterId} onLeft={left} /> : null}
+		{joined ? <BlockedJoinDialog joined={joined} characterId={joined.characterId} onLeft={left} /> : null}
 	</div>;
 }
 

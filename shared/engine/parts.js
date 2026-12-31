@@ -5,7 +5,7 @@ import {sum} from "./numbers.js";
 /**
  * A part is {name, value} for something that has a name in the data or from the player, such as "Ring of Protection",
  * and {label, value} for a word of the app: "ability.dex", "base", "proficiency", "halfProficiency", "expertise",
- * "advantage", "disadvantage", "skill" or "custom".
+ * "advantage", "disadvantage", "skill" or "custom". `from` names the feature that lets an attack use another ability.
  */
 export const named = (name, value) => ({name, value});
 export const labeled = (label, value) => ({label, value});

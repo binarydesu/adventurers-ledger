@@ -9,11 +9,12 @@ const LISTS = [...DEFENSE_KINDS, "skills", "expertise", "saves"];
 const numberOf = (bonus, given) => (typeof bonus === "function" ? bonus(given) : bonus);
 
 /** What changes for some attacks. `of` is "melee" or "ranged" when the boost is for all attacks of this kind. */
-const rowOfBoost = ({attack, damage, dice, type, on, words}, given) => ({
+const rowOfBoost = ({attack, damage, ability, dice, type, on, words}, given) => ({
 	kind: "attackBoost",
 	attack: attack?.(given) || 0,
 	damage: damage?.(given) || 0,
 	words: words || null,
+	...(ability ? {ability} : {}),
 	...(dice ? {dice, type} : {}),
 	...(on.kind && !words ? {of: on.kind} : {}),
 });

@@ -9,7 +9,7 @@ import {availableOptions} from "@shared/engine/randomize.js";
 import {levelChanges, levelSwaps} from "@shared/engine/level-changes.js";
 import {displayName} from "@shared/util.js";
 import {XpLine} from "../components/party/Levels.jsx";
-import {applyLevel, classChoice, previewLevel, rolledHp} from "../components/builder/level-up.js";
+import {applyLevel, classChoice, previewLevel, rolledHp, withLevelHp} from "../components/builder/level-up.js";
 import {useLevelUpResult} from "../components/builder/level-up-result.js";
 import {LevelUpDone} from "../components/builder/LevelUpDone.jsx";
 import {LevelUpClass} from "../components/builder/LevelUpClass.jsx";
@@ -78,7 +78,8 @@ export function LevelUpPage ({id}) {
 	const levels = char.levels || [];
 	const nextLevel = levels.length + 1;
 	if (outcome.done) {
-		return <LevelUpDone char={char} result={result} shown={outcome.shown} lost={outcome.lost} update={C.update} policy={C.policy} onDone={finish} />;
+		const update = next => C.update(withLevelHp({char: next, idx, result, policy: C.policy}));
+		return <LevelUpDone char={char} result={result} shown={outcome.shown} lost={outcome.lost} update={update} policy={C.policy} onDone={finish} />;
 	}
 	if (levels.length >= 20) return <div className="alert alert-info">{t("levelup.max")}</div>;
 	if (!levels.length) {

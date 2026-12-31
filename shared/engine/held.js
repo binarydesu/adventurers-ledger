@@ -2,8 +2,10 @@
 // answers whether something is missing. What the rules data does not have for the rules version is never missing: then
 // the app does not know it, or the player cannot get it.
 import {pactName} from "../prerequisite.js";
-import {lc, parseUid, stripTags} from "../util.js";
+import {lc, parseUid, plainName, stripTags} from "../util.js";
+import {findSpell, spellFilter} from "./collect/spell-search.js";
 import {optionRefs} from "./feature-refs.js";
+import {allTexts} from "./feature-text.js";
 
 const wordsOf = text => ` ${lc(text).split(/[^\p{L}\p{N}'’-]+/u).filter(Boolean).join(" ")} `;
 /** Whether a name has these words: "Additional Fighting Style" has "Fighting Style", and "Half-Elf" does not have "Elf". */
@@ -22,6 +24,8 @@ function namesOfClass (cls) {
 	return [cls.name, cls._copy?.name, ...reskinned].filter(Boolean);
 }
 
+const DEALS_DAMAGE = /\bdeals damage\b/i;
+
 export class Held {
 	/**
 	 * @param {object} parts
@@ -32,9 +36,10 @@ export class Held {
 	 * @param {Set<string>} parts.poolTypes the types of optional features that the Pools of the character offer
 	 * @param {number|null} [parts.poolLevel] for an option of a class: the level in this class. A prerequisite then means
 	 *   this level, also when a homebrew class takes the options of another class.
+	 * @param {object[]} [parts.spells] the entries of all spells that the character has
 	 */
-	constructor ({rules, features, background, classes, poolTypes, poolLevel = null}) {
-		Object.assign(this, {rules, idx: rules.idx, features, background, classes, poolTypes, poolLevel});
+	constructor ({rules, features, background, classes, poolTypes, poolLevel = null, spells = []}) {
+		Object.assign(this, {rules, idx: rules.idx, features, background, classes, poolTypes, poolLevel, spells});
 	}
 
 	/** Whether the data has an entry with this name for the rules version of the character. `kind` as for `rules.fits`. */
@@ -71,6 +76,34 @@ export class Held {
 		const isInPool = option => (option?.featureType || []).some(type => this.poolTypes.has(type));
 		const isOffered = uid => isNamed(parseUid(uid).name, name) && !isInPool(this.idx.optionalfeatures.get(parseUid(uid).key));
 		return this.features.some(feature => optionRefs(feature.entries).some(isOffered));
+	}
+
+	/**
+	 * `wanted` is a name such as "eldritch blast#c", or a filter with its words: {choose: "level=0|class=Warlock", entry: "a
+	 * Warlock Cantrip That Deals Damage"}. "hex/curse#x" means a spell or a feature that curses.
+	 */
+	lacksSpell (wanted) {
+		if (typeof wanted === "string") {
+			const [uid, mark] = wanted.split("#");
+			const [name, ...others] = mark === "x" ? uid.split("/") : [uid];
+			return this.#lacksSpellNamed(name) && !others.some(word => this.#isInTexts(word));
+		}
+		if (typeof wanted?.choose !== "string") return false;
+		const isOfFilter = spellFilter(this.rules, wanted.choose);
+		const isHarmful = DEALS_DAMAGE.test(wanted.entry) ? spell => spell.damageInflict?.length > 0 : () => true;
+		const isWanted = spell => isOfFilter(spell) && isHarmful(spell);
+		return !this.spells.some(isWanted) && hasOne(this.idx.spells, spell => isWanted(spell) && this.rules.allowsSpell(spell));
+	}
+
+	/** A print of the spell in another book counts too. */
+	#lacksSpellNamed (uid) {
+		const {ent} = findSpell(this.rules, uid);
+		if (!ent || !this.rules.allowsSpell(ent)) return false;
+		return !this.spells.some(spell => plainName(spell.name) === plainName(ent.name));
+	}
+
+	#isInTexts (word) {
+		return this.features.some(({entries}) => allTexts(entries).some(text => wordsOf(text).includes(` ${word}`)));
 	}
 
 	/** Without a background, the player can still choose the right one. A custom background can stand for any other one. */

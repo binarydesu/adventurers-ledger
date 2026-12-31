@@ -4,6 +4,7 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {useCharacter} from "../lib/character.js";
 import {newCharacterId} from "../lib/new-character.js";
+import {NoticeLine} from "../components/NoticeLine.jsx";
 import {BlockedParts} from "../components/sources/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {useMissedEvents, usePartyEvents} from "../lib/live.js";
@@ -77,7 +78,6 @@ export function SheetPage ({id}) {
 	const C = useCharacter(id);
 	useEffect(() => newCharacterId.done(id), [id]);
 	const narrow = useNarrow();
-	const vitals = useRef(null);
 	const [chosenTab, setTab] = useState("main");
 	const [restKind, setRestKind] = useState(null); // "short" or "long" while the dialog of a rest is open
 	const [restUndo, setRestUndo] = useRestUndo(id);
@@ -191,7 +191,7 @@ export function SheetPage ({id}) {
 		<RollModeBar sheet={sheet} mode={rollMode} onMode={setRollMode} conditions={sheet.rollMods.some(m => m.source === "condition")}
 			ignoreConditions={ignoreConditions} onIgnoreConditions={setIgnoreConditions} />
 		<SaveConflicts C={C} />
-		<BlockedParts char={char} party={C.party} />
+		<BlockedParts key={`blocked-${id}`} id={id} char={char} party={C.party} />
 		{readOnly ? null : <NotAppliedBanner key={id} id={id} warnings={result.warnings} />}
 		{signal && !readOnly
 			? <PartySignalBanner key={signal.id} id={id} signal={signal} rests={rests} onDismiss={partySignal.dismiss} onRest={setRestKind} />
@@ -204,19 +204,19 @@ export function SheetPage ({id}) {
 				onClose={() => setRestKind(null)} onTake={takeRest} />
 			: null}
 		{result.pending && !readOnly
-			? <div className="alert alert-warning no-print">
-				{t("sheet.pendingBanner", {n: result.pending})} <a href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a>
-			</div>
+			? <NoticeLine key={`pending-${id}`} id={`pending.${id}`} mark={`level ${sheet.totalLevel}`} testId="pending-decisions"
+				text={t(result.pending > 1 ? "sheet.pendingBanner" : "sheet.pendingBannerOne", {n: result.pending})}
+				action={<a className="btn btn-xs" href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a>} />
 			: null}
 		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} form={form} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
-			onShortRest={() => setRestKind("short")} boxRef={vitals} />
+			onShortRest={() => setRestKind("short")} />
 		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} />
 		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
 			canEdit={C.canEditState} />
 		<div className="sheet-grid">
 			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill}>{cards}</SkillsPanel>}
 			<div>
-				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={acOf(sheet, form)} hp={hp} />
+				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} ac={acOf(sheet, form)} hp={hp} />
 				{tabContent()}
 			</div>
 		</div>

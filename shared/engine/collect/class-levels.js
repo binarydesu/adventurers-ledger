@@ -209,7 +209,9 @@ export class ClassLevels {
 			adds: !replaces.length && lc(feat.source) === "tce",
 			optional: true,
 		};
-		const options = ["no", "yes"].map((label, value) => ({value, label, labelKey: `choice.optionalFeature.${label}`}));
+		const options = ["no", "yes"].map((label, value) => ({
+			value, label, labelKey: `choice.optionalFeature.${label}`, ...(value ? {gives: {name: feat.name, source: feat.source}} : {}),
+		}));
 		const params = {name: feat.name};
 		return this.decisions.choose({id, type: "alt", labelKey: "choice.optionalFeature", params, origin, optional: true, help, options}) === 1;
 	}

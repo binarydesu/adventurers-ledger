@@ -9,6 +9,7 @@ import {rulesOfItem} from "./item-template.js";
 import {ruledItem} from "./ruled-item.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
+import {isCoreBook, makeSourceFilter} from "./sources.js";
 
 /** "M|XPHB" -> "M" */
 export function itemTypeCode (item) {
@@ -29,6 +30,13 @@ export function isShield (item) {
 
 export function isWeapon (item) {
 	return Boolean(item?.weapon) || ["M", "R"].includes(itemTypeCode(item)) || item?.weaponCategory != null;
+}
+
+const NOT_MAGIC = [undefined, null, "none", "unknown"];
+/** A plain weapon has no rarity. */
+export function isMagicWeapon (item) {
+	const hasBonus = ["bonusWeapon", "bonusWeaponAttack", "bonusWeaponDamage"].some(field => item[field]);
+	return isWeapon(item) && (hasBonus || !NOT_MAGIC.includes(item.rarity));
 }
 
 function parseBonus (v) {
@@ -292,21 +300,31 @@ const EQUIPMENT_TYPE_TESTS = {
 		focusSpellcastingHoly: it => itemTypeCode(it) === "SCF" && /amulet|emblem|reliquary|holy/i.test(it.name),
 };
 
+const LATER_AGES = new Set(["renaissance", "modern", "futuristic"]);
+/** 5etools marks firearms and other goods of later times. */
+export const isOfLaterAge = item => LATER_AGES.has(item.age);
+
 /**
  * Items for an equipment "equipmentType" placeholder (starting equipment).
  * 5etools keeps some of them in the base items (weapons, tools, focuses) and some in the normal items
  * (gaming sets), so both lists count. Magic items never count.
+ * `policy` has the allowed sources. Firearms and other goods of later ages are there only if the list of allowed sources
+ * names their book, and it is no core book: the core books have them as an idea for the DM. A list that would be empty
+ * goes without the first rule, and then without the second one.
  */
-export function equipmentTypeOptions (idx, ruleset, equipmentType) {
+export function equipmentTypeOptions (idx, ruleset, equipmentType, policy) {
 	// The name comes from game data: an own-property check keeps "constructor" and "__proto__" out.
 	const pred = Object.hasOwn(EQUIPMENT_TYPE_TESTS, equipmentType) ? EQUIPMENT_TYPE_TESTS[equipmentType] : null;
 	if (!pred) return [];
-	const out = new Set();
-	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {
-		if (it.rarity && it.rarity !== "none") continue;
-		if (ruleset === "2024" && it.edition === "classic") continue;
-		if (ruleset === "2014" && it.edition === "one") continue;
-		if (pred(it)) out.add(entKey(it.name, it.source));
-	}
-	return [...out].sort();
+	const fitting = [...idx.baseitems.values(), ...idx.items.values()].filter(it => {
+		if (it.rarity && it.rarity !== "none") return false;
+		if (ruleset === "2024" && it.edition === "classic") return false;
+		if (ruleset === "2014" && it.edition === "one") return false;
+		return pred(it);
+	});
+	const isAllowed = makeSourceFilter(policy);
+	const isNamed = source => policy?.mode === "whitelist" && isAllowed(source) && !isCoreBook(source);
+	const usual = fitting.filter(it => !isOfLaterAge(it) || isNamed(it.source));
+	const found = [usual.filter(it => isAllowed(it.source)), usual, fitting].find(list => list.length) || [];
+	return [...new Set(found.map(it => entKey(it.name, it.source)))].sort();
 }

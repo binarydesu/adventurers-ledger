@@ -11,7 +11,7 @@ test("roster: the whole card opens the sheet, and the rare actions are in a menu
 	const card = page.locator(".card", {hasText: "Ser Test"});
 	for (const name of ["Sheet", "Build", "Party"]) await expect(card.getByRole("button", {name, exact: true})).toBeVisible();
 	await expect(card.getByRole("button", {name: "Delete", exact: true})).toHaveCount(0);
-	for (const name of ["Print", "Clone", "Export (JSON file)", "Export for Foundry VTT…", "Delete"]) {
+	for (const name of ["Print", "Clone", "Save as a file", "Export for Foundry VTT…", "Delete"]) {
 		const entry = await cardMenu(card, name);
 		await expect(entry).toBeVisible();
 		// The menu lies over the cards after it.
