@@ -31,9 +31,9 @@ const BULLET = /^[•*–-] ?(?=[a-z])/i;
  */
 const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
-const STARTS = /\b(?:while|(?:as|so) long as(?! normal\b)|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
+const STARTS = /\b(?:while|(?<=^)(?:as|so) long as you\b|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** With such words, a sentence of `STARTS` is about a state, a time or a condition. "Whenever a creature hits you" is only a moment. */
-const STARTS_STATE = new RegExp("\\b(?:while|(?:as|so) long as(?! normal\\b)|if|until|during|(?:re)?actions?|duration|lasts?|active|activated?"
+const STARTS_STATE = new RegExp("\\b(?:while|(?<=^)(?:as|so) long as you\\b|if|until|during|(?:re)?actions?|duration|lasts?|active|activated?"
 	+ "|for (?:the next |up to )?(?:\\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?"
 	+ "|rag(?:e|es|ing)|enter|assume|become|transform|shift|forms?|stance|mode|use (?:this|your)|do so|summon|infuse|imbue|bond|attune|wear|don)\\b", "i");
 /** The values behind such a sentence belong to another form of the character: "Your totem forms gain the following benefits:". */

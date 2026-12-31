@@ -3,6 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runKeeper} from "../helpers/keeper.mjs";
+import {fixedValues} from "../../shared/engine/fixed-values.js";
 import {RULESETS, ofFeat, ofFeature, ofOption, ofTrait, sheetOf} from "../helpers/places.mjs";
 
 /** Calls `check` for each of the two rules versions and each place in `places`. */
@@ -389,4 +390,13 @@ test("values of a state, a form or a choice are not given for good", () => {
 		for (const text of hidden) assert.deepEqual(read(text).resist, [], `${where}: ${JSON.stringify(text)}`);
 		for (const text of open) assert.deepEqual(read(text).resist, ["fire"], `${where}: ${JSON.stringify(text)}`);
 	});
+});
+
+test("the words \"as long as\" in the middle of a story take no feature away", () => {
+	for (const story of ["You can store any number of things so long as they fit inside.", "You and your friends win as long as you stand together."]) {
+		const {bound} = fixedValues({level: 3, entries: [story, {type: "refClassFeature", classFeature: "Kept"}]});
+		assert.equal(bound.size, 0, story);
+	}
+	const {bound} = fixedValues({level: 3, entries: ["As long as you are blinded, you gain this benefit:", {type: "refClassFeature", classFeature: "Kept"}]});
+	assert.equal(bound.get("Kept"), "time");
 });
