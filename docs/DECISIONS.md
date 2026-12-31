@@ -115,3 +115,8 @@ repository.
 - An effect whose time is over ends by itself, and "On again" brings it back. The app does not ask before.
 - What lasts longer than 1 minute has no duration, because nobody counts so many turns. A rest ends it.
 - A state that the player can extend each turn, such as the rage of the 2024 rules, does not end by itself.
+- Cover is a switch of the player, because the app does not know the map. A rest ends it. Total cover is no switch, because
+  no attack can target the character.
+- Coins have weight. Who carries more than the capacity gets a mark, and the speed stays, because the DM decides how strict
+  the table is. The variant "Encumbrance" of the 2014 rules changes the speed and the rolls. The 2024 rules do not have it.
+- The app shows how far a character jumps. It does not count the feet of movement in a turn.

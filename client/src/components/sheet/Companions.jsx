@@ -18,9 +18,7 @@ import {decodeMonsterList, allowedMonsters, monsterRow, npcListEntry, monsterCol
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {newItemId} from "@shared/engine/equipment.js";
-import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
-import {diesAtOnce, markDead} from "@shared/engine/damage.js";
-import {hitOf, hitText} from "./HitPoints.jsx";
+import {takeDamage} from "./take-damage.js";
 import {countersNamed, spendUses, usesLeft} from "@shared/engine/counters.js";
 import {LIMITS} from "@shared/character.js";
 import {
@@ -533,33 +531,23 @@ export function FormHpBox ({char, sheet, setState, t}) {
 	const st = char.state;
 	const ws = st.wildShape;
 	const ownMax = sheet.hp.max;
-	// `isHit` is false when a typed new value corrects the pool: that asks for no concentration save.
-	const damage = (n, isHit = true, step = false) => {
+	/** A typed new value corrects the pool: it is no hit, so nothing asks for a concentration save. */
+	const correct = n => {
 		const r = damageWildShape(st, n, ownMax);
 		setState(s => {
-			const before = hpSnapshot(s);
-			const isDead = isHit && diesAtOnce(s, n, ownMax);
 			Object.assign(s, damageWildShape(s, n, ownMax).state);
-			if (isDead) markDead(s);
-			if (isHit) noteHit(s, {id: newItemId(), damage: n, before, step});
 		});
 		if (r.ended) toast(t("comp.ws.ended", {carried: r.carried}), "info");
-		if (isHit && diesAtOnce(st, n, ownMax)) toast(t("sheet.damage.dead", {max: ownMax}), "error");
 	};
 	const heal = n => setState(s => {
 		Object.assign(s, healWildShape(s, n));
 	});
 	// The same typed field as for the own hit points. A form has no temporary hit points of its own.
 	const apply = op => {
-		if (op.kind === "damage") {
-			const hit = hitOf(op, sheet);
-			const text = hitText(t, op, hit, sheet);
-			if (text) toast(text, "info");
-			damage(hit.damage, true, op.step);
-		}
+		if (op.kind === "damage") takeDamage({st, sheet, setState, t, toast}, op);
 		else if (op.kind === "heal") heal(op.n);
 		else if (op.kind !== "set") return false;
-		else if (op.n < ws.hp) damage(ws.hp - op.n, false);
+		else if (op.n < ws.hp) correct(ws.hp - op.n);
 		else heal(op.n - ws.hp);
 		return true;
 	};

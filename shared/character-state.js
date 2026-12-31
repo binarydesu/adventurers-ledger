@@ -2,6 +2,7 @@
 
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {counterOwner} from "./engine/counters.js";
+import {COVER} from "./engine/sheet/cover.js";
 import {cleanSpellEffects} from "./engine/spell-effects.js";
 import {MAX_TIMERS, readTimerKey, timerKeys} from "./engine/timers.js";
 import {MAX_XP} from "./leveling.js";
@@ -223,8 +224,9 @@ export function validateState (s, owner = null) {
 	}
 	if (isObj(st.hitDiceUsed)) out.hitDiceUsed = checkHitDice(st.hitDiceUsed);
 	if (Array.isArray(st.slotsUsed)) out.slotsUsed = out.slotsUsed.map((_, i) => int(st.slotsUsed[i], 0, 20, `state.slotsUsed[${i}]`));
+	if (COVER.has(st.cover)) out.cover = st.cover;
 	out.pactUsed = int(st.pactUsed, 0, 10, "state.pactUsed");
-	// Some fields are only there for a character that uses them: spellPoints, modes, paid, xp, scoreChange,
+	// Some fields are only there for a character that uses them: spellPoints, modes, paid, xp, scoreChange, cover,
 	// masteryMarks, spellEffects, timers, turns and ended.
 	if (isObj(st.spellPoints)) out.spellPoints = checkSpellPoints(st.spellPoints);
 	if (isObj(st.resourcesUsed)) out.resourcesUsed = checkCounters(st.resourcesUsed);

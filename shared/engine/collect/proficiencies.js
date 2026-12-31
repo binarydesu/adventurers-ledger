@@ -15,6 +15,7 @@ export class Proficiencies {
 		this.weaponNames = new Set(); // in lower case without an "s" at the end
 		this.weaponFilters = []; // from `readWeaponFilter`
 		this.tools = new Set();
+		this.expertTools = new Set(); // those with Expertise
 		this.languages = new Set();
 		this.expertise = []; // {count, origin}: skills that the player still picks for Expertise
 		this.sources = new Map(); // "language:elvish" -> [{id, origin}]
@@ -64,6 +65,12 @@ export class Proficiencies {
 	addSkill (name, level = 1) {
 		const skill = this.rules.skills.find(name);
 		if (skill) this.skills.set(skill, Math.max(this.skills.get(skill) || 0, level));
+	}
+
+	/** Expertise in a skill or a tool. */
+	addExpertise (name) {
+		if (this.rules.skills.find(name)) this.addSkill(name, 2);
+		else this.expertTools.add(lc(name));
 	}
 
 	#addSource (key, from = {}) {

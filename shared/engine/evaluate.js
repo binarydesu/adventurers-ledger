@@ -66,10 +66,11 @@ function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, 
 		named,
 		grants: proficiencies.expertise,
 		proficient: [...proficiencies.skills.keys()],
+		tools: proficiencies.tools,
 		ruleset,
 		optionOf: skill => skillOption(rules, skill),
 	}, addPool);
-	for (const skill of expertise) proficiencies.addSkill(skill, 2);
+	for (const name of expertise) proficiencies.addExpertise(name);
 	return pickMasteries({
 		idx,
 		ruleset,

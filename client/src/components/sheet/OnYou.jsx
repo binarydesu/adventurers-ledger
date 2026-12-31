@@ -19,6 +19,7 @@ import {exhaustionLoss} from "@shared/engine/curated.js";
 import {masteryTone} from "@shared/engine/mastery-rules.js";
 import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {effectTone, exhaustionName} from "@shared/engine/roll-mods.js";
+import {COVER} from "@shared/engine/sheet/cover.js";
 import {readTimerKey} from "@shared/engine/timers.js";
 
 /** What the conditions change now: name -> text, such as "disadvantage on attack rolls, ability checks". */
@@ -176,6 +177,12 @@ export function OnYou ({char, sheet, idx, policy, update, setState, onNextTurn =
 	if (st.wildShape) marks.push({
 		key: "form", tone: "form", name: t("comp.ws.inForm", {name: st.wildShape.name}), short: "F", text: sheet.form ? t("comp.ws.body") : null,
 		onEnd: change(s => Object.assign(s, endWildShape(s))), endLabel: t("comp.ws.revertFrom", {name: st.wildShape.name})
+	});
+	if (st.cover) marks.push({
+		key: "cover", name: t(`cover.${st.cover}`), short: "▦", text: t("cover.gives", {n: COVER.get(st.cover)}),
+		onEnd: change(s => {
+			delete s.cover;
+		}), endLabel: t("effects.endOf", {name: t(`cover.${st.cover}`)})
 	});
 	if (st.concentration) {
 		const spell = idx.spells.get(st.concentration);

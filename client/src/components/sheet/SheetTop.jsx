@@ -63,8 +63,8 @@ function Label ({name}) {
 	</span>;
 }
 
-/** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. */
-export function StatStrip ({sheet, roll, modeOf}) {
+/** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. A click on the speed calls `onMovement`. */
+export function StatStrip ({sheet, roll, modeOf, onMovement}) {
 	const t = useT();
 	// A class with an unknown spellcasting ability has no numbers to show.
 	const casters = (sheet.spellcasting?.classes || []).filter(b => b.ability);
@@ -84,11 +84,11 @@ export function StatStrip ({sheet, roll, modeOf}) {
 		<Label name="initiative" />
 			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={d20Tags.initiative} /></span>
 		</button>
-		<div className="stat">
+		<button type="button" className="stat stat--btn" aria-haspopup="dialog" title={t("movement.open")} onClick={onMovement}>
 			<Label name="speed" />
-			<div className="value">{sheet.speed.walk}</div>
-			{sheet.speedZero || others ? <div className="sub">{sheet.speedZero || others}</div> : <div className="sub sub--quiet">{t("common.ft")}</div>}
-		</div>
+			<span className="value">{sheet.speed.walk}</span>
+			{sheet.speedZero || others ? <span className="sub">{sheet.speedZero || others}</span> : <span className="sub sub--quiet">{t("common.ft")}</span>}
+		</button>
 		<div className="stat" title={sheet.pbDie ? t("sheet.pbDieHelp", {bonus: fmtMod(sheet.pb)}) : undefined}>
 			<Label name="pb" />
 			<div className="value">{sheet.pbDie || fmtMod(sheet.pb || profBonus(1))}</div>

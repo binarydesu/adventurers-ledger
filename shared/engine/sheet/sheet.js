@@ -16,10 +16,14 @@ import {actionRows, markAttacksInRows} from "./action-rows.js";
 import {armorClass} from "./armor-class.js";
 import {attackRows, attacksWithLimit} from "./attacks.js";
 import {deathSave, initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
+import {coverOf} from "./cover.js";
 import {factsInForm, formFields} from "./form.js";
 import {heldScrolls} from "./held-scrolls.js";
-import {attunement, carriedWeight, inventoryRows} from "./inventory.js";
+import {attunement, inventoryRows} from "./inventory.js";
+import {carriedLoad, withEncumbrance} from "./load.js";
+import {fallRules, jumps} from "./movement.js";
 import {speeds} from "./speed.js";
+import {toolChecks} from "./tools.js";
 import {characterSpells} from "./spellcasting.js";
 
 /**
@@ -170,6 +174,12 @@ function stateFields ({states, mod, pb, attunedCount}, resources) {
 	}))};
 }
 
+/** The cover of the character: its kind, and the feature that gives it. Only a character in cover has the field. */
+function coverField (facts) {
+	const cover = coverOf(facts);
+	return cover ? {cover: {kind: cover.kind, value: cover.value, by: cover.part.name || null}} : {};
+}
+
 const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toLowerCase()]).filter(Boolean);
 
 /**
@@ -181,7 +191,8 @@ const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toL
  * - `noteMissing(spells)`: adds a note for each spell that the data does not have, and returns the rows of all of them
  * @param {Facts} facts
  */
-export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
+export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
+	const facts = withEncumbrance(given);
 	const {ruleset, variants, pb, classes, named} = facts;
 	const now = factsInForm(facts);
 	const skills = skillChecks(now);
@@ -226,6 +237,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		...formFields(facts),
 		...effectFields(facts),
 		...stateFields(facts, resources),
+		...coverField(now),
 		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named), ...facts.effects.map(({rule}) => rule.criticalFrom || 20)),
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),
@@ -245,7 +257,11 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		standardActions: standardActions(facts.idx.actions, ruleset),
 		inventory,
 		attunement: attuned,
-		carry: carriedWeight(facts),
+		// The body of the form carries the things that the character has in it.
+		carry: carriedLoad({...now, inventory: facts.inventory, size: facts.form?.size || facts.size}),
+		tools: toolChecks(now),
+		jumps: jumps(now),
+		falls: fallRules(now),
 		exhaustion: facts.exhaustion,
 		masteries: facts.mastery.names,
 	};

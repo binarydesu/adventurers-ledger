@@ -5,6 +5,7 @@ import {ARMOR_KINDS, lacksTraining} from "../gear-rules.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
 import {sum} from "../numbers.js";
+import {coverParts} from "./cover.js";
 import {formArmor} from "./form.js";
 import {labeled, named as part, shownParts, totalOf} from "../parts.js";
 import {lc} from "../../util.js";
@@ -116,7 +117,7 @@ export function armorClass (facts) {
 	// The text of a shell can leave worn armor without a benefit. Then only the shell counts.
 	const instead = armor ? natural.shells.find(shell => shell.wornArmor) : null;
 
-	const always = [...gear.parts, ...natural.parts, ...modifierParts("ac")];
+	const always = [...gear.parts, ...natural.parts, ...modifierParts("ac"), ...coverParts(facts)];
 	const counts = effectCheck(facts, armor);
 	const bonusOf = ({ac = 0, acBonus}) => ac + (acBonus ? acBonus({mod, pb: facts.pb}) : 0);
 	const fromEffects = inArmor => effects.filter(({rule}) => counts(rule, inArmor)).map(({rule, named: {name}}) => part(name, bonusOf(rule)));

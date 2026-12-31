@@ -34,6 +34,10 @@
 - Sheet: a switch such as Rage spends what it costs, for example one use or some points. The sheet shows the cost before and after the click, and "Take back" gives it back. A state can also be switched on in the box "Actions".
 - Sheet: effects, conditions and states end by themselves when their time is over: at the end of this turn, at the start or the end of your next turn, or after a number of rounds up to 1 minute. The app reads the time from the rules, and the dialog "Durations" changes it. In a fight of the party, the initiative counts your turns. Without a fight, "New turn" does. What is over stays in the line "On you" until your next turn, and "On again" brings it back. This works for both rules versions, for partner content and for homebrew.
 - Sheet: in a Wild Shape form, the whole sheet follows the form: Strength, Dexterity and Constitution, armor class, speeds, senses, saving throws, skills, initiative and defenses. Your mind, your proficiencies and your features stay, and the higher bonus counts. "Why?" names the form as the reason. The line "On you" says that you are in a form and ends it with one click. The rules of 2014 and 2024 differ: in 2014 the form has its own hit points and you keep the traits of your species, and in 2024 you keep your hit points and gain temporary hit points. What a feature gives only in a form counts too, for example Circle Forms, also from partner content and homebrew.
+- Sheet: checks with tools have rows of their own below the skills. The row has the usual ability of the tool, and you can pick another one. Expertise with a tool counts. This works for both rules versions, for partner content and for homebrew.
+- Sheet: "+ Effect" has half cover and three-quarters cover. They count for the armor class and for Dexterity saving throws until you take them away or rest. The line "On you", "Why?" and the page of the party show the cover.
+- Sheet: a click on the speed opens "Movement and load": how far and how high you jump, what a fall from a height does, and how much you carry, push and lift, each with its reason. The fall rolls its damage, counts features such as Slow Fall, takes the hit points and makes you prone. Features that change jumps, falls or the load count, also from partner content and homebrew.
+- 2014 rules: a party can use the variant "Encumbrance". A heavy load then takes 10 or 20 feet of speed and gives disadvantage, with its reason.
 - Sheet: a switch for features that take a lower attack roll for more damage, such as Great Weapon Master and Sharpshooter of 2014 (-5 and +10). It changes only the attacks that the text names. "Why?" names the switch behind the numbers. This also works for homebrew with such a text.
 - Sheet: a switch for features that make one of your weapons better for a time, such as Sacred Weapon. You choose the weapon.
 - Sheet: more states have their values: Hexblade's Curse, Bestial Soul, Revelation in Flesh and the Transmuter's Stone. They count damage by your proficiency bonus, critical hits on 19, speeds and saving throw proficiencies.
@@ -55,6 +59,7 @@
 
 **Changed**
 
+- Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
 - Settings of a party: there is no "Save" button. The page saves each change by itself, and a line at the bottom of the box says that it is saved. While the list of the books has no book, or the name is empty, the page does not save that value and says why.
 - "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
 - In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.

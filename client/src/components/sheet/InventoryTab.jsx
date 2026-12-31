@@ -11,6 +11,7 @@ import {Icon} from "../ui.jsx";
 import {BagDrag} from "./BagDrag.jsx";
 import {AddItemPanel} from "./AddItemPanel.jsx";
 import {ChargeLine, InventoryRow} from "./InventoryRow.jsx";
+import {loadReasons} from "./reason-text.js";
 import {OwnItemDialog, ScrollDialogs} from "./InventoryDialogs.jsx";
 
 /** Bags with the same name get a number, so that the lists can tell them apart. */
@@ -148,7 +149,9 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 						onChange={e => setQuery(e.target.value)} />
 					: null}
 				<p className="small muted">
-					{t("sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})}
+					<span className={sheet.carry.isOver ? "carry-over text-danger" : ""} title={loadReasons(t, sheet.carry)}>
+						{t(sheet.carry.isOver ? "sheet.carryOver" : "sheet.carry", {weight: sheet.carry.weight, capacity: sheet.carry.capacity})}
+					</span>
 					{" · "}{t("sheet.attuned")}: {sheet.attunement.count}/{sheet.attunement.max}
 				</p>
 			</div>

@@ -69,6 +69,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	endEffectsAtRest(s, kind, key => Boolean((sheet.spellEffects || []).find(e => e.key === key)?.long));
 	for (const {id, ends} of sheet.states || []) if (ends && (kind === "long" || ends === "short")) setMode(s, id, null);
 	endAtRest(s);
+	delete s.cover;
 	delete s.masteryMarks; // a mark lasts for a turn
 	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {

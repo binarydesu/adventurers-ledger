@@ -15,10 +15,11 @@ export const VARIANTS = {
 	honor: ["on"],
 	sanity: ["on"],
 	mastery: ["off"],
+	encumbrance: ["on"],
 };
 
 /** The kinds that only one version of the rules has. */
-const ONLY_IN = {__proto__: null, mastery: "2024"};
+const ONLY_IN = {__proto__: null, mastery: "2024", encumbrance: "2014"};
 
 /** The kinds that a party with this version of the rules can play. */
 export const variantKinds = ruleset => Object.keys(VARIANTS).filter(kind => !ONLY_IN[kind] || ONLY_IN[kind] === ruleset);

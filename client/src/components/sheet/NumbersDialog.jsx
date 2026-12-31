@@ -73,6 +73,12 @@ export function NumbersDialog ({sheet, onClose}) {
 		["sheet.skills", Object.entries(sheet.skills).map(([skill, value]) => ({
 			name: t(`skill.${skill}`, {fallback: displayName(skill)}), ...value, tags: d20Tags.skill(skill, value.ability),
 		}))],
+		["toolChecks.title", sheet.tools.map(({name, ability, checks}) => ({
+			name: `${displayName(name)} (${t(`abilityShort.${ability}`)})`, ...checks[ability], tags: d20Tags.tool(ability),
+		}))],
+		["movement.jumps", ["long", "high"].map(kind => ({
+			name: t(`movement.${kind}Jump`), total: sheet.jumps[kind].run, parts: sheet.jumps[kind].parts, isTotal: true,
+		}))],
 		["sheet.passives", Object.entries(sheet.passives.parts).map(([skill, parts]) => ({
 			name: t(`sheet.passive.${skill}`), total: sheet.passives[skill], parts, isTotal: true,
 		}))],

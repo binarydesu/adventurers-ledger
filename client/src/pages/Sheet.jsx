@@ -183,7 +183,7 @@ export function SheetPage ({id}) {
 	</>;
 	const tabContent = () => {
 		switch (tab) {
-			case "skills": return <SkillsPanel sheet={sheet} rollSkill={rollSkill} />;
+			case "skills": return <SkillsPanel sheet={sheet} rollSkill={rollSkill} roll={roll} modeOf={modeOf} />;
 			case "main": return mainTab();
 			case "spells": return <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={ownUpdate} policy={C.policy} roll={roll}
 				modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} />;
@@ -224,12 +224,12 @@ export function SheetPage ({id}) {
 			</div>
 			: null}
 		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
-			onShortRest={() => setRestKind("short")} boxRef={vitals} />
+			onShortRest={() => setRestKind("short")} boxRef={vitals} idx={idx} policy={C.policy} />
 		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} onNextTurn={turns.count} />
 		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
 			canEdit={C.canEditState} />
 		<div className="sheet-grid">
-			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill}>{cards}</SkillsPanel>}
+			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill} roll={roll} modeOf={modeOf}>{cards}</SkillsPanel>}
 			<div>
 				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={sheet.ac.value} hp={hp} />
 				{tabContent()}

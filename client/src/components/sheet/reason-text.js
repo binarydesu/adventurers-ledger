@@ -17,6 +17,12 @@ export function partsText (t, parts, {isTotal = false} = {}) {
 	return parts.map((part, i) => `${partName(t, part)} ${isTotal && !i ? part.value : fmtMod(part.value)}`).join(", ");
 }
 
+/** Where the capacity comes from: "Strength 16 × 15, size Large × 2, Powerful Build × 2". See shared/engine/sheet/load.js. */
+export function loadReasons (t, {strength, reasons}) {
+	const word = ({size, name}) => name || t("movement.size", {size: t(`size.${size}`)});
+	return [`${t("ability.str")} ${strength} × 15`, ...reasons.map(reason => `${word(reason)} × ${reason.times}`)].join(", ");
+}
+
 /**
  * The defenses of a kind with what gives them: "Cold, Fire (Ring of Resistance)". Values from the same source stand together.
  * One without a source is from the player.

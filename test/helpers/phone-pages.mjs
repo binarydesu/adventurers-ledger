@@ -212,6 +212,7 @@ export const DIALOGS = {
 	"KeepDataDialog.jsx keep.title": "keep the characters safe",
 	"Levels.jsx levels.award": "give the experience points of an encounter",
 	"Levels.jsx levels.title": "levels of the party",
+	"MovementDialog.jsx movement.title": "movement and load",
 	"MonsterStat.jsx comp.fullEntry": "initiative, stat block",
 	"NpcForm.jsx npc.one": "NPC, form",
 	"SpellPicker.jsx title": "NPC, add a spell",
@@ -441,6 +442,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	const effects = page.getByRole("dialog");
 	await expect(effects.getByRole("button", {name: "Add Guidance"})).toBeVisible();
+	await effects.getByRole("button", {name: "Three-quarters cover +5"}).click();
 	await effects.getByRole("textbox", {name: "Attacker"}).fill(`Goblin ${LONG}`);
 	await check("effects dialog");
 	await effects.getByRole("button", {name: "Add Test Mark"}).click();
@@ -471,9 +473,15 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(numbers.getByText("Exhaustion 2").first()).toBeVisible();
 	await check("where the numbers come from");
 	await numbers.getByRole("button", {name: "Done"}).click();
+	await page.getByTitle("Movement: speed, jumps, falls and load").click();
+	const movement = page.getByRole("dialog", {name: "Movement and load"});
+	await expect(movement.getByText("Long jump")).toBeVisible();
+	await check("movement and load");
+	await movement.getByRole("button", {name: "Done"}).click();
 	// The line folds to one row of small marks, and stays so after a reload. A click on a mark opens it again.
 	const line = page.getByTestId("on-you");
 	await line.getByRole("button", {name: "Show what is on you in one line"}).click();
+	await expect(line.locator(".on-you__pip").first()).toBeVisible();
 	await savedSheet(page);
 	await page.reload();
 	await expect(line.locator(".on-you__pip").first()).toBeVisible();
@@ -714,7 +722,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
 	await check("initiative, a monster arrives");
 	await page.goto(`${member}/sheet`);
-	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 1});
+	// All of the line, but for a part of a pixel: its height is no whole number with each font.
+	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 0.98});
 	await check("sheet in a fight");
 	await page.goto(`${party}/initiative`);
 	await page.getByRole("button", {name: "End the fight"}).click();

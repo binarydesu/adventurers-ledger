@@ -36,6 +36,13 @@ function raiseTo (parts, name, feet) {
 	if (feet && missing > 0) parts.push(part(name, missing));
 }
 
+/** A speed is never below 0. The last parts that take something then take less, so the parts still add up. */
+function keepFromBelowZero (parts) {
+	for (let i = parts.length - 1; i >= 0 && totalOf(parts) < 0; --i) {
+		if (parts[i].value < 0) parts[i] = {...parts[i], value: Math.min(0, parts[i].value - totalOf(parts))};
+	}
+}
+
 /** The armor that is too heavy for the character, as a part with what it takes from the speed, or a part without a value. */
 function heavyArmorPart ({ruleset, species, scores}, heavy) {
 	// A dwarf of the 2014 rules is never too weak for armor.
@@ -49,7 +56,7 @@ function heavyArmorPart ({ruleset, species, scores}, heavy) {
  * armor that is too heavy.
  */
 function walkingParts (facts, items) {
-	const {baseSpeed, classes, effects, inventory, modifierParts, effectParts, form} = facts;
+	const {baseSpeed, classes, effects, inventory, modifierParts, effectParts, form, loadPart} = facts;
 	const equipped = inventory.filter(i => i.entry.equipped).map(i => i.item);
 	const heavy = equipped.find(item => itemTypeCode(item) === "HA");
 	const isUnarmored = !equipped.some(item => isArmor(item) || isShield(item));
@@ -61,11 +68,12 @@ function walkingParts (facts, items) {
 	for (const {rule, named: {name}} of effects) raiseTo(parts, name, rule.walkAtLeast || 0);
 	parts.push(...toAllSpeeds(effects));
 	const tooHeavy = heavyArmorPart(facts, heavy);
-	parts.push(tooHeavy);
+	parts.push(tooHeavy, loadPart || part(null, 0));
 	const fixed = items.fixed("walk");
 	raiseTo(parts, fixed.name, fixed.value);
 	parts.push(...modifierParts("speed"));
-	return {parts, forTime: totalOf([tooHeavy, ...effectParts("speed")])};
+	keepFromBelowZero(parts);
+	return {parts, forTime: totalOf([tooHeavy, loadPart || part(null, 0), ...effectParts("speed")])};
 }
 
 /** Another speed with what items add to it. null when nothing gives it. */

@@ -7,11 +7,12 @@ import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../p
 import {rollField} from "../proficiency.js";
 import {adjustRoll, d20Tags} from "../roll-mods.js";
 import {textProficiencies} from "../text-proficiencies.js";
+import {coverParts} from "./cover.js";
 import {abilityPart, orPrinted} from "./form.js";
 
 const has = (effects, field) => effects.find(e => e.rule[field]);
 /** What the texts add to a check with an ability, and maybe with a skill. */
-const fromTexts = ({effects, mod, pb}, ability, skill) => effects.map(({rule, named: {name}}) => {
+export const fromTexts = ({effects, mod, pb}, ability, skill) => effects.map(({rule, named: {name}}) => {
 	const numberOf = bonus => (typeof bonus === "function" ? bonus({mod, pb}) : bonus || 0);
 	const ofAbility = !rule.checks || rule.checks.includes(ability) ? numberOf(rule.checkBonus) : 0;
 	return part(name, ofAbility + (skill && rule.skills?.includes(skill) ? numberOf(rule.skillBonus) : 0));
@@ -22,6 +23,8 @@ function halfFromText ({pb, effects}, ability) {
 	return rule ? part(named.name, rule.halfProficiency === "up" ? Math.ceil(pb / 2) : Math.floor(pb / 2)) : null;
 }
 const PHYSICAL = ["str", "dex", "con"];
+/** What counts for every check with an ability, beside the ability and the proficiency bonus. */
+export const checkParts = facts => [...itemParts(facts.inventory, "bonusAbilityCheck"), ...facts.modifierParts("check"), ...facts.d20Parts];
 
 /** What the features and the texts add to saving throws: [{saves, part}]. `saves` are the abilities, or undefined for all. */
 function saveEffects ({mod, pb, totalLevel, attunedCount, effects}) {
@@ -42,6 +45,7 @@ export function savingThrows (facts) {
 		const parts = [
 			...base, ...always,
 			...fromEffects.filter(({saves}) => !saves || saves.includes(ab)).map(e => e.part), ...modifierParts(`save.${ab}`),
+			...(ab === "dex" ? coverParts(facts) : []),
 		];
 		const total = totalOf(parts);
 		return [ab, {prof: proficient, total, parts: shownParts(parts), ...rollField(facts, "dice", total, {bonus, times: 1})}];
@@ -100,8 +104,8 @@ const MODE_OF_PASSIVE = {normal: 0, advantage: 5, disadvantage: -5};
 
 /** The skills: {[skill]: {ability, prof, total, parts, dice?}}. `prof` is 0, 1 or 2. */
 export function skillChecks (facts) {
-	const {skills, prof, inventory, modifierParts, d20Parts, form} = facts;
-	const always = [...itemParts(inventory, "bonusAbilityCheck"), ...modifierParts("check"), ...d20Parts];
+	const {skills, prof, modifierParts, form} = facts;
+	const always = checkParts(facts);
 	return Object.fromEntries(shownSkills(facts).map(skill => {
 		const ability = skills.abilityOf(skill);
 		const level = prof.skills.get(skill) || 0;
@@ -136,7 +140,7 @@ export function passiveValues ({effects, rollMods, modifierParts}, skills) {
  * Half the proficiency bonus for a check without a skill, from the 2014 Jack of All Trades or a text. The one of 2024
  * needs a skill.
  */
-function halfWithoutSkill (facts, ability) {
+export function halfWithoutSkill (facts, ability) {
 	const {ruleset, pb, effects} = facts;
 	const jack = ruleset === "2014" && has(effects, "jackOfAllTrades");
 	return jack ? part(jack.named.name, Math.floor(pb / 2)) : halfFromText(facts, ability) || proficiencyPart(0);

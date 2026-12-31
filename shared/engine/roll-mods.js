@@ -93,6 +93,7 @@ export const d20Tags = {
 	attack: ability => ["attack", `attack.${ability}`],
 	save: ability => ["save", `save.${ability}`],
 	check: ability => ["check", "ability", `check.${ability}`],
+	tool: ability => ["check", `check.${ability}`, "tool"],
 	skill: (skill, ability) => ["check", `check.${ability}`, `skill.${skill}`],
 };
 

@@ -1734,6 +1734,13 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .on-you__ended li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
 .durations__row { display: flex; width: 100%; max-width: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--c-border); }
 .effect-chip__end { min-width: 24px; min-height: 24px; color: inherit; }
+.tool-row { display: flex; align-items: center; gap: 6px; }
+.tool-row > .roll-row { flex: 1 1 auto; min-width: 0; width: auto; }
+.tool-row > select { flex: none; width: 7em; }
+.fall-row { flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.fall-rule { font-weight: 400; }
+.fall-help { margin-top: 6px; }
+.carry-over { font-weight: bold; }
 .effect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--c-border-row); }
 .effect-row > .grow { flex-basis: 150px; }
 .effect-row__text { display: block; }
@@ -1753,11 +1760,13 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 /* Where the numbers come from: the names, the values and the parts are columns over all groups. On a phone, the parts stand below. */
 .number-list .number-row { display: grid; grid-template-columns: 13em 3em minmax(0, 1fr); gap: 0 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }
 .number-row__name { overflow-wrap: anywhere; }
+.number-list .number-row--wide { grid-template-columns: 9em 5em minmax(0, 1fr); }
 .number-row__total { text-align: right; }
 .number-row__why { overflow-wrap: anywhere; }
 @media (max-width: 600px) {
 	.number-list .number-row { grid-template-columns: minmax(0, 1fr) auto; }
 	.number-row__why { grid-column: 1 / -1; }
+	.number-list .number-row--wide { grid-template-columns: minmax(0, 1fr) auto; }
 }
 /* The spell slots above the groups. */
 .slot-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-bottom: 12px; }

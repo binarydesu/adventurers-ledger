@@ -4,12 +4,17 @@
 import {CONDITIONS, DAMAGE_TYPES, lc} from "../../util.js";
 import {defenseList} from "../../monster-stat.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
+import {plainTexts, sentences} from "../feature-text.js";
+import {effectOf} from "../text-effects.js";
 import {castsInForm, formValues} from "../form-values.js";
 import {isLostInForm} from "./rules.js";
 import {giveValues} from "./states.js";
 
 const SENSE = /\b(blindsight|darkvision|tremorsense|truesight)\s+(\d{1,4})/gi;
 const PHYSICAL = ["str", "dex", "con"];
+
+/** "The frog's long jump is up to 20 feet and its high jump is ..." in the words of a feature. */
+const usualWords = line => line.replace(/^the [a-z' -]{2,40}'s long jump/i, "Your long jump").replace(/\bits (?=high jump)/i, "your ");
 
 /** The body of the form: its senses, speeds and defenses. */
 function takeBody (values, {name, speed, senses, ...stat}) {
@@ -52,7 +57,7 @@ const numbersOf = rows => new Map((rows || []).map(([name, bonus]) => [lc(name),
 
 /**
  * Puts the form of `rules.form` in the place of the body, and returns what the sheet needs to know about it, or null without one:
- * {name, ac, scores, saves, skills, initiative, armorClasses, casts, effects}. `saves` and `skills` are Maps with the bonuses of
+ * {name, ac, size, scores, saves, skills, initiative, armorClasses, casts, effects, jumps}. `saves` and `skills` are Maps with the bonuses of
  * the stat block. `effects` have the changed rolls.
  */
 export function enterForm (collectors, inventory) {
@@ -64,9 +69,13 @@ export function enterForm (collectors, inventory) {
 	const texts = textsAboutForms(collectors, inventory);
 	for (const {name, values: given} of texts) giveValues(values, name, given);
 	const changesOf = given => given.flatMap(more => more.changes || []);
+	// "Standing Leap" and the like: how far the creature jumps.
+	const jumps = (stat.traits || []).flatMap(({entries}) => plainTexts(entries).flatMap(sentences))
+		.map(line => effectOf(usualWords(line.replace(/\.$/, "")))).filter(rule => rule?.jump);
 	return {
 		name: stat.name,
 		ac: stat.ac,
+		size: /^[TSMLHG]/.exec(stat.size || "")?.[0] || null,
 		scores: Object.fromEntries(PHYSICAL.map((ability, i) => [ability, stat.abil[i]])),
 		saves: numbersOf(stat.saves),
 		skills: numbersOf(stat.skills),
@@ -74,5 +83,6 @@ export function enterForm (collectors, inventory) {
 		armorClasses: texts.flatMap(({name, armorClasses}) => armorClasses.map(way => ({name, ...way}))),
 		casts: castingInForm(collectors),
 		effects: texts.filter(({values: given}) => changesOf(given).length).map(({name, values: given}) => ({name, changes: changesOf(given)})),
+		jumps,
 	};
 }

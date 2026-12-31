@@ -73,6 +73,10 @@ All editions have the features on this page. What only one edition has is in its
 - A list for the armor model of an armorer. The sheet has the speed, the counters and the actions of this model only. The dialog of a rest also has the list.
 - Custom modifiers, counters, resistances and immunities for what the app does not know.
 - In a Wild Shape form, all values of the sheet follow the form, with the reason of each value. This works for the 2014 and the 2024 rules, which differ.
+- Checks with tools, with the ability of your choice, below the skills.
+- Cover against attacks as a switch: it counts for the armor class and for Dexterity saving throws.
+- A dialog for movement and load: jumps, falls with their damage, and what the character can carry. Features that change these values count.
+- 2014 rules: the variant "Encumbrance" for a party.
 - Companions and Wild Shape with a monster browser. It has the filters of the 5etools bestiary, for example ranges for CR, armor class and hit points.
 - The armor class and the hit points of a companion follow its character when the stat block has a formula for them. The attack bonus, the damage and the save DC in its texts do too. For a creature of a spell, the card has the level of the spell and the variant.
 - A star marks favorite forms and companions. One click assumes a favorite form.

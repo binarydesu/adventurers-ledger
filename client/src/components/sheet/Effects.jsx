@@ -5,6 +5,7 @@ import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {Icon, Modal} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
+import {CoverPicker} from "./Cover.jsx";
 import {amount, effectText, stateText, targetLabel} from "./effect-text.js";
 import {MarkRows} from "./MasteryMarks.jsx";
 import {StateList} from "./States.jsx";
@@ -164,6 +165,7 @@ function EffectPicker ({char, sheet, idx, policy, update, setState, onNew, onEdi
 	</>}>
 		<div className="effect-picker">
 			<input type="search" placeholder={t("common.search")} aria-label={t("effects.search")} value={q} onChange={e => setQ(e.target.value)} />
+			{q ? null : <CoverPicker value={char.state.cover} given={sheet.cover} setState={setState} />}
 			{states.length ? <><h4 className="section-title">{t("states.title")}</h4>
 				<p className="small muted">{t("states.help")}</p>
 				<StateList states={states} state={char.state} sheet={sheet} setState={setState} /></> : null}
