@@ -1,12 +1,13 @@
-// The builder step "Review": what is still open, and the warnings of the rules.
+// The builder step "Review": what is still open, the warnings of the rules, and the character in short.
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
-import {stepOf} from "../../lib/builder-steps.js";
+import {stepLabel, stepOf} from "../../lib/builder-steps.js";
 import {fill, open} from "@shared/engine/decisions.js";
 import {equipmentMissing} from "@shared/engine/equipment.js";
 import {randomStartingEquipment} from "@shared/engine/random-character.js";
 import {DieIcon} from "../ui.jsx";
 import {warningText} from "../sources/Findings.jsx";
+import {ReviewOverview} from "./ReviewOverview.jsx";
 
 export function ReviewStep ({ctx}) {
 	const t = useT();
@@ -24,7 +25,8 @@ export function ReviewStep ({ctx}) {
 			<p>{t("builder.notReady", {n: missing.length + (noGear ? 1 : 0)})}</p>
 			<ul className="checklist">
 				{missing.map(c => <li key={c.id}>
-					<a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(`builder.step.${stepOf(c)}`)}</a>: {t(c.labelKey, c.params)}
+					<a href={`#/c/${ctx.id}/build/${stepOf(c)}`}>{t(stepLabel(stepOf(c), char.ruleset))}</a>
+					{c.id === stepOf(c) ? null : `: ${t(c.labelKey, c.params)}`}
 				</li>)}
 				{noGear ? <li><a href={`#/c/${ctx.id}/build/equipment`}>{t("builder.step.equipment")}</a>: {t("builder.gearOpen")}</li> : null}
 			</ul>
@@ -34,5 +36,7 @@ export function ReviewStep ({ctx}) {
 			<h3 className="section-title">{t("builder.warnings")}</h3>
 			<ul>{result.warnings.map((w, i) => <li key={i} className="small">{warningText(t, w)}</li>)}</ul>
 		</> : null}
+		<h3 className="section-title">{t("builder.summary")}</h3>
+		<ReviewOverview id={ctx.id} char={char} result={result} />
 	</>;
 }

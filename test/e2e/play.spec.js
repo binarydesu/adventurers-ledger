@@ -18,7 +18,7 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await page.locator("button.method", {hasText: "Quick build"}).click();
 	await page.selectOption("#nc-rules", "2014");
 	await page.selectOption("select[aria-label='Class']", {label: "Druid (TS1)"});
-	await page.selectOption("select[aria-label='Species']", {label: "Oldling (TS1)"});
+	await page.selectOption("select[aria-label='Race']", {label: "Oldling (TS1)"});
 	await page.selectOption("select[aria-label='Background']", {label: "Clerk (TS1)"});
 	await page.fill("#nc-name", "Dru Test");
 	await page.fill("#nc-level", "5");
@@ -636,7 +636,7 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 		await box.getByRole("button", {name: /^Smite Ward /}).click();
 		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-		await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+		await expect(dialog).toHaveCount(0); // the cast leaves nothing to do
 		await expect(line).not.toContainText("Bless");
 		await expect(line).toContainText("Guidance");
 		await expect(hit).toHaveText("+2");

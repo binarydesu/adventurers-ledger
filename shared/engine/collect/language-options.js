@@ -8,6 +8,9 @@ const SECRET = ["druidic", "thieves' cant"];
 const isSpecial = language => ["exotic", "rare"].includes(language.type);
 const groupOfSource = ({idx}, language) => idx.sourceById?.get(lc(language.source))?.group;
 
+/** A language of a 2024 book, for a character of the 2014 rules. */
+const isNewer = ({idx, ruleset}, language) => ruleset === "2014" && idx.sourceById?.get(lc(language.source))?.edition === "2024";
+
 /** The sources that a character belongs to: its class, species and background, and the skill list of the party. */
 function ownSources ({char, variants, levels}) {
 	const keys = [char.species?.key, char.background?.key, ...levels.map(l => l?.class)];
@@ -32,11 +35,14 @@ function knownLanguages (rules) {
 	const byName = new Map();
 	for (const language of rules.idx.languages.values()) {
 		const group = groupOfSource(rules, language);
-		if (!fitsRuleset(language, rules.ruleset) || !rules.allowsSource(language.source) || !isOpen(group)) continue;
 		const name = lc(language.name);
+		const isChosen = chosen.has(name) || chosen.has(`language:${name}`);
+		// The 2014 rules do not have the new languages of a book of 2024, such as a sign language.
+		if (isNewer(rules, language) && !isChosen && !own.has(lc(language.source))) continue;
+		if (!fitsRuleset(language, rules.ruleset) || !rules.allowsSource(language.source) || !isOpen(group)) continue;
 		// A core language without a type is the tongue of one kind of monster (Blink Dog, Otyugh). The language
 		// tables of the rules do not have it. A character that chose one before keeps it.
-		if (!language.type && group === "core" && !chosen.has(name) && !chosen.has(`language:${name}`)) continue;
+		if (!language.type && group === "core" && !isChosen) continue;
 		if (rules.onlyListedSources || group === "core" || own.has(lc(language.source))) near.add(name);
 		const before = byName.get(name);
 		if (!before || (isCore(language) && !isCore(before))) byName.set(name, language);

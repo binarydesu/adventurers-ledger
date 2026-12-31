@@ -95,3 +95,23 @@ test("languages: each one names its table of the rules, and whether the DM must 
 	assert.deepEqual(look("2014", {anyStandard: 1}), look("2014", {any: 1}));
 	assert.deepEqual(look("2024", {anyRare: 1}), {draconic: "rare", root: "homebrew more"});
 });
+
+test("languages: a book of 2024 gives no language to a 2014 character, but a 2024 character gets it", () => {
+	const own = {
+		...idx,
+		languages: new Map([...idx.languages, ["hand sign|new", {name: "Hand Sign", source: "NEW", type: "standard"}], ["bark|brw", {name: "Bark", source: "BRW"}]]),
+		sourceById: new Map([
+			...idx.sourceById,
+			["new", {id: "NEW", name: "New", group: "core", edition: "2024"}], ["brw", {id: "BRW", name: "Brew", group: "homebrew", edition: null}],
+		]),
+	};
+	const now = evaluate(char({mode: "all", list: []}), own).choices.find(d => d.id === "origin:languages");
+	assert.ok(now.options.some(o => o.value === "hand sign"));
+	const old = {...char({mode: "all", list: []}), ruleset: "2014", species: {key: "babbler|tst"}};
+	own.races = new Map(idx.races).set("babbler|tst", {name: "Babbler", source: "TST", size: ["M"], speed: 30, languageProficiencies: [{anyStandard: 1}], entries: []});
+	const choice = choices => evaluate({...old, choices}, own).choices.find(d => d.id.startsWith("species") && d.labelKey === "choice.language");
+	const {id, options} = choice({});
+	assert.ok(!options.some(o => o.value === "hand sign"));
+	assert.ok(options.some(o => o.value === "elvish"));
+	assert.ok(choice({[id]: ["hand sign"]}).options.some(o => o.value === "hand sign"), "a language that was chosen before stays");
+});

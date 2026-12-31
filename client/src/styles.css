@@ -314,7 +314,19 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .steps a.active { background: var(--c-select); box-shadow: inset 3px 0 0 var(--c-link); text-decoration: none; }
 .steps .badge-open { background: var(--c-warning); color: #2b1a00; font-weight: 700; border-radius: 9px; padding: 0 7px; font-size: 11px; margin-left: 6px; }
 .steps .badge-done { color: var(--c-success-text); font-weight: 700; }
+.builder--review { grid-template-columns: 190px 1fr; }
 .preview { position: sticky; top: 48px; }
+/* The step "Review": the numbers, the abilities and the steps have the same left and right edge. */
+.review__numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.review__abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.review__attacks { display: table; width: 100%; margin-bottom: 10px; }
+@media (max-width: 500px) { .review__numbers, .review__abilities { grid-template-columns: repeat(3, 1fr); } }
+.review__steps { margin: 0 0 8px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
+.review__steps > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--c-border-row); }
+.review__steps > div:last-child { border-bottom: 0; }
+.review__steps dt a { display: inline-block; min-height: 24px; }
+.review__steps dd { margin: 0; overflow-wrap: anywhere; }
+.review__steps dd p { margin: 0 0 2px; }
 .preview .stats { font-size: 13px; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 .choice { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); padding: 6px 10px; }

@@ -1,6 +1,7 @@
 // The builder: decisions, equipment and level-up.
 import {expect, test} from "@playwright/test";
 import {chip, flow, importCharacter, listRow, page, pickFromList, saved, selectMarked, startBuilder} from "../helpers/flows.mjs";
+import {DEVICES, shoot} from "../helpers/shots.mjs";
 
 flow();
 
@@ -286,6 +287,22 @@ test("guided builder shows steps and open decisions", async () => {
 	await page.getByRole("button", {name: /Fill all open decisions randomly/}).click();
 	await expect(page.getByText("Everything is decided")).toBeVisible({timeout: 10_000});
 	await expect(page.locator(".steps .badge-open")).toHaveCount(0);
+	// The step shows the finished character, and each part leads back to its step.
+	const overview = page.getByTestId("review-overview");
+	await expect(overview.locator(".review__numbers")).toContainText("Hit Points");
+	await expect(overview.locator(".review__numbers")).toContainText("Armor Class");
+	await expect(overview.locator(".review__abilities .ability-box")).toHaveCount(6);
+	await expect(overview.locator(".review__steps")).toContainText("Wizard 1");
+	await expect(page.locator(".preview:visible")).toHaveCount(0);
+	for (const [name, device] of Object.entries(DEVICES)) {
+		await page.setViewportSize(device);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+		await overview.scrollIntoViewIfNeeded();
+		await shoot(page, `review-${name}`);
+	}
+	await page.setViewportSize(DEVICES.computer);
+	await overview.getByRole("link", {name: "Class"}).click();
+	await expect(page).toHaveURL(/build\/class$/);
 	// The random equipment is starting equipment: the step offers to replace it, not to add more.
 	await page.locator(".steps a", {hasText: "Equipment"}).click();
 	await expect(page.getByTestId("equipment-count")).not.toHaveText("0 items");
@@ -296,14 +313,16 @@ test("guided builder shows steps and open decisions", async () => {
 	await expect(page).toHaveURL(/\/sheet$/);
 });
 
-test("builder: \"Finish\" shows the open decisions on the review step", async () => {
+test("builder: the button for the end of the way shows the open decisions first", async () => {
 	await page.goto("/#/new");
 	await page.fill("#nc-name", "Finisher");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
-	await page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true}).click();
+	// The button says where it leads. "Finish" comes when nothing is open.
+	await expect(page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true})).toHaveCount(0);
+	await page.locator(".action-bar").getByRole("button", {name: "Review", exact: true}).click();
 	await expect(page).toHaveURL(/build\/review$/);
 	await expect(page.getByText(/decisions are still open/)).toBeVisible();
-	await expect(page.locator(".action-bar").getByRole("button", {name: "Finish", exact: true})).toHaveCount(0);
+	await expect(page.locator(".action-bar").getByRole("button", {name: "Review", exact: true})).toHaveCount(0);
 });
 
 test("builder: after a pick the list folds away, and open decisions are easy to find", async () => {
@@ -525,7 +544,7 @@ test("equipment: an item group (arcane focus) lets the player pick the item", as
 	await page.mouse.click(...spot);
 	await expect(page.getByText("No equipment yet")).toHaveCount(0);
 	// The bar is narrower now, so another button can be at this place. The bar changes a moment after the page.
-	await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button")?.textContent, spot)).toBe("Finish");
+	await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y).closest("button")?.textContent, spot)).toBe("Review");
 	await page.mouse.down({clickCount: 2});
 	await page.mouse.up({clickCount: 2});
 	await page.waitForTimeout(100); // time for a step that must not come
@@ -713,4 +732,20 @@ test("builder: \"Randomize\" asks before it replaces an own choice, and does not
 	await dice.click();
 	await expect(dialog).toHaveCount(0);
 	await expect(chosen).toHaveCount(2);
+});
+
+test("builder: one click on \"Randomize\" answers the way to increase the ability scores and the abilities", async () => {
+	await page.goto("/#/");
+	await importCharacter({schema: 1, name: "One Click", ruleset: "2024", levels: [{class: "wizard|tst", hp: null}], background: {key: "sentinel|tst"}});
+	await page.goto(page.url().replace(/\/sheet.*$/, "/build/background"));
+	const box = page.locator("[data-choice^='bg:ability']");
+	await expect(box).toHaveClass(/missing/);
+	await box.getByRole("button", {name: "Randomize"}).click();
+	await expect(box).toHaveCount(1);
+	await expect(box).toHaveAttribute("data-choice", "bg:ability");
+	await expect(box).not.toHaveClass(/missing/);
+	// The answer came from the app, so the next click does not ask.
+	await box.getByRole("button", {name: "Randomize"}).click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(box).not.toHaveClass(/missing/);
 });

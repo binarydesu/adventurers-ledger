@@ -8,7 +8,7 @@ export async function play2014 (page) {
 	await page.selectOption("#nc-rules", "2014");
 	// The lists offer the old books only.
 	const optionsOf = label => page.locator(`select[aria-label='${label}'] option`);
-	for (const [label, old, current] of [["Class", "Barbarian (TS1)", "Fighter (TST)"], ["Species", "Oldling (TS1)", "Testling (TST)"], ["Background", "Clerk (TS1)", "Sentinel (TST)"]]) {
+	for (const [label, old, current] of [["Class", "Barbarian (TS1)", "Fighter (TST)"], ["Race", "Oldling (TS1)", "Testling (TST)"], ["Background", "Clerk (TS1)", "Sentinel (TST)"]]) {
 		await expect(optionsOf(label).filter({hasText: old})).toHaveCount(1);
 		await expect(optionsOf(label).filter({hasText: current})).toHaveCount(0);
 		await page.selectOption(`select[aria-label='${label}']`, {label: old});

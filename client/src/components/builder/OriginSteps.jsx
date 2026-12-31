@@ -3,7 +3,7 @@ import {useMemo} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {originFilterDefs, originValues} from "../../lib/origin-filters.js";
-import {stepOf} from "../../lib/builder-steps.js";
+import {stepLabel, stepOf} from "../../lib/builder-steps.js";
 import {pick} from "@shared/engine/decisions.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {coreFirst} from "@shared/engine/sources.js";
@@ -36,7 +36,7 @@ export function BackgroundStep ({ctx}) {
 	const renderDetail = item => <EntityView kind="background" entity={idx.backgrounds.get(item.key)} />;
 	const choose = key => update(pick(char, idx, "background", key, {sourcePolicy: ctx.policy}).char);
 	return <>
-		{items.some(i => i.custom) ? <p className="small muted">{t("bg.customHint")}</p> : null}
+		{items.some(i => i.custom) ? <p className="small muted">{t(char.ruleset === "2014" ? "bg.customHint2014" : "bg.customHint")}</p> : null}
 		<PickStep chosenItem={items.find(i => i.key === char.background?.key) || null} detail={renderDetail} list={after => {
 			const onChoose = key => {
 				choose(key);
@@ -83,7 +83,7 @@ export function SpeciesStep ({ctx}) {
 				choose(key);
 				after();
 			};
-			return <ListDetail listLabel={t("builder.step.species")} items={items} filters={filters} entityOf={entityOf} chosenKey={chosenKey}
+			return <ListDetail listLabel={t(stepLabel("species", char.ruleset))} items={items} filters={filters} entityOf={entityOf} chosenKey={chosenKey}
 				onMark={ctx.onMark} onKeep={after} onChoose={onChoose} renderDetail={renderDetail} />;
 		}} />
 		<h3 className="section-title">{t("builder.decisions")}</h3>

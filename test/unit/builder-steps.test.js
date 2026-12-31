@@ -2,7 +2,7 @@
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
-import {isExtra, stepOf} from "../../client/src/lib/builder-steps.js";
+import {inOrder, isExtra, stepLabel, stepOf} from "../../client/src/lib/builder-steps.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";
@@ -45,4 +45,15 @@ test("the plain Decisions keep their step", () => {
 	assert.deepEqual([steps.abilities, steps.background, steps["species:size"], steps["species:feat:0"], steps["L1:class:skill:0"]], ["abilities", "background", "species", "species", "class"]);
 	assert.equal(stepOf({id: "species:traits", kind: "optionalfeature", origin: {type: "species"}}), "species");
 	assert.equal(stepOf({id: "x"}), "class");
+});
+
+test("steps: the 2014 rules have races, and the 2024 rules have species", () => {
+	assert.equal(stepLabel("species", "2014"), "builder.step.race");
+	assert.equal(stepLabel("species", "2024"), "builder.step.species");
+	assert.equal(stepLabel("class", "2014"), "builder.step.class");
+});
+
+test("steps: the Pact Boon comes before the invocations that ask for it", () => {
+	const [invocations, boon, spells] = [{id: "INV", types: ["EI"]}, {id: "boon", types: ["PB"]}, {id: "spells"}];
+	assert.deepEqual(inOrder([invocations, boon, spells]).map(p => p.id), ["boon", "INV", "spells"]);
 });
