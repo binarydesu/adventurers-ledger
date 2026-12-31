@@ -3,8 +3,10 @@ import {lazyComponent, part} from "../../lib/parts.jsx";
 
 const companions = part(() => import("./Companions.jsx"));
 export const CompanionsTab = lazyComponent(companions, "CompanionsTab");
-export const FormHpBox = lazyComponent(companions, "FormHpBox");
-export const WildShapePanel = lazyComponent(companions, "WildShapePanel");
+
+const wildShape = part(() => import("./WildShape.jsx"));
+export const FormHpBox = lazyComponent(wildShape, "FormHpBox");
+export const WildShapePanel = lazyComponent(wildShape, "WildShapePanel");
 
 export const FoundryDialog = lazyComponent(part(() => import("./FoundryDialog.jsx")), "FoundryDialog", {dialog: true});
 export const ItemDialog = lazyComponent(part(() => import("../ItemDialog.jsx")), "ItemDialog", {dialog: true});

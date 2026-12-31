@@ -20,7 +20,7 @@ const KNOWN = [
 	weapon("unarmed", "Unarmed Strike", "4", {unarmed: true, bonus: 3}),
 ];
 const NAMES = {i1: ["longsword"], i2: ["glaive"], i3: ["quarterstaff"], i4: ["shortbow"], i5: ["dagger"]};
-const FACTS = {known: KNOWN, mod: {str: 3, dex: 2}, isSimple: a => ["i3", "i5"].includes(a.id), namesOf: a => NAMES[a.id] || [], isWeaponName: word => ["longsword", "glaive", "quarterstaff", "shortbow", "dagger", "spear", "halberd"].includes(word)};
+const FACTS = {ruleset: "2014", known: KNOWN, mod: {str: 3, dex: 2}, isSimple: a => ["i3", "i5"].includes(a.id), namesOf: a => NAMES[a.id] || [], isWeaponName: word => ["longsword", "glaive", "quarterstaff", "shortbow", "dagger", "spear", "halberd"].includes(word)};
 const attacks = (text, type = "reaction", more = {}) => turnAttacks({type, entries: [text].flat(), ...more}, FACTS);
 const ids = (...args) => attacks(...args).map(a => a.id);
 const MELEE = ["i1", "i2", "i3", "i5", "feature:mind blades"];

@@ -342,7 +342,10 @@ this a *table*.
 | `static/peer.js` | Loads `lib/peerjs.js` of the site and opens a connection between two browsers |
 | `static/channel.js` | Proves that both sides know the secret of the invite. Then it sends messages and counts their size. |
 | `static/table-host.js` | At the DM: gives the requests of a player to the API, as a normal user |
-| `static/tables.js` | At the player: holds the connection and keeps both copies of the character the same |
+| `static/tables.js` | At the player: joins and leaves tables, connects again and keeps what the pages show without the table |
+| `static/table-line.js` | At the player: the questions over one connection, and the check of the answers |
+| `static/table-sync.js` | At the player: calculates how both copies of a character come together. It asks and saves nothing. |
+| `static/table-invite.js` | What a browser asks the table behind an invite before it is a player there |
 | `static/invite.js` | Writes and reads the invite link with the settings of the party |
 | `static/invite-sources.js` | The list of books that keeps the link short |
 | `static/waiting.js` | At the player: how a party looks while its table was never open |

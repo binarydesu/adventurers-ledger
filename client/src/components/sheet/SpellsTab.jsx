@@ -209,7 +209,7 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 	</Modal>;
 }
 
-export function SpellsTab ({char, sheet, result, setState, update, policy, roll, modeOf, canCast, t, idx, editHref}) {
+export function SpellsTab ({char, sheet, result, setState, update, policy, roll, attacks, modeOf, canCast, t, idx, editHref}) {
 	const {setPopover} = useApp();
 	const [openBook, setOpenBook] = useState(null);
 	const [chips, setChips] = useState(() => new Set());
@@ -264,7 +264,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 				onClick={() => setOpenBook(b.classKey)}>{bookTitle(b, t)}</button>)}
 		</div> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
-			modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
+			attacks={attacks} modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
 		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
 			const next = togglePrepared(char, idx, book, key, {sourcePolicy: policy});
 			if (next) update(next.char);

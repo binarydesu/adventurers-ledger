@@ -9,6 +9,7 @@ import {adjustRoll, d20Tags} from "../roll-mods.js";
 import {textProficiencies} from "../text-proficiencies.js";
 import {coverParts} from "./cover.js";
 import {abilityPart, orPrinted} from "./form.js";
+import {ruleFor} from "../rule-differences.js";
 
 const has = (effects, field) => effects.find(e => e.rule[field]);
 /** What the texts add to a check with an ability, and maybe with a skill. */
@@ -78,7 +79,7 @@ export function deathSave (facts) {
 		...saveEffects(helping).filter(({saves}) => !saves).map(e => e.part), ...modifierParts("deathSave"),
 	];
 	const total = totalOf(parts);
-	return {total, parts: shownParts(parts), critical: deathSaveCritical(facts.named), ...rollField(facts, "dice", total, {bonus, times: 1})};
+	return {total, parts: shownParts(parts), critical: deathSaveCritical(facts.effects), ...rollField(facts, "dice", total, {bonus, times: 1})};
 }
 
 /** The skills on the sheet. One that is not in the list shows only with a proficiency, a custom modifier or an effect. */
@@ -142,7 +143,7 @@ export function passiveValues ({effects, rollMods, modifierParts}, skills) {
  */
 export function halfWithoutSkill (facts, ability) {
 	const {ruleset, pb, effects} = facts;
-	const jack = ruleset === "2014" && has(effects, "jackOfAllTrades");
+	const jack = ruleFor(ruleset, "jackCountsWithoutSkill") && has(effects, "jackOfAllTrades");
 	return jack ? part(jack.named.name, Math.floor(pb / 2)) : halfFromText(facts, ability) || proficiencyPart(0);
 }
 

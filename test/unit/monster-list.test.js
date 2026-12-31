@@ -10,7 +10,7 @@ import {monsterListAnswer, monsterListRows, monsterTags} from "../../server/data
 import {rowMatches, sameFilterState} from "../../client/src/lib/filter-logic.js";
 import {NO_CR, decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../../client/src/lib/monster-list.js";
 import {allowedMonsters} from "../../client/src/lib/monster-list.js";
-import {defaultCoreSources} from "../../shared/engine/sources.js";
+import {defaultCoreSources} from "../../shared/engine/core-books.js";
 
 let res;
 let idx;

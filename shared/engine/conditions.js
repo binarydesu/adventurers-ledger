@@ -1,27 +1,27 @@
 // The conditions that a figure can have. The box on the sheet and the initiative list offer the same ones.
 import {displayName, entKey, lc} from "../util.js";
-import {CONDITION_RULES} from "./curated.js";
-import {fitsRuleset, makeSourceFilter} from "./sources.js";
-
-const BOOK = {2014: "PHB", 2024: "XPHB"};
+import {handbookOf} from "./core-books.js";
+import {fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
+import {ruleFor} from "./rule-differences.js";
 
 /** The conditions of a rules version, and those of the homebrew that fits it and that `policy` allows, by name. */
 export function conditionsFor (idx, {ruleset, policy}) {
 	const allowed = makeSourceFilter(policy);
 	const ofHomebrew = c => Boolean(idx.sourceById.get(lc(c.source))?.homebrew) && allowed(c.source) && fitsRuleset(c, ruleset);
-	return [...idx.conditions.values()].filter(c => c.source === BOOK[ruleset] || ofHomebrew(c)).sort((a, b) => a.name.localeCompare(b.name));
+	return [...idx.conditions.values()].filter(c => c.source === handbookOf(ruleset) || ofHomebrew(c)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** The name of a stored condition. The data can lack it, for example homebrew that is gone. */
 export const conditionName = (idx, key) => idx?.conditions.get(key)?.name || displayName(String(key).split("|")[0]);
 
-/** Conditions without a row in CONDITION_RULES that are bad for the character all the same. */
+/** Conditions without a row in the rules that are bad for the character all the same. */
 const HARMFUL = new Set(["charmed", "deafened", "incapacitated", "surprised"]);
 
 /** Whether a condition is "good" or "bad" for the character, or "neutral": a state such as Bloodied, or one that the app does not know. */
 export function conditionTone (key, ruleset) {
 	const id = lc(String(key).split("|")[0]);
-	const table = CONDITION_RULES[ruleset] || CONDITION_RULES["2024"];
+	const table = ruleFor(ruleset, "conditions");
 	if (!Object.hasOwn(table, id)) return HARMFUL.has(id) ? "bad" : "neutral";
 	return Object.values(table[id]).every(x => x === "advantage") ? "good" : "bad";
 }

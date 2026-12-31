@@ -13,6 +13,7 @@ import {rollField} from "../proficiency.js";
 import {prepareRule, ritualRule} from "../spell-list.js";
 import {pointPool} from "../spell-points.js";
 import {copiedSpells, spellOptions} from "./class-spells.js";
+import {ruleFor} from "../rule-differences.js";
 
 const SPELL_LEVELS = 9;
 const DEFAULT_ABILITY = "int";
@@ -169,7 +170,7 @@ function multiclassLevels ({cls, level, caster}, ruleset) {
 	switch (caster.casterProgression) {
 		case "full": return level;
 		case "artificer": return Math.ceil(level / 2);
-		case "1/2": return isArtificer || ruleset === "2024" ? Math.ceil(level / 2) : Math.floor(level / 2);
+		case "1/2": return isArtificer ? Math.ceil(level / 2) : ruleFor(ruleset, "roundHalfCaster")(level / 2);
 		case "1/3": return Math.floor(level / 3);
 		default: return 0;
 	}

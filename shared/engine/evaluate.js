@@ -22,7 +22,6 @@ import {rulesOf} from "./collect/rules.js";
 import {addSpecies} from "./collect/species.js";
 import {addStates, giveValues} from "./collect/states.js";
 import {findSpell} from "./collect/spell-search.js";
-import {exhaustionLoss} from "./curated.js";
 import {pickExpertise} from "./expertise.js";
 import {armorMods} from "./gear-rules.js";
 import {isArmor} from "./items.js";
@@ -34,6 +33,7 @@ import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
+import {exhaustionLoss} from "./rule-differences.js";
 
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;
@@ -99,16 +99,16 @@ function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, 
 const wearsArmor = ({rows}) => rows.some(({entry, item}) => entry.equipped && isArmor(item));
 
 /** What changes the rolls and the numbers of a character, each with the name of what does it. */
-function rollFacts ({char, ruleset, inventory, proficiencies, state: {activeEffects: effects, conditionRules, exhaustion, immuneTo}, named}) {
+function rollFacts ({char, ruleset, inventory, proficiencies, state: {activeEffects, conditionRules, exhaustion, immuneTo}, effects}) {
 	// A form does not wear the armor.
-	const gear = armorMods({inventory: char.state?.wildShape ? [] : inventory.rows, prof: proficiencies, ruleset, named});
-	const modifierParts = target => [...customParts(char, target), ...effectParts(effects, target)];
+	const gear = armorMods({inventory: char.state?.wildShape ? [] : inventory.rows, prof: proficiencies, ruleset, effects});
+	const modifierParts = target => [...customParts(char, target), ...effectParts(activeEffects, target)];
 	return {
-		rollMods: [...rollMods(effects, conditionRules), ...gear.mods],
+		rollMods: [...rollMods(activeEffects, conditionRules), ...gear.mods],
 		withoutEffect: [...immuneTo, ...gear.ignored],
 		d20Parts: shownParts([part(exhaustionName(exhaustion), 0 - exhaustionLoss(ruleset, exhaustion).d20)]),
 		modifierParts,
-		effectParts: target => effectParts(effects, target),
+		effectParts: target => effectParts(activeEffects, target),
 		modifier: target => totalOf(modifierParts(target)),
 	};
 }
@@ -151,7 +151,7 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, sp
 		spellGrants: spells.list,
 		knownReserved: spells.reserved,
 		...state,
-		...rollFacts({char, ruleset, inventory, proficiencies, state, named: found.named}),
+		...rollFacts({char, ruleset, inventory, proficiencies, state, effects: found.effects}),
 		isUsableSpell: rules.allowsSpell,
 		findSpell: ref => findSpell(rules, ref),
 	};
@@ -198,7 +198,7 @@ export function evaluate (char, idx, opts = {}) {
 
 	const withUses = namedFeatures(features.all, modes, classes);
 	const named = withUses.filter(n => !n.feature.state);
-	const effects = featureEffects(named, values.textEffects, classes, ruleset);
+	const effects = featureEffects(named, values.textEffects, {classes, ruleset, onlyInState: states.onlyInState});
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
 	for (const ability of [...states.saves, ...ofSpells.saves]) proficiencies.saves.add(ability);

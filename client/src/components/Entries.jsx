@@ -5,6 +5,8 @@ import {Fragment, createContext, useContext, useEffect, useMemo, useRef, useStat
 import {DieIcon} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
+import {CriticalDamage} from "./CriticalDamage.jsx";
+import {criticalDice} from "@shared/dice.js";
 import {tagDisplayText, entKey, parseUid, stripTags} from "@shared/util.js";
 import {FIVETOOLS_PAGES, diceExpr, safeHttpUrl, siteLink, tagEntry, tokenize} from "@shared/tags.js";
 import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
@@ -25,16 +27,45 @@ function modeOfKeys (e) {
 	return e.ctrlKey ? "disadvantage" : "normal";
 }
 
+/** The last critical hit of an action with an attack roll: {critical, setCritical}. Without a scope, no text has a button for it. */
+const Critical = createContext(null);
+
+/** The damage of the hit in the texts: what stands before a saving throw. Null for an action without an attack roll. */
+function damageOfHit (entries) {
+	const text = JSON.stringify(entries ?? "");
+	return text.includes("{@hit ") ? [...text.split("{@dc ")[0].matchAll(/\{@damage ([^}|]+)/g)].map(([, dice]) => dice) : null;
+}
+
+/** The texts of one action of a monster. After an attack roll with a 20, the damage of the hit has a button for the critical hit. */
+export function ActionEntries ({entries, ctx}) {
+	const [critical, setCritical] = useState(null); // the id of the roll
+	const scope = useMemo(() => ({critical, setCritical, damage: damageOfHit(entries)}), [critical, entries]);
+	return <Critical.Provider value={scope.damage ? scope : null}><Entries entries={entries} ctx={ctx} /></Critical.Provider>;
+}
+
+function CriticalTag ({dice, expression, ctx}) {
+	const t = useT();
+	const {roll, criticalRule} = useApp();
+	const scope = useContext(Critical);
+	if (!scope?.critical || !expression || !scope.damage.includes(dice)) return null;
+	return <CriticalDamage key={scope.critical} rolls={[{dice: expression}]} rule={criticalRule} onRoll={() => roll({
+		expression: criticalDice(expression, {rule: criticalRule}), label: masked(ctx, t("sheet.criticalOf", {name: ctx?.label || expression})), kind: "damage",
+		secret: ctx?.secret,
+	})} />;
+}
+
 function RollableTag ({text, expression, ctx, kind}) {
 	const t = useT();
 	const {roll} = useApp();
+	const scope = useContext(Critical);
 	if (!expression) return <span>{text}</span>;
-	return <button type="button" className="rd__roller" title={t("entries.roll", {dice: expression})} onClick={e => {
+	return <button type="button" className="rd__roller" title={t("entries.roll", {dice: expression})} onClick={async e => {
 		e.stopPropagation();
-		roll({
+		const entry = await roll({
 			expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret,
 			mode: modeOfKeys(e)
 		});
+		if (kind === "attack" && entry) scope?.setCritical(entry.result.natural === 20 ? entry.id : null);
 	}}>{text}</button>;
 }
 
@@ -63,7 +94,10 @@ function Tag ({tag, body, ctx}) {
 		case "note": return <i className="rd__note"><RenderString str={body} ctx={ctx} /></i>;
 		case "dice": case "damage": case "autodice": {
 			const expr = diceExpr(parts[0]);
-			return <RollableTag text={text} expression={expr} ctx={ctx} kind={tag === "damage" ? "damage" : "other"} />;
+			return <>
+				<RollableTag text={text} expression={expr} ctx={ctx} kind={tag === "damage" ? "damage" : "other"} />
+				{tag === "damage" ? <CriticalTag dice={parts[0]} expression={expr} ctx={ctx} /> : null}
+			</>;
 		}
 		case "hit": case "d20": {
 			const n = Number(String(parts[0]).replace(/\s|\+/g, "").replace(/−/, "-"));

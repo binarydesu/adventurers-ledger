@@ -1,0 +1,465 @@
+# Which test shows which feature
+
+[FEATURES.md](FEATURES.md) is the list of the features. This page names, for each of them, the tests that check it. `test/unit/feature-tests.test.js` fails when a feature has no entry, when an entry has no feature, and when a named test is not there.
+
+How to write an entry:
+
+- The first line is the start of the line in FEATURES.md, word for word.
+- A line below it has a file in `test/`, then `: ` and the name of a test in this file, as the file has it.
+- A line that starts with `GAP:` says what no test checks. An entry can have tests and a gap. An entry without a test needs a gap line.
+- Name a test only if it fails when the feature stops working. In doubt, write a gap.
+
+The list has the features of FEATURES.md up to "What version 1 promises". It does not check how well a test checks its feature.
+
+## Character builder
+
+- Four ways to start
+  - e2e/builder.spec.js: guided builder shows steps and open decisions
+  - e2e/start.spec.js: quick build produces a ready-to-play character
+  - unit/demo.test.js: demo: every class gives a complete character in both rules versions
+  - e2e/roster.spec.js: foundry: export an actor file, import it again as a new character, then delete the copy
+  - e2e/roster.spec.js: a new character: Discard deletes it, and after the sheet the button is gone
+  - GAP: No test clicks the button for a random character. The unit test calls its function.
+- A trash keeps a deleted character
+  - server/trash.test.js: after 30 days, a character is gone, also from the disk
+  - e2e/roster.spec.js: trash: a deleted character comes back with one click, or goes for good
+  - unit/static-trash.test.js: the start of the app deletes what is in the trash for more than 30 days
+- Guided steps: class
+  - e2e/builder.spec.js: guided builder shows steps and open decisions
+  - unit/builder-steps.test.js: steps: the 2014 rules have races, and the 2024 rules have species
+  - e2e/play.spec.js: a character of the 2014 rules: build, level up, exhaustion and rests
+- Any start level
+  - e2e/builder.spec.js: builder: the start level adds all levels at once, and their decisions open
+  - e2e/builder.spec.js: builder: several classes with their own levels, and the answers move when a class goes
+  - unit/set-level.test.js: setLevel: a higher start level adds all levels of the class and opens their decisions
+- 2014 rules: another skill or tool
+  - unit/replacement.test.js: 2014: a species and a background with the same skill open a replacement in the step of the background
+  - unit/replacement.test.js: 2024: the same skill twice is a note and no decision
+- The text of the rule at each decision
+  - unit/rule-text.test.js: 2024: feats, masteries, spells and the subclass have the text of their feature
+  - unit/rule-text.test.js: 2014: the Ability Score Improvement has its text, and no Weapon Mastery appears
+  - e2e/builder.spec.js: level-up: the rule stands beside the decision on a wide screen, and folded at it on a phone
+- The builder shows each open decision
+  - e2e/builder.spec.js: builder: a sign at the options that need something else, and a note at the one that the player takes
+  - unit/decisions.test.js: open: lists the open Choices and Pools of a result
+  - unit/feat-prerequisite.test.js: an increase counts from its level on
+  - unit/missing-prerequisites.test.js: the warning says what the feat or the option needs
+  - GAP: No test checks what the live preview shows for each change.
+- A dice button on every decision
+  - e2e/builder.spec.js: builder: the dice button fills one decision and rolls it again
+  - unit/decisions.test.js: fill: a blank character gets every Decision answered, with a fresh result
+  - GAP: No test clicks the button that fills all open decisions.
+- Ability scores
+  - e2e/builder.spec.js: abilities: own roll formula, and the class suggestion closes the step
+  - unit/character.test.js: the roll formula only allows dice notation
+  - unit/rules-for-pages.test.js: the point buy of a class costs 27 points and favors its main abilities
+  - GAP: No test checks the standard array and the manual way in the builder.
+- Custom background
+  - e2e/builder.spec.js: background: the custom background comes first
+  - GAP: No test checks the values of a custom background by the 2014 rules and by the 2024 rules.
+- Optional class features
+  - unit/class-levels.test.js: an optional feature counts when the player uses it, and it takes the place of the other one
+- Lists like the 5etools list pages
+  - e2e/spells.spec.js: spells and features: filter chips and the feature search
+  - e2e/lists.spec.js: spells: 5etools-style list with search, filters and selection
+  - e2e/lists.spec.js: filter dialog: group buttons, combine switch, hide and the summary pills
+  - e2e/lists.spec.js: builder lists: they have the filters too, and one place for the choice
+  - e2e/inventory.spec.js: inventory: 5etools-style list with filters adds items
+  - unit/filter-logic.test.js: filter: a range shows the numbers between its sides, and each side can stay open
+- Allowed sources for each character
+  - hosted/hosted.spec.js: a character without a party has its own allowed sources
+  - e2e/lists.spec.js: list of sources: the search and the filters make it short, and a box selects what they show
+- Starting equipment with item groups
+  - e2e/builder.spec.js: equipment: an item group (arcane focus) lets the player pick the item
+- Name generator and backstory generator
+  - unit/engine.test.js: generators use the data tables
+  - GAP: No test uses the two generators on a page.
+- A character editor in pixel art
+  - unit/avatar.test.js: avatar: any mix of parts has a drawing
+  - unit/avatar.test.js: picture: the choice of the player counts, and an old crest stays
+  - unit/crest.test.js: crest: a chosen part stays, and the character stores only known parts
+  - e2e/sheet.spec.js: sheet: change the character picture
+- A window compares species
+  - unit/compare.test.js: compare: subclasses and classes line up by level, in the order of the levels
+  - e2e/lists.spec.js: species: one decision for the variant, large pictures, and a comparison
+  - GAP: No test opens the window for feats or other options.
+- Species that you build
+  - e2e/builder.spec.js: builder: a species from a list of traits, and options from the game master
+  - unit/species-traits.test.js: species traits: the player picks from the whole list, and the usual traits are a suggestion
+- A part "From your DM"
+  - e2e/builder.spec.js: builder: a species from a list of traits, and options from the game master
+  - unit/species-traits.test.js: from the game master: an option that no class opens, and a feat
+- Large pictures of species
+  - e2e/lists.spec.js: species: one decision for the variant, large pictures, and a comparison
+  - hosted/hosted.spec.js: a character with a picture of its species, and a companion from the bestiary
+  - unit/brew-images.test.js: homebrew pictures: from picture lists, from the entry and from the text, on allowed hosts only
+  - GAP: No test checks the large pictures of classes and backgrounds on a page.
+- Weapon mastery is a list
+  - unit/mastery.test.js: the kinds of two classes add up, and each class counts with its own level
+  - GAP: No test checks the list with its filters and the rule of each property.
+
+## Character sheet
+
+- Hit points with a typed field
+  - e2e/sheet.spec.js: damage and healing update hit points
+  - unit/hp-input.test.js: hp input: a sign sets the kind of the change
+  - e2e/play.spec.js: rests: the dialog shows what changes, nothing happens before the confirmation, and the rest can be undone
+  - unit/rest.test.js: a long rest gives back what it should, and leaves the manual resources
+- A Constitution saving throw after damage
+  - unit/concentration.test.js: a hit while concentrating asks for a save. Without concentration or damage it does not
+  - unit/concentration.test.js: correcting the damage moves the hit points with it, also through temporary hit points
+- Switches for the action, the bonus action
+  - e2e/actions.spec.js: actions: the switches for this turn clear with the button and with the own turn of a fight
+- A line at the lower edge of the sheet
+  - e2e/fight-line.spec.js: the line shows without a scroll, moves nothing on the sheet, and leads to the initiative
+  - unit/fight-line.test.js: a hidden figure has no name in the line, on its turn and before it (answer of ${who})
+- One list for the turn
+  - e2e/actions.spec.js: actions: the main tab lists what the features give, and the player hides rows and adds them by hand
+  - unit/actions.test.js: a spell row has the attack or the save, and the dice at the lowest level
+  - e2e/actions.spec.js: actions: a cantrip rolls at once, a spell with a level asks for its slot, and the slots are those of the tab Spells
+- The mastery of a weapon stands in the row
+  - e2e/mastery.spec.js: mastery: a click on the name in the row of a weapon opens the rule, with the values beside the name
+  - unit/mastery-rules.test.js: a mastery with a saving throw has its ability and the DC of the attack
+  - unit/mastery-rules.test.js: a character of the 2014 rules is the same with and without the switch
+  - e2e/mastery.spec.js: mastery: a party and a character with the 2014 rules have no switch and no marks
+- Marks for masteries
+  - e2e/mastery.spec.js: mastery: a character has a mark with its attacker and its end, and a short rest ends it
+  - e2e/mastery.spec.js: mastery: the DM marks a monster in the initiative, and the attacker is the one whose turn it is
+  - unit/mastery-marks.test.js: a mark goes on and off again, one for each attacker
+- Switches for the states of features
+  - e2e/states.spec.js: states: a switch and the effect of a spell change the sheet, and ✕ ends the state (${ruleset})
+  - unit/states.test.js: the player picks an option inside a state, and the pick counts only while the state is on
+  - unit/states.test.js: a choice at a rest is a switch that the rest does not end
+- A switch spends what the state costs
+  - unit/state-cost.test.js: a state costs one use of its feature, in both rules
+  - unit/state-cost.test.js: switching on spends the use once, taking it back leaves the state on, and switching off gives nothing back
+- Effects, conditions and states with a time
+  - e2e/durations.spec.js: by hand: New turn counts down, what is over goes off, and it can come back
+  - e2e/durations.spec.js: at the table: the initiative counts the own turns, also after a reload
+  - unit/timers.test.js: by hand, the next turn ends what lasts until then
+- Switches for a lower attack roll
+  - unit/attack-boosts.test.js: a lower attack roll for more damage counts for the attacks that the text names, in both rules
+  - unit/attack-boosts.test.js: the player picks the weapon that a feature makes better, in both rules
+- Advantage and disadvantage that a feature
+  - unit/roll-texts.test.js: advantage without a condition changes the roll, in both rules
+  - unit/roll-texts.test.js: the lowest roll and the rolls that the player repeats are notes
+  - unit/roll-texts.test.js: an item gives its advantage only while it is in use
+- Each advantage and each disadvantage has its reason
+  - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
+  - e2e/reasons.spec.js: a disadvantage from the text of a trait names the trait (${ruleset})
+  - GAP: No test checks the row when advantage and disadvantage cancel each other.
+- "Why?" shows where each number comes from
+  - e2e/wild-shape.spec.js: the sheet follows the form, says why, and comes back (${ruleset})
+  - unit/movement.test.js: features change the jumps, and each one is a reason
+  - GAP: No test checks the "Why?" text for attacks, saving throws, skills and death saves, or what has no effect.
+- Armor without training, loud armor
+  - unit/gear-rolls.test.js: a shield without training gives the disadvantage only in the 2014 rules
+  - unit/gear-rolls.test.js: 2014: a heavy weapon is too large for a small character, and the scores do not count
+  - unit/gear-rolls.test.js: 2024: a heavy weapon needs a score of 13, and the size does not count
+  - GAP: No test checks loud armor and armor without training.
+- Damage with a type
+  - unit/damage-rules.test.js: a vulnerability doubles the damage, after a resistance has halved it
+  - unit/damage-rules.test.js: damage that is left as high as the maximum kills at once
+  - e2e/reasons.spec.js: damage names what doubles it, and too much of it kills at once (${ruleset})
+- Death saves count bonuses
+  - e2e/play.spec.js: effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count
+  - unit/homebrew-wordings.test.js: other words for a lower number that counts as a 20 on a death save
+- Effects of spells
+  - e2e/play.spec.js: ready-made effects: a cast puts Bless on the caster, the concentration ends it, and the DM switches an effect of a player
+  - unit/spell-effects.test.js: an own effect ends with the concentration, and the one of another character stays
+  - unit/spell-weapons.test.js: Magic Weapon makes only the weapon better that the player picks, and the sheet says why
+  - unit/spell-values.test.js: the text of a spell gives what its target has
+- The line "On you"
+  - e2e/play.spec.js: effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count
+  - e2e/play.spec.js: ready-made effects: a cast puts Bless on the caster, the concentration ends it, and the DM switches an effect of a player
+  - GAP: No test checks that the line stands on every tab, or what it shows for exhaustion.
+- "Choose actions" says which
+  - e2e/actions.spec.js: actions: the main tab lists what the features give, and the player hides rows and adds them by hand
+  - unit/actions.test.js: the dialog: one list of everything, and a line goes in, out and to another group
+- Resources and a dice roller
+  - e2e/sheet.spec.js: dice rolls appear in the log
+  - e2e/sheet.spec.js: sheet: whole boxes roll, and the roll mode works without modifier keys
+  - unit/counters.test.js: an own counter keeps its values inside the limits
+- Roll on a table of the books
+  - e2e/play.spec.js: roll tables: the die in the head rolls, marks the line, and the log has its text
+- Spells in tables by level
+  - e2e/spells.spec.js: spells: with one caster class, granted spells are in the level groups with their origin and casting time
+  - e2e/spells.spec.js: spells: C starts and ends concentration with feedback, and the properties have their own column
+  - e2e/spells.spec.js: spells: the columns of all boxes line up, on a desktop and on a phone
+- A casting time column
+  - unit/spell-list.test.js: casting times: the three action types, longer times, and two times of one spell
+  - e2e/spells.spec.js: spells: with one caster class, granted spells are in the level groups with their origin and casting time
+- A mark names each spell
+  - unit/spell-list.test.js: two origins of one spell both stay
+  - unit/spell-list.test.js: every casting time, usage note and origin type has its text
+  - e2e/spells.spec.js: spells: with one caster class, granted spells are in the level groups with their origin and casting time
+- A spellbook view
+  - e2e/spells.spec.js: spells: the spellbook lists what a caster could prepare, and its buttons prepare spells
+- Inventory with bags
+  - e2e/inventory.spec.js: inventory: items go into bags, with the right weight, and stay when a bag goes
+  - e2e/inventory.spec.js: inventory: the money comes first, with a coin picture for each currency
+  - unit/attunement.test.js: a character with such a feature gets the higher limit, and the warning follows it
+- Own items: weapons
+  - unit/item-rules.test.js: an own weapon has the values of its base item, its bonus, its extra damage and its charges
+  - unit/item-rules.test.js: an own item changes the values of the character only while it is equipped
+  - e2e/party.spec.js: own items with rules: a player makes a weapon, and the DM puts one into the treasury that works after the claim
+- Values and limits that stand only in the text of an item
+  - unit/item-uses.test.js: the usual sentences give a counter (${ruleset})
+  - unit/item-uses.test.js: a limit for a creature or for something else gives no counter (${ruleset})
+  - GAP: No test checks senses, speeds, bonuses and proficiencies from the text of an item.
+- Packs of the starting equipment
+  - unit/own-items.test.js: the contents of a pack come one by one, where the pack was, and its container stays empty
+  - unit/own-items.test.js: a claimed pack comes unpacked, and the packs that were there stay whole
+  - e2e/inventory.spec.js: inventory: packs unpack, items get own names, and own items have text and weight
+- Drag and drop moves items
+  - e2e/inventory.spec.js: inventory: a pointer drag moves items into a bag and out again, and a bag shows load and limit
+  - static/tablet.spec.js: a finger drags an item into a bag
+- Each bag has a box of its own
+  - e2e/inventory.spec.js: inventory: a pointer drag moves items into a bag and out again, and a bag shows load and limit
+- A spell scroll stores its spell
+  - e2e/inventory.spec.js: spell scrolls: choose the spell of a scroll, and see whether the character can read it
+  - unit/scrolls.test.js: scrollNumbers: the DCs and the attack bonus come from the text of the rules year of the character
+- Use a spell scroll
+  - e2e/inventory.spec.js: spell scrolls: a failed check loses the scroll, and a spell with concentration starts it
+  - e2e/inventory.spec.js: spell scrolls: a wizard copies a scroll into the spellbook and pays for it
+- A list for the armor model
+  - e2e/play.spec.js: a Mode: the sheet has the values of the picked armor model only, and a rest names the choice
+  - unit/modes.test.js: the sheet has the speed, the counters and the actions of the picked option, and of no other one
+- Custom modifiers, counters
+  - e2e/play.spec.js: custom resistances: added on the Modifiers tab, they change the damage, stand on paper, and go again
+  - unit/own-defenses.test.js: own entries are in the four lists of the sheet
+  - unit/counters.test.js: an own counter keeps its values inside the limits
+- In a Wild Shape form
+  - e2e/wild-shape.spec.js: the sheet follows the form, says why, and comes back (${ruleset})
+  - unit/form-sheet.test.js: the body is the one of the form, and the mind and the hit points are the own ones
+- Checks with tools
+  - e2e/movement.spec.js: tools, cover, load, jumps and a fall (${ruleset})
+  - unit/movement.test.js: a check with a tool: the proficiency, Expertise and half of the bonus, each with its reason
+- Cover against attacks
+  - e2e/movement.spec.js: tools, cover, load, jumps and a fall (${ruleset})
+  - unit/movement.test.js: cover counts for the armor class and Dexterity saves, the better one counts, and a rest ends it
+- A dialog for movement and load
+  - e2e/movement.spec.js: tools, cover, load, jumps and a fall (${ruleset})
+  - unit/movement.test.js: a fall: 1d6 for each 10 feet, at most 20 dice, and less with a feature
+- 2014 rules: the variant "Encumbrance"
+  - unit/movement.test.js: the variant for a load takes speed in 2014, with its reason, and 2024 does not have it
+- Companions and Wild Shape with a monster browser
+  - e2e/play.spec.js: companions: add from the monster browser, hit points, full entry, and they stay after a reload
+  - unit/monster-list.test.js: the filter groups keep the values of a preset that no monster has
+  - unit/monster-list.test.js: without more data, the filter groups are CR, type, hit points, size, movement and source
+- The armor class and the hit points of a companion
+  - e2e/play.spec.js: companions: the stat block takes the armor class and the hit points from the character
+  - unit/companion-values.test.js: the values follow the level of the character, with the 2014 and the 2024 rules
+  - unit/companion-texts.test.js: the attacks follow the character, with the 2014 and the 2024 rules
+  - unit/companion-values.test.js: variants: one of two numbers needs a choice, an extra for one variant does not
+- A star marks favorite forms
+  - unit/consumables.test.js: favorite forms and companions stay with the character
+  - GAP: No test clicks the star or assumes a favorite form.
+- The box "Actions" has a button "Use"
+  - e2e/inventory.spec.js: potions and ammunition: a use changes the quantity, in the inventory and in the box \"Actions\"
+  - unit/consumables.test.js: a healing potion has its dice, and a drink heals and takes one
+- A private journal
+  - e2e/sheet.spec.js: journal: add an entry on the sheet and find it again after a reload
+  - server/notes.test.js: the journal is stored with the character and stays private to its owner
+
+## Party
+
+- Each party uses the 2014 or the 2024 rules
+  - e2e/initiative.spec.js: party with live dashboard and initiative tracker
+  - e2e/party.spec.js: party page: one row for each character, and tabs that hold the group too on a phone
+  - unit/summary.test.js: the summary has the values of the sheet
+- The pages of a party are
+  - e2e/party.spec.js: party page: one row for each character, and tabs that hold the group too on a phone
+  - GAP: No test checks the same row of links on each page of a party.
+- Shared and private notes
+  - e2e/party.spec.js: party notes: the DM adds a note, hides it and shows it
+  - e2e/initiative.spec.js: secret rolls: the switch of the DM, the stat blocks, and the log of the party
+  - server/api.test.js: party: the DM shows a secret roll later, and it stands in the log with its real time
+- Initiative tracker
+  - e2e/initiative.spec.js: party with live dashboard and initiative tracker
+  - unit/initiative-undo.test.js: the undo takes back each kind of step
+  - unit/temp-hp.test.js: the list keeps temporary hit points, and a list without them stays as it was
+- The DM opens the stat block
+  - e2e/initiative.spec.js: initiative: the name of a monster opens its stat block for the DM
+  - e2e/initiative.spec.js: initiative: the DM sets conditions with the mouse and the keyboard, and a character has those of its sheet
+  - server/api.test.js: party: the players see the conditions of a visible monster, and a character has those of its sheet
+- Monsters that arrive in a later round
+  - e2e/prepare.spec.js: encounters: monsters that arrive in a later round wait, and the DM adds them
+  - server/api.test.js: party: the monsters that arrive later are only for the DM, and a player who sends a value keeps them
+  - e2e/initiative.spec.js: initiative: the end of a fight becomes a hidden note, and only on a click
+- A character that a player makes after an invite
+  - static/table.spec.js: a character that a player makes after the link joins the party right away
+  - unit/static-closed-table.test.js: a player of the party adds a character while the table is closed
+  - unit/static-closed-table.test.js: the settings of the DM at the first connection count, not the ones of the link
+- Own items with rules for the treasury
+  - e2e/party.spec.js: own items with rules: a player makes a weapon, and the DM puts one into the treasury that works after the claim
+  - unit/item-rules.test.js: the search of the DM has the magic forms of the common items
+- Treasury with coins and loot
+  - e2e/party.spec.js: party treasury: the DM adds coins and loot, and a character claims them
+  - server/treasury.test.js: give: an own item or a full bag moves into the treasury, and another player claims it
+- A trash keeps a deleted party
+  - server/trash.test.js: a deleted party is in the trash of its DM, and comes back with its content, but without members, fight and log
+  - unit/static-trash.test.js: a deleted party comes back without its players, and only the new invite link works
+  - GAP: No test checks that a party is gone after 30 days.
+- A setting for each party keeps players
+  - server/treasury.test.js: party switch: only the DM turns off that players add items, and the sheet says who may
+- Loot drops
+  - e2e/party.spec.js: loot drops and the shop: a player sees neither, and a dropped bag opens in the treasury
+  - unit/loot-generator.test.js: a hoard: coins, a part of them as gems or art, and items of the theme
+  - unit/loot-generator.test.js: what monsters carry: one roll for each monster, by its challenge rating
+- Encounter planner
+  - e2e/prepare.spec.js: encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative
+  - unit/encounter.test.js: 2024: a budget is the most that a difficulty can have
+  - unit/encounter.test.js: 2014: a difficulty starts at its threshold, and many monsters count more
+  - unit/encounter.test.js: the benchmark compares the challenge ratings with the levels
+- The list of monsters in the planner
+  - e2e/prepare.spec.js: encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative
+  - e2e/prepare.spec.js: encounters: monsters that arrive in a later round wait, and the DM adds them
+  - unit/encounter.test.js: suggestions keep the difficulty, the theme and the size of the group
+  - GAP: No test checks the favorite monsters of the planner.
+- An encounter has notes and loot
+  - e2e/prepare.spec.js: encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative
+- NPCs for the DM
+  - e2e/npcs.spec.js: NPCs: the DM copies a monster, changes the copy, and does not lose a change
+  - e2e/npcs.spec.js: NPCs: an empty form computes its values, and the DM overwrites one and takes it back
+  - server/npcs.test.js: nobody else gets an NPC: no player, no other DM and no admin
+- The app computes the proficiency bonus
+  - e2e/npcs.spec.js: NPCs: an empty form computes its values, and the DM overwrites one and takes it back
+- A new challenge rating
+  - e2e/npcs.spec.js: NPCs: another challenge rating shows old and new values, and the DM takes only some
+- A search puts a spell into a text
+  - e2e/npcs.spec.js: NPCs: a spell goes into a text at the place of the cursor, and the stat block opens it
+  - unit/npc-form.test.js: an attack has fields, and each wrong field has its own message
+  - unit/npc-form.test.js: an attack becomes free text with the same sentence, and free text becomes an attack
+  - GAP: No test checks the form of the sentence for the 2014 and the 2024 rules.
+- An NPC goes into an encounter
+  - e2e/npcs.spec.js: NPCs in a fight: the DM plans one and runs it, and the player sees only what the DM shows
+  - server/npc-fight.test.js: the player gets the real name of an NPC only after the DM shows it, and no longer after the DM takes it back
+- Sidekicks: an NPC with a sidekick class
+  - e2e/npcs.spec.js: NPCs: a sidekick gets a class, levels with old and new values, and keeps them without the class
+  - unit/sidekick.test.js: the last level goes back, also when the DM has changed the NPC in the meantime
+- A sidekick that casts spells
+  - e2e/npcs.spec.js: NPCs: a sidekick that casts spells gets the numbers of its level and spells of its role
+  - unit/sidekick-spells.test.js: the stat block has the spells with links, the slots, the save DC and the attack bonus
+- The page "Prepare" says when a sidekick
+  - e2e/npcs.spec.js: NPCs: the page says when a sidekick is behind the party where it travels, and gives it the next level
+- The DM shares a sidekick
+  - e2e/npcs.spec.js: sidekicks: the DM shares one on the page of the group, and a player on a phone reads it and changes its hit points
+  - server/sidekicks.test.js: a player with access gets the card and the stat block, without anything that the DM hides
+- A sidekick with a name for the players
+  - server/sidekicks.test.js: a sidekick without a name for the players has its real one, and the note stays private
+  - server/sidekicks.test.js: the same sidekick has its own hit points and its own share in each party
+  - unit/static-sidekicks.test.js: at the table, a player gets a sidekick only while the DM shares it, and without anything hidden
+- A sidekick is on the side of the group
+  - unit/encounter.test.js: a sidekick counts as a character of its level, until the DM leaves it out
+- "Show to players in initiative"
+  - server/sidekicks.test.js: a player with access sends the initiative of a sidekick, and others learn nothing
+  - server/sidekicks.test.js: in the fight, a player with access sees the hit points of the card, and the others see a monster
+  - server/sidekicks.test.js: the end of the fight, an empty list and a removal keep the hit points of the card
+  - unit/initiative-sidekick.test.js: the DM adds the party while a player sends the value of a sidekick: it is there once, with the value
+- Levels: free
+  - e2e/party.spec.js: levels: the DM opens a level, the button of the player lights up, and the plan goes into the character
+  - server/leveling.test.js: levels: experience points open levels, and only the DM gives them
+  - server/leveling.test.js: levels: the DM can ask for average hit points and one class
+- A private plan
+  - unit/plan.test.js: plan: planned answers show at their level and go into the character at the level-up
+  - server/leveling.test.js: levels: the plan of a player is private
+- An equipment shop
+  - e2e/builder.spec.js: builder: the starting equipment replaces itself, and the shop follows it
+  - e2e/inventory.spec.js: shop: buy with the character's coins, and return for the full price
+  - server/api.test.js: the shop is only for the characters of a DM
+- Party notes: the DM writes
+  - e2e/party.spec.js: party notes: the DM adds a note, hides it and shows it
+  - server/notes.test.js: party notes: only the DM writes, players read the visible ones
+- Clocks: a circle
+  - e2e/party.spec.js: clocks: the DM makes, moves, shows and deletes them, and the player sees the visible ones live
+  - server/notes.test.js: clocks: a party has 20 at most
+- Own roll tables
+  - e2e/prepare.spec.js: roll tables: the DM pastes a list, rolls in secret and shows the result
+  - unit/dm-tables.test.js: with ranges, the die has the highest number
+- Allowed or blocked sources
+  - e2e/admin.spec.js: 5etools blocklist: import into the sources of a party and into the content settings
+  - unit/blocklist.test.js: merge into a party: block list and allow list
+
+## Homebrew
+
+- Skills of homebrew books
+  - unit/skills.test.js: a skill of a homebrew book counts when the character has it, with the ability of the book
+- The DM can choose variants
+  - e2e/variants.spec.js: party settings: the DM chooses a variant of the rules, and every sheet of the party follows
+- Critical hits
+  - e2e/critical.spec.js: critical hits: a character without a party chooses the rule, and weapons, Sneak Attack, spells and companions follow
+  - unit/critical-dice.test.js: the rule of the table changes the dice of a critical hit, and additional dice roll once
+- Skills of a book
+  - e2e/variants.spec.js: party settings: a book adds its skills to every sheet, and a new character takes one in the place of another
+  - unit/skills.test.js: the variant of the party counts for every character, also for one of another book
+- The same works with the Crystalpunk
+  - unit/skills.test.js: Crystalpunk: one skill takes the place of one other, and an answer fits in both directions
+  - unit/skills.test.js: Dark Matter: a class can choose its new skills at level 1
+  - unit/skills.test.js: Arcadia: a new character takes Cooking in the place of a skill of its class or background, or of cook's utensils
+  - GAP: No test has Neon Odyssey or Obojima by name.
+- Spell points
+  - e2e/variants.spec.js: party settings: with spell points, a cast spends points, and without them the spell slots are back
+  - unit/spell-points.test.js: the cost of each level, and the pool from the slots of the class
+- Honor or Sanity
+  - e2e/variants.spec.js: party settings: Honor and Sanity are abilities of each character, from the builder to the list of the DM
+  - server/save.test.js: save: the DM changes an additional ability score during play, but not the score of the player
+- Epic Heroism or Gritty Realism
+  - e2e/variants.spec.js: a variant for the rests: the dialog shows the time and the spell slots that return
+- Proficiency dice
+  - e2e/variants.spec.js: proficiency dice: the sheet shows the die and rolls it, and the DM sees it for initiative
+- No weapon mastery
+  - e2e/mastery.spec.js: mastery: the DM switches the masteries off for the party, and on again with the old choices
+- A banner above the sheet
+  - unit/blocked-parts.test.js: the notice names what the source list switches off, each part once, in both rules
+  - e2e/homebrew.spec.js: homebrew: the data check tells the uploader and the player what the app cannot apply
+- In the tab "Features"
+  - unit/only-text.test.js: a value that no reader applies is only text
+  - unit/only-text.test.js: a value that a switch of a state gives is not only text, also while the switch is off
+  - GAP: No test checks the words "see text" on the tab "Features".
+- Formulas in the texts of features
+  - unit/text-numbers.test.js: a row names what its numbers are, ${ruleset}
+  - unit/text-numbers.test.js: the save DC that a feature names counts for the other features, ${ruleset}
+  - GAP: No test checks the number in the text of a feature and a roll of dice in a formula.
+- The app reads files in the 5etools homebrew format
+  - e2e/homebrew.spec.js: homebrew: browse the repository and load a file (repository mocked)
+  - server/api.test.js: homebrew uploads are validated and cannot shadow official sources
+  - unit/brew-sources.test.js: a magic variant of homebrew never replaces an official one
+- The goal is that partner content
+  - GAP: A goal, not a feature. The real data test reads real homebrew files only for the spell slots.
+- A data check finds
+  - e2e/homebrew.spec.js: homebrew: the data check tells the uploader and the player what the app cannot apply
+  - unit/data-check.test.js: what the app cannot read is taken out with a note, and the rest stays
+
+## Export and import
+
+- Printable sheet and PDF download
+  - e2e/print.spec.js: print view renders
+  - e2e/print.spec.js: print view: Download PDF gives a PDF file with the character
+- Spell cards for paper
+  - e2e/print.spec.js: print view: spell cards, with the choice of the spells, the count and the whole text
+  - unit/spell-cards.test.js: cards of any size have the whole text, and each card has room for its blocks
+- Fills the official 2024 character sheet
+  - e2e/print.spec.js: official sheet: fill the player's own copy, which stays in the browser
+  - unit/sheet-template.test.js: official sheet: filling gives a file with the values
+- Character export for Foundry VTT
+  - e2e/roster.spec.js: foundry: export an actor file, import it again as a new character, then delete the copy
+  - unit/foundry.test.js: round trip: export then import gives the same decisions
+  - unit/foundry-uses.test.js: round trip: the import gives the same spent uses, and a second export the same file
+  - GAP: A test with Foundry itself is by hand.
+- The items in the export have pictures
+  - unit/foundry-look.test.js: pictures: what the data says picks the picture
+  - unit/foundry-look.test.js: text: tags become bold text, dice that Foundry rolls, and links to the website of the user
+  - unit/foundry-look.test.js: macro: the look comes from Plutonium, and the numbers stay
+  - GAP: No test runs the macro in Foundry.
+
+## Interface
+
+- Made for a computer
+  - static/phone.spec.js: every page on ${device(width)}: no text is cut off or on top of other text
+  - static/tablet.spec.js: every page on a small tablet of 768 px: no text is cut off or on top of other text
+  - static/tablet.spec.js: every dialog on a tablet fits, and stays open when the tablet is turned
+  - GAP: No test measures the size of the touch targets (WCAG 2.2). No test runs on real devices.
+- English. You can add other languages
+  - unit/i18n.test.js: every translation has the same keys and placeholders as English
+  - unit/i18n.test.js: the pages and the components have no text of their own

@@ -27,11 +27,19 @@ const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 const SCHOOLS = [..."ACDEVINT"];
 const STYLE = {isArmored: false, hasEmptyHands: true};
 
-/** What a row of the action list allows. */
-const rowValues = (m, row) => ({type: row.type, name: row.name, attacks: m.turnAttacks(row, FACTS), special: m.specialAttack(row, ATTACKS)});
+/** What a row of the action list allows, with the attacks for both rules versions. */
+const rowValues = (m, row) => ({
+	type: row.type, name: row.name, attacks: ["2014", "2024"].map(ruleset => m.turnAttacks(row, {...FACTS, ruleset})), special: m.specialAttack(row, ATTACKS),
+});
 
 /** The features that the sheet names, because their attack has no row. An older commit can have fewer of these functions. */
 const notes = (m, named) => ["limitedWeapons", "limitedCreations", "limitedStrikes"].map(name => m[name]?.(named, 20) || []);
+
+/** How many items more than usual the features let the character attune to. An older commit reads them with another function. */
+function attunementOf (m, named) {
+	if (m.attunementLimit) return m.attunementLimit(named) - DEFAULT_ATTUNEMENT;
+	return Math.max(0, ...named.flatMap(({entries}) => m.gearRules(entries)).map(({attuneTo = 0}) => attuneTo - DEFAULT_ATTUNEMENT));
+}
 
 /** For each reader that takes all features of a character, what it gives. `m` has the modules of `loadReaders`. */
 export const GROUP_READERS = {
@@ -40,7 +48,7 @@ export const GROUP_READERS = {
 	"feature-weapons": (m, named, findItem) => m.featureWeapons(named, findItem),
 	"text-uses": (m, named) => [...m.textUses(named).values()],
 	"attack-notes": notes,
-	"attunement": (m, named) => m.attunementLimit(named) - DEFAULT_ATTUNEMENT,
+	"attunement": attunementOf,
 	"class-spells": (m, named) => {
 		const rituals = m.ritualRule("2014", named.map(({feature}) => feature));
 		const halved = SCHOOLS.filter(school => m.copyCost({level: 1, school}, named, named[0].classKey).gp < m.COPY_PER_LEVEL.gp);
@@ -55,6 +63,48 @@ function sidekickLevel (m, {name, entries}) {
 	return [hints, decisions];
 }
 
+/** The effects of one text in the form of `featureEffects`. */
+function effectsOf (m, one) {
+	const rules = one.origin === "item" ? m.itemValues(one.feature).rules : m.criticalRules(one.entries);
+	return rules.map(rule => ({rule, named: one}));
+}
+
+/** The dice of critical hits and the death save. In an older commit, these functions read the texts of the features themselves. */
+function criticalValues (m, one) {
+	if (!m.criticalExtras) return null;
+	const given = m.criticalDiceOf ? [one] : effectsOf(m, one);
+	const deathSave = m.deathSaveCritical(given);
+	return [m.criticalExtras(given), deathSave.name && deathSave];
+}
+
+/** The armor class in a text. An older commit has two functions for it, and their results have other names. */
+function armorInText (m, entries) {
+	if (m.naturalArmor) return m.naturalArmor({entries}, true);
+	const {ability, ...shell} = m.parseNaturalArmor(entries) || {};
+	const {bonus, ...worn} = m.naturalArmorBonus(entries) || {};
+	return {
+		rules: bonus ? [{ac: bonus, ...worn}] : [],
+		armorClass: shell.base ? {...shell, abilities: ability ? [ability] : [], shield: true} : null,
+	};
+}
+
+/** A character with an armor and a heavy weapon that both give a disadvantage. */
+const HARD_GEAR = ["LA", "MA", "HA"].map(type => ({entry: {equipped: true}, item: {name: "Armor", type, stealth: true, entries: []}}));
+const HARD_WEAPON = {name: "Maul", type: "M", property: ["2H", "H"]};
+/** Whether a text takes the disadvantage of each kind of armor and of a heavy weapon away. */
+function gearValues (m, one) {
+	const facts = {ruleset: "2014", size: "S", named: [one], effects: (m.gearRules?.(one.entries) || []).map(rule => ({rule, named: one}))};
+	const prof = {armor: new Set(["light", "medium", "heavy"])};
+	return [HARD_GEAR.map(row => m.armorMods({...facts, inventory: [row], prof}).ignored), !m.heavyMods(facts, HARD_WEAPON).length];
+}
+
+/** What a text gives in a Wild Shape form. An older commit has the armor class in a list of its own. */
+function inForm (m, {entries}) {
+	const {values = [], armorClasses = [], tempHp} = m.formValues({entries}) || {};
+	const ways = armorClasses.map(({base, ability}) => ({armorClass: {base, abilities: [ability], shield: true}}));
+	return [values.filter(one => !one.armorClass), [...ways, ...values.filter(one => one.armorClass)], tempHp];
+}
+
 const NO_BOOKS = {items: new Map(), sourceById: new Map()};
 
 /** For each reader, what it gives for one text of `featureTexts`. */
@@ -65,12 +115,18 @@ export const READERS = {
 		const {times, ...grants} = m.textGrants(one.feature);
 		return [grants, times > 1 ? times : null, m.fixedValues(one.feature)];
 	},
+	"states": (m, one) => m.readLasting(one, {names: ["Rage"], isClass: true}),
+	"class-values": (m, {entries}) => [
+		m.defensesInArmor({entries}), m.resistanceByKind({entries}), m.scoreIncreases({level: 20, entries}), m.maximumOverFixed(entries),
+	],
 	// An older commit can lack this module.
 	"text-proficiencies": (m, one) => m.textProficiencies?.({...one.feature, className: one.classes(1)[0]?.cls.name}) ?? null,
-	"critical-dice": (m, one) => (m.criticalExtras ? [m.criticalExtras([one]), m.deathSaveCritical([one]).name && m.deathSaveCritical([one])] : null),
+	"critical-dice": criticalValues,
 	"item-values": (m, one) => m.itemValues?.(one) ?? null,
 	"roll-notes": (m, one) => (m.rollsOf ? m.allTexts(one.entries || []).flatMap(m.sentences).map(m.rollsOf).filter(Boolean) : null),
-	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries) || null],
+	"armor-and-slots": (m, {feature: {entries = []}}) => [armorInText(m, entries), m.allowsSlots(entries) || null],
+	"gear": gearValues,
+	"wild-shape-values": inForm,
 	"ability-maximum": (m, one) => ABILITIES.map(ability => m.abilityMaximum(one.entries, ability, 2)).map(max => (Number.isFinite(max) ? max : null)),
 	"scrolls": (m, one) => Object.values(m.scrollNumbers(NO_BOOKS, "2014", one)),
 	"sidekicks": (m, one) => sidekickLevel(m, one),
@@ -91,7 +147,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "item-values", "text-rolls", "feature-text",
+	"natural-armor", "fixed-values", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

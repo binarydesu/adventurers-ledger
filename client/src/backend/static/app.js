@@ -8,6 +8,7 @@ import {TabLive} from "./live.js";
 import {TabStore} from "./store.js";
 import {TableHost} from "./table-host.js";
 import {isInvite} from "./invite.js";
+import {brewsOf, look, sourceOf} from "./table-invite.js";
 import {Tables} from "./tables.js";
 
 const PARTY_RE = /^\/api\/parties\/([A-Za-z0-9_-]{8,64})(?=\/|$)/;
@@ -66,7 +67,7 @@ export class LedgerApp {
 		}
 		if (pathname.startsWith("/api/local/")) return this.#own(method, pathname, body);
 		if (pathname === "/api/parties/join" && method === "POST") return this.#join(body);
-		if (pathname === "/api/parties/look" && method === "POST" && isInvite(body?.code)) return tables.look(body.code);
+		if (pathname === "/api/parties/look" && method === "POST" && isInvite(body?.code)) return look(tables.transport, body.code);
 
 		const partyId = PARTY_RE.exec(pathname)?.[1];
 		if (partyId && await tables.has(partyId)) {
@@ -110,8 +111,8 @@ export class LedgerApp {
 		// Whether an invite leads to a party of this player.
 		if (method === "POST" && pathname === "/api/local/invite") return this.#invite(tables, body?.code);
 		// The rules data of the DM behind an invite, for a player who has none yet.
-		if (method === "POST" && pathname === "/api/local/invite/source") return {source: await tables.sourceOf(body?.code)};
-		if (method === "POST" && pathname === "/api/local/invite/homebrew") return tables.brewsOf(body?.code, body?.ids);
+		if (method === "POST" && pathname === "/api/local/invite/source") return {source: await sourceOf(tables.transport, body?.code)};
+		if (method === "POST" && pathname === "/api/local/invite/homebrew") return brewsOf(tables.transport, body?.code, body?.ids);
 		const [, partyId, renew] = TABLE_RE.exec(pathname) || [];
 		if (!partyId) throw new ApiError(404, "not_found", "Not found");
 		const member = await tables.has(partyId);

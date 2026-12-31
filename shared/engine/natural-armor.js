@@ -1,10 +1,12 @@
 // The armor class that stands only in the text of a trait of a species. The data has no field for it. The text counts
 // only with whole sentences of a fixed form, because a missing bonus is better than a wrong one.
 import {stripTags, lc} from "../util.js";
+import {NATURAL_ARMOR_TRAITS} from "./curated.js";
 import {sentences} from "./feature-text.js";
+import {fixedValues} from "./fixed-values.js";
 
-/** The books write "AC" and "Armor Class" for the same thing. */
-const shortName = text => text.replace(/\barmor class\b/gi, "AC");
+/** The books write "AC" and "Armor Class" for the same thing, and some write "armour". */
+const shortName = text => text.replace(/\barmour\b/gi, "armor").replace(/\barmor class\b/gi, "AC");
 
 // -------------------------------------------------------------------------------------------------
 // A shell: another way to compute the armor class
@@ -27,17 +29,17 @@ function wornArmorRule (text) {
 	return USELESS_ARMOR.test(text) ? "useless" : null;
 }
 
-/**
- * The armor class in the text of a natural armor: {base, ability, overArmor, wornArmor}, or null. `overArmor`: it also
- * counts beside worn armor. `wornArmor`: "useless", "forbidden" or null.
- */
-export function parseNaturalArmor (entries) {
-	const text = shortName(stripTags(JSON.stringify(entries || [])));
-	const rules = {overArmor: OVER_ARMOR.test(text), wornArmor: wornArmorRule(text)};
-	const withAbility = BASE_AND_ABILITY.exec(text);
-	if (withAbility) return {base: Number(withAbility[1]), ability: ABILITY_WORDS[lc(withAbility[2])] || null, ...rules};
-	const alone = BASE_ONLY[0].exec(text) || BASE_ONLY[1].exec(text);
-	return alone ? {base: Number(alone[1]), ability: null, ...rules} : null;
+/** The text of a trait in one line, as the forms about worn armor need it. */
+const oneLine = entries => shortName(stripTags(JSON.stringify(entries || [])));
+const besideArmor = text => ({overArmor: OVER_ARMOR.test(text), wornArmor: wornArmorRule(text)});
+
+/** The own way to an armor class in a text, or null. The order of the forms counts. */
+function readShell (entries) {
+	const text = oneLine(entries);
+	const [, base, word] = BASE_AND_ABILITY.exec(text) || BASE_ONLY.map(form => form.exec(text)).find(Boolean) || [];
+	if (!Number(base)) return null;
+	const ability = ABILITY_WORDS[lc(word)];
+	return {base: Number(base), abilities: ability ? [ability] : [], shield: true, ...besideArmor(text)};
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -53,8 +55,8 @@ const NO_ARMOR = /(?:^|\s)(?:while|when|as long as) you(?:(?: are|['’]re) not|
 const LINEAGE_DC = /^if your lineage grants you an ability that allows a saving throw, the DC equals\b/i;
 const CONDITION = /\b(?:while|when(?:ever)?|if|until|unless|during|once|as long as|(?:re)?actions?|(?:minute|hour|round|turn)s?|only|except|against|choose|one of)\b/i;
 
-/** The bonus to the armor class in the text of a trait: {bonus, noArmor, noHeavy}, or null. */
-export function naturalArmorBonus (entries) {
+/** The rule of a bonus to the armor class in a text, or null. */
+function readBonus (entries) {
 	if (!Array.isArray(entries) || !entries.every(e => typeof e === "string")) return null;
 	const lines = entries.flatMap(sentences).filter(line => !LINEAGE_DC.test(line)).map(shortName);
 	const withoutArmorPart = line => line.replace(NO_ARMOR, "");
@@ -63,7 +65,36 @@ export function naturalArmorBonus (entries) {
 		const found = AC_BONUS.exec(withoutArmorPart(line));
 		if (!found) continue;
 		const worn = NO_ARMOR.exec(line);
-		return {bonus: Number(found[1]), noArmor: Boolean(worn && !worn[1]), noHeavy: Boolean(worn?.[1])};
+		return {ac: Number(found[1]), ...(worn && {[worn[1] ? "noHeavy" : "noArmor"]: true})};
 	}
 	return null;
+}
+
+/** "Variant Feature (Choose 1)": the player takes only one of the parts, and the data does not say which one. */
+const IS_CHOICE = /\(choose \w+\)/i;
+
+/**
+ * The same for a trait with another name. Nobody knows whether such a trait is natural armor, so an armor class counts only
+ * in the sentences that `fixedValues` knows, without an action, a time or a choice.
+ */
+function fromFixedValues (trait) {
+	if (IS_CHOICE.test(trait.name)) return {rules: [], armorClass: null};
+	const {rules, armorClass} = fixedValues(trait);
+	const fixed = rules.filter(rule => rule.ac);
+	const bonus = !fixed.length && readBonus(trait.entries);
+	return {
+		rules: bonus ? [bonus] : fixed,
+		armorClass: armorClass && {...armorClass, ...besideArmor(oneLine(trait.entries))},
+	};
+}
+
+/**
+ * What a trait says about the armor class, in the form of `fixedValues`: {rules, armorClass}. `armorClass` can also have
+ * `overArmor`: it counts beside worn armor too, and `wornArmor`: "useless", "forbidden" or null.
+ */
+export function naturalArmor (trait, isOption = false) {
+	const {name, entries} = trait;
+	if (!isOption && !NATURAL_ARMOR_TRAITS.includes(lc(name))) return fromFixedValues(trait);
+	const bonus = readBonus(entries);
+	return {rules: bonus ? [bonus] : [], armorClass: readShell(entries)};
 }

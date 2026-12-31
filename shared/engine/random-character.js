@@ -10,7 +10,7 @@ import {newCharacter} from "../character.js";
 import {randomName} from "./generators.js";
 import {availableOptions, assignArray, classAbilityPriority, pickOne, rollAbilityScores} from "./randomize.js";
 import {fill} from "./decisions.js";
-import {onlyCore} from "./sources.js";
+import {onlyCore} from "./core-books.js";
 
 const sourceOfKey = key => key.slice(key.lastIndexOf("|") + 1);
 

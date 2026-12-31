@@ -5,7 +5,8 @@ import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
 import {stateCost} from "../state-cost.js";
-import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES, PACT_ATTACK_FEATURES} from "../curated.js";
+import {criticalOf, criticalRanges} from "../critical-rolls.js";
+import {EXTRA_ATTACK_FEATURES, PACT_ATTACK_FEATURES} from "../curated.js";
 import {subclassKey} from "../data-index.js";
 import {hitDice, hitPoints} from "../hit-points.js";
 import {sum} from "../numbers.js";
@@ -189,7 +190,7 @@ const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toL
  * - `addPool(def)`: registers a Pool and returns the values that count
  * - `warn(key, params)`: adds a note
  * - `noteMissing(spells)`: adds a note for each spell that the data does not have, and returns the rows of all of them
- * @param {Facts} facts
+ * @param {Facts} given  before the load slows the character down (`withEncumbrance`)
  */
 export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 	const facts = withEncumbrance(given);
@@ -214,6 +215,9 @@ export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 	const attacksPerAction = Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named));
 	const attacksWithPact = Math.max(0, ...valuesOf(PACT_ATTACK_FEATURES, named));
 	for (const name of attacksWithLimit(facts)) warn("warn.data", {name, code: "limit", field: "attacks", value: ""});
+	const ranges = criticalRanges(facts);
+	const spellCritical = criticalOf(ranges, {isSpell: true}, {ruleset});
+	const formCritical = facts.form ? criticalOf(ranges, {isForm: true, reach: 5}, {ruleset}) : null;
 	const actions = actionRows(facts, {inventory, spellcasting, pools: spells.pools, resources, attacks});
 	return {
 		name: facts.char.name || "",
@@ -238,7 +242,11 @@ export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 		...effectFields(facts),
 		...stateFields(facts, resources),
 		...coverField(now),
-		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named), ...facts.effects.map(({rule}) => rule.criticalFrom || 20)),
+		// The lowest number of all attacks. Each attack has its own in `critical`.
+		criticalFrom: Math.min(20, ...[...attacks, {critical: spellCritical}].map(({critical}) => critical?.from || 20)),
+		...(spellCritical ? {spellCritical} : {}),
+		...(formCritical ? {formCritical} : {}),
+		criticalRule: variants.critical || null, // see criticalDice in shared/dice.js
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),
 		immune: [...facts.immune].sort(),

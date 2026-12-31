@@ -1,7 +1,8 @@
 // Wordings that homebrew uses for critical hits, vulnerabilities and bonuses. All texts are invented.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {criticalDiceOf, criticalExtras, deathSaveCritical} from "../../shared/engine/critical-rolls.js";
+import {criticalExtras, deathSaveCritical} from "../../shared/engine/critical-rolls.js";
+import {criticalRuleOf, criticalRules} from "../../shared/engine/text-criticals.js";
 import {d20Tags, rollReasons} from "../../shared/engine/roll-mods.js";
 import {stripTags} from "../../shared/util.js";
 import {keeperCase, runKeeper} from "../helpers/keeper.mjs";
@@ -9,31 +10,32 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 
 const both = (name, run) => ["2014", "2024"].forEach(ruleset => test(`${name} (${ruleset})`, () => run(ruleset)));
 const sheetOf = (ruleset, options) => runKeeper({ruleset, ...options}).sheet;
+const effectsOf = features => features.flatMap(named => criticalRules(named.entries).map(rule => ({rule, named})));
 const list = (...items) => ({type: "list", items});
 const block = (name, ...entries) => ({type: "entries", name, entries});
 
 test("other words for the additional dice of a critical hit", () => {
-	const countOf = sentence => criticalDiceOf(sentence)?.count ?? null;
+	const countOf = sentence => criticalRuleOf(sentence)?.criticalDice.count ?? null;
 	assert.equal(countOf("You now roll three additional weapon damage dice when determining the extra damage for a critical hit with a melee attack."), 3);
 	assert.equal(countOf("When you score a critical hit with a weapon, you add an additional damage die."), 1);
 	assert.equal(countOf("When you critically hit a creature with a melee weapon attack, you can roll one of the weapon's damage dice one additional time and add it to the damage."), 1);
 	assert.equal(countOf("Starting at 9th level when you score a critical hit with a melee attack, you can roll two additional damage dice."), 2);
 	assert.equal(countOf("While wearing this charm, you can roll one additional weapon damage die when determining the extra damage for a critical hit with a melee attack."), 1);
 	assert.equal(countOf("When you score a critical hit with a weapon attack, you can roll one of the weapon's damage dice an additional time and add it if the target is prone."), null);
-	const withStrike = criticalDiceOf("When you score a critical hit on an attack roll made with a weapon or an unarmed strike, you can roll two additional damage dice and add them to the total damage dealt.");
+	const {criticalDice: withStrike} = criticalRuleOf("When you score a critical hit on an attack roll made with a weapon or an unarmed strike, you can roll two additional damage dice and add them to the total damage dealt.");
 	assert.deepEqual([withStrike.count, /unarmed/.test(withStrike.attack)], [2, true]);
 });
 
 test("a feature that the player picks from a list gives no dice by itself", () => {
 	const savage = "When you score a critical hit with a melee weapon attack, you can roll one additional weapon damage die.";
 	const named = [{name: "Mixed Blood", entries: ["Choose three Mixed Blood traits from the list below.", list({type: "item", name: "Savage", entries: [savage]})]}];
-	assert.deepEqual(criticalExtras(named), []);
-	assert.deepEqual(criticalExtras([{name: "Gifts", entries: ["You can choose two of the following features and one more at 7th level.", list(savage)]}]), []);
-	assert.equal(criticalExtras([{name: "Gifts", entries: ["You have the following features.", list(savage)]}]).length, 1);
+	assert.deepEqual(criticalExtras(effectsOf(named)), []);
+	assert.deepEqual(criticalExtras(effectsOf([{name: "Gifts", entries: ["You can choose two of the following features and one more at 7th level.", list(savage)]}])), []);
+	assert.equal(criticalExtras(effectsOf([{name: "Gifts", entries: ["You have the following features.", list(savage)]}])).length, 1);
 });
 
 test("other words for a lower number that counts as a 20 on a death save", () => {
-	const fromOf = text => deathSaveCritical([{name: "Back Again", entries: [text]}]).from;
+	const fromOf = text => deathSaveCritical(effectsOf([{name: "Back Again", entries: [text]}])).from;
 	assert.equal(fromOf("When you roll a death saving throw, you can treat a roll of 18 as if you rolled a 20 on the die."), 18);
 	assert.equal(fromOf("When you make death saving throws a 17 or better counts as if you had rolled a natural 20."), 17);
 	assert.equal(fromOf("When you fail a death saving throw, you can choose to instead treat the result as if it were a 20."), 20);

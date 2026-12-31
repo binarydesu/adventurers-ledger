@@ -6,7 +6,7 @@ import {useApp} from "../lib/app.jsx";
 import {useMonsterOrNpc, useMonsterStat} from "../lib/monster-stats.js";
 import {useT} from "../i18n/index.js";
 import {Modal, SourceBadge} from "./ui.jsx";
-import {Entries} from "./Entries.jsx";
+import {ActionEntries} from "./Entries.jsx";
 import {baseName, maskName} from "@shared/npc/npc-names.js";
 import {companionStat} from "@shared/engine/companion-values.js";
 import {ABILITIES, abilityMod, displayName} from "@shared/util.js";
@@ -31,7 +31,7 @@ function Section ({title, list, secret, own, mask}) {
 		<h4 className="rd__h rd__h--2">{title}</h4>
 		{list.map((x, i) => <div key={`${x.name}${i}`} className="mon-entry">
 			<b><i>{x.name}.</i></b>{" "}
-			<Entries entries={x.entries} ctx={{label: x.name, secret, own, mask}} />
+			<ActionEntries entries={x.entries} ctx={{label: x.name, secret, own, mask}} />
 		</div>)}
 	</>;
 }

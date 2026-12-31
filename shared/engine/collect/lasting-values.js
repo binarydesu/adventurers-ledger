@@ -1,6 +1,7 @@
 // The resistances, immunities, senses and speeds that a character always has, and the effects that only a text gives.
 import {DEFENSE_KINDS} from "../own-defenses.js";
-import {fixedValues} from "../text-grants.js";
+import {fixedValues} from "../fixed-values.js";
+import {naturalArmor} from "../natural-armor.js";
 import {lc} from "../../util.js";
 
 const SPEED_KINDS = ["walk", "burrow", "climb", "fly", "swim"];
@@ -137,6 +138,7 @@ export class LastingValues {
 			for (const sense of senses.filter(s => !source[s.sense])) this.#addTextSense(sense);
 		}
 		this.textSpeeds.push(...speeds);
+		if (isSpecies) this.#addArmor(source, true);
 		const all = [...(walk ? [{speed: walk}] : []), ...(isSpecies ? withoutArmorClass(rules) : rules)];
 		if (all.length || armorClass) this.textEffects.push({name: source.name, rules: all, armorClass, classKey, ...(isSpecies ? {isSpecies} : {})});
 	}
@@ -150,12 +152,18 @@ export class LastingValues {
 
 	/** Bonuses and defenses that stand only in the text of a trait of the species. A field of the data counts first. */
 	addTraitText (trait, species) {
+		this.#addArmor(trait);
 		const {rules: all, ...values} = fixedValues(trait);
 		const rules = withoutArmorClass(all);
 		for (const kind of DEFENSE_KINDS.filter(field => !species[field]?.length)) {
 			for (const type of values[kind]) this.addDefense(kind, type, trait.name);
 		}
 		if (rules.length) this.textEffects.push({name: trait.name, rules, isSpecies: true});
+	}
+
+	#addArmor (trait, isOption) {
+		const {rules, armorClass} = naturalArmor(trait, isOption);
+		if (rules.length || armorClass) this.textEffects.push({name: trait.name, rules, armorClass, isSpecies: true});
 	}
 
 	/** `more` makes a sense wider that the character has, or that its species gives (`ofSpecies`). Else `feet` counts. */

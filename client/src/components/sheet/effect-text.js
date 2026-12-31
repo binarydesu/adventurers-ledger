@@ -64,6 +64,7 @@ function rowText (t, row) {
 	if (kind === "note") return rollNoteText(t, {...row, kind: row.roll});
 	if (kind === "saves") return t("states.saves", {names: names.map(name => t(`ability.${name}`)).join(", ")});
 	if (kind === "criticalFrom") return t("states.criticalFrom", {value});
+	if (kind === "criticalLess") return t("states.criticalLess", {value});
 	if (times) return `${t(`states.${kind}`)} ${t("states.timesWalk", {times})}`;
 	if (kind === "attackBoost") return boostText(t, row);
 	if (LISTS.includes(kind)) return t(`states.${kind}`, {names: names.map(displayName).join(", ")});

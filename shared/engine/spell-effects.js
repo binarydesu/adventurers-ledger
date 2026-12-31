@@ -5,7 +5,9 @@
 // when it is on another version of the spell: the names count. An effect without the mark comes from another character, or
 // needs no concentration.
 import {SPELL_EFFECTS} from "./curated.js";
-import {makeSourceFilter, spellFitsRuleset} from "./sources.js";
+import {handbookOf} from "./core-books.js";
+import {spellFitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
 import {spellValues} from "./spell-values.js";
 import {lc} from "../util.js";
 
@@ -103,7 +105,7 @@ export function activeSpellEffects (state, idx, names = []) {
  * offered, because it does something else.
  */
 export function offeredSpellEffects (idx, ruleset, policy) {
-	const handbook = ruleset === "2024" ? "xphb" : "phb";
+	const handbook = lc(handbookOf(ruleset));
 	const allowed = makeSourceFilter(policy);
 	const isOffered = spell => allowed(spell.source) && spellFitsRuleset(idx, spell, ruleset);
 	const ofHandbook = key => idx.spells.get(`${nameOf(key)}|${handbook}`);

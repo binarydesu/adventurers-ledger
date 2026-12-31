@@ -5,14 +5,14 @@
 import {damageWildShape} from "./companions.js";
 import {diesAtOnce, markDead} from "./damage.js";
 import {endOwnEffects, forgetTimer} from "./spell-effects.js";
+import {ruleFor} from "./rule-differences.js";
 
 /** Open checks that a character keeps. An older one drops out. */
 export const CHECK_LIMIT = 5;
 
 /** The DC of the Constitution saving throw: 10 or half the damage, whichever is higher. 2024 stops at 30. */
 export function concentrationDc (damage, ruleset) {
-	const dc = Math.max(10, Math.floor(damage / 2));
-	return ruleset === "2024" ? Math.min(30, dc) : dc;
+	return Math.min(ruleFor(ruleset, "concentrationLimit"), Math.max(10, Math.floor(damage / 2)));
 }
 
 /** The hit points that damage can change: the own pool and the pool of a Wild Shape form. */

@@ -2,7 +2,7 @@
 import {bagWeightLimit, isContainerItem, isWeightlessBag} from "../bags.js";
 import {healingDice} from "../consumables.js";
 import {chargeId} from "../counters.js";
-import {attunementLimit, isWeapon, itemLabel, itemTypeCode} from "../items.js";
+import {isWeapon, itemLabel, itemTypeCode} from "../items.js";
 import {clampInt, sum} from "../numbers.js";
 import {packParts} from "../packs.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
@@ -18,8 +18,12 @@ export function inventoryWeight (inventory) {
 	return weightOfAll(inventory.filter(i => !weightless.has(i.container)));
 }
 
+/** How many magic items a character can attune to without a feature that gives more. */
+const ATTUNEMENT = 3;
 /** The attuned items and their limit: {count, max}. */
-export const attunement = ({attunedCount, named}) => ({count: attunedCount, max: attunementLimit(named.map(n => n.feature))});
+export const attunement = ({attunedCount, effects}) => (
+	{count: attunedCount, max: Math.max(ATTUNEMENT, ...effects.map(({rule}) => rule.attuneTo || 0))}
+);
 
 /** A bag has its load and the limit that the data names. Over the limit is a mark only. */
 function bagFields ({entry, item}, inventory) {

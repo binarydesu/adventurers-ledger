@@ -1,6 +1,7 @@
 // The spells that a class can choose from. `listKey` names the list: the key of the class, or the key of a subclass with
 // its own spellcasting, such as the Eldritch Knight.
 import {entKey} from "../../util.js";
+import {handbookOf} from "../core-books.js";
 
 const keyOf = spell => entKey(spell.name, spell.source);
 
@@ -8,7 +9,7 @@ const keyOf = spell => entKey(spell.name, spell.source);
 function spellList ({idx, ruleset}, classKey, listKey) {
 	if (listKey === classKey) return idx.spellsByClass.get(classKey) || [];
 	const own = idx.spellsBySubclass.get(listKey) || [];
-	return own.length ? own : idx.spellsByClass.get(ruleset === "2024" ? "wizard|xphb" : "wizard|phb") || [];
+	return own.length ? own : idx.spellsByClass.get(entKey("wizard", handbookOf(ruleset))) || [];
 }
 
 /** The options up to a spell level, by level and name. The sources and the rules year of the character count. */

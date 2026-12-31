@@ -6,6 +6,7 @@ import {Group} from "./fields.jsx";
 import {ATTACK_LISTS, NPC_LIMITS} from "@shared/npc/npc.js";
 import {ATTACK_KINDS, MAX_DAMAGE} from "@shared/npc/npc-attack.js";
 import {DAMAGE_TYPES, displayName} from "@shared/util.js";
+import {ruleFor} from "@shared/engine/rule-differences.js";
 
 /** The names of the groups are the ones of the stat block. */
 const HEADS = {trait: "comp.traits", action: "comp.actions", bonus: "comp.bonusActions", reaction: "comp.reactions", legendary: "comp.legendary"};
@@ -56,7 +57,7 @@ function AttackFields ({fields, entry: e, ruleset, change}) {
 		<label htmlFor={`${uid}${e.id}-${part}`}>{label}</label>
 		<input type="text" autoComplete="off" {...bind(`${e.id}-${part}`, attack[part], text => put({[part]: text}))} {...rest} />
 	</div>;
-	const old = ruleset === "2014";
+	const old = ruleFor(ruleset, "attackText") === "long";
 	return <>
 		<div className="npc-fields npc-attack">
 			<div className="field npc-attack__kind">

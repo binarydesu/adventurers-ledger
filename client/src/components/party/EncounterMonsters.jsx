@@ -1,7 +1,7 @@
 // The monsters of one encounter: the table of its rows, and the dialog that adds more.
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {Modal} from "../ui.jsx";
-import {MonsterBrowser} from "../sheet/Companions.jsx";
+import {MonsterBrowser} from "../MonsterBrowser.jsx";
 import {BrowserFavorites} from "../sheet/Favorites.jsx";
 import {kindsOf} from "./encounter-monsters.js";
 import {xpTable} from "@shared/engine/encounter.js";

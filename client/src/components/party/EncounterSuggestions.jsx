@@ -3,7 +3,8 @@ import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {allowedMonsters} from "../../lib/monster-list.js";
 import {DieIcon, SourceBadge} from "../ui.jsx";
-import {coreMonsters, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
+import {coreMonsters, suggestEncounters, suggestionPool, xpTable, SHAPES} from "@shared/engine/encounter.js";
+import {ruleFor} from "@shared/engine/rule-differences.js";
 
 const capital = s => s[0].toUpperCase() + s.slice(1);
 
@@ -34,7 +35,7 @@ function Suggestion ({suggestion: s, hasMonsters, onUse, onRead, t}) {
 /** Suggestions for the group. The choice of difficulty and theme stays while the panel is open. */
 export function Suggestions ({entries, levels, party, tables, hasMonsters, onUse, onRead, t}) {
 	const {idx} = useApp();
-	const names = DIFFICULTIES[party.ruleset];
+	const names = ruleFor(party.ruleset, "difficulties");
 	const [difficulty, setDifficulty] = useState(names[1]);
 	const [shape, setShape] = useState("");
 	const [type, setType] = useState("");

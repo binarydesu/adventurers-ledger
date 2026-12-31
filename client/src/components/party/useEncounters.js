@@ -5,7 +5,7 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {useSavedList} from "../../lib/saved-list.js";
 import {useGameTables} from "../../lib/game-tables.js";
-import {useMonsterList} from "../sheet/Companions.jsx";
+import {useMonsterList} from "../MonsterBrowser.jsx";
 import {withCount, withOneMore} from "./encounter-monsters.js";
 import {ENCOUNTER_LIMITS, monsterId, moveRow, splitRow} from "@shared/encounter-plan.js";
 

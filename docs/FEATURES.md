@@ -124,6 +124,7 @@ All editions have the features on this page. What only one edition has is in its
 
 - Skills of homebrew books work like the standard ones.
 - The DM can choose variants of the rules for a party. A party can have several of them.
+  - Critical hits: for 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. A character without a party has its own choice.
   - Skills of a book: with The Lord of the Rings Roleplaying, all characters of the party have the skills of that book, for example Old Lore in the place of History.
   - The same works with the Crystalpunk Campaign Guide, Dark Matter, Neon Odyssey, Obojima and Arcadia Issue 11. The data must have the book.
   - Spell points: each caster has one pool of points in the place of spell slots.

@@ -2,6 +2,8 @@
 // are what `FeatureList` has, `modes` is the ModePicks of the character, and `classes` its ClassProgress.
 import {unarmoredMovement} from "../class-table.js";
 import {FLAT_EFFECTS, matchesRule} from "../curated.js";
+import {criticalRules} from "../text-criticals.js";
+import {gearRules} from "../text-gear.js";
 import {lc} from "../../util.js";
 
 /** The other types of an origin, such as "subclass", count as the class. */
@@ -76,11 +78,14 @@ function curatedEffects (named, ruleset) {
 const ONCE = ["speed", "initiative", "saveBonus", "ac"];
 const givesHitPoints = rule => Boolean(rule.hpPerLevel || rule.hpPerClassLevel || rule.hpFlat);
 
+/** Whether a feature gives a rule only in a state. The switch of the state gives it then. */
+const isOnlyInState = (rule, {feature}, onlyInState) => (onlyInState.get(feature) || []).some(one => JSON.stringify(one) === JSON.stringify(rule));
+
 /**
  * All effects on the numbers of the sheet: the ones of curated.js for the named features, and then the ones that stand
- * only in the text of a feature. `texts` are {name, rules, classKey?}.
+ * only in the text of a feature. `texts` are {name, rules, classKey?}. `onlyInState` comes from `addStates`.
  */
-export function featureEffects (named, texts, classes, ruleset) {
+export function featureEffects (named, texts, {classes, ruleset, onlyInState}) {
 	// Hit points in the text count before the ones of curated.js.
 	const withHitPoints = new Set(texts.filter(({rules}) => rules.some(givesHitPoints)).map(({name}) => lc(name)));
 	const curated = curatedEffects(named, ruleset).filter(({rule, named: {name}}) => !givesHitPoints(rule) || !withHitPoints.has(lc(name)));
@@ -93,5 +98,9 @@ export function featureEffects (named, texts, classes, ruleset) {
 		const named = {name, origin: classKey ? "class" : origin, cls: null, classKey: classKey || null};
 		return rules.filter(rule => !isInTable(named, rule)).map(rule => ({rule, named}));
 	});
-	return [...curated, ...fromTexts];
+	const ofReaders = named.flatMap(one => {
+		const rules = [...criticalRules(one.entries), ...gearRules(one.entries)];
+		return rules.filter(rule => !isOnlyInState(rule, one, onlyInState)).map(rule => ({rule, named: one}));
+	});
+	return [...curated, ...ofReaders, ...fromTexts];
 }

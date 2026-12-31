@@ -33,7 +33,7 @@ export function AppProvider ({children}) {
 	const [diceOpen, setDiceOpen] = useState(false); // false, "last" (the newest roll only) or "all"
 	const [popover, setPopover] = useState(null);
 	const [night, setNight] = useState(() => storage.get("ledger.night", window.matchMedia?.("(prefers-color-scheme: dark)").matches || false));
-	const rollTarget = useRef(null); // {partyId, characterId, partyName, dm}
+	const rollTarget = useRef(null); // {partyId, characterId, partyName, dm, criticalRule}
 
 	useEffect(() => {
 		if (IN_SITE) return; // the 5etools site has its own switch
@@ -101,8 +101,10 @@ export function AppProvider ({children}) {
 	const building = Boolean(idx) && BUILDING.has(session?.data);
 
 	const [rollParty, setRollParty] = useState(null); // {id, name, dm}: the dice panel says who sees the rolls
+	const [criticalRule, setCriticalRule] = useState(null); // the one of the open party or character, for the stat blocks
 	const setRollTarget = useCallback(target => {
 		rollTarget.current = target;
+		setCriticalRule(target?.criticalRule || null);
 		const next = target?.partyId ? {id: target.partyId, name: target.partyName || "", dm: target.dm === true} : null;
 		setRollParty(now => (now?.id === next?.id && now?.name === next?.name && now?.dm === next?.dm ? now : next));
 	}, []);
@@ -198,10 +200,10 @@ export function AppProvider ({children}) {
 
 	const value = useMemo(() => ({
 		session, setSession, reloadSession, reloadSettings, idx, loadData, takeNewData, building, dataError, setIdx,
-		toast, toasts, roll, pushRoll, showRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, rollParty, allSecret, setAllSecret,
+		toast, toasts, roll, pushRoll, showRoll, diceLog, setDiceLog, diceOpen, setDiceOpen, setRollTarget, criticalRule, rollParty, allSecret, setAllSecret,
 		popover, setPopover, night, setNight,
 	}), [session, reloadSession, reloadSettings, idx, loadData, takeNewData, building, dataError, toast, toasts, roll, pushRoll, showRoll, diceLog, diceOpen,
-		setRollTarget, rollParty, allSecret, setAllSecret, popover, night]);
+		setRollTarget, criticalRule, rollParty, allSecret, setAllSecret, popover, night]);
 
 	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

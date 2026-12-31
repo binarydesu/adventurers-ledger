@@ -2,7 +2,7 @@
 import {before, test} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
-import {coreFirst, onlyCore} from "../../shared/engine/sources.js";
+import {coreFirst, onlyCore} from "../../shared/engine/core-books.js";
 import {equipmentTypeOptions} from "../../shared/engine/items.js";
 import {randomStartingEquipment} from "../../shared/engine/random-character.js";
 import {fill} from "../../shared/engine/decisions.js";

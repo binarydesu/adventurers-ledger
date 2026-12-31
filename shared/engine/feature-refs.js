@@ -1,6 +1,6 @@
 // The references inside the text of a feature to other features of the class or the subclass: which ones there are, which
 // of them the player chooses, and what binds them to a state.
-import {fixedValues} from "./text-grants.js";
+import {fixedValues} from "./fixed-values.js";
 
 const isObj = v => Boolean(v) && typeof v === "object";
 const isRef = e => e?.type === "refClassFeature" || e?.type === "refSubclassFeature";

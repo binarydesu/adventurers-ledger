@@ -63,7 +63,7 @@ test("a speed in the text of a feature counts unless curated.js has a rule with 
 	const speed = {speed: () => 10};
 	const texts = [{name: "Fast Movement", rules: [speed], classKey: MAKER}, {name: "Quick", rules: [speed], classKey: MAKER}, {name: "Trait", rules: [speed]}];
 	const named = [{name: "Fast Movement", origin: "class", cls: "barbarian"}, {name: "Tough", origin: "optionalfeature", cls: null}];
-	assert.deepEqual(featureEffects(named, texts, classes, "2014").map(e => [e.named.name, e.named.origin]), [
+	assert.deepEqual(featureEffects(named, texts, {classes, ruleset: "2014", onlyInState: new Map()}).map(e => [e.named.name, e.named.origin]), [
 		["Tough", "optionalfeature"], ["Fast Movement", "class"], ["Quick", "class"], ["Trait", "optionalfeature"],
 	]);
 });

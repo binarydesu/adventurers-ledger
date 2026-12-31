@@ -1,7 +1,7 @@
 // The party of a new character. It sets the rules version and the allowed sources.
 import {useEffect, useState} from "react";
 import {get, post} from "../../lib/api.js";
-import {effectivePolicy} from "../../lib/character.js";
+import {effectivePolicy} from "../../lib/source-policy.js";
 import {waitingInvite} from "../../lib/table.js";
 
 /** Stands for the party of a waiting invite in the list of parties. */

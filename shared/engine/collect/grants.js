@@ -3,7 +3,7 @@
 import {displayName, slug, lc} from "../../util.js";
 import {ruleNames, isWeapon} from "../items.js";
 import {EXPERTISE_FEATURES, matchesRule} from "../curated.js";
-import {fixedValues} from "../text-grants.js";
+import {fixedValues} from "../fixed-values.js";
 import {textProficiencies} from "../text-proficiencies.js";
 import {describeProfObject} from "../proficiency-words.js";
 import {readWeaponFilter} from "../weapon-proficiency.js";

@@ -3,6 +3,7 @@
 // The other files take everything for a document from here, also what character-state.js and validation.js have.
 
 import {cleanAvatar, PICTURES} from "./avatar.js";
+import {CRITICAL_RULES} from "./dice.js";
 import {newState, pruneState, validateState} from "./character-state.js";
 import {cleanCrest} from "./crest.js";
 import {ACTION_TYPES} from "./engine/actions.js";
@@ -466,6 +467,8 @@ export function validateCharacter (input) {
 		customResources: checkedList(c.customResources, RESOURCES, validateResource),
 		companions: validateCompanions(c.companions),
 		...optional("actionList", validateActionList(c.actionList)),
+		// The rule for the damage of a critical hit. It counts while the character is in no party. Another value is left out.
+		...optional("criticalRule", CRITICAL_RULES.includes(c.criticalRule) ? c.criticalRule : null),
 		details: validateDetails(c.details),
 		journal: validateJournal(c.journal),
 		portrait: validatePortrait(c.portrait),

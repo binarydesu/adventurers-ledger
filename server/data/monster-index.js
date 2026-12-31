@@ -1,7 +1,7 @@
 // The monster index: one short entry for each monster, for the search on the server, the initiative tracker and the list
 // of the monster browser (monster-stat.js).
 
-import {editionOf} from "./entries.js";
+import {markedVersion} from "../../shared/engine/rules-version.js";
 import {fixedHitPoints, initiativeBonus, numberInText, speedNumbers} from "../../shared/monster-stat.js";
 import {ABILITIES, crToNumber, entKey} from "../../shared/util.js";
 
@@ -50,7 +50,7 @@ export function buildMonsterIndex (monsters) {
 			speed: compactSpeed(m.speed),
 			abil: ABILITIES.map(a => (Number.isInteger(m[a]) ? m[a] : 10)),
 			passive: m.passive ?? null,
-			edition: editionOf(m),
+			edition: markedVersion(m),
 			token: monsterToken(m),
 			places: m.environment,
 			treasure: m.treasure,

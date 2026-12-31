@@ -1,0 +1,198 @@
+// The values that a feature of a class or a subclass always gives, from its text. The books and homebrew often leave the
+// fields of 5etools for resistances, senses and speeds empty. This module goes through the entries and finds out whether a
+// value depends on an action, a time, a state or a choice. sentence-values.js reads the value of each sentence.
+import {MAX_SENTENCE, sentences} from "./feature-text.js";
+import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
+import {damageTypes, noValues, readValue, sentenceValues} from "./sentence-values.js";
+import {DAMAGE_TYPES, lc} from "../util.js";
+
+const DAMAGE = new Set(DAMAGE_TYPES);
+
+/** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
+const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you reach) (\d+)(?:st|nd|rd|th) level, /i;
+/** "The spores in your body alter you: you can't be blinded" */
+const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
+/** "While wearing or carrying an object that bears this rune": the character always has its object with it. */
+const HAS_ITS_OBJECT = /^while (?:wearing or carrying|carrying or wearing) an object (?:inscribed with|that bears) this [a-z]{3,20}, (?=you\b)/i;
+/** "You have no eyes, and cannot be blinded" */
+const HAS_NO_PART = /^you have no [a-z]{3,12},? and (?=(?:can['’]t|cannot|are immune)\b)/i;
+/** "all damage dealt by other creatures (their attacks, spells, and other effects)" */
+const WHO_DEALS = /(?<=\bdealt by other creatures) \([^()]{3,80}\)/i;
+/** The player sees this in the text. It limits nothing that stands before it. */
+const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
+/** "You are immune to poison and disease, no longer need food or water, ...": the player sees the rest in the text. */
+const NEEDS_NO_FOOD = /(?<=^you are immune to [a-z, ]{4,40}), no longer need (?:food|to eat)\b[^.]*/i;
+const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
+/**
+ * Not a state of the character: "you don't choose a separate species", how the feature starts, more damage of a critical hit, and a
+ * limit that belongs to its own sentence only.
+ */
+const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bwhile you (?:aren['’]t|are not) incapacitated\b|\bif you already have\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
+/** A sentence that starts something: what follows it can depend on an action, a time or a state. */
+const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
+/** The only condition is that the character wears no armor. */
+const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wielding)\b[^,.]*, you (?:gain|have) the following benefits?:?$/i;
+const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
+/** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
+const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
+export {LIMITS};
+/** What the player takes for a time or learns: "Side effect: You gain ...", "when you meet its prerequisites" */
+const BREWS = /^(?:side effect:|as a side effect, )/i;
+const LEARNED = /\byou can learn\b[^.]*\bmeet (?:its|their) prerequisites?\b/i;
+/** Whether the sentences are about something that the player takes for a time or learns. */
+export const isBrew = lines => lines.some(line => BREWS.test(line) || LEARNED.test(line));
+
+/** "You can't use a shield and gain this benefit", behind the sentence with the armor class. */
+const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?:still )?(?:gain|have) (?:the|this|these) benefits?\b/i;
+
+/** The character is always in its own aura, so a value for "you and your allies" is one for the character. */
+const AURA = new RegExp("^(?:[^.;]{1,200}; )?you and (?:your allies (.+) while in (?:your|the) aura(?: of [a-z]+)?"
+	+ "|(?:(?:any )?friendly creatures|(?:your )?allies) within \\d+ feet of you (.+?)(?: while (?:you are|you['’]re) conscious)?)$", "i");
+/** What happens to somebody else in the aura is no limit for the character. */
+const ENDS_FOR_ONE = /\b(?:neither benefit|this benefit doesn't) works? against that creature\b/i;
+const ALLY_ENTERS = /^if an? (?:[a-z]+ )?(?:ally|creature) enters the aura\b/i;
+
+/** Some books speak of the character by its class: "the paladin gains". */
+function addressed (body, className) {
+	const gains = `the ${className} gains `;
+	return className && lc(body).startsWith(gains) ? `you gain ${body.slice(gains.length)}` : body;
+}
+
+/** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
+function bodyOf (line, isOnlyEntry, className) {
+	const at = AT_LEVEL.exec(line);
+	const words = line.slice(at?.[0].length || 0).replace(WHO_DEALS, "").replace(HOW_IT_CHANGES, "").replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "")
+		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
+	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
+	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
+	const value = ofAllies || ofCreatures;
+	return {body: value ? `you ${value}` : addressed(body, className), fromLevel: at ? Number(at[1]) : 0};
+}
+
+const ARMOR_KINDS = "((?:light|medium|heavy)(?:(?:, |,? or )(?:light|medium|heavy))*)";
+/** "While wearing heavy armor, you have", also behind a first part: "Your weapons are magic weapons, and while you are ..." */
+const IN_ARMOR = new RegExp(`^(?:[^,]{3,60}, and )?while (?:you(?: are|'re) )?wearing ${ARMOR_KINDS} armor, (?=you (?:have|gain) )`, "i");
+/**
+ * The defenses that a feature gives only to a character that wears such armor: [{kinds: ["heavy"], values}]. It reads the
+ * text and the lists without names. A named block can be an option.
+ */
+export function defensesInArmor ({entries}) {
+	const lists = (Array.isArray(entries) ? entries : []).flatMap(entry => (entry?.type === "list" ? entry.items || [] : [entry]));
+	return lists.filter(text => typeof text === "string").flatMap(sentences).flatMap(line => {
+		const [start, kinds] = IN_ARMOR.exec(line) || [];
+		const values = start && sentenceValues(line.slice(start.length));
+		return values ? [{kinds: lc(kinds).split(/,? or |, /), values}] : [];
+	});
+}
+
+/** What a sentence without a value starts. It changes `state`, which counts for all that comes after it. */
+function readState (line, body, state) {
+	const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
+	if (PICKS_SOME.test(rest)) state.pick = true;
+	if (UNARMORED.test(body)) {
+		state.unarmored = true;
+		return;
+	}
+	if (STARTS.test(rest)) state.time = true;
+	if (CHOICE.test(rest) || PICKED_ONCE.test(rest) || OPENS_PARTS.test(rest)) state.choice = true;
+}
+
+/** What a value or a feature depends on, or null: an action or a state, a choice, or no armor. */
+function limitOf ({time, choice, unarmored}) {
+	if (time) return "time";
+	if (choice) return "choice";
+	return unarmored ? "unarmored" : null;
+}
+
+/** The feature that a reference names, or null for another entry. */
+function refOf (entry) {
+	if (entry.type === "refClassFeature") return entry.classFeature;
+	return entry.type === "refSubclassFeature" ? entry.subclassFeature : null;
+}
+
+/**
+ * `state` tells what the text before this entry started: `time` for an action or a state, `choice` for a choice,
+ * `unarmored`, and `pick` when the player takes only some of the features.
+ */
+function readEntries (entries, state, out, level, depth) {
+	const now = {...state};
+	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
+	// A very long sentence has no known form, and it can say anything.
+	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line) && !ENDS_FOR_ONE.test(line)))) now.time = true;
+	if (texts.flat().some(line => BREWS.test(line))) now.time = true;
+	if (texts.flat().some(line => LEARNED.test(line))) now.choice = true;
+	entries.forEach((e, i) => {
+		for (const line of texts[i]) {
+			// A named part with a price is one that the player buys.
+			if (depth && /^cost: /i.test(line)) now.choice = true;
+			const {body, fromLevel} = bodyOf(line, entries.length === 1, out.of.className);
+			if (out.armorClass && SHIELD_ENDS_IT.test(body)) out.armorClass.shield = false;
+			const isValue = !limitOf(now) && fromLevel <= level && readValue(body, out);
+			if (!isValue) readState(line, body, now);
+		}
+		if (!e || typeof e !== "object" || depth > 6) return;
+		const ref = refOf(e);
+		if (ref) {
+			if (limitOf(now)) out.bound.set(String(ref), limitOf(now));
+			if (now.pick) out.picks.add(String(ref));
+			return;
+		}
+		if (![undefined, "entries", "section", "options", "list", "item"].includes(e.type)) return;
+		const inner = {...now, choice: now.choice || e.type === "options"};
+		// The points of a list do not depend on each other.
+		if (Array.isArray(e.items)) for (const item of e.items) readEntries([item], inner, out, level, depth + 1);
+		if (Array.isArray(e.entries)) readEntries(e.entries, inner, out, level, depth + 1);
+		if (typeof e.entry === "string") readEntries([e.entry], inner, out, level, depth + 1);
+	});
+}
+
+/** "You now have resistance to a damage type determined by your patron's kind: bludgeoning (dao), thunder (djinni), ..." */
+const BY_KIND = /^you (?:now )?have resistance to a damage type determined by your patron's (?:genie )?kind: ((?:(?:, |,? or )?[a-z]+ \([a-z]+\))+)\.$/i;
+/** The resistance for each kind of patron that a feature names: Map of the kind to its damage type. Most features have none. */
+export function resistanceByKind ({entries}) {
+	const lines = (Array.isArray(entries) ? entries : []).flatMap(entry => (typeof entry === "string" ? sentences(entry) : []));
+	const list = lines.map(line => BY_KIND.exec(line)?.[1]).find(Boolean) || "";
+	const rows = [...lc(list).matchAll(/([a-z]+) \(([a-z]+)\)/g)];
+	return new Map(rows.filter(([, type]) => DAMAGE.has(type)).map(([, type, kind]) => [kind, type]));
+}
+
+const CHOOSES_TYPE = /^(?:you )?choose one of (?:the following|those|these)(?: damage)? types(?: of damage)?: ([a-z, ]{5,120})\.$/i;
+const HAS_CHOSEN_TYPE = /^you (?:have|gain) resistance to (?:that|the chosen) (?:damage type|type of damage)(?:\.|, and when(?:ever)? )/i;
+/** The player can choose another type later, or the choice depends on something. */
+const CAN_CHANGE = /\b(?:changes?|different|another|replaces?|whenever|finish|until|start of)\b/i;
+
+/** The damage types of which the player chooses one for good, as a list, or null. The next sentence gives the resistance. */
+function chosenResistance (entries) {
+	const lines = entries.flatMap(e => (typeof e === "string" ? sentences(e) : []));
+	const at = lines.findIndex(line => CHOOSES_TYPE.test(line));
+	if (at < 0 || !HAS_CHOSEN_TYPE.test(lines[at + 1] || "") || lines.some(line => CAN_CHANGE.test(line))) return null;
+	if (lines.slice(0, at).some(line => STARTS.test(line.replace(HARMLESS, "")))) return null;
+	return damageTypes(CHOOSES_TYPE.exec(lines[at])[1]);
+}
+
+const fixedCache = new WeakMap();
+/**
+ * What a feature of a class or a subclass always gives: {resist, immune, vulnerable, conditionImmune, senses: [{sense, feet, more?,
+ * ofSpecies?}], speeds: [{mode, feet}], walk, rules, armorClass, bound, picks}. `rules` are hit points and the bonuses of
+ * text-effects.js in the form of FLAT_EFFECTS, and `armorClass` is {base, abilities, shield} for a character without
+ * armor. `more` counts instead of `feet` for a character that has the sense already. `feet` null is a speed equal to the
+ * walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a choice gives nothing.
+ * `bound` has the features that the text names after such words, with "time", "choice" or "unarmored" (no armor is the
+ * only condition). `picks` has the ones of which the player takes only some. `resistOneOf` are the damage types of which
+ * the player chooses one for good, or null.
+ */
+export function fixedValues (ent) {
+	let hit = fixedCache.get(ent);
+	if (hit) return hit;
+	hit = {...noValues(), bound: new Map(), picks: new Set()};
+	// `of` is only for the forms that need the class or the level of the feature.
+	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
+	hit.resistOneOf = null;
+	if (Array.isArray(ent.entries)) {
+		readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
+		hit.resistOneOf = chosenResistance(ent.entries);
+	}
+	delete hit.of;
+	fixedCache.set(ent, hit);
+	return hit;
+}

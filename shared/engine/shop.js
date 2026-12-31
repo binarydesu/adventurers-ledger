@@ -4,7 +4,7 @@ import {isChanged} from "./own-items.js";
 import {newItemId} from "./item-id.js";
 import {isOfLaterAge} from "./items.js";
 import {removeEntries} from "./bags.js";
-import {reprintPasses} from "./sources.js";
+import {isSoldIn} from "./rules-version.js";
 
 export const COIN_VALUES = {cp: 1, sp: 10, ep: 50, gp: 100, pp: 1000};
 const COINS = Object.keys(COIN_VALUES); // From the smallest to the largest.
@@ -52,17 +52,11 @@ export function priceOf (item) {
 
 /**
  * Is an item on sale for a character of a ruleset? It needs a price. Treasure (gems, art, coins) and goods of
- * later ages stay out. Many items of the 2024 books carry no edition mark, so the reprint and the year of the
- * source count too. `exists(uid)` tells whether the data has an item, `yearOf(source)` gives "2014" or "2024".
+ * later ages stay out. `context` is that of `isSoldIn`: {ruleset, exists, yearOf}.
  */
-export function forSale (item, {ruleset, exists, yearOf}) {
+export function forSale (item, context) {
 	if (priceOf(item) == null || isOfLaterAge(item) || String(item.type || "").startsWith("$")) return false;
-	if (ruleset === "2024") {
-		if (item.edition === "classic") return false;
-		return item.edition === "one" || !reprintPasses(item, exists);
-	}
-	if (item.edition === "one") return false;
-	return item.edition === "classic" || yearOf(item.source) !== "2024";
+	return isSoldIn(item, context);
 }
 
 export function formatCp (cp) {

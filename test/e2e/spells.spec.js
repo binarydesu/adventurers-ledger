@@ -1,7 +1,7 @@
 // The tab with the spells.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
-import {doneButton, filterButton, flow, groupChip, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
+import {addHomebrew, doneButton, filterButton, flow, groupChip, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
 
 flow({hero: true});
 
@@ -426,4 +426,25 @@ test("spells and features: filter chips and the feature search", async () => {
 	await page.getByRole("searchbox", {name: "Search features by name"}).fill("no such feature");
 	await expect(features).toHaveCount(0);
 	await expect(page.getByText("No feature has")).toBeVisible();
+});
+
+test("a class of homebrew without spell slots has its spells, and the dialog says that the player marks the cost", async () => {
+	const source = "MND";
+	await addHomebrew("Mindling", {
+		_meta: {sources: [{json: source, abbreviation: source, full: "Mind Test"}]},
+		class: [{
+			name: "Mindling", source, edition: "one", hd: {number: 1, faces: 6}, proficiency: ["int"], startingProficiencies: {}, classFeatures: [],
+			spellcastingAbility: "int", casterProgression: "full", spellsKnownProgression: Array(20).fill(2), classSpells: ["burst|tst"],
+			classTableGroups: [{colLabels: ["Points", "Maximum Spell Level"], rows: Array.from({length: 20}, (_, i) => [i + 1, "2nd"])}],
+		}],
+	});
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Mind Hero"}), species: {key: "testling|tst"}, levels: Array(3).fill({class: "mindling|mnd", hp: null}),
+		pools: {"spells:mindling|mnd:known": ["burst|tst"]},
+	});
+	await spellRows(page, "Burst").getByRole("button", {name: /^Cast/}).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByTestId("cast-no-slot")).toContainText("You have no spell slots");
+	await noSideScrollNow();
+	await dialog.getByRole("button", {name: "Cancel"}).click();
 });

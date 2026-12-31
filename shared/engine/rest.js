@@ -9,6 +9,7 @@ import {setMode} from "./modes.js";
 import {setPoints, spentPoints} from "./spell-points.js";
 import {endEffectsAtRest} from "./spell-effects.js";
 import {endAtRest} from "./timers.js";
+import {ruleFor} from "./rule-differences.js";
 
 /** The new days in a rest of each kind: how many can come, and whether they usually do. `rests` is the variant of the party. */
 const NEW_DAYS = {
@@ -35,7 +36,7 @@ const freeDice = (state, die, total) => Math.max(0, total - Math.min(total, stat
  */
 export function hitDiceRegained (hitDice, used, ruleset) {
 	const spent = die => Math.min(hitDice[die], used?.[die] || 0);
-	if (ruleset === "2024") return Object.fromEntries(Object.keys(hitDice).map(die => [die, spent(die)]));
+	if (ruleFor(ruleset, "hitDiceBack") === "all") return Object.fromEntries(Object.keys(hitDice).map(die => [die, spent(die)]));
 	let left = Math.max(1, Math.floor(Object.values(hitDice).reduce((a, b) => a + b, 0) / 2));
 	return Object.fromEntries(Object.keys(hitDice).sort((a, b) => Number(b.slice(1)) - Number(a.slice(1))).map(die => {
 		const back = Math.min(left, spent(die));
@@ -45,7 +46,7 @@ export function hitDiceRegained (hitDice, used, ruleset) {
 }
 
 /** The hit points of one spent hit die. The 2024 rules give at least 1. The 2014 rules name no minimum above 0. */
-export const hitDieHeal = (total, ruleset) => Math.max(ruleset === "2024" ? 1 : 0, total);
+export const hitDieHeal = (total, ruleset) => Math.max(ruleFor(ruleset, "hitDieMinimum"), total);
 
 /**
  * The play state after a rest. `hitDice` are the dice that the player rolled in a short rest: {die, total}, where
@@ -96,7 +97,7 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	setConcentration(s, null);
 	s.wildShape = null;
 	// 2014: exhaustion 4 halves the maximum. The rest fills up to the maximum that applies after it.
-	const whole = char.ruleset === "2014" && s.exhaustion < 4 ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
+	const whole = s.exhaustion < ruleFor(char.ruleset, "exhaustion").halfHitPoints ? sheet.hp.whole ?? sheet.hp.max : sheet.hp.max;
 	s.hp.current = idx ? maxAfter() : whole;
 	return s;
 }

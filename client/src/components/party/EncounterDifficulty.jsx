@@ -1,4 +1,5 @@
 // How hard a fight of the planner is: the word, the scale of experience points and the hints.
+import {ruleFor} from "@shared/engine/rule-differences.js";
 
 const TONE = {trivial: "ok", low: "ok", easy: "ok", moderate: "warn", medium: "warn", high: "bad", hard: "bad", deadly: "bad", over: "bad"};
 const short = n => String(Math.round(n * 100) / 100);
@@ -17,8 +18,8 @@ export function Rating ({result, t}) {
 function Scale ({result, ruleset, t}) {
 	const {budgets, adjusted} = result;
 	const top = Math.max(budgets.at(-1).xp * 1.25, adjusted * 1.05);
-	// 2024: a difficulty ends at its budget. 2014: it starts there.
-	const marks = ruleset === "2024" ? [0, ...budgets.map(b => b.xp)] : budgets.map(b => b.xp);
+	const isEnd = ruleFor(ruleset, "budgetIs") === "end";
+	const marks = isEnd ? [0, ...budgets.map(b => b.xp)] : budgets.map(b => b.xp);
 	const share = xp => `${Math.min(100, (xp / top) * 100)}%`;
 	return <div className="enc-scale">
 		<div className="enc-scale__track" aria-hidden="true">
@@ -27,9 +28,9 @@ function Scale ({result, ruleset, t}) {
 			{adjusted ? <span className="enc-scale__at" style={{left: share(adjusted)}} /> : null}
 		</div>
 		<div className="small muted row wrap">{budgets.map(b => <span key={b.id} className={result.rating === b.id ? "enc-scale__now" : ""}>
-			{t(ruleset === "2024" ? "enc.upTo" : "enc.from", {name: t(`enc.rating.${b.id}`), xp: b.xp.toLocaleString()})}
+			{t(isEnd ? "enc.upTo" : "enc.from", {name: t(`enc.rating.${b.id}`), xp: b.xp.toLocaleString()})}
 		</span>)}
-		{ruleset === "2024" ? <span className={result.rating === "over" ? "enc-scale__now" : ""}>
+		{isEnd ? <span className={result.rating === "over" ? "enc-scale__now" : ""}>
 			{t("enc.above", {name: t("enc.rating.over"), xp: budgets.at(-1).xp.toLocaleString()})}
 		</span> : null}</div>
 	</div>;

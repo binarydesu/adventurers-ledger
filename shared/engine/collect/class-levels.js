@@ -10,6 +10,7 @@ import {meetsRequirement, multiclassRequirement} from "../multiclass.js";
 import {ClassFeatures} from "./class-features.js";
 import {chooseSubclass} from "./subclass-choice.js";
 import {SubclassFeatures} from "./subclass-features.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** Sources whose class features belong to this class: its own, and those of the class it reskins. */
 function ownSources (cls) {
@@ -221,8 +222,8 @@ export class ClassLevels {
 		const {ruleset, moreAbilities, freeAbilities} = this.rules;
 		const {charLevel: level} = origin;
 		const own = {...origin, feature: feat.name};
-		if (ruleset === "2024") {
-			// In the 2024 rules, this feature gives any feat that the character qualifies for, not only the one of the same name.
+		if (ruleFor(ruleset, "improvement") === "feat") {
+			// This feature then gives any feat that the character qualifies for, not only the one of the same name.
 			this.featQueue.choose({id, categories: this.featQueue.anyCategories(level), origin: own, level});
 			return;
 		}

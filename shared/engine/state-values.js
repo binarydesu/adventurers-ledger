@@ -39,6 +39,7 @@ function rowsOfRule (rule, given) {
 	add("spellAttack", rule.spellAttack);
 	add("spellDc", rule.spellDc);
 	add("criticalFrom", rule.criticalFrom);
+	add("criticalLess", rule.criticalLess);
 	add("strengthDamage", rule.strengthDamage);
 	add("damage", rule.strikeDamage);
 	add("cover", rule.cover);

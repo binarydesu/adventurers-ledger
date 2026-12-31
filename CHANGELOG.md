@@ -4,6 +4,10 @@
 
 **New**
 
+- Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.
+- Critical hits: spell attacks, companions, Wild Shape forms and the stat blocks of monsters have buttons for the damage of a critical hit too, as weapons have. Sneak Attack and other damage of a hit get one after a critical hit with a weapon. Each damage of a hit keeps its button until you roll it.
+- Attacks: each attack has its own lowest number for a critical hit, and the row names what gives it. A weapon such as the Sword of Kas counts only for itself, and an item or a feature counts for the attacks in its text. The best "19 or 20" counts, and what lowers the number comes on top. What counts only against one target gives nothing. This works for both rules versions, for partner content and for homebrew.
+- Sheet: in the box "Actions", the columns "Hit / DC", "Damage" and "Range" have their names again, once in each group.
 - Static edition: if your 5etools site runs as a Docker image, the folder `deploy/5etools-image` builds your own image with the Ledger. The build adds the menu entry and the files for use without a connection. It stops when 5etools changed one of these places.
 - Static and hosted edition: the DM can send the invite link while the table is closed. The link has the rules version, the allowed books, the variants and the names of the homebrew. Players make their characters with these settings, and the characters belong to the party at once. They join when the table is open and both apps are open. A player of the party can also add another character while the table is closed. This works for both rules versions.
 - Static and hosted edition: the page of an invite link names the homebrew of the DM that the player does not have, and loads it with one click. In a 5etools site, the site gets the files from its homebrew repository. In the hosted edition, they come from the repository that the DM used last.
@@ -34,7 +38,7 @@
 - Sheet: more features of subclasses count: Stormborn, Holy Nimbus, Living Legend and Bond of Fang and Scale are switches, Saint of Forge and Fire counts in heavy armor, and the reach of Demiurgic Colossus is right. This works for both rules versions and for homebrew.
 - Sheet: Manifest Mind, Spell-Storing Item and Lunar Embodiment have counters.
 - Sheet: about 60 more features of homebrew have counters, with texts such as "regain all uses after a long rest".
-- Sheet and builder: about 100 more classes and subclasses of homebrew have their spell slots and a choice of spells. Their tables have the slots in plain columns, the pact slots in the table of the subclass, or only the highest level of a spell. This works for both rules versions.
+- Sheet and builder: about 100 more classes and subclasses of homebrew have their spell slots and a choice of spells. Their tables have the slots in plain columns, the pact slots in the table of the subclass, or only the highest level of a spell. This works for both rules versions. If a class has no slots at all, the dialog "Cast" says that you mark the cost of the spell yourself.
 - Sheet: homebrew that lists the spells of a subclass by the level of the spells gives each spell when the slots of the class reach its level, and not before.
 - Sheet: the damage die of the unarmed strike counts for more homebrew, also when it stands in a table below the text or counts only without weapons and armor. This works for both rules versions.
 - Sheet: the actions of a trait with options, such as the one of the Simic Hybrid, are only the ones that you chose.
@@ -115,6 +119,9 @@
 
 **Fixed**
 
+- Armor class: natural armor and a bonus to the armor class of a species count under each name of the trait. Before, the app knew only six names, so homebrew species often stayed at 10 plus Dexterity. An armor class for a time, by an action or by a choice still gives nothing. This works for both rules versions.
+- Critical hits: when a feature gives additional dice only in a state, they count only while the switch of the state is on.
+- Initiative: a change that the DM made without a connection keeps the temporary hit points of the monsters after a reload.
 - Static and hosted edition: when the two browsers of a table get no direct connection, the player reads this and what helps, for example the same Wi-Fi. Before, the page said that the table was not open.
 - Static and hosted edition: when the public service that joins the browsers does not answer, the DM reads this after about 10 seconds, and the player reads it too. Before, the page of the DM said "The table opens..." without an end.
 - On a phone, a short message such as the result of a roll covered the button that closes a dialog. A tap now goes through the message.

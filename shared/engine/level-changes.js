@@ -1,6 +1,6 @@
 // What a new level changes, and which one choice it lets the player replace. Both compare two results of `evaluate`:
 // the character before the level and the character with it.
-import {LEVEL_SWAPS} from "./curated.js";
+import {ruleFor} from "./rule-differences.js";
 
 const SPELL_POOL = /^spells:.*:(cantrips|known|prepared|book)$/;
 
@@ -38,10 +38,10 @@ export function levelChanges (before, after) {
 /**
  * The choices that a new level of `classKey` lets the player replace, one entry of each:
  * [{id, choice, labelKey, params, value, options}]. `value` is what the character has, `options` is what can take its
- * place. A class without a rule in LEVEL_SWAPS has none. `choice` marks a choice that holds one plain value.
+ * place. A class without a rule in `levelSwaps` has none. `choice` marks a choice that holds one plain value.
  */
 export function levelSwaps (before, after, classKey) {
-	const years = LEVEL_SWAPS[after.ruleset] || {};
+	const years = ruleFor(after.ruleset, "levelSwaps");
 	const name = String(classKey).split("|")[0];
 	const rules = Object.hasOwn(years, name) ? years[name] : [];
 	const out = [];

@@ -2,8 +2,10 @@
 // masteries. The values come from the text of the data, so a property of homebrew has them too. A text that is not clear
 // gives no values, and the sheet then shows the rule only.
 import {ABILITY, abilityOf} from "./ability-words.js";
-import {fitsRuleset, makeSourceFilter} from "./sources.js";
+import {fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
 import {lc, parseUid, stripTags} from "../util.js";
+import {ruleFor} from "./rule-differences.js";
 
 const BOOK = "XPHB";
 const BASE_DC = 8;
@@ -18,7 +20,7 @@ const DC_PARTS = [new RegExp(`^${MODIFIER}$`, "i"), /^your proficiency bonus$/i]
 const NEXT_TURN = /\b(?:before|until) the (start|end) of your next turn\b/i;
 
 /** Whether the DM switched the masteries off for the party. Only the 2024 rules have masteries. */
-export const areMasteriesOff = (ruleset, variants) => ruleset === "2024" && variants?.mastery === "off";
+export const areMasteriesOff = (ruleset, variants) => ruleFor(ruleset, "hasWeaponMasteries") && variants?.mastery === "off";
 
 /** A mastery property of a weapon: {key, name, entity}. `uid` is for example "Sap|XPHB". `entity` is null when the data lacks it. */
 export function masteryOf (idx, uid) {
@@ -76,7 +78,7 @@ export const masteryTone = key => (HARMFUL.has(key.split("|")[0]) ? "bad" : "neu
  * a figure with them. `policy` has the allowed sources and the variants of the party. The core book always counts.
  */
 export function lastingMasteries (idx, {ruleset, policy}) {
-	if (ruleset !== "2024" || areMasteriesOff(ruleset, policy?.variants)) return [];
+	if (!ruleFor(ruleset, "hasWeaponMasteries") || areMasteriesOff(ruleset, policy?.variants)) return [];
 	const allowed = makeSourceFilter(policy);
 	const isOffered = m => (m.source === BOOK || allowed(m.source)) && fitsRuleset(m, ruleset);
 	return [...idx.itemMasteries]

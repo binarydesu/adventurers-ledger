@@ -1,10 +1,13 @@
 // Dice expression parser and roller.
 // Grammar (whitespace ignored): term (("+"|"-") term)*
 //   term := [count] "d" faces [("kh"|"kl") keep] | integer
+// The terms at the start can stand in brackets with "*2" behind them: "(1d8+4)*2+1d8". Their total counts twice.
 // Hard limits keep the parser safe against abuse (it also runs on the server).
 
 export const DICE_LIMITS = Object.freeze({maxLength: 80, maxTerms: 12, maxCount: 100, maxFaces: 1000, maxConstant: 1000});
 
+/** Its groups are the terms that count twice, and the rest. */
+const DOUBLED_RE = /^\(([^()]+)\)\*2([+-].+)?$/;
 const TERM_RE = /^(\d*)d(\d+)(?:(kh|kl)(\d+))?$/i;
 
 export class DiceError extends Error {}
@@ -14,12 +17,17 @@ export function parseDice (expression) {
 	if (typeof expression !== "string") throw new DiceError("Missing expression");
 	const expr = expression.replace(/\s+/g, "").replace(/−/g, "-").toLowerCase();
 	if (!expr.length || expr.length > DICE_LIMITS.maxLength) throw new DiceError("Invalid expression");
-	if (!/^[0-9dklh+-]+$/.test(expr)) throw new DiceError("Expression contains invalid characters");
+	const [, twice, rest = ""] = DOUBLED_RE.exec(expr) || [];
+	const terms = twice ? [...parseTerms(twice).map(term => ({...term, times: 2})), ...(rest ? parseTerms(rest) : [])] : parseTerms(expr);
+	if (terms.length > DICE_LIMITS.maxTerms) throw new DiceError("Too many terms");
+	return terms;
+}
 
-	const tokens = expr.match(/[+-]?[^+-]+/g) || [];
-	if (!tokens.length || tokens.length > DICE_LIMITS.maxTerms) throw new DiceError("Too many terms");
-
-	return tokens.map(tok => {
+function parseTerms (text) {
+	if (!/^[0-9dklh+-]+$/.test(text)) throw new DiceError("Expression contains invalid characters");
+	const tokens = text.match(/[+-]?[^+-]+/g) || [];
+	if (!tokens.length) throw new DiceError("Invalid expression");
+	return tokens.slice(0, DICE_LIMITS.maxTerms + 1).map(tok => {
 		const sign = tok.startsWith("-") ? -1 : 1;
 		const body = tok.replace(/^[+-]/, "");
 		if (/^\d+$/.test(body)) {
@@ -70,9 +78,11 @@ export function rollDice (expression, opts = {}) {
 
 	let total = 0;
 	const parts = terms.map(t => {
+		const {times = 1} = t;
+		const twice = times > 1 ? {times} : {};
 		if (t.type === "const") {
-			total += t.sign * t.value;
-			return {type: "const", sign: t.sign, value: t.value};
+			total += t.sign * t.value * times;
+			return {type: "const", sign: t.sign, value: t.value, ...twice};
 		}
 		let {count, keep} = t;
 		if (!usedMode && mode !== "normal" && t.faces === 20 && count === 1 && !keep) {
@@ -87,8 +97,8 @@ export function rollDice (expression, opts = {}) {
 			kept = order.slice(0, keep.n).map(o => o.i).sort((a, b) => a - b);
 		}
 		const subtotal = kept.reduce((acc, i) => acc + rolls[i], 0);
-		total += t.sign * subtotal;
-		return {type: "dice", sign: t.sign, count, faces: t.faces, rolls, kept, subtotal};
+		total += t.sign * subtotal * times;
+		return {type: "dice", sign: t.sign, count, faces: t.faces, rolls, kept, subtotal, ...twice};
 	});
 
 	const natural = (() => {
@@ -100,8 +110,28 @@ export function rollDice (expression, opts = {}) {
 	return {expression: normaliseExpression(expression), mode: usedMode ? mode : "normal", total, parts, natural};
 }
 
-/** The expression of a critical hit: each number of dice doubles, and the other numbers stay. "1d8+3" gives "2d8+3". */
-export function criticalDice (expression) {
+/** The other rules for the damage of a critical hit that a table can play. The rule of the books has no name here. */
+export const CRITICAL_RULES = ["perkins", "double"];
+/** So much longer can the expression of a critical hit get, in characters. */
+export const CRITICAL_ROOM = 12;
+
+/** The highest number of each term with dice, added up: 8 for "1d8+4". */
+const highest = terms => terms.reduce((sum, {type, sign, count, faces, keep}) => (type === "dice" ? sum + sign * (keep?.n ?? count) * faces : sum), 0);
+
+/**
+ * The expression of a critical hit. For "1d8+4", the rule of the books gives "2d8+4", "perkins" gives "8+1d8+4", and "double"
+ * gives "(1d8+4)*2". `more` are dice that only a critical hit has, such as "+1d8". They roll once under each rule.
+ */
+export function criticalDice (expression, {rule = null, more = ""} = {}) {
+	const text = normaliseExpression(expression);
+	if (rule === "double") return `(${text})*2${more}`;
+	if (rule !== "perkins") return `${twiceTheDice(text)}${more}`;
+	const most = highest(parseDice(text));
+	return `${most ? `${most}${/^[+-]/.test(text) ? "" : "+"}` : ""}${text}${more}`;
+}
+
+/** Each number of dice doubles, and the other numbers stay. */
+function twiceTheDice (expression) {
 	return parseDice(expression).map((t, i) => {
 		const sign = t.sign < 0 ? "-" : i ? "+" : "";
 		if (t.type === "const") return `${sign}${t.value}`;
@@ -123,11 +153,13 @@ export function d20Expr (mod) {
 
 /** Human readable summary like "[14, 3] + 5 = 19". */
 export function describeRoll (result) {
+	const lastTwice = result.parts.filter(p => p.times > 1).length - 1; // they stand at the start
 	const segs = result.parts.map((p, i) => {
 		const sign = i === 0 ? (p.sign < 0 ? "−" : "") : (p.sign < 0 ? " − " : " + ");
-		if (p.type === "const") return `${sign}${p.value}`;
+		const [open, close] = [lastTwice >= 0 && i === 0 ? "(" : "", i === lastTwice ? ") × 2" : ""];
+		if (p.type === "const") return `${open}${sign}${p.value}${close}`;
 		const shown = p.rolls.map((r, idx) => p.kept.includes(idx) ? String(r) : `~${r}~`).join(", ");
-		return `${sign}[${shown}]`;
+		return `${open}${sign}[${shown}]${close}`;
 	});
 	return `${segs.join("")} = ${result.total}`;
 }
@@ -138,7 +170,8 @@ const MODES = ["advantage", "disadvantage"];
 
 function readPart (p) {
 	const sign = p.sign < 0 ? -1 : 1;
-	if (p.type === "const") return {type: "const", sign, value: whole(p.value, 0, 1e6) ?? 0};
+	const twice = p.times === 2 ? {times: 2} : {};
+	if (p.type === "const") return {type: "const", sign, value: whole(p.value, 0, 1e6) ?? 0, ...twice};
 	const numbers = list => (Array.isArray(list) ? list : []).filter(n => Number.isSafeInteger(n)).slice(0, 200);
 	return {
 		type: "dice",
@@ -148,6 +181,7 @@ function readPart (p) {
 		rolls: numbers(p.rolls),
 		kept: numbers(p.kept),
 		subtotal: whole(p.subtotal, -1e6, 1e6) ?? 0,
+		...twice,
 	};
 }
 

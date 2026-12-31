@@ -1,27 +1,26 @@
 // The tables of other DMs where a character of this browser plays. The own document of a character stays the
 // one that the player sees and changes, also without a connection. While the table is open, both copies follow each
 // other: the changes of the player go to the table, and the table sends what the DM or the treasury changed.
-import {KEEP_MS, applyFields, diffFields, isNewField, isPrivateField, stampChanges, withoutNewFields,
-	withoutPrivate} from "../../../../shared/character-fields.js";
-import {characterEvent, validateCharacter, validateSummary} from "../../../../shared/character.js";
+import {KEEP_MS, diffFields, isNewField, withoutNewFields} from "../../../../shared/character-fields.js";
+import {characterEvent} from "../../../../shared/character.js";
 import {rollDice} from "../../../../shared/dice.js";
 import {lineText} from "../../../../shared/roll-table.js";
 import {ApiError} from "../../lib/api-error.js";
 import {makeSender} from "../../lib/save-queue.js";
 import {LOCAL_USER} from "./db.js";
 import {newId} from "../../../../server/store.js";
-import {readAccess, readAnswer, readCharacter, readEvent, readInvitedId, readInvitedParty, readParty, readSourceOffer, readVersion} from "./answers.js";
+import {readAccess, readAnswer, readCharacter, readEvent, readParty, readVersion} from "./answers.js";
 import {Channel, greetHost} from "./channel.js";
 import {parseInvite, settingsOf} from "./invite.js";
+import {askInvitedId, inviteOf, invitedId, visit} from "./table-invite.js";
+import {TableLine, checked, tableClosed, tableFailed} from "./table-line.js";
+import {changesToSend, dataOfTable, joinCopies, newsFromTable, readNotices, shared} from "./table-sync.js";
 import {EMPTY_VIEWS, WAITING, isWaiting, withWaiting} from "./waiting.js";
 
 /** The pauses before the next try to connect, in seconds. */
 const RETRY = [2, 5, 10, 20, 30];
 const PING_MS = 20_000;
-const ANSWER_MS = 25_000;
 const SYNC_MS = 400;
-/** The fields that the table may change here: the play state, and what the treasury gives and takes. */
-const FROM_TABLE = /^(state\.|inventory\/|order:inventory$|currency\/)/;
 /** The parts of a party that the pages can show without the table, as they were last. */
 const VIEWS = ["/treasury", "/log", "/notes", "/clocks", "/sidekicks", "/initiative"];
 /** The tables that do not know yet that a character left. */
@@ -33,38 +32,18 @@ const AGAIN_MS = 10_000;
 const REFUSED_SECONDS = 300;
 /** What the player reads when a try to connect failed, by the reason that peer.js gives. */
 const STATE_OF_REASON = {blocked: "blocked", broker: "error"};
-const MAX_NOTICES = 20;
-/** The homebrew that comes over one connection, in characters. More would end the connection (channel.js). */
-export const MAX_BREWS_SIZE = 8e6;
 
-const closed = () => new ApiError(503, "table_closed", "The table of the DM is not open now");
 const olderLinkKnown = () => new ApiError(400, "invalid", "You know this party already, from an older invite link. If your DM moved to another browser "
 	+ "or loaded the party from a file: open the party, select \"More\" and then \"Leave party\", and open the new link again. Your character stays. "
 	+ "Do this only when the link comes from your DM.");
 const inOtherParty = () => new ApiError(400, "invalid", "Character is already in another party");
 const youAreDm = () => new ApiError(400, "invalid", "You are the DM of this party");
-const shared = data => ({...withoutPrivate(data), journal: []});
-
-/** What the table says about the changes of this player: {field, kept, rule, lost, value}. Only plain values are for the page. */
-function readNotices (list, changes) {
-	const plain = v => {
-		if (["number", "boolean"].includes(typeof v)) return v;
-		if (typeof v === "string") return v.slice(0, 100);
-		return Number.isSafeInteger(v?.qty) ? {qty: v.qty} : null;
-	};
-	return (Array.isArray(list) ? list : []).slice(0, MAX_NOTICES).filter(n => changes.some(c => c.field === n?.field))
-		.map(n => ({
-			field: n.field, kept: n.kept === true, lost: plain(n.lost), value: plain(n.value),
-			...(["locked", "multiclass", "hp", "xp"].includes(n.rule) ? {rule: n.rule} : {}),
-		}));
-}
 
 export class Tables {
-	#lines = new Map(); // partyId -> {channel, asked: Map, state, failures, timer}
+	#lines = new Map(); // partyId -> the connection: a TableLine with {state, failures, timer}
 	#timers = new Map(); // characterId -> timer of the next sync
 	#syncs = new Map(); // characterId -> the sync that runs now
 	#sender = makeSender();
-	#count = 0;
 
 	constructor ({ledger, live, transport, onState = () => {}}) {
 		Object.assign(this, {ledger, store: ledger.store, live, transport, onState, retryAfter: RETRY});
@@ -150,15 +129,14 @@ export class Tables {
 	// Join and leave
 
 	async join (text, characterId) {
-		const invite = parseInvite(text);
-		if (!invite) throw new ApiError(400, "invalid", "This is not an invite link. Copy the whole link from your DM.");
+		const invite = inviteOf(text);
 		const known = await this.findParty(text);
 		if (known) return this.add(known, characterId);
 		for (const note of await this.#left()) if (note.code === invite.code) await this.#sayLeft(note).catch(() => {});
 		const settings = settingsOf(text);
 		let channel;
 		try {
-			channel = await this.#visit(invite, {once: Boolean(settings)});
+			channel = await visit(this.transport, invite, {once: Boolean(settings)});
 		} catch (e) {
 			if (e.status === 503 && settings) return this.#wait(invite, settings, characterId);
 			throw e;
@@ -175,112 +153,6 @@ export class Tables {
 			channel.close();
 			throw e;
 		}
-	}
-
-	/** A connection to the table behind an invite, before this browser is a player there. */
-	async #visit (invite, options) {
-		let line;
-		try {
-			line = await this.transport.connect(invite.code, options);
-		} catch (e) {
-			// The broker answered that nobody has this address, or there was no answer at all.
-			if (!e.type || e.type === "peer-unavailable") throw closed();
-			throw new ApiError(503, "no_connection", "The app cannot reach the service that joins the browsers. Check your internet connection and try again.");
-		}
-		const channel = new Channel(line);
-		try {
-			await greetHost(channel, {mode: "invite", key: invite.secret});
-		} catch (e) {
-			if (e.refused) throw new ApiError(404, "not_found", "This invite is not valid any more. Ask your DM for a new link.");
-			throw new ApiError(502, "table_failed", "The connection to the table of the DM ended too early. Try again.");
-		}
-		return channel;
-	}
-
-	/** Ask the table behind an invite something. The connection ends after that. */
-	async #askInvite (text, ask, options) {
-		const invite = parseInvite(text);
-		if (!invite) throw new ApiError(400, "invalid", "This is not an invite link. Copy the whole link from your DM.");
-		const channel = await this.#visit(invite, options);
-		const place = this.#place(channel);
-		try {
-			return await ask(async (path, body) => this.#ask(place, "POST", path, body));
-		} finally {
-			channel.close();
-		}
-	}
-
-	/**
-	 * The party behind an invite, for a new character: {name, ruleset, sourcePolicy, brews}. While the table is closed, the
-	 * link itself says it, and the party has `closed`. `brews` has the abbreviations of the homebrew of the DM.
-	 */
-	async look (text) {
-		const settings = settingsOf(text);
-		const brews = settings ? {brews: settings.brews} : {};
-		try {
-			return await this.#askInvite(text, async ask => {
-				const {party} = await ask("/table/party") || {};
-				return {party: {...this.#checked(() => readInvitedParty(party)), ...brews}};
-			}, {once: Boolean(settings)});
-		} catch (e) {
-			if (e.status !== 503 || !settings) throw e;
-			return {party: {...readInvitedParty(settings.party), ...brews, closed: true}};
-		}
-	}
-
-	/** Where the DM behind an invite has the rules data from, or null when the DM does not share it. */
-	async sourceOf (text) {
-		try {
-			return await this.#askSource(text);
-		} catch (e) {
-			const source = e.status === 503 ? settingsOf(text)?.source : null;
-			if (source) return source;
-			throw e;
-		}
-	}
-
-	#askSource (text) {
-		return this.#askInvite(text, async ask => {
-			try {
-				const {source} = await ask("/table/source") || {};
-				return this.#checked(() => readSourceOffer(source));
-			} catch (e) {
-				if (e.status === 404) return null;
-				throw e;
-			}
-		});
-	}
-
-	/**
-	 * The homebrew files of the DM with these ids: {files: [{id, name, text}]}, in this order. A file that does not fit
-	 * into this connection stays out, so the page asks again for the rest. A file that is not there any more stays out too.
-	 */
-	brewsOf (text, ids) {
-		return this.#askInvite(text, async ask => {
-			const {source} = await ask("/table/source") || {};
-			const files = [];
-			let left = MAX_BREWS_SIZE;
-			const offered = this.#checked(() => readSourceOffer(source)).brews;
-			for (const wanted of Array.isArray(ids) ? ids : []) {
-				const {id, name, size} = offered.find(b => b.id === wanted) || {size: Infinity};
-				if (size > left) continue;
-				left -= size;
-				try {
-					let text = "";
-					while (text.length < size) {
-						const part = (await ask("/table/homebrew", {id, at: text.length}))?.text;
-						if (typeof part !== "string" || !part || text.length + part.length > size) {
-							throw new ApiError(502, "table_failed", "The table sent an answer that this app does not understand: not a file");
-						}
-						text += part;
-					}
-					files.push({id, name, text});
-				} catch (e) {
-					if (e.status !== 404) throw e; // the DM deleted the file in the meantime, and the other files still count
-				}
-			}
-			return {files};
-		});
 	}
 
 	/**
@@ -328,22 +200,11 @@ export class Tables {
 	async olderLink (text) {
 		const invite = parseInvite(text);
 		if (!invite || !(await this.ledger.step(() => this.store.tables.all().length))) return null;
-		const id = await this.#askInvite(text, ask => this.#invitedId(ask));
+		const id = await invitedId(this.transport, text);
 		return this.ledger.step(() => {
 			const table = id && this.store.tables.get(id);
 			return table && table.code !== invite.code ? {id, name: table.party.name} : null;
 		});
-	}
-
-	/** The id of the party behind an invite, or null when the app of the DM is too old to say it. */
-	async #invitedId (ask) {
-		try {
-			const {party} = await ask("/table/party") || {};
-			return readInvitedId(party);
-		} catch (e) {
-			if (e.status === 404) return null;
-			throw e;
-		}
 	}
 
 	// ----------------------------------------------------------------------------------------------
@@ -419,7 +280,7 @@ export class Tables {
 
 	/** What this browser alone can refuse, before the table takes the character. */
 	async #checkInvited (place, code) {
-		const id = await this.#invitedId(path => this.#ask(place, "POST", path));
+		const id = await askInvitedId(path => place.ask("POST", path));
 		await this.ledger.step(() => {
 			if (id && this.store.parties.get(id)) throw youAreDm();
 			const table = id && this.store.tables.get(id);
@@ -434,11 +295,11 @@ export class Tables {
 		if (doc.partyId && doc.partyId !== partyId) throw inOtherParty();
 		// A table with an older version drops the new fields without a word. A sync finds out what it knows.
 		const mine = withoutNewFields(shared(doc.data));
-		const answer = await this.#ask(place, "POST", "/table/join", {name: this.ledger.name, character: {id: doc.id, data: mine, summary: doc.summary}});
-		const party = this.#checked(() => readParty(answer.party));
-		const version = this.#checked(() => readVersion(answer));
-		const access = code ? {code, ...this.#checked(() => readAccess(answer))} : {};
-		if (partyId && party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
+		const answer = await place.ask("POST", "/table/join", {name: this.ledger.name, character: {id: doc.id, data: mine, summary: doc.summary}});
+		const party = checked(() => readParty(answer.party));
+		const version = checked(() => readVersion(answer));
+		const access = code ? {code, ...checked(() => readAccess(answer))} : {};
+		if (partyId && party.id !== partyId) throw tableFailed("The table answered for another party");
 		await this.ledger.step(async () => {
 			// A party of this browser with the same id would get mixed up with the one of the table.
 			if (this.store.parties.get(party.id)) throw youAreDm();
@@ -460,7 +321,7 @@ export class Tables {
 		const place = this.#lines.get(partyId);
 		const waits = isWaiting((await this.#table(partyId)).characters[characterId]);
 		const told = waits || place?.state === "online"
-			&& await this.#ask(place, "POST", `/api/parties/${partyId}/leave`, {characterId}, LEAVE_MS).then(() => true, e => e.status === 404);
+			&& await place.ask("POST", `/api/parties/${partyId}/leave`, {characterId}, LEAVE_MS).then(() => true, e => e.status === 404);
 		await this.#forget(partyId, characterId, {told});
 		return {ok: true};
 	}
@@ -487,7 +348,7 @@ export class Tables {
 				channel = new Channel(await this.transport.connect(note.code));
 				await greetHost(channel, {mode: "player", user: note.user, key: note.key});
 			}
-			await this.#ask(place || this.#place(channel), "POST", `/api/parties/${note.id}/leave`, {characterId: note.characterId}, LEAVE_MS);
+			await (place || this.#place(channel)).ask("POST", `/api/parties/${note.id}/leave`, {characterId: note.characterId}, LEAVE_MS);
 		} catch (e) {
 			// Refused or not found: the DM removed the character already.
 			if (!e.refused && ![403, 404].includes(e.status)) throw e;
@@ -525,7 +386,7 @@ export class Tables {
 	// Connection
 
 	#place (channel) {
-		return {channel, asked: new Map(), state: "online", failures: 0, timer: null};
+		return Object.assign(new TableLine(channel), {state: "online", failures: 0, timer: null});
 	}
 
 	/** End the connection for good. */
@@ -539,16 +400,16 @@ export class Tables {
 
 	#open (partyId) {
 		const place = this.#lines.get(partyId);
-		if (place?.state !== "online") throw closed();
+		if (place?.state !== "online") throw tableClosed();
 		return place;
 	}
 
 	async #connect (partyId) {
 		const old = this.#lines.get(partyId);
 		// the notice of the last try stays
-		const place = {
-			channel: null, asked: new Map(), state: old?.failures ? old.state : "connecting", trying: true, failures: old?.failures || 0, timer: null,
-		};
+		const place = Object.assign(new TableLine(), {
+			state: old?.failures ? old.state : "connecting", trying: true, failures: old?.failures || 0, timer: null,
+		});
 		this.#lines.set(partyId, place);
 		this.onState(partyId);
 		let channel = null;
@@ -594,48 +455,20 @@ export class Tables {
 		}, PING_MS);
 		place.channel.listen(message => {
 			heard = Date.now();
-			if (message.t === "answer") this.#answered(place, message);
+			if (message.t === "answer") place.answered(message);
 			else if (message.t === "event") this.#event(partyId, message);
 			else if (message.t === "gone") this.#forget(partyId, null, {gone: true}).catch(console.error);
 		}, () => {
 			clearInterval(ping);
-			for (const {reject} of place.asked.values()) reject(closed());
-			place.asked.clear();
+			place.ended();
 			this.#retry(partyId, place, "offline");
 		});
 		this.onState(partyId);
 	}
 
-	#answered (place, {n, status, error, message, body}) {
-		const waiting = place.asked.get(n);
-		if (!waiting) return;
-		place.asked.delete(n);
-		if (status) waiting.reject(new ApiError(Number(status) || 500, String(error), String(message).slice(0, 300)));
-		else waiting.resolve(body);
-	}
-
 	/** One request to a table. The table decides what this player may do. */
 	async ask (partyId, method, path, body) {
-		return this.#ask(this.#open(partyId), method, path, body);
-	}
-
-	#ask (place, method, path, body, ms = ANSWER_MS) {
-		// The connection can end between the start of a sync and its question. Nobody would answer then.
-		if (place.channel.closed) return Promise.reject(closed());
-		return new Promise((resolve, reject) => {
-			const n = ++this.#count;
-			const end = fn => value => {
-				clearTimeout(timer);
-				place.asked.delete(n);
-				fn(value);
-			};
-			const timer = setTimeout(end(() => reject(closed())), ms);
-			place.asked.set(n, {resolve: end(resolve), reject: end(reject)});
-			// Before `#listen`, the first question of a new player waits for its answer here.
-			place.channel.onMessage ||= message => message.t === "answer" && this.#answered(place, message);
-			place.channel.onClose ||= () => place.asked.get(n)?.reject(closed());
-			place.channel.send({t: "request", n, method, path, body});
-		});
+		return this.#open(partyId).ask(method, path, body);
 	}
 
 	// ----------------------------------------------------------------------------------------------
@@ -653,7 +486,7 @@ export class Tables {
 			if (known) return known;
 			// Playing goes on without the table: the dice roll here, and only this player sees them.
 			if (method === "POST" && path === `${base}/rolls`) return {roll: this.#rollHere(body)};
-			throw closed();
+			throw tableClosed();
 		}
 		const characterId = body?.characterId;
 		const treasury = path.startsWith(`${base}/treasury/`) && await this.#isOwn(partyId, characterId);
@@ -669,7 +502,7 @@ export class Tables {
 		}
 		let raw;
 		try {
-			raw = await this.#ask(place, method, path, sent);
+			raw = await place.ask(method, path, sent);
 		} catch (e) {
 			// The browser of the DM went away in the meantime, and the page shows the same as without the table.
 			const known = method === "GET" && e.code === "table_closed" && await this.#lastKnown(partyId, path);
@@ -679,7 +512,7 @@ export class Tables {
 		if (method === "GET" && path === base) return this.#withOwn(partyId, await this.#keepParty(partyId, raw.party));
 		// The treasury has changed already, so a sync that fails now is no error of this request. The next one brings it.
 		if (treasury) await this.sync(partyId, characterId).catch(() => this.#plan(partyId, characterId, AGAIN_MS));
-		const answer = this.#checked(() => readAnswer(raw));
+		const answer = checked(() => readAnswer(raw));
 		if (method === "GET" && VIEWS.includes(path.slice(base.length))) await this.#keepView(partyId, path.slice(base.length), answer);
 		return answer;
 	}
@@ -705,13 +538,13 @@ export class Tables {
 
 	/** Read a character of another player at the table. */
 	async character (partyId, id) {
-		const {character} = await this.#ask(this.#open(partyId), "GET", `/api/characters/${id}`);
-		return {character: this.#checked(() => readCharacter(character, id, partyId))};
+		const {character} = await this.#open(partyId).ask("GET", `/api/characters/${id}`);
+		return {character: checked(() => readCharacter(character, id, partyId))};
 	}
 
 	/** The uploaded picture of a character of another player. */
 	async picture (partyId, id) {
-		return (await this.#ask(this.#open(partyId), "GET", `/api/characters/${id}/portrait`)).portrait;
+		return (await this.#open(partyId).ask("GET", `/api/characters/${id}/portrait`)).portrait;
 	}
 
 	#rollHere (body) {
@@ -728,15 +561,6 @@ export class Tables {
 		};
 	}
 
-	/** The pages read an answer without a check, so a wrong one ends here. */
-	#checked (read) {
-		try {
-			return read();
-		} catch (e) {
-			throw new ApiError(502, "table_failed", `The table sent an answer that this app does not understand: ${e.message}`);
-		}
-	}
-
 	async #table (partyId) {
 		const table = await this.ledger.step(() => this.store.tables.get(partyId));
 		if (!table) throw new ApiError(404, "not_found", "Party not found");
@@ -744,8 +568,8 @@ export class Tables {
 	}
 
 	async #keepParty (partyId, answer) {
-		const party = this.#checked(() => readParty(answer));
-		if (party.id !== partyId) throw new ApiError(502, "table_failed", "The table answered for another party");
+		const party = checked(() => readParty(answer));
+		if (party.id !== partyId) throw tableFailed("The table answered for another party");
 		const missing = await this.ledger.step(async () => {
 			const table = this.store.tables.get(partyId);
 			if (table && JSON.stringify(table.party) !== JSON.stringify(party)) await this.store.tables.put({...table, party});
@@ -760,12 +584,12 @@ export class Tables {
 	/** Load the parts once, so that every page of the party opens later without the table. */
 	#keepViews (partyId, place) {
 		return Promise.all(VIEWS.map(async view => {
-			const answer = await this.#ask(place, "GET", `/api/parties/${partyId}${view}`).catch(e => {
+			const answer = await place.ask("GET", `/api/parties/${partyId}${view}`).catch(e => {
 				// The app of the DM can be older than this one. Then it does not have every part.
 				if (e.status === 404) return null;
 				throw e;
 			});
-			if (answer) await this.#keepView(partyId, view, this.#checked(() => readAnswer(answer)));
+			if (answer) await this.#keepView(partyId, view, checked(() => readAnswer(answer)));
 		}));
 	}
 
@@ -809,10 +633,10 @@ export class Tables {
 	// The two copies of a character
 
 	async #catchUp (partyId, place) {
-		await this.#keepParty(partyId, (await this.#ask(place, "GET", `/api/parties/${partyId}`)).party);
+		await this.#keepParty(partyId, (await place.ask("GET", `/api/parties/${partyId}`)).party);
 		await this.#keepViews(partyId, place);
 		await this.#joinWaiting(partyId, place); // one can have come during the start of the connection
-		await this.#ask(place, "POST", "/table/name", {name: this.ledger.name});
+		await place.ask("POST", "/table/name", {name: this.ledger.name});
 		for (const note of await this.#left()) if (note.id === partyId) await this.#sayLeft(note, place).catch(() => {});
 		for (const id of Object.keys((await this.#table(partyId)).characters)) await this.sync(partyId, id).catch(e => this.#syncFailed(partyId, id, e));
 		this.live.page(partyId, "party", {reload: true});
@@ -821,7 +645,7 @@ export class Tables {
 	/** The name of the player changed. */
 	async rename () {
 		for (const place of this.#lines.values()) {
-			if (place.state === "online") this.#ask(place, "POST", "/table/name", {name: this.ledger.name}).catch(() => {});
+			if (place.state === "online") place.ask("POST", "/table/name", {name: this.ledger.name}).catch(() => {});
 		}
 	}
 
@@ -865,16 +689,11 @@ export class Tables {
 		if (!start.doc.id || !start.known || isWaiting(start.known)) return;
 		const {doc, known} = start;
 		const now = Date.now();
-		// A change without a time counts as older than the history.
-		const ageOf = c => Math.max(0, now - (doc.times?.[c.field]?.[0] ?? now - KEEP_MS - 1));
-		const found = diffFields(known.mine, doc.data).filter(c => !isPrivateField(c.field)).map(c => ({...c, age: ageOf(c)}));
-		// The next sync tries the fields again that the table does not know.
-		const unknown = place.older ? found.filter(c => isNewField(c.field)) : [];
-		const changes = found.filter(c => !unknown.includes(c));
+		const {changes, unknown} = changesToSend({known, doc, now, older: place.older});
 		let answer;
 		try {
 			const patch = {sender: this.#sender, version: known.version, changes, summary: doc.summary};
-			answer = await this.#ask(place, "PATCH", `/api/characters/${characterId}`, patch);
+			answer = await place.ask("PATCH", `/api/characters/${characterId}`, patch);
 		} catch (e) {
 			// The DM removed this character, and another one of this player stays.
 			if (e.status === 404) return this.#forget(partyId, characterId);
@@ -885,46 +704,29 @@ export class Tables {
 			}
 			throw e;
 		}
-		const version = this.#checked(() => readVersion(answer));
+		const version = checked(() => readVersion(answer));
 		const notices = readNotices(answer.notices, changes);
 		if (place.trouble) {
 			place.trouble = null;
 			this.onState(partyId);
 		}
-		// Without `data`, the table has what it had before, with the changes from here.
-		const theirs = answer.data ? shared(validateCharacter(answer.data)) : applyFields(known.theirs, changes);
+		const theirs = dataOfTable({known, changes, data: answer.data});
 		await this.ledger.step(async () => {
 			const table = this.store.tables.get(partyId);
 			const latest = this.store.characters.get(characterId);
-			if (!table?.characters[characterId] || !latest) return;
+			const knownNow = table?.characters[characterId];
+			if (!knownNow || !latest) return;
 			// Another tab of this browser did the same work in the meantime. The next sync starts from its result.
-			if (table.characters[characterId].version !== known.version) return void this.#plan(partyId, characterId);
-			// What the player changed while the request ran stays. The next sync sends it.
-			const later = new Set(diffFields(doc.data, latest.data).map(c => c.field));
-			const before = applyFields(applyFields(known.theirs, known.unseen || []), changes);
-			const all = diffFields(before, theirs).filter(c => FROM_TABLE.test(c.field));
-			const news = all.filter(c => !later.has(c.field));
-			// The next sync looks at the others again. The player can have taken the own change back by then.
-			const unseen = all.filter(c => later.has(c.field)).map(c => ({field: c.field, value: c.old}));
-			if (unseen.length) this.#plan(partyId, characterId);
-			// The rule of the party refused new class levels, so the ones from before come back.
-			const refused = notices.some(n => n.field === "levels" && n.rule) ? changes.find(c => c.field === "levels") : null;
-			const levels = later.has("levels") ? null : refused;
-			if (levels) news.push({field: "levels", old: levels.value, value: levels.old});
-			// The table never took the refused levels, so the next sync asks for the levels of then again.
-			const back = refused ? [{field: "levels", value: refused.old}] : [];
-			const mine = applyFields(doc.data, [...news, ...back, ...unknown.map(c => ({field: c.field, value: c.old}))]);
-			const next = news.length ? validateCharacter(applyFields(latest.data, news)) : latest.data;
-			if (news.length || notices.length) {
-				const saved = {
-					...latest, data: next, summary: levels ? validateSummary(answer.summary) : latest.summary,
-					times: stampChanges(latest.times, latest.data, next, {now}), version: latest.version + 1, updatedAt: new Date(now).toISOString(),
-				};
+			if (knownNow.version !== known.version) return void this.#plan(partyId, characterId);
+			const found = newsFromTable({known, sent: doc.data, latest: latest.data, changes, theirs, notices});
+			if (found.unseen.length) this.#plan(partyId, characterId);
+			const {saved, entry} = joinCopies({
+				sent: doc, latest, unknown, found, now, waiting: knownNow.notices || [], table: {version, theirs, notices, summary: answer.summary},
+			});
+			if (saved) {
 				await this.store.characters.put(saved);
 				this.live.publish(partyId, "character", characterEvent(saved));
 			}
-			const notes = [...(table.characters[characterId].notices || []), ...notices].slice(-MAX_NOTICES);
-			const entry = {version, theirs, mine: shared(mine), ...(unseen.length ? {unseen} : {}), notices: notes};
 			await this.store.tables.put({...table, characters: {...table.characters, [characterId]: entry}});
 		});
 	}

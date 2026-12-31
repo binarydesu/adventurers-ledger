@@ -6,6 +6,7 @@ import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
 import {countersNamed, spendUses, usesLeft} from "./counters.js";
 import {canMakeSlot, makeSlot, pointCost, spentPoints} from "./spell-points.js";
+import {ruleFor} from "./rule-differences.js";
 
 // -------------------------------------------------------------------------------------------------
 // What a cast can spend
@@ -23,9 +24,8 @@ export function canRitual (spell, row, {ruleset, block}) {
 	const usage = row.usage || [];
 	if (usage.some(u => u.id === "ritual")) return true;
 	if (row.from?.type === "item") return false;
-	// 2024: every caster can cast a prepared spell with the Ritual tag as a ritual.
-	if (ruleset === "2024") return true;
-	// 2014: only the Ritual Casting of a class allows it, for the spells of that class.
+	if (!ruleFor(ruleset, "ritualsNeedFeature")) return true;
+	// The Ritual Casting of a class is only for the spells of that class.
 	return Boolean(block?.ritual) && (!row.from || ["class", "subclass"].includes(row.from.type));
 }
 

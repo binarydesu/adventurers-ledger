@@ -5,7 +5,7 @@ import {useApp} from "../../lib/app.jsx";
 import {Modal} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "../FilterList.jsx";
-import {spellFitsRuleset} from "@shared/engine/sources.js";
+import {spellFitsRuleset} from "@shared/engine/rules-version.js";
 import {missingSpells, sidekickCasting} from "@shared/npc/sidekick-data.js";
 import {canChoose} from "@shared/npc/sidekick.js";
 import {displayName, entKey} from "@shared/util.js";

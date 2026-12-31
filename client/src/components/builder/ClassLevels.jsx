@@ -5,7 +5,7 @@ import {sourceText} from "../../lib/source-text.js";
 import {addClass, removeClass, setClassLevel} from "@shared/engine/class-list.js";
 import {classKey} from "@shared/engine/data-index.js";
 import {meetsRequirement, multiclassRequirement, requirementText} from "@shared/engine/multiclass.js";
-import {coreFirst} from "@shared/engine/sources.js";
+import {coreFirst} from "@shared/engine/core-books.js";
 import {SourceBadge} from "../ui.jsx";
 import {HpLevels} from "../HpLevels.jsx";
 
