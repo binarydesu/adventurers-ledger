@@ -42,7 +42,7 @@ test("the player picks the weapon that attacks with another ability, in both rul
 		assert.deepEqual(withCharisma(on), ["Staff"], ruleset);
 		const {toHit, damage, toHitParts, damageParts} = attackOf(on, "Staff");
 		assert.deepEqual([toHit, damage], [7, "1d8+4"]);
-		assert.deepEqual([toHitParts[0], damageParts[0]], Array(2).fill({label: "ability.cha", value: 4, of: "Trick"}), "the sheet says why");
+		assert.deepEqual([toHitParts[0], damageParts[0]], Array(2).fill({label: "ability.cha", value: 4, from: "Trick"}), "the sheet says why");
 		assert.deepEqual(on.states[0].isOn && on.states[0].gives, [{kind: "attackBoost", attack: 0, damage: 0, words: null, ability: "cha"}]);
 	}
 });

@@ -52,9 +52,9 @@ export function jumps (facts) {
 	const {ability, name: by} = jumpAbility(rules, facts);
 	const shorter = rules.filter(({rule}) => rule.runUp !== undefined).sort((a, b) => a.rule.runUp - b.rule.runUp)[0];
 	const needsNoRun = shorter?.rule.runUp === 0;
-	const of = facts.form && Object.hasOwn(facts.form.scores, ability) ? {of: facts.form.name} : {};
-	const score = {...labeled(`ability.${ability}`, facts.scores[ability]), ...of};
-	const modifier = {...labeled(`ability.${ability}`, facts.mod[ability]), ...of};
+	const from = facts.form && Object.hasOwn(facts.form.scores, ability) ? {from: facts.form.name} : {};
+	const score = {...labeled(`ability.${ability}`, facts.scores[ability]), ...from};
+	const modifier = {...labeled(`ability.${ability}`, facts.mod[ability]), ...from};
 	return {
 		long: jump([score], rules, facts, {field: "long", runField: "runLong", needsNoRun}),
 		high: jump([labeled("base", HIGH_JUMP), modifier], rules, facts, {field: "high", runField: "runHigh", needsNoRun}),

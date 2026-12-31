@@ -30,7 +30,7 @@ export function factsInForm (facts) {
 /** An ability of the body, which belongs to the form: "Brown Bear" gives +4 for Strength. */
 export function abilityPart ({mod, form}, ability) {
 	const value = mod[ability] || 0;
-	return form && Object.hasOwn(form.scores, ability) ? {...labeled(`ability.${ability}`, value), of: form.name} : labeled(`ability.${ability}`, value);
+	return form && Object.hasOwn(form.scores, ability) ? {...labeled(`ability.${ability}`, value), from: form.name} : labeled(`ability.${ability}`, value);
 }
 
 /**

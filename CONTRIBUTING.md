@@ -16,7 +16,7 @@ node test/static/site-server.mjs
 
 Open `http://127.0.0.1:8098/ledger.html`. This is the static edition with the synthetic data, without a login.
 
-For the hosted edition, run `npm run build:hosted` and `node test/hosted/hosted-server.mjs`. Open `http://127.0.0.1:8096/adventurers-ledger/` and enter the address `http://127.0.0.1:8097/5etools/`.
+For the hosted edition, run `npm run build:hosted` (with the demo: `WITH_DEMO=1 npm run build:hosted`) and `node test/hosted/hosted-server.mjs`. Open `http://127.0.0.1:8096/adventurers-ledger/` and enter the address `http://127.0.0.1:8097/5etools/`.
 
 For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm run dev` and open `http://127.0.0.1:5173`. The first page creates the admin account.
 
@@ -35,7 +35,7 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 | How the app reads 5etools data | `server/data` |
 | The static edition, the hosted edition and the direct connection | `client/src/backend/static` |
 | Where the hosted edition gets its data | `hosted-source.js`, `data-files.js`, `built-data.js` and `zip.js` in `client/src/backend/static`, page `client/src/pages/GameData.jsx` |
-| The demo of the hosted edition | `client/demo`, `client/src/lib/demo.js`, tests in `test/unit/demo.test.js` and `test/hosted/demo.spec.js` |
+| The demo of the hosted edition | `client/demo`, `client/src/lib/demo.js`, the free rules in `scripts/srd`, tests in `test/unit/demo.test.js` and `test/hosted/demo.spec.js` |
 | The service worker of the hosted edition | `client/hosted-sw.js`, `scripts/hosted-sw.mjs`, tests in `test/hosted/offline.spec.js` |
 
 A change of a page, a rule or a route comes to all editions. Use the switches of `client/src/lib/edition.js` only where the editions must differ.
@@ -54,7 +54,7 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 |---|---|
 | Anything | `npm run lint` and `npm test` |
 | A page of the server edition | `npm run build && npm run test:e2e`. For one subject, add the name of its file: `npm run test:e2e -- inventory`. |
-| A page, the API or the static backend | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
+| A page, the API or the static backend | `npm run build:static && npm run test:static`, and `WITH_DEMO=1 npm run build:hosted && npm run test:hosted` |
 | Code of the rules, the PDF or the Foundry files, without a change of a result | `node scripts/compare-results.mjs origin/main`. It compares each value with the older code. With `FIVETOOLS_DIR`, it finds much more. |
 | A pattern or a module that reads texts | `node scripts/compare-readers.mjs origin/main`. It shows each feature, trait, feat, option, item and spell from which the app now reads another value, also for all features of a class or a species together. Set `FIVETOOLS_DIR`, and `HOMEBREW_DIR` for a folder with homebrew. `test/unit/slow-patterns.test.js` tries each pattern with sentences that can make it slow. |
 | A field that the app saves | `node --test test/server/old-files.test.js`. It loads the files of older versions from `test/old-files`. |

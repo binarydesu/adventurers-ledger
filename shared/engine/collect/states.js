@@ -9,8 +9,8 @@ import {isMagicWeapon, isWeapon, itemLabel, itemTypeCode, propertyCodes} from ".
 import {pickedMode} from "../modes.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {readLasting} from "../text-states.js";
-import {pickedWeaponAbility} from "../weapon-ability.js";
 import {isLostInForm} from "./rules.js";
+import {pickedWeaponAbility} from "../weapon-ability.js";
 import {lc, slug} from "../../util.js";
 
 const ON = "on";

@@ -37,6 +37,11 @@ export default [
 		rules: {"max-len": ["error", {code: 160, tabWidth: 4, ignorePattern: String.raw`^\s*(?:const \w+ = |\[)?/(?![/*])`}]},
 	},
 	{
+		// The converter of the free rules has whole sentences that the source does not have.
+		files: ["scripts/srd/**"],
+		rules: {"max-len": ["error", {code: 160, tabWidth: 4, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreRegExpLiterals: true}]},
+	},
+	{
 		// A global of the 5etools site.
 		files: ["test/static/**"],
 		languageOptions: {globals: {StorageUtil: "readonly"}},

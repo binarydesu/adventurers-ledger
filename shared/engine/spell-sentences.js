@@ -47,10 +47,10 @@ function changesOf (text, change) {
 const form = (...parts) => new RegExp(`^${parts.join("")}$`, "i");
 const dice = (count, sides) => `${count || 1}d${sides}`;
 
-/** One more damage roll for melee or ranged attacks, or for all of them. */
-function moreDamage (kind, text, type) {
+/** One more damage roll for melee or ranged attacks, or for all of them. `more` is {note}, see roll-mods.js. */
+function moreDamage (kind, text, type, more = {}) {
 	const isKind = ["melee", "ranged"].includes(kind);
-	return isKind ? {rules: [{attackBoost: {on: {kind}, dice: text, type: type || ""}}]} : {changes: [{target: "damage", dice: text}]};
+	return isKind ? {rules: [{attackBoost: {on: {kind}, dice: text, type: type || ""}}]} : {changes: [{target: "damage", dice: text, ...more}]};
 }
 
 const NAMES = `(?:(?:${ABILITY})(?:-|-based)?(?:,? and |,? or )?)+`;
@@ -83,8 +83,8 @@ const FORMS = [
 	],
 	[
 		form("you (?:also )?deal an (?:extra|additional) ", `(${DICE}) `, TYPE,
-			"damage (?:to (?:the|your) (?:target|creature|quarry) )?when(?:ever)? you hit (?:it )?with an? (?:(melee|ranged) )?(?:weapon )?attack(?: roll)?"),
-		([text, type, kind]) => moreDamage(kind, text, type),
+			"damage (to (?:the|your) (?:target|creature|quarry) )?when(?:ever)? you hit (it )?with an? (?:(melee|ranged) )?(?:weapon )?attack(?: roll)?"),
+		([text, type, toTarget, hitsIt, kind]) => moreDamage(kind, text, type, toTarget || hitsIt ? {note: "marked"} : {}),
 	],
 	[
 		form("you make (?:all )?(?:your )?(.{4,80}) (?:with|at) ((?:dis)?advantage)"),

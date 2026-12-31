@@ -334,10 +334,10 @@ export function GameDataPage () {
 			{route.name === "join" ? <>
 				<div className="alert alert-info">{t("source.invite")}</div>
 				<DataOfDm invite={inviteOf(route)} />
-			</> : <div className="panel" data-testid="demo">
+			</> : DEMO_ADDRESS ? <div className="panel" data-testid="demo">
 				<div className="panel__head"><h2 className="panel__title">{t("demo.title")}</h2></div>
 				<div className="panel__body"><p>{t("demo.intro")}</p><a className="btn btn-primary" href={DEMO_ADDRESS}>{t("demo.start")}</a></div>
-			</div>}
+			</div> : null}
 		</>}
 		<div className="panel" data-testid="source">
 			<div className="panel__head"><h2 className="panel__title">{t(!choice && route.name === "join" ? "source.own" : "source.title")}</h2></div>

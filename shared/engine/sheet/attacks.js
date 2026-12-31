@@ -143,7 +143,7 @@ function weaponAttack (facts, style, {entry, item: usual, active, own = null, is
 	const others = style.abilities(entry.id);
 	const better = others.filter(one => mod[one.ability] > mod[ability]).sort((a, b) => mod[b.ability] - mod[a.ability])[0];
 	if (better) ({ability} = better);
-	const ofAbility = {...abilityPart(facts, ability), ...(better ? {of: better.name} : {})};
+	const ofAbility = {...abilityPart(facts, ability), ...(better ? {from: better.name} : {})};
 
 	const proficient = isKnown || others.some(one => one.canUse) || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
 	const ammo = weaponAmmo(entry, item, inventory);

@@ -35,7 +35,8 @@ test("the real page has no mark, and the demo has one of its own", async () => {
 	assert.equal(STORAGE_MARK, "");
 	assert.equal((await import("../../client/src/lib/edition.js")).DEMO, false);
 	// Without the build, the module cannot know its edition. So this reads the text.
-	assert.match(read("lib/edition.js"), /export const DEMO = HOSTED && /);
+	assert.match(read("lib/edition.js"), /export const HAS_DEMO = HOSTED && Boolean\(import\.meta\.env\?\.WITH_DEMO\);/);
+	assert.match(read("lib/edition.js"), /export const DEMO = HAS_DEMO && /);
 	assert.match(read("lib/test-page.js"), /STORAGE_MARK = `\$\{TEST_PAGE \? "test-page:" : ""\}\$\{DEMO \? "demo:" : ""\}`/);
 });
 

@@ -11,6 +11,10 @@ repository.
 - The project says openly how it uses AI. The history of the commits stays as it is.
 - The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
+- Free rules (SRD) under the license CC BY 4.0 may be in the repository, only for the demo of the hosted edition. All other
+  content of the books stays out, also in tests.
+- A hosted build has no demo, so that nobody has the free rules twice. Only the public page of this project has it.
+- A character of the demo works in the app with the full data.
 - There is at most one release in two weeks. Lost data and security problems are the exception.
 - Version 1.0 is complete: new functions still come before it. The stop for new functions comes after 1.0. See
   [VERSIONS.md](VERSIONS.md).

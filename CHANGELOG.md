@@ -34,6 +34,7 @@
 - Sheet: more features of subclasses count: Stormborn, Holy Nimbus, Living Legend and Bond of Fang and Scale are switches, Saint of Forge and Fire counts in heavy armor, and the reach of Demiurgic Colossus is right. This works for both rules versions and for homebrew.
 - Sheet: Manifest Mind, Spell-Storing Item and Lunar Embodiment have counters.
 - Sheet: about 60 more features of homebrew have counters, with texts such as "regain all uses after a long rest".
+- Sheet: the damage die of the unarmed strike counts for more homebrew, also when it stands in a table below the text or counts only without weapons and armor. This works for both rules versions.
 - Sheet: the actions of a trait with options, such as the one of the Simic Hybrid, are only the ones that you chose.
 - Builder: Elemental Adept asks for the damage type, and a feat or an option with a favored enemy asks for the enemy. The tab "Features" names what you chose. This works for both rules versions and for homebrew.
 - Sheet: an item with a limit in its text, such as "until the next dawn", has a counter in the inventory, in the box "Resources" and in the box "Actions". This also counts for several uses that come back at dawn, and for a time such as "for 7 days". You set the uses of such a time back by hand. A spell of an item with a number of uses for each day has a counter too, and "Cast" pays with it.
@@ -53,6 +54,7 @@
 - Sheet: a list for what you choose again at a rest or inside a state, such as the damage type of Fiendish Resilience, the skill of Whispers of the Dead or the animal of a rage.
 - Sheet: "+ Effect" has many more spells, such as Haste, Barkskin, Mage Armor, Stoneskin, Fly, Aid and Enlarge/Reduce. They change the armor class, the speeds, the senses, the resistances and the hit points. For a spell of partner content or homebrew, the app reads the effect from the text.
 - Sheet: "+ Effect" and "Put it on me" know more than 100 spells of the books for each rules version, also those that weaken the character. New are, for example, Magic Weapon, Elemental Weapon, Holy Weapon and Shillelagh, which ask for the weapon, and Hunter's Mark, Hex, Spirit Shroud, Protection from Evil and Good, Skill Empowerment, Contagion and the penalty after Raise Dead, which each long rest makes smaller. The app also reads more from the texts of partner content and homebrew: extra damage dice, a lower speed, penalties, cover and notes for rolls. This works for both rules versions.
+- Sheet: the row of an attack names the effects that add damage dice, such as "+1d6 damage: Hex (only against the marked target)". "Why?" and the line "On you" say it too. The roll always has these dice, so end the effect before you attack another target.
 - Sheet: advantage that a feature, a species, a feat or an item always gives counts in the roll, such as advantage on Initiative. It also adds 5 to a passive value, and disadvantage, for example from "Poisoned", takes 5 away.
 - Sheet: "Notes for rolls" below the skills names what you decide at the roll: advantage under a condition, such as "against being charmed", the lowest roll of Reliable Talent, and rolls that you can repeat, such as with Luck. The app does not change these rolls by itself.
 - Inventory: the carrying capacity counts features such as Powerful Build.
@@ -74,6 +76,9 @@
 **Changed**
 
 - Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
+- The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.
+- A character of the demo works in the app with your own data: save it to a file and load it there.
+- Hosted edition: a build has the demo only with `WITH_DEMO=1`. The public page has it.
 - Settings of a party: there is no "Save" button. The page saves each change by itself, and a line at the bottom of the box says that it is saved. While the list of the books has no book, or the name is empty, the page does not save that value and says why.
 - "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
 - In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.

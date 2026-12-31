@@ -31,7 +31,7 @@ test("the line shows without a scroll, moves nothing on the sheet, and leads to 
 		await fight(true, 0);
 		await expect(line).toContainText("Turn: Grey Wolf");
 		await expect(line).toContainText("You are next");
-		await expect(line).toBeInViewport({ratio: 1});
+		await expect(line).toBeInViewport({ratio: 0.98}); // a part of a pixel can be missing
 		// Nothing lies on top of it, such as the tabs of a phone.
 		expect(await line.evaluate(el => {
 			const {left, width, top, bottom} = el.getBoundingClientRect();

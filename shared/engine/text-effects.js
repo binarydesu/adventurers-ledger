@@ -2,8 +2,8 @@
 // jumps, falls and the like are in text-movement.js. Features,
 // feats, traits and options use the same sentences, so all their readers ask this module. A sentence with another form
 // gives nothing: a missing bonus is better than a wrong one.
-import {weaponAbility} from "./weapon-ability.js";
 import {MOVEMENT_FORMS} from "./text-movement.js";
+import {weaponAbility} from "./weapon-ability.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";

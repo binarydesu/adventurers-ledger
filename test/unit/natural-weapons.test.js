@@ -482,3 +482,57 @@ test("a second damage of a type that the player chose elsewhere counts, and grow
 	const [grown, ...others] = naturalWeapons([ofClass("Wyrm Bite", bite), ofClass("Wyrm Growth", later)]);
 	assert.deepEqual([grown.name, grown.die, grown.extra, others], ["Wyrm Bite", "1d12", [{dice: "1d12", type: "elemental"}], []]);
 });
+
+/** The better strike of a feature in the hands of a character: "die type abilities", or "none". */
+const strikeOf = (entries, {level = 1, isArmored = false, hasEmptyHands = true} = {}) => {
+	const [best] = betterStrikes([{name: "Fists", entries, level}], [], {isArmored, hasEmptyHands});
+	return best ? [best.die, best.type || "-", best.abilities.join("/")].join(" ") : "none";
+};
+
+test("a better unarmed strike in more words of homebrew, with the die of each level", () => {
+	const forms = [
+		["Your unarmed strikes count as weapons with the light and finesse properties, and deal {@damage 1d6} cold damage.", "1d6 cold str/dex"],
+		["Your unarmed strikes are finesse weapons and deal {@damage 1d6} cold damage on a hit.", "1d6 cold str/dex"],
+		["Your unarmed strikes are treated as light weapons that deal cold damage equal to {@damage 1d6} plus your Strength modifier.", "1d6 cold str"],
+		["Your unarmed strikes use cold nails to deal cold damage equal to {@damage 1d6} plus your Dexterity modifier.", "1d6 cold dex"],
+		["The damage your unarmed strikes deal is now {@damage 1d6} + your Strength modifier.", "1d6 - str"],
+		["Your unarmed strikes deal damage equal to {@damage 1d6} + Strength Modifier.", "1d6 - str"],
+		["When you take this path at 3rd level, your unarmed strikes deal {@damage 1d6} cold damage.", "1d6 cold str"],
+		["Your unarmed strikes inflict {@damage 1d6} cold damage while wearing this scarf.", "1d6 cold str"],
+		["You can use your Charisma, in place of Strength, for your unarmed strike attack rolls. On hit, these unarmed strikes deal cold damage equal to {@damage 1d6} + your Charisma modifier.", "1d6 cold cha"],
+	];
+	for (const [text, expected] of forms) assert.equal(strikeOf([text]), expected, text);
+	const grows = [
+		["Your unarmed strikes deal {@damage 1d4} damage + Strength or Dexterity modifier, this damage increases to {@dice 1d6} at 6th level and {@dice 1d8} at 11th level."],
+		["Your unarmed strikes count as weapons with the finesse property, and deal {@damage 1d4} cold damage.", "The damage your unarmed strikes do increases with your level, to {@dice 1d6} at 6th level, and {@dice 1d8} at 11th level."],
+	];
+	for (const entries of grows) assert.deepEqual([5, 6, 11].map(level => strikeOf(entries, {level}).split(" ")[0]), ["1d4", "1d6", "1d8"]);
+	const greater = "Your unarmed strikes deal {@damage 1d8} damage + your Strength modifier on a hit, or a {@dice d10} if you aren't wielding any weapons or a shield.";
+	assert.deepEqual([true, false].map(hasEmptyHands => strikeOf([greater], {hasEmptyHands})), ["1d10 - str", "1d8 - str"]);
+});
+
+test("a strike for a character without weapons and armor takes its die from the table below the text", () => {
+	const table = {type: "table", colLabels: ["Moss Level", "Damage"], rows: [["2nd", "{@dice 1d4}"], ["5th", "{@dice 1d6}"], ["11th", "{@dice 1d8}"]]};
+	const text = [
+		"While you are unarmed and you aren't wearing armor or wielding a shield, you gain the following benefits:",
+		{type: "list", items: ["You can roll a {@dice d4} in place of the normal damage of your unarmed strike. This die changes as you gain moss levels, as shown in the table below."]},
+	];
+	const dice = [2, 4, 5, 11].map(level => strikeOf([...text, table], {level}));
+	assert.deepEqual(dice, ["1d4 - str", "1d4 - str", "1d6 - str", "1d8 - str"]);
+	assert.equal(strikeOf([...text, table], {level: 5, isArmored: true}), "none");
+	assert.equal(strikeOf([...text, table], {level: 5, hasEmptyHands: false}), "none", "a weapon in the hand");
+	assert.equal(strikeOf(text, {level: 5}), "none", "nobody knows the die without the table");
+	assert.equal(strikeOf([...text, table, table], {level: 5}), "none", "two tables are not clear");
+	// A row that does not name its level or its die makes the table unclear.
+	assert.equal(strikeOf([...text, {...table, rows: [["2nd", "{@dice 1d4}"], null]}], {level: 5}), "none");
+});
+
+test("the better strike of a feat counts on the sheet with both rules versions", () => {
+	const feat = {name: "Moss Fists", source: "HB", category: "O", entries: ["Your unarmed strikes count as weapons with the light and finesse properties, and deal {@damage 1d6} cold damage."]};
+	const feats = new Map(idx.feats).set("moss fists|hb", feat);
+	for (const ruleset of ["2014", "2024"]) {
+		const {attacks: rows} = evaluate(hero("newling", {ruleset, pools: {"extra:feats": ["moss fists|hb"]}}), {...idx, feats}).sheet;
+		const strike = rows.find(a => a.name === "Unarmed Strike");
+		assert.deepEqual([strike.damage, strike.damageType], ["1d6+3", "cold"], ruleset);
+	}
+});
