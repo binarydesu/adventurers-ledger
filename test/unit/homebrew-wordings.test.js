@@ -183,6 +183,7 @@ both("advantage that counts only while something is so is a note", ruleset => {
 	const notesOf = text => (sheet(text).rollNotes || []).map(({kind, condition}) => [kind, condition]);
 	assert.deepEqual(notesOf("You have advantage on Dexterity ({@skill Stealth}) checks while you are in dim light."), [["advantage", "while you are in dim light"]]);
 	assert.deepEqual(notesOf("You have disadvantage on attack rolls as long as you stand in sunlight."), [["disadvantage", "as long as you stand in sunlight"]]);
+	assert.deepEqual(notesOf("While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws."), [["advantage", "while you glow"]]);
 	assert.deepEqual(notesOf("For 1 minute, you have advantage on attack rolls while you are in dim light."), []);
 	const bag = {name: "Bag", entries: ["You gain a +1 bonus to Dexterity ({@skill Sleight of Hand}) checks made while wearing this bag."]};
 	assert.equal(sheetOf(ruleset, {items: [bag]}).rollNotes, undefined, "a number that counts is no note too");

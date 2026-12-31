@@ -470,7 +470,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const glow = page.locator("details.feature").filter({hasText: `Glow ${LONG}`});
 	await expect(glow.locator("summary")).toContainText("see text");
 	await glow.locator("summary").click();
-	await expect(glow).toContainText("Not on the sheet, only in this text: speed, advantage, extra damage.");
+	await expect(glow).toContainText("Not on the sheet, only in this text: speed, extra damage.");
 	await check("features, a value that is only text");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
