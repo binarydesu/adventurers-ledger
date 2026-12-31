@@ -327,7 +327,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 /* The step "Review": the numbers, the abilities and the steps have the same left and right edge. */
 .review__numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin-bottom: 10px; }
 .review__abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; margin-bottom: 10px; }
-.review__attacks { display: table; width: 100%; margin-bottom: 10px; }
+.review__attacks { margin-bottom: 10px; }
 @media (max-width: 500px) { .review__numbers, .review__abilities { grid-template-columns: repeat(3, 1fr); } }
 .review__steps { margin: 0 0 8px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
 .review__steps > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--c-border-row); }
@@ -1185,7 +1185,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], .rtab-form textarea[ari
 	.sheet-name { font-size: 22px; }
 	.cards { grid-template-columns: minmax(0, 1fr); }
 	main, .page__main { padding-left: 8px; padding-right: 8px; }
-	.table:not(.flist__table):not(.inv-table):not(.spell-table):not(.action-cols) { display: block; overflow-x: auto; }
+	.table:not(.flist__table):not(.inv-table):not(.spell-table):not(.action-cols):not(.review__attacks) { display: block; overflow-x: auto; }
 	.action-bar { margin-left: -8px; margin-right: -8px; border-radius: 0; }
 }
 @media (max-width: 380px) {

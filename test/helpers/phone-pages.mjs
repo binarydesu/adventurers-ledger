@@ -462,6 +462,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await conditions.locator(".chip").first().click();
 	await conditions.getByLabel("Exhaustion").fill("2");
 	await conditions.getByLabel("Exhaustion").press("Enter");
+	await expect(conditions.getByLabel("Exhaustion")).toHaveValue("2");
 	await check("conditions of a character");
 	await conditions.getByRole("button", {name: "Done"}).click();
 	await check("sheet with effects");
