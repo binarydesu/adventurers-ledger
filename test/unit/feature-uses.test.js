@@ -281,3 +281,12 @@ test("a ritual that comes back when a long rest starts has a counter", () => {
 	assert.equal(usesOf(`${text}.`), "1/long");
 	assert.equal(usesOf(`${text}, and you know the chosen spell until you start a long rest.`), "1/long");
 });
+
+test("a spell that the player picks once until a rest has one use, and one of several named spells has none", () => {
+	const once = "Once you cast a spell using this feature, you can't do so again until you finish a long rest.";
+	for (const ruleset of ["2014", "2024"]) {
+		const uses = text => sheetWith([["Gift", text, once]], {ruleset}).resources.filter(({name}) => name === "Gift").map(({max, recharge}) => [max, recharge]);
+		assert.deepEqual(uses("You can cast {@spell alarm} without a spell slot."), [[1, "long"]]);
+		assert.deepEqual(uses("You can cast each of {@spell alarm} and {@spell bane} without a spell slot."), []);
+	}
+});

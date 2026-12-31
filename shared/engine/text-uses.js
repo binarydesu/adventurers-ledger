@@ -58,6 +58,11 @@ const RULES = complete([
 		`once you cast ${ONE_SPELL} with ${THIS}, you can't do so in this way again until you finish ${REST}`,
 		m => ({times: "once", rest: m[1], isCast: true}),
 	],
+	// "Once you cast a spell in this way, you can't do so again until you finish a long rest." The player picks the spell.
+	[
+		`once you cast a spell (?:${THIS_WAY}|(?:with|using) ${THIS}), you can't do so again until you (?:finish|complete) ${REST}`,
+		m => ({times: "once", rest: m[1], isCast: true}),
+	],
 	// The sentence is about two spells, and each of them has one use.
 	[
 		`once you cast either (?:spell|of (?:these|the) spells) with ${THIS}, you can't cast that spell with it again until you finish ${REST}`,
