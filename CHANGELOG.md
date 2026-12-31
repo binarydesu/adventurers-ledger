@@ -221,6 +221,8 @@
 - Builder, 2014 rules: the choice of a language does not offer the new languages of the 2024 books.
 - Encounters, 2014 rules: the suggestions from the core books have no monsters that stand only in a book of 2025.
 - PDF: a name that is too long for its place ends with "…".
+- Sheet: "see text" stood at traits whose value was on the sheet, when the player had picked a variant of the species, such as a lineage. It does not stand there any more.
+- Sheet: "see text" was missing at options, such as invocations, maneuvers and fighting styles. It now also marks an option with a value that is not on the sheet. This works for both rules versions, for partner content and for homebrew.
 
 ## 0.11.0 (2026-12-29)
 

@@ -266,6 +266,40 @@ The workflow `monkey.yml` does this each night, 10 minutes for each edition. Its
 
 The rules are in `test/monkey/checks.mjs`, and the steps are in `test/monkey/steps.mjs`. `test/static/monkey.spec.js` puts faults into the page and checks that the monkey finds them.
 
+### Count what the app applies
+
+`scripts/rule-coverage.mjs` counts how much of the rules text the app applies. The numbers stand apart for each rules version, and for official books, partner content and homebrew. Use it before and after a change of the engine that must not lose a value.
+
+1. Before the change: `FIVETOOLS_DIR=/path/to/5etools HOMEBREW_DIR=/path/to/files node scripts/rule-coverage.mjs --save /path/outside/before.json`. The result has names from the books, so keep it outside the repository.
+2. After the change: the same command with `--compare /path/outside/before.json`. It names each value that the app does not apply any more, and each new one. It ends with an error when a value is lost. Look at the names and not only at the sum, because a gain can hide a loss.
+
+The official books take about 1 minute with 4 processor cores. All files of the public homebrew repository take about 20 minutes, and each worker needs about 3 GB of memory. `--workers 2` uses less of the computer. `--every 10` takes only each 10th entry, always the same ones. `--kinds` shows the numbers for each kind of value, and `--list` names each value that is only text. The same code and the same data always give the same numbers. The first line has a fingerprint of the data, and `--compare` stops when it is different.
+
+The count takes each feature, trait, feat and option. It finds the values that the text names, and it calculates a character with and without the feature. A value counts when the sheet changes in the right place.
+
+| Column | Meaning |
+|---|---|
+| `full`, `part`, `only text` | The sheet has all kinds of values that the text names, some of them, or none |
+| `after a choice` | The feature opens a decision that can give the rest. The count cannot judge this. |
+| `no value` | The text names no value that the count knows |
+| `unknown` | The count cannot take the feature out of the data, or the entry has an error |
+| `in full` | `full` as a share of `full`, `part` and `only text` |
+| `of the values` | The share of the kinds of values that is on the sheet |
+| `of lasting values` | The same for values that count at all times, such as a resistance. Values for a moment, such as extra damage on a hit, do not count here. |
+
+The numbers are not exact in these points:
+
+- The count shows that something changes, not that the number is right. The unit tests check the numbers.
+- One kind counts once for each feature. If a text gives two resistances and the sheet has one, the count sees no gap.
+- A rule in unusual words stays in `no value`. This column also has texts without a rule, such as the introduction of a subclass.
+- Most values that count only in a moment are `only text` on purpose, because the sheet does not know the moment. So 100 % is not the goal.
+- Some sentences look like a value and are none, such as an action of another creature.
+- Spells of a subclass count when the sheet has them, also when they come from a field of the data and not from the text.
+- Spells, items, backgrounds and sidekicks do not count.
+- Each character has level 20, and each decision takes its first option.
+
+`promises.js` finds the values in a sentence, and `test/helpers/rule-coverage.mjs` adds uses, actions and spells. A change of these two files changes the numbers without a change of the app. Then store the result again.
+
 ### Legal notice and privacy notice
 
 The hosted edition can have a page `legal.html` with a legal notice (Impressum) and a privacy notice. The last line of each page then links to it. The text is in `client/legal-page.html`. Name, address and email of the operator are not in the repository. The build takes them from the environment:

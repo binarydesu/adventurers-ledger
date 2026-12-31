@@ -42,8 +42,8 @@ const OF_STATES = {
 };
 const inStates = (sheet, name) => (sheet.states || []).flatMap(({gives}) => gives.filter(({kind}) => OF_STATES[name]?.includes(kind)));
 
-function facetsOf ({sheet, choices, pools}) {
-	const facets = Object.entries(FACETS).map(([name, read]) => [name, JSON.stringify([read(sheet), inStates(sheet, name)])]);
+function facetsOf ({sheet, choices, pools}, read) {
+	const facets = Object.entries(read).map(([name, valuesOf]) => [name, JSON.stringify([valuesOf(sheet), inStates(sheet, name)])]);
 	// A Decision, a Mode or a state with options gives the value once the player has picked it.
 	const picks = [...(sheet.modes || []), ...(sheet.states || []).filter(one => one.options.length)];
 	const open = JSON.stringify([choices.map(c => c.id), pools.map(p => [p.id, p.limit]), picks.map(pick => pick.id)]);
@@ -93,17 +93,42 @@ const idOf = {
 	classFeature: feature => classFeatureId({...feature.ref, name: feature.name, source: feature.source}),
 	subclassFeature: feature => subclassFeatureId({...feature.ref, name: feature.name, source: feature.source}),
 };
-const MAPS = {classFeature: "classFeatures", subclassFeature: "subclassFeatures", feat: "feats", option: "optionalfeatures"};
+const MAPS = {classFeature: "classFeatures", subclassFeature: "subclassFeatures", feat: "feats", optionalfeature: "optionalfeatures"};
 
-/** `idx` with another entry in one of its maps. */
-const withEntry = (idx, map, key, ent) => ({...idx, [map]: new Map(idx[map]).set(key, ent)});
+/** `idx` with other entries in one of its maps. `changes` are pairs of a key and an entry. */
+const withEntries = (idx, map, changes) => ({...idx, [map]: new Map([...idx[map], ...changes])});
+
+/** `idx` with another entry of a species. A version of a species also stands in the list of its species. */
+function withSpecies (idx, {map, key, ent: old}, ent) {
+	const less = withEntries(idx, map, [[key, ent]]);
+	if (!old._versionOf) return less;
+	const base = entKey(old._versionOf.name, old._versionOf.source);
+	const versions = (idx.versionsByBase.get(base) || []).map(version => (version === old ? ent : version));
+	return {...less, versionsByBase: new Map(idx.versionsByBase).set(base, versions)};
+}
+
+/** The species without its values. A version keeps its name, because the player picks it by the name. */
+const emptiedSpecies = ent => ({...emptied(ent), ...(ent._versionOf ? {name: ent.name, _versionOf: ent._versionOf, _isOfSubrace: ent._isOfSubrace} : {})});
 
 /** The entry of the species or the subspecies that has a trait: {map, key, ent}, or null. */
 function ownerOfTrait (feature, idx) {
+	const has = ent => ent?.entries?.some(entry => entry?.entries === feature.entries);
+	const named = entKey(feature.ref?.raceName, feature.ref?.raceSource);
+	// The versions of a species share the text of its traits, so the name of the feature comes first.
+	for (const map of ["subraces", "races"]) if (has(idx[map].get(named))) return {map, key: named, ent: idx[map].get(named)};
 	for (const map of ["subraces", "races"]) {
-		for (const [key, ent] of idx[map]) if (ent.entries?.some(entry => entry?.entries === feature.entries)) return {map, key, ent};
+		for (const [key, ent] of idx[map]) if (has(ent)) return {map, key, ent};
 	}
 	return null;
+}
+
+/** A class can give a feature again at a later level with the same text, such as one more use. All of them give its values. */
+function sameAtOtherLevels (feature, kind, idx) {
+	if (!idOf[kind]) return [];
+	const text = JSON.stringify(feature.entries);
+	return Array.from({length: 20}, (_, i) => idOf[kind]({...feature, ref: {...feature.ref, level: i + 1}}))
+		.map(key => [key, idx[MAPS[kind]].get(key)])
+		.filter(([, ent]) => ent && JSON.stringify(ent.entries) === text);
 }
 
 /** The data without the feature: [{idx, facets?}]. `facets` limits what counts. An empty list: the feature has no entry of its own. */
@@ -112,18 +137,20 @@ function withoutFeature (feature, idx) {
 	if (feature.speciesTrait) {
 		const owner = ownerOfTrait(feature, idx);
 		if (!owner) return [];
-		const {map, key, ent} = owner;
+		const {ent} = owner;
 		const entries = ent.entries.map(entry => (entry?.entries === feature.entries ? {...entry, name: "Empty", entries: []} : entry));
 		return [
-			{idx: withEntry(idx, map, key, {...ent, entries})},
-			{idx: withEntry(idx, map, key, {...emptied(ent), entries}), facets: FIELDS_OF_SPECIES},
+			{idx: withSpecies(idx, owner, {...ent, entries})},
+			{idx: withSpecies(idx, owner, {...emptiedSpecies(ent), entries}), facets: FIELDS_OF_SPECIES},
 		];
 	}
 	const kind = feature.ref?.prop || feature.origin?.type;
 	const map = MAPS[kind];
 	const key = idOf[kind]?.(feature) ?? entKey(feature.name, feature.source);
 	const ent = map && idx[map].get(key);
-	return ent?.entries === feature.entries ? [{idx: withEntry(idx, map, key, emptied(ent))}] : [];
+	if (ent?.entries !== feature.entries) return [];
+	const all = [[key, ent], ...sameAtOtherLevels(feature, kind, idx)];
+	return [{idx: withEntries(idx, map, all.map(([id, one]) => [id, emptied(one)]))}];
 }
 
 // ---------- Values that also come from elsewhere ----------
@@ -152,35 +179,62 @@ const isInClassTable = ({name, classKey}, idx) => lc(name) === "unarmored moveme
 // ---------- The comparison ----------
 
 /**
- * Finds what stands only in a text, for one character. `kindsOf(feature)` gives the kinds of PROMISES that the feature
- * names and that the sheet does not have from it. It calculates the character again, so call it for one feature at a time.
+ * Finds what stands only in a text, for one character. It calculates the character again, so call it for one feature at
+ * a time. `more` has kinds in the form of PROMISES that count too, the facets that show their values, and in `alsoFrom`
+ * for a kind a function (sheet, sentence, feature) that tells whether the sheet has the value from elsewhere.
  */
-export function createTextCheck (char, idx) {
+export function createTextCheck (char, idx, more = {}) {
+	const kinds = {...PROMISES, ...more.kinds};
+	const facetsRead = {...FACETS, ...more.facets};
+	const alsoFrom = {...ALSO_FROM_OTHERS, ...more.alsoFrom};
 	const probes = probesOf(char, idx);
 	const results = [];
 	const resultOf = i => (results[i] ??= evaluate(probes[i], idx));
 
 	/** The names of the facets that the feature changes, of one probe. */
 	const changesWithout = (variants, i) => variants.flatMap(({idx: less, facets}) => {
-		const changes = changesOf(facetsOf(resultOf(i)), facetsOf(evaluate(probes[i], less)));
+		const changes = changesOf(facetsOf(resultOf(i), facetsRead), facetsOf(evaluate(probes[i], less), facetsRead));
 		if (!facets) return changes;
 		return [...changes.filter(name => facets.includes(name)), ...(changes.includes(OPEN) ? PICKED_IN_SPECIES : [])];
 	});
 
+	/** {missing, opens}: the kinds that no probe shows, and whether the feature opens a Decision. `untilOpen` stops at the first one. */
+	function compare (feature, promises, variants, {untilOpen}) {
+		const isAlsoThere = ({kind, sentence}) => alsoFrom[kind]?.(resultOf(0).sheet, sentence, feature);
+		let missing = [...new Set(promises.filter(p => !isAlsoThere(p)).map(p => p.kind))];
+		let opens = false;
+		for (let i = 0; i < probes.length && missing.length && !(opens && untilOpen); i++) {
+			const changes = new Set(changesWithout(variants, i));
+			opens ||= changes.has(OPEN);
+			missing = missing.filter(kind => !kinds[kind].facets.some(name => changes.has(name)));
+		}
+		return {missing, opens};
+	}
+
 	return {
+		/** The kinds that the feature names and that the sheet does not have from it. A Decision can give each value, so it counts as all. */
 		kindsOf (feature) {
-			const promises = promisesIn(feature.entries);
+			const promises = promisesIn(feature.entries, kinds);
 			if (!promises.length || isInClassTable(feature, idx)) return [];
 			const variants = withoutFeature(feature, idx);
 			if (!variants.length) return [];
-			const isAlsoThere = ({kind, sentence}) => ALSO_FROM_OTHERS[kind]?.(resultOf(0).sheet, sentence);
-			let missing = [...new Set(promises.filter(p => !isAlsoThere(p)).map(p => p.kind))];
-			for (let i = 0; i < probes.length && missing.length; i++) {
-				const changes = new Set(changesWithout(variants, i));
-				if (changes.has(OPEN)) return [];
-				missing = missing.filter(kind => !PROMISES[kind].facets.some(name => changes.has(name)));
-			}
-			return missing;
+			const {missing, opens} = compare(feature, promises, variants, {untilOpen: true});
+			return opens ? [] : missing;
+		},
+
+		/**
+		 * All kinds that the feature names, for a count: {promised, missing, behindDecision}. `behindDecision` are the kinds
+		 * that no part of the sheet shows while the feature opens a Decision, which can give them. Null: the data has no
+		 * entry of its own for the feature, so nothing can be compared.
+		 */
+		valuesOf (feature) {
+			const promises = promisesIn(feature.entries, kinds);
+			const promised = [...new Set(promises.map(p => p.kind))].sort();
+			if (!promised.length || isInClassTable(feature, idx)) return {promised, missing: [], behindDecision: []};
+			const variants = withoutFeature(feature, idx);
+			if (!variants.length) return null;
+			const {missing, opens} = compare(feature, promises, variants, {untilOpen: false});
+			return {promised, missing: opens ? [] : missing, behindDecision: opens ? missing : []};
 		},
 	};
 }

@@ -10,19 +10,14 @@ import {buildCompendium} from "../../server/data/compendium.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {createTextCheck} from "../../shared/engine/only-text.js";
-import {promisesIn} from "../../shared/engine/promises.js";
 import {newCharacter} from "../../shared/character.js";
+import {lastingKinds} from "../helpers/rule-coverage.mjs";
 
 const dir = process.env.FIVETOOLS_DIR;
 const opts = {skip: dir ? false : "FIVETOOLS_DIR is not set"};
 const lc = s => String(s ?? "").toLowerCase();
 const RULESETS = ["2014", "2024"];
 const BASE = {str: 16, dex: 16, con: 16, int: 16, wis: 16, cha: 16};
-/** Values that a feature can give for good. The other kinds, such as advantage, are always only text. */
-const FIXED = new Set(["ac", "hp", "speed", "initiative", "save", "resist", "immune", "sense", "critical", "proficiency"]);
-/** Such a sentence counts only for a time or in a state. The sheet has no switch for most of them. */
-const FOR_A_TIME = /\b(?:while|when|whenever|if|until|during|for (?:the|1|one|10) |as an? |once |you can use|instead)\b/i;
-
 let idx;
 test("load data", opts, async () => {
 	idx = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));
@@ -47,12 +42,11 @@ function count (characters, isWanted) {
 		const check = createTextCheck(char, idx);
 		for (const feature of evaluate(char, idx).features.filter(isWanted)) {
 			const id = JSON.stringify([feature.name, feature.source, feature.ref]);
-			const promises = promisesIn(feature.entries).filter(p => FIXED.has(p.kind) && !FOR_A_TIME.test(p.sentence));
-			if (seen.has(id) || !promises.length) continue;
+			const kinds = lastingKinds(feature);
+			if (seen.has(id) || !kinds.length) continue;
 			seen.add(id);
 			const missing = check.kindsOf(feature);
-			const kinds = new Set(promises.map(p => p.kind));
-			found.total += kinds.size;
+			found.total += kinds.length;
 			for (const kind of kinds) if (missing.includes(kind)) found.open.push(`${feature.name}|${feature.source}: ${kind}`);
 		}
 	}

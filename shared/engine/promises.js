@@ -108,17 +108,17 @@ const MUST_BE_OWN = new Set(["ac", "hp", "speed", "save", "check", "attack", "re
 /** A part of an entry that is a feature of its own. */
 const isOther = ({type}) => /^ref(?:ClassFeature|SubclassFeature|Optionalfeature)$/.test(type || "");
 
-/** The kinds of PROMISES in a sentence. */
-export function promisesOf (sentence) {
+/** The kinds of values in a sentence. */
+export function promisesOf (sentence, kinds = PROMISES) {
 	const isAboutOthers = OF_OTHERS.test(sentence);
-	return Object.keys(PROMISES).filter(kind => {
-		const {form, not} = PROMISES[kind];
+	return Object.keys(kinds).filter(kind => {
+		const {form, not} = kinds[kind];
 		return form.test(sentence) && !not?.test(sentence) && !(isAboutOthers && MUST_BE_OWN.has(kind));
 	});
 }
 
 /** All promises of the entries of a feature: [{kind, sentence}]. */
-export function promisesIn (entries) {
+export function promisesIn (entries, kinds = PROMISES) {
 	const lines = blocksOf("", entries, READING.asWritten, isOther).flatMap(block => block.lines);
-	return lines.flatMap(sentence => promisesOf(sentence).map(kind => ({kind, sentence})));
+	return lines.flatMap(sentence => promisesOf(sentence, kinds).map(kind => ({kind, sentence})));
 }

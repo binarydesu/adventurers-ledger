@@ -97,3 +97,57 @@ test("another ability for attacks is on the sheet, or the note names it", () => 
 		assert.deepEqual(ofFeature("You can use your Charisma modifier instead of your Strength modifier for the check.", {ruleset}), []);
 	}
 });
+
+test("the check tells the values on the sheet, in the text and behind a Decision apart", () => {
+	const features = [
+		{name: "Both", entries: ["You have resistance to fire damage. You have advantage on your next attack roll."]},
+		{name: "Pick", entries: ["You gain proficiency in one of the following skills of your choice: Arcana or History. You have advantage on your next attack roll."]},
+		{name: "Story", entries: ["You remember the names of all birds."]},
+	];
+	for (const ruleset of RULESETS) {
+		const {char, idx} = keeperCase({features, ruleset});
+		const check = createTextCheck(char, idx);
+		const of = name => check.valuesOf(evaluate(char, idx).features.find(f => f.name === name));
+		assert.deepEqual(of("Both"), {promised: ["advantage", "resist"], missing: ["advantage"], behindDecision: []});
+		assert.deepEqual(of("Pick"), {promised: ["advantage", "proficiency"], missing: [], behindDecision: ["proficiency", "advantage"]});
+		assert.deepEqual(of("Story"), {promised: [], missing: [], behindDecision: []});
+	}
+});
+
+/** The counters of the sheet as one more kind of values. */
+const COUNTERS = {kinds: {rest: {form: /\bfinish a long rest\b/i, facets: ["counters"]}}, facets: {counters: sheet => sheet.resources.map(({name, max}) => [name, max])}};
+
+test("the check takes more kinds of values, with the parts of the sheet that show them", () => {
+	const features = [
+		{name: "Counted", entries: ["You can sing a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest."]},
+		{name: "Uncounted", entries: ["The moss on your boots grows when you finish a long rest."]},
+	];
+	const {char, idx} = keeperCase({features});
+	const check = createTextCheck(char, idx, COUNTERS);
+	const of = name => check.valuesOf(evaluate(char, idx).features.find(f => f.name === name)).missing;
+	assert.deepEqual([of("Counted"), of("Uncounted")], [[], ["rest"]]);
+});
+
+test("a value counts as applied when a version of the species or an option gives it", () => {
+	const entries = [trait("You gain a +2 bonus to initiative.")];
+	const option = {name: "Ember Skin", source: "HB", featureType: ["EI"], entries: ["You have resistance to cold damage. You have advantage on your next attack roll."]};
+	const change = data => {
+		const version = {name: "Folk; Ember", source: "HB", size: ["M"], speed: 30, entries, _versionOf: {name: "Folk", source: "HB"}};
+		data.race.push(version, {...version, name: "Folk; Frost"});
+		data.optionalfeature.push(option);
+	};
+	for (const ruleset of RULESETS) {
+		const char = {choices: {"species:version": "folk; ember|hb"}, pools: {"extra:options": ["ember skin|hb"]}};
+		assert.deepEqual(onlyText({ruleset, species: {entries}, change, char}), {"Ember Skin": ["advantage"]});
+	}
+});
+
+test("a feature that the class gives again at a later level counts as applied", () => {
+	const again = level => ({name: "Song", level, entries: ["You can sing a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest."]});
+	for (const ruleset of RULESETS) {
+		const {char, idx} = keeperCase({ruleset, features: [again(1), again(5)]});
+		const check = createTextCheck(char, idx, COUNTERS);
+		const songs = evaluate(char, idx).features.filter(({name}) => name === "Song");
+		assert.deepEqual(songs.map(song => check.valuesOf(song).missing), [[], []]);
+	}
+});
