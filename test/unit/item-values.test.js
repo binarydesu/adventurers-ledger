@@ -140,3 +140,39 @@ both("what needs an action, a time or a card gives nothing", ruleset => {
 		assert.deepEqual({speed, resist, immune, proficiencies}, {speed: before.speed, resist: [], immune: [], proficiencies: before.proficiencies});
 	}
 });
+
+both("a list of types in the data does not count when the text gives only one of them", ruleset => {
+	const types = ["acid", "cold", "fire"];
+	const chosen = "You gain immunity to one of the following damage types (choose when you attune to it): acid, cold, or fire.";
+	const mace = {immune: types, conditionImmune: ["charmed"], entries: [chosen, "You are immune to the charmed condition."]};
+	const {sheet, warnings} = runKeeper({ruleset, items: [mace]});
+	assert.deepEqual([sheet.immune, sheet.conditionImmune], [[], ["charmed"]]);
+	assert.deepEqual(warnings.filter(({key}) => key === "warn.data").map(({params}) => [params.code, params.field]), [["time", "immune"]]);
+	const shard = {resist: types, entries: ["When you use this shard, you gain resistance to a damage type of your choice until the start of your next turn."]};
+	assert.deepEqual(sheetWith(shard, {ruleset}).resist, []);
+	const table = {resist: types, entries: ["Roll for a boon.", {type: "table", rows: [["1", "You have resistance to acid damage."], ["2", "You have resistance to cold damage."]]}]};
+	assert.deepEqual(sheetWith(table, {ruleset}).resist, []);
+	assert.deepEqual(sheetWith({resist: types, entries: ["You have resistance to acid, cold, and fire damage."]}, {ruleset}).resist, types);
+	assert.deepEqual(sheetWith({resist: types, entries: ["A cloak of many colors."]}, {ruleset}).resist, types);
+});
+
+both("a mask adds an ability to the armor class without armor, and makes darkvision wider", ruleset => {
+	const mask = {type: "WONDROUS", entries: [
+		"While you are wearing the mask and attuned to it, you can access the following properties.",
+		{type: "entries", name: "Majesty", entries: ["While you are wearing no armor, you can add your Charisma bonus to your Armor Class."]},
+		{type: "entries", name: "Sight", entries: ["You gain {@sense darkvision} with a radius of 60 feet, or an additional 60 feet of {@sense darkvision} if you already have that sense. Once per day, you can gain {@sense blindsight} out to 30 feet for 5 minutes."]},
+	]};
+	const char = {abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 16}}};
+	const goggles = {entries: ["While wearing these goggles, you have {@sense darkvision} out to a range of 60 feet."]};
+	const [alone, wide] = [sheetWith(mask, {ruleset, char}), sheetWith([goggles, mask], {ruleset, char})];
+	assert.deepEqual([alone.ac.value, alone.senses.darkvision, alone.senses.blindsight], [13, 60, undefined]);
+	assert.equal(wide.senses.darkvision, 120);
+	const leather = {type: "LA", armor: true, ac: 11, entries: []};
+	assert.equal(sheetWith([leather, mask], {ruleset, char}).ac.value, 11);
+});
+
+both("a resistance to nonmagical damage shows in words", ruleset => {
+	const armor = "You have resistance to nonmagical damage while you wear this armor. Additionally, you can use an action to make yourself immune to nonmagical damage for 10 minutes.";
+	const {resist, immune} = sheetWith(armor, {ruleset});
+	assert.deepEqual([resist, immune], [["nonmagical damage"], []]);
+});

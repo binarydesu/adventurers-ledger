@@ -221,11 +221,11 @@ const LANGUAGES = [
 		m => ({grant: {[m[1]]: true}, instead: {any: 1}}),
 	],
 	[/^during your [a-z]+ training,? you learned (thieves' cant)\b/, m => ({grant: {[m[1]]: true}})],
-	[new RegExp(`^(?:you know|${LEARN}) ${LANGUAGE}(?:, (?:the|a) secret [^.]*)?$`), m => ({grant: named(namesIn(m[1]))})],
 	[
-		new RegExp(`^(?:you know|you learn|${LEARN}) ${LANGUAGE},? and ${COUNT} (?:other |additional |more )?languages? of your choice(?:, which .*)?$`),
+		new RegExp(`^(?:${LEARN}|you know|you learn) ${LANGUAGE},? and ${COUNT} (?:other |additional |more )?languages? of your choice(?:, which .*)?$`),
 		m => ({grant: {...named(namesIn(m[1])), any: countOf(m[2])}}),
 	],
+	[new RegExp(`^(?:you know|${LEARN}) ${LANGUAGE}(?:, (?:the|a) secret [^.]*)?$`), m => ({grant: named(namesIn(m[1]))})],
 	[/^you learn ([a-z][a-z' -]{2,30}?) and (?:an?|one|two) cantrips?\b/, m => ({grant: {[m[1]]: true}})],
 	[/^you (?:also )?learn (?:the )?([a-z][a-z' -]{2,30}?) language$/, m => ({grant: {[m[1]]: true}})],
 ];

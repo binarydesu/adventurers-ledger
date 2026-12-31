@@ -82,7 +82,8 @@ const IMMUNE = {
 	"ancient might|rhw|ranger|15": "exhaustion", "aura of courage|phb|paladin|10": "frightened", "aura of courage|xphb|paladin|10": "frightened",
 	"aura of devotion|phb|paladin|7": "charmed", "aura of devotion|xphb|paladin|7": "charmed",
 	"beguiling defenses|phb|warlock|10": "charmed", "beguiling defenses|xphb|warlock|10": "charmed", "chemical mastery|efa|artificer|15": "poisoned",
-	"chemical mastery|tce|artificer|15": "poisoned", "divine health|phb|paladin|3": "disease", "fiery soul|psk|sorcerer|18": "fire", "inspiring commander|frhof|fighter|18": "charmed frightened",
+	"chemical mastery|tce|artificer|15": "poisoned", "divine health|phb|paladin|3": "disease", "fiery soul|psk|sorcerer|18": "fire",
+	"fungal body|tce|druid|14": "blinded deafened frightened poisoned", "inspiring commander|frhof|fighter|18": "charmed frightened",
 	"nature's ward|phb|druid|10": "disease poison poisoned", "nature's ward|xphb|druid|10": "poisoned", "psionic body|uathemysticclass|mystic|20": "disease poison poisoned",
 	"purity of body|phb|monk|10": "disease poison poisoned", "saint of forge and fire|xge|cleric|17": "fire", "wind soul|xge|sorcerer|18": "lightning thunder",
 };

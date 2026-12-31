@@ -15,7 +15,7 @@ const USING = "(?:wear(?:ing)?|hold(?:ing)?|carry(?:ing)?|wield(?:ing)?|grasp(?:
 /** The item itself: "this armor", "it", "Snicker-Snack". Any other word can be a condition: "while wearing no armor". */
 const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted)\\b";
 const ITSELF = `(?:this|these|the|it|them|either|both|your|[A-Z])(?:(?!${OTHER_STATE})[^,.:;]){0,70}?`;
-const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}`
+const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}(?: and (?:are )?attuned to it)?`
 	+ "|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
 const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urthermore|[Mm]oreover), )?";
 /** "While you wear this cloak, " */
@@ -148,7 +148,7 @@ const FIELD_OF_RULE = {
 /** A rule without the values that have a field, or null when nothing is left. */
 function withoutFields (rule, item) {
 	const left = Object.entries(rule).filter(([key]) => !item[FIELD_OF_RULE[key]]);
-	const isValue = ([key]) => !["saves", "checks", "skills", "weapons", "scoreOf", "requiresArmor", "requiresWeapon"].includes(key);
+	const isValue = ([key]) => !["saves", "checks", "skills", "weapons", "scoreOf", "noArmor", "requiresArmor", "requiresWeapon"].includes(key);
 	return left.some(isValue) ? Object.fromEntries(left) : null;
 }
 

@@ -83,6 +83,10 @@ const FORMS = [
 		([amount, minimum]) => ({acBonus: amountOf(amount, minimum)}),
 	],
 	[
+		form("while you are wearing no armor, you can add your (", ABILITY, ") (?:bonus|modifier) to ", ARMOR_CLASS),
+		([ability]) => ({acBonus: c => c.mod[abilityOf(ability)], noArmor: true}),
+	],
+	[
 		form(BONUS_TO, ARMOR_CLASS, " and (?:to )?(?:all |your )?saving throws"),
 		([bonus]) => ({ac: Number(bonus), saveBonus: () => Number(bonus)}),
 	],

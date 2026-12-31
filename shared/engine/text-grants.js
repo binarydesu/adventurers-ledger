@@ -166,6 +166,9 @@ const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |
 const RANGE = "(darkvision|blindsight|tremorsense|truesight) (?:with a range of|out to(?: a range of)?|to a range of|of|within(?: a range of)?) (\\d+) feet";
 const SENSES = new RegExp(`^you (?:have|gain) ${RANGE}(?: and ${RANGE})?$`, "i");
 const TWO_SENSES = /^you (?:have|gain) (darkvision|blindsight|tremorsense|truesight) and (darkvision|blindsight|tremorsense|truesight), both with a range of (\d+) feet$/i;
+/** "You gain darkvision out to 60 feet, or an additional 60 feet of darkvision if you already have that sense" */
+const SENSE_OR_MORE = new RegExp(`^you (?:have|gain) ${RANGE.replace("with a range of", "with a (?:range|radius) of")}, or (?:to )?an additional (\\d+) feet`
+	+ "(?: of \\1)? if you already have that sense$", "i");
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage$/i;
@@ -183,6 +186,8 @@ const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damag
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
 const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
+/** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
+const RESISTS_SOME = /^you (?:have|gain) resistance to (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks))$/i;
 const CANNOT_BE = /^you can['’]t be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
@@ -253,6 +258,10 @@ const VALUES = [
 		if (words) out.resist.push(words);
 		return Boolean(words);
 	}],
+	[RESISTS_SOME, (m, out) => {
+		out.resist.push(m[1] ? lc(m[1]) : `damage from ${lc(m[2])}`);
+		return true;
+	}],
 	[RESISTANCE, (m, out) => {
 		const types = damageTypes(m[1]);
 		if (types) out.resist.push(...types);
@@ -277,6 +286,10 @@ const VALUES = [
 	}],
 	[IMMUNITY, readImmunity],
 	[CANNOT_BE, readImmunity],
+	[SENSE_OR_MORE, (m, out) => {
+		out.senses.push({sense: lc(m[1]), feet: Number(m[2]), more: Number(m[3])});
+		return true;
+	}],
 	[SENSES, readSenses],
 	[TWO_SENSES, (m, out) => {
 		for (const sense of [m[1], m[2]]) out.senses.push({sense: lc(sense), feet: Number(m[3])});

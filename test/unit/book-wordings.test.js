@@ -160,3 +160,22 @@ inBothRules("a state has the number and the advantage of one sentence", ({sheet}
 	assert.equal(on.ac.value - off.ac.value, 4);
 	assert.deepEqual(on.rollMods.flatMap(mod => mod.targets), ["save.str", "save.con"]);
 });
+
+/* Backgrounds */
+
+inBothRules("a background gives the tools and languages that only its list has, and a field counts first", ({ruleset, run}) => {
+	const line = (name, entry) => ({type: "item", name, entry});
+	const withLines = (items, more = {}) => {
+		const change = data => {
+			data.background.push({name: "Digger", source: "HB", ...(ruleset === "2024" ? {edition: "one"} : {}), skillProficiencies: [{history: true}], entries: [{type: "list", items}], ...more});
+			data.language = [...(data.language || []), {name: "Oldspeech", source: "HB"}];
+		};
+		const {sheet, choices} = run({change, char: {background: {key: "digger|hb"}}});
+		const {tools, languages} = sheet.proficiencies;
+		return [tools, languages.filter(name => name !== "common"), choices.filter(({id}) => /^bg:.*(?:tool|language)/i.test(id)).map(({count}) => count)];
+	};
+	assert.deepEqual(withLines([line("Tool Proficiencies:", "Smith's tools"), line("Languages:", "Two of your choice")]), [["smith's tools"], [], [2]]);
+	assert.deepEqual(withLines([line("Languages:", "Oldspeech and one other of your choice")]), [[], ["oldspeech"], [1]]);
+	assert.deepEqual(withLines([line("Tool Proficiencies:", "One type of gaming set"), line("Languages:", "None")]), [[], [], [1]]);
+	assert.deepEqual(withLines([line("Languages:", "Dependent on your guild"), line("Tool Proficiencies:", "Smith's tools")], {toolProficiencies: [{"thieves' tools": true}]}), [["thieves' tools"], [], []]);
+});

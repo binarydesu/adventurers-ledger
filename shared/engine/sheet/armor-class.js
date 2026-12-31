@@ -83,7 +83,8 @@ function hasTwoWeapons (equipped) {
 function effectCheck ({inventory}, armor) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const kind = armor && ARMOR_KINDS[itemTypeCode(armor.item)];
-	return ({requiresArmor, requiresWeapon}, inArmor) => {
+	return ({noArmor, requiresArmor, requiresWeapon}, inArmor) => {
+		if (noArmor && (armor || inArmor)) return false;
 		if (requiresArmor && (!inArmor || (requiresArmor !== true && requiresArmor !== kind))) return false;
 		if (requiresWeapon === "two") return hasTwoWeapons(equipped);
 		return !requiresWeapon || equipped.some(({item}) => isWeapon(item) && ruleNames(item).includes(requiresWeapon));

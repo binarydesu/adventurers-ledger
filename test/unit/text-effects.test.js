@@ -171,6 +171,8 @@ test("a feature gives the languages that its text names", () => {
 		assert.deepEqual(known(read("You know the names of all birds.")), []);
 		const more = read("You know Old Oak and one other language of your choice, which you choose from the language tables in chapter 2.");
 		assert.deepEqual([known(more), open(more)], [["old oak"], [1]]);
+		const learned = read("You learn to speak, read, and write Birdsong and two additional languages of your choice.");
+		assert.deepEqual([known(learned), open(learned)], [["birdsong"], [2]]);
 		assert.deepEqual(open(read("You learn to speak, read, and write Birdsong or one other language of your choice.")), [1]);
 		assert.deepEqual(open(read("You learn two languages of your choice.")), [2]);
 		assert.deepEqual(known(read("You learn Birdsong and one cantrip from the list of druids.")), ["birdsong"]);

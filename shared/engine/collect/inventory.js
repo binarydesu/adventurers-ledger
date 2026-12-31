@@ -79,10 +79,31 @@ const LASTING_VULNERABILITY = new RegExp("\\b(?:while|creature) (?:cursed|wearin
 	+ "|\\bvulnerab[^.]*\\bwhile (?:(?:you're|you are) )?(?:cursed|wearing|holding|carrying|wielding|attuned)\\b", "i");
 const lastingVulnerabilities = sentenceReader(line => LASTING_VULNERABILITY.test(stripTags(line)));
 
+/** Words that say that the character gets only one of the types in the field, and not all of them. */
+const ONE_TYPE = {
+	__proto__: null,
+	resist: /\bresistance to (?:one of the following damage types|a damage type of your choice|the chosen damage type)\b/i,
+	immune: /\bimmun(?:e|ity) to (?:one of the following damage types|a damage type of your choice|the chosen damage type)\b/i,
+};
+const DEFENSE_WORD = {__proto__: null, resist: /\bresistan(?:ce|t)\b/i, immune: /\bimmun(?:e|ity)\b/i};
+const oneTypeKinds = sentenceReader(line => Object.keys(ONE_TYPE).find(kind => ONE_TYPE[kind].test(stripTags(line))));
+const withoutTables = entries => JSON.parse(JSON.stringify(entries, (_, value) => (value?.type === "table" ? null : value)));
+const wordsIn = kind => line => DEFENSE_WORD[kind].test(stripTags(line));
+const inTexts = {resist: sentenceReader(wordsIn("resist")), immune: sentenceReader(wordsIn("immune"))};
+const outsideTables = {resist: sentenceReader(wordsIn("resist"), withoutTables), immune: sentenceReader(wordsIn("immune"), withoutTables)};
+
+/** Whether a field with several types is a choice, or the rows of a table of which the item has only some. */
+function isOneOfField (kind, item) {
+	if (!ONE_TYPE[kind] || item[kind].length < 2) return false;
+	const isOnlyInTable = inTexts[kind](item.entries).length > 0 && !outsideTables[kind](item.entries).length;
+	return isOnlyInTable || oneTypeKinds(item.entries).includes(kind);
+}
+
 /** Whether a defense of an item counts while the item is in use. A vulnerability from the fields of the data needs a text for it. */
 function isLasting ({kind, isField}, item, notes) {
-	if (kind !== "vulnerable" || !isField || !Array.isArray(item.entries) || lastingVulnerabilities(item.entries).length) return true;
-	notes.addData(item.name, "time", "vulnerable");
+	if (!isField || !Array.isArray(item.entries)) return true;
+	if (kind === "vulnerable" ? lastingVulnerabilities(item.entries).length : !isOneOfField(kind, item)) return true;
+	notes.addData(item.name, "time", kind);
 	return false;
 }
 

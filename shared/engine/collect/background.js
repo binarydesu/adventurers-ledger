@@ -1,5 +1,6 @@
 // The background of a character, and the languages that every new character of the 2024 rules chooses.
 import {ABILITIES, entKey, lc} from "../../util.js";
+import {backgroundSentences} from "../background-texts.js";
 import {flexibleAbility} from "../data-index.js";
 import {languageOptions} from "./language-options.js";
 
@@ -50,6 +51,7 @@ export function addBackground ({rules, notes, decisions, features, increases, gr
 	// "skillToolLanguageProficiencies" already contains the language and tool options where both exist.
 	const hasMixed = Boolean(bg.skillToolLanguageProficiencies);
 	grants.add(hasMixed ? {...bg, languageProficiencies: null, toolProficiencies: null} : bg, idPrefix, origin);
+	if (!hasMixed) grants.addFromText({name: bg.name, entries: backgroundSentences(bg)}, idPrefix, origin);
 	featQueue.addGranted(isOlder && !bg.feats ? originFeat : bg.feats, idPrefix, origin, 1);
 	optionPools.open(bg, idPrefix, level, origin);
 	if (bg._custom && ruleset === "2014") chooseFeature(idPrefix, origin, {rules, decisions, features});
