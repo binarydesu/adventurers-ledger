@@ -25,6 +25,21 @@ const TYPE_SHAPES = {
 };
 const TypeIcon = ({type}) => <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">{TYPE_SHAPES[type]}</svg>;
 
+/**
+ * The names of the value columns, once in each group. The first column has the to-hit value of an attack or the save of a
+ * spell. The styles hide the line in a group without such values.
+ */
+function ColumnLabels ({showEnd}) {
+	const t = useT();
+	return <tr className="action-cols__labels">
+		<td />
+		<th scope="col">{t("sheet.actions.hitOrDc")}</th>
+		<th scope="col">{t("sheet.damage")}</th>
+		<th scope="col">{t("sheet.range")}</th>
+		{showEnd ? <td /> : null}
+	</tr>;
+}
+
 /** What the player used in this turn. It only reminds: a used action does not lock a row. */
 function UsedActions ({turn}) {
 	const t = useT();
@@ -207,6 +222,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 							</span>
 						</th>
 					</tr>
+					<ColumnLabels showEnd={showEnd} />
 					<Part part="weapons" icon="sword" columns={columns}
 						more={g.moreWeapons.length ? <WeaponChips list={g.moreWeapons} sheet={sheet} features={features} idx={idx} /> : null}
 						rows={g.weapons.length || g.timed || g.dice ? <>
