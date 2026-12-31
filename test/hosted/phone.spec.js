@@ -56,7 +56,26 @@ for (const width of [...WIDTHS, ...TABLETS]) {
 		await check("keep the characters safe");
 		await page.keyboard.press("Escape");
 
-		await walkPages(page, check, PAGE);
+		// [DEBUG-rt1] the clicks that reach the page, and what is there when a step fails
+		page.setDefaultTimeout(15_000);
+		await page.addInitScript(() => {
+			window.__seen = [];
+			const name = el => (el?.closest?.("button,a,tr,summary,input,.modal-back") || el)?.outerHTML?.slice(0, 110);
+			for (const type of ["pointerdown", "pointerup", "click", "change"]) addEventListener(type, e => window.__seen.push(`${Math.round(e.timeStamp)} ${type} @${Math.round(e.clientX)},${Math.round(e.clientY)} ${name(e.target)}`), true);
+			addEventListener("error", e => window.__seen.push(`error ${e.message}`));
+		});
+		await page.reload();
+		try {
+			await walkPages(page, check, PAGE);
+		} catch (error) {
+			console.log("[DEBUG-rt1]", JSON.stringify(await page.evaluate(() => ({
+				now: Math.round(performance.now()), url: location.hash, seen: window.__seen.slice(-9),
+				tab: document.querySelector("[role=tab][aria-selected=true]")?.textContent,
+				dialogs: [...document.querySelectorAll("[role=dialog]")].map(d => d.textContent.slice(0, 250)),
+				main: document.querySelector("main")?.textContent.slice(-400),
+			})).catch(e => String(e))));
+			throw error;
+		}
 		await done();
 	});
 }
