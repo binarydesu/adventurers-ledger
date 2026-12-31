@@ -124,6 +124,20 @@ export async function openPhone (browser, width, options = {}) {
 	};
 }
 
+/**
+ * A touch screen keeps the pointer on what was tapped last. A tapped row must not stay marked. Firefox cannot
+ * emulate a touch screen without a mouse, so there is nothing to check there.
+ */
+async function checkNoStuckRows (page, where, selector) {
+	if (!await page.evaluate(() => matchMedia("(hover: none)").matches)) return;
+	const row = page.locator(selector).first();
+	await expect(row, `a row on the tab ${where}`).toBeVisible({timeout: 5_000});
+	// The pointer stays on the row as after a tap, but nothing in the row is clicked.
+	await row.hover({position: {x: 2, y: 2}});
+	const marked = await row.evaluate(tr => [tr, ...tr.cells].map(el => getComputedStyle(el).backgroundColor).filter(c => c !== "rgba(0, 0, 0, 0)"));
+	expect(marked, `a tapped row on the tab ${where} stays marked`).toEqual([]);
+}
+
 /** The questions of the initiative without a connection. Only the server edition has a server that can be away. */
 export async function walkOffline (page, check) {
 	const headers = {"X-Requested-With": "ledger"};
@@ -412,8 +426,16 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await dialog.getByRole("button", {name: "Close"}).first().click();
 		await expect(dialog).toHaveCount(0);
 	}
+	await page.getByRole("tab", {name: "Main"}).click();
+	await checkNoStuckRows(page, "Main", ".action-cols__row");
+	await page.getByRole("tab", {name: "Spells"}).click();
+	await checkNoStuckRows(page, "Spells", ".spell-table__row");
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await checkNoStuckRows(page, "Inventory", ".inv-table tbody tr");
 	// The effects: the dialog, the form for an own one, and the line "On you".
 	await page.getByRole("tab", {name: "Main"}).click();
+	// With nothing on the character, the label and the two buttons share one line.
+	expect((await page.getByTestId("on-you").boundingBox()).height).toBeLessThan(50);
 	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	const effects = page.getByRole("dialog");
 	await expect(effects.getByRole("button", {name: "Add Guidance"})).toBeVisible();

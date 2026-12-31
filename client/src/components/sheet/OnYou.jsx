@@ -208,7 +208,7 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 	const narrow = width < NARROW;
 	const room = Math.max(1, Math.floor((width - LINE_REST - (setState && !narrow ? BUTTONS : 0)) / PIP_WIDTH));
 	const left = marks.length - room;
-	return <div className="on-you" role="group" aria-label={t("sheet.onYou")} data-testid="on-you" ref={box}>
+	return <div className={marks.length ? "on-you" : "on-you on-you--bare"} role="group" aria-label={t("sheet.onYou")} data-testid="on-you" ref={box}>
 		<div className="on-you__marks" ref={list}>
 			<span className="small muted" aria-hidden="true">{t("sheet.onYou")}:</span>
 			{small ? <span className="on-you__pips">
