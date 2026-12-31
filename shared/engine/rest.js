@@ -8,6 +8,7 @@ import {displayName} from "../util.js";
 import {setMode} from "./modes.js";
 import {setPoints, spentPoints} from "./spell-points.js";
 import {endEffectsAtRest} from "./spell-effects.js";
+import {endAtRest} from "./timers.js";
 
 /** The new days in a rest of each kind: how many can come, and whether they usually do. `rests` is the variant of the party. */
 const NEW_DAYS = {
@@ -63,10 +64,12 @@ export function restState (char, sheet, kind, {hitDice = [], newDay = false, reg
 	restCounters(s, [...sheet.resources, ...(sheet.idleCounters || [])], kind);
 	s.pactUsed = 0;
 	// An effect ends at the rest that its player chose. A long rest also ends what a short rest ends.
-	const ends = new Set((sheet.effects || []).filter(e => e.until === kind || (e.until && kind === "long")).map(e => e.id));
+	const ends = new Set((sheet.effects || []).filter(e => e.until && (kind === "long" || e.until !== "long")).map(e => e.id));
 	s.activeEffects = s.activeEffects.filter(id => !ends.has(id));
 	endEffectsAtRest(s, kind, key => Boolean((sheet.spellEffects || []).find(e => e.key === key)?.long));
 	for (const {id, ends} of sheet.states || []) if (ends && (kind === "long" || ends === "short")) setMode(s, id, null);
+	endAtRest(s);
+	delete s.cover;
 	delete s.masteryMarks; // a mark lasts for a turn
 	if (newDay) newDayCounters(s, sheet.resources, regained, Number(newDay));
 	if (kind === "short") {
@@ -134,6 +137,7 @@ export function restChanges (before, after, sheet) {
 	if (a.concentration && !b.concentration) out.push({kind: "concentration", spell: a.concentration});
 	for (const e of sheet.effects || []) if (a.activeEffects.includes(e.id) && !b.activeEffects.includes(e.id)) out.push({kind: "effect", name: e.name});
 	for (const e of sheet.spellEffects || []) if (a.spellEffects?.[e.key] && !b.spellEffects?.[e.key]) out.push({kind: "effect", name: e.name});
+	for (const key of a.conditions) if (!b.conditions.includes(key)) out.push({kind: "effect", name: displayName(key.split("|")[0])});
 	for (const {id, name} of sheet.states || []) if (a.modes?.[id] && !b.modes?.[id]) out.push({kind: "effect", name});
 	if (!b.masteryMarks) for (const m of a.masteryMarks || []) out.push({kind: "effect", name: displayName(m.mastery.split("|")[0])});
 	if (a.wildShape && !b.wildShape) out.push({kind: "wildShape", name: a.wildShape.name || ""});

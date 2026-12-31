@@ -2,7 +2,9 @@
 
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {counterOwner} from "./engine/counters.js";
+import {COVER} from "./engine/sheet/cover.js";
 import {cleanSpellEffects} from "./engine/spell-effects.js";
+import {MAX_TIMERS, readTimerKey, timerKeys} from "./engine/timers.js";
 import {MAX_XP} from "./leveling.js";
 import {marksField} from "./mastery-marks.js";
 import {ID_RE, LIMITS, ValidationError, int, isInherited, isObj, key, moreValues, requiredStr} from "./validation.js";
@@ -11,6 +13,8 @@ import {ID_RE, LIMITS, ValidationError, int, isInherited, isObj, key, moreValues
 const MODE_RE = /^[a-z0-9-]{1,60}$/;
 const MAX_COUNTERS = 200;
 const MAX_COUNTER_KEY = 200;
+/** How many counters a state can cost. */
+const MAX_COSTS = 5;
 
 export function newState () {
 	return {
@@ -92,6 +96,14 @@ function checkModes (picked) {
 	return modes.length ? Object.fromEntries(modes) : null;
 }
 
+/** What the player paid for the states that are on (shared/engine/state-cost.js), or null. */
+function checkPaid (paid, modes) {
+	const counts = map => Object.fromEntries(Object.entries(isObj(map) ? map : {}).slice(0, MAX_COSTS)
+		.filter(([id]) => id.length <= MAX_COUNTER_KEY && !isInherited(id)).map(([id, n]) => [id, int(n, 1, 99, `state.paid.${id}`)]));
+	const known = Object.entries(paid).filter(([id]) => modes && Object.hasOwn(modes, id));
+	return known.length ? Object.fromEntries(known.map(([id, map]) => [id, counts(map)])) : null;
+}
+
 function checkConditions (conditions) {
 	if (conditions.length > LIMITS.conditions) throw new ValidationError("too many conditions", "state.conditions");
 	return [...new Set(conditions.map((name, i) => key(name, `state.conditions[${i}]`)))];
@@ -107,6 +119,49 @@ function checkCompanionHp (companionHp) {
 	if (entries.length > LIMITS.companions) throw new ValidationError("too many companions", "state.companionHp");
 	const known = entries.filter(([id, hp]) => ID_RE.test(id) && !isInherited(id) && isObj(hp));
 	return Object.fromEntries(known.map(([id, hp]) => [id, hitPoints(hp, 0, `state.companionHp.${id}`)]));
+}
+
+const MAX_TIMER_KEY = 200;
+const isTimerKey = key => typeof key === "string" && key.length <= MAX_TIMER_KEY && !isInherited(key) && Boolean(readTimerKey(key));
+
+/** How many turns the things on the character still last (shared/engine/timers.js), or null. `out` is the checked state. */
+function checkTimers (timers, out) {
+	const on = new Set(timerKeys(out));
+	const isTimer = timer => isObj(timer) && ["start", "end"].includes(timer.at);
+	const known = Object.entries(timers).filter(([key, timer]) => isTimerKey(key) && on.has(key) && isTimer(timer));
+	const checked = known.slice(0, MAX_TIMERS)
+		.map(([key, {at, left}]) => [key, {at, left: int(left, 1, 99, `state.timers.${key}`)}]);
+	return checked.length ? Object.fromEntries(checked) : null;
+}
+
+/** What it takes to bring back something that ended: a text, true, or the spell with its own effects. */
+function checkEndedValue (timerKey, value) {
+	const {kind, id} = readTimerKey(timerKey);
+	if (kind === "state") return typeof value === "string" && MODE_RE.test(value) ? value : null;
+	if (kind === "spell") return Object.values(cleanSpellEffects({[id]: value}, null) || {})[0] || null;
+	if (kind !== "concentration") return true;
+	const spell = isObj(value) && typeof value.spell === "string" ? key(value.spell, "state.ended") : null;
+	return spell && {spell, own: cleanSpellEffects(value.own, spell) || {}};
+}
+
+/** What ended by itself since the start of the own turn, or null. */
+function checkEnded (list, out) {
+	const on = new Set(timerKeys(out));
+	const found = list.slice(0, MAX_TIMERS).filter(one => isObj(one) && isTimerKey(one.key) && !on.has(one.key))
+		.map(({key: id, value}) => ({key: id, value: checkEndedValue(id, value)})).filter(({value}) => value);
+	return found.length ? found : null;
+}
+
+/** The fields of timers.js. Only a character with something that counts turns has them. */
+function checkTurns ({timers, turns, ended}, out) {
+	const fields = {
+		timers: isObj(timers) ? checkTimers(timers, out) : null,
+		ended: Array.isArray(ended) ? checkEnded(ended, out) : null,
+	};
+	const isCounting = isObj(turns) && (fields.timers || fields.ended);
+	const at = name => int(turns[name], 0, 999, `state.turns.${name}`);
+	const all = {...fields, turns: isCounting ? {started: at("started"), ended: at("ended")} : null};
+	return Object.fromEntries(Object.entries(all).filter(([, value]) => value));
 }
 
 /** Open concentration saves (shared/engine/concentration.js). Only those of the current spell stay. */
@@ -169,13 +224,16 @@ export function validateState (s, owner = null) {
 	}
 	if (isObj(st.hitDiceUsed)) out.hitDiceUsed = checkHitDice(st.hitDiceUsed);
 	if (Array.isArray(st.slotsUsed)) out.slotsUsed = out.slotsUsed.map((_, i) => int(st.slotsUsed[i], 0, 20, `state.slotsUsed[${i}]`));
+	if (COVER.has(st.cover)) out.cover = st.cover;
 	out.pactUsed = int(st.pactUsed, 0, 10, "state.pactUsed");
-	// Some fields are only there for a character that uses them: spellPoints, modes, xp, scoreChange,
-	// masteryMarks and spellEffects.
+	// Some fields are only there for a character that uses them: spellPoints, modes, paid, xp, scoreChange, cover,
+	// masteryMarks, spellEffects, timers, turns and ended.
 	if (isObj(st.spellPoints)) out.spellPoints = checkSpellPoints(st.spellPoints);
 	if (isObj(st.resourcesUsed)) out.resourcesUsed = checkCounters(st.resourcesUsed);
 	const modes = isObj(st.modes) ? checkModes(st.modes) : null;
 	if (modes) out.modes = modes;
+	const paid = isObj(st.paid) ? checkPaid(st.paid, modes) : null;
+	if (paid) out.paid = paid;
 	if (Array.isArray(st.conditions)) out.conditions = checkConditions(st.conditions);
 	Object.assign(out, marksField(st.masteryMarks));
 	out.exhaustion = int(st.exhaustion, 0, 10, "state.exhaustion");
@@ -192,5 +250,6 @@ export function validateState (s, owner = null) {
 	if (spellEffects) out.spellEffects = spellEffects;
 	out.wildShape = checkWildShape(st.wildShape);
 	out.concentrationChecks = checkConcentrationSaves(st.concentrationChecks, out.concentration);
+	Object.assign(out, checkTurns(st, out));
 	return out;
 }

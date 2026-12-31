@@ -30,7 +30,7 @@ const worseWith = (...rolls) => ABILITIES.map(([value, label]) => ({
 }));
 const checksWith = (ability, label) => ({value: ability, label, changes: up(`check.${ability}`)});
 const note = (kind, targets, condition = null, value = null) => ({targets, kind, condition, ...(value ? {value} : {})});
-const HALF_COVER = plus(2, "ac", "save.dex");
+const HALF_COVER = {rules: [{cover: "half"}]};
 const HALF_SPEED = {rules: [{speedTimes: 0.5}]};
 /** One damage roll more for each hit with such an attack. */
 const onHit = (kind, dice, type) => ({attackBoost: {on: {kind}, dice, type}});
@@ -117,7 +117,7 @@ export const SPELL_EFFECTS = {
 	...both("shield of faith", {changes: plus(2, "ac")}),
 	"absorb elements|xge": {options: ELEMENTS.map(type => typeOption(type))},
 	...both("aid", AID),
-	"alustriel's mooncloak|frhof": {changes: HALF_COVER, values: {resist: ["cold", "lightning", "radiant"]}},
+	"alustriel's mooncloak|frhof": {values: {...HALF_COVER, resist: ["cold", "lightning", "radiant"]}},
 	"ashardalon's stride|ftd": {options: slots(3, 9).map(([value, label, more]) => ({value, label, values: {rules: [{speed: 20 + 5 * more}]}}))},
 	"aura of life|phb": {values: {resist: ["necrotic"]}},
 	...both("aura of purity", {values: {
@@ -146,7 +146,7 @@ export const SPELL_EFFECTS = {
 	"enthrall|phb": {harmful: true, values: {notes: [note("disadvantage", ["skill.perception"], "to perceive anyone but the caster")]}},
 	"enthrall|xphb": {harmful: true, changes: plus(-10, "skill.perception")},
 	...both("fire shield", {options: [typeOption("cold", "Warm shield"), typeOption("fire", "Chill shield")]}),
-	"fizban's platinum shield|ftd": {changes: HALF_COVER, values: {resist: ["acid", "cold", "fire", "lightning", "poison"]}},
+	"fizban's platinum shield|ftd": {values: {...HALF_COVER, resist: ["acid", "cold", "fire", "lightning", "poison"]}},
 	"flame arrows|xge": {onWeapon: "ranged", boost: {dice: "1d6", type: "fire"}},
 	"fount of moonlight|xphb": {values: {resist: ["radiant"], rules: [onHit("melee", "2d6", "radiant")]}},
 	"freedom of movement|xphb": {values: {speeds: [{mode: "swim", feet: null}]}},

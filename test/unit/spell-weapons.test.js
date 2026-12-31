@@ -164,11 +164,23 @@ test("what ends at the next turn, or is for one roll, is no effect of a longer s
 });
 
 test("cover, dice for hits and notes come from the text, and the rolls of enemies do not", () => {
-	assert.deepEqual(read("While the mote is present, you have half cover.").changes.map(({target, value}) => [target, value]), [["ac", 2], ["save.dex", 2]]);
+	assert.deepEqual(read("While the mote is present, you have half cover.").values.rules, [{cover: "half"}]);
 	assert.deepEqual(read("For the duration, your weapon attacks deal an extra {@damage 1d4} fire damage.").changes, [{target: "damage", dice: "1d4"}]);
 	const [note] = read("For the duration, the target has advantage on saving throws against being charmed.").values.notes;
 	assert.deepEqual([note.kind, note.targets, note.condition], ["advantage", ["save"], "against being charmed"]);
 	assert.equal(read("For the duration, creatures have disadvantage on attack rolls against the target."), null);
+});
+
+test("the cover of a spell and the cover of the player do not add up, and a spell can make jumps longer", () => {
+	for (const [ruleset, source] of RULES) {
+		const spells = [spell("Moss Wall", source, ["For the duration, you have half cover."]), spell("Flea Legs", source, ["The target's jump distance is tripled until the spell ends."])];
+		const {sheet: off} = heroWith(ruleset, spells);
+		const {sheet, char, idx} = heroWith(ruleset, spells, [[named("Moss Wall", source)], [named("Flea Legs", source)]]);
+		const both = evaluate({...char, state: {...char.state, cover: "half"}}, idx).sheet;
+		assert.deepEqual([sheet.ac.value - off.ac.value, both.ac.value - off.ac.value, sheet.cover.by], [2, 2, "Moss Wall"], ruleset);
+		assert.deepEqual([off.jumps.long.run, sheet.jumps.long.run], [10, 30]);
+		assert.deepEqual(sheet.spellEffects.map(({gives}) => gives), [[{kind: "cover", value: "half"}], [{kind: "jumpTimes", value: 3}]]);
+	}
 });
 
 test("the stages of a curse are options, not one sum", () => {

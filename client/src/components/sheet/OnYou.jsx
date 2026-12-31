@@ -9,14 +9,18 @@ import {IntField, Modal} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {ConditionChips} from "./Conditions.jsx";
 import {markName, markText, masteryPopover} from "./MasteryMarks.jsx";
+import {DurationsDialog, EndedNotes, timeText} from "./Durations.jsx";
 import {EffectDialogs, activeEffects} from "./Effects.jsx";
 import {activeStates} from "./States.jsx";
+import {endWildShape} from "@shared/engine/companions.js";
 import {setConcentration} from "@shared/engine/concentration.js";
 import {conditionName, conditionTone} from "@shared/engine/conditions.js";
 import {exhaustionLoss} from "@shared/engine/curated.js";
 import {masteryTone} from "@shared/engine/mastery-rules.js";
 import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {effectTone, exhaustionName} from "@shared/engine/roll-mods.js";
+import {COVER} from "@shared/engine/sheet/cover.js";
+import {readTimerKey} from "@shared/engine/timers.js";
 
 /** What the conditions change now: name -> text, such as "disadvantage on attack rolls, ability checks". */
 function conditionTexts (sheet, t) {
@@ -40,11 +44,20 @@ function conditionTexts (sheet, t) {
 /** A condition without an effect: "no effect, immune: Periapt of Proof against Poison". */
 const noEffectText = (t, {by}) => t("why.immune", {by: by.join(", ") || t("why.part.custom")});
 
+/** The time that a thing still lasts. A click opens the dialog that changes it. */
+function TimeLabel ({time, label, onOpen}) {
+	if (!time) return null;
+	if (!onOpen) return <span className="effect-chip__time">{time}</span>;
+	return <button type="button" className="plain-btn effect-chip__time" aria-label={`${label}: ${time}`} title={label} aria-haspopup="dialog"
+		onClick={onOpen}>{time}</button>;
+}
+
 /**
  * One label. A click on the name opens what it is, and "✕" ends it. `tone` is "good" (green), "bad" (red) or "neutral"
  * (orange) for the character.
  */
-function Mark ({name, text, tone = "good", mark = null, onOpen, openLabel, onEnd, endLabel}) {
+function Mark ({name, text, tone = "good", mark = null, time = null, onTime, onOpen, openLabel, onEnd, endLabel}) {
+	const t = useT();
 	return <span className={`effect-chip effect-chip--${tone}`}>
 		<span>
 			{onOpen ? <button type="button" className="plain-btn effect-chip__name" aria-label={openLabel} title={openLabel} onClick={onOpen}>
@@ -53,6 +66,7 @@ function Mark ({name, text, tone = "good", mark = null, onOpen, openLabel, onEnd
 			{text ? <> <span className="effect-chip__text">{text}</span></> : null}
 		</span>
 		{mark}
+		<TimeLabel time={time} label={t("durations.changeOf", {name})} onOpen={onTime} />
 		{onEnd
 			? <button type="button" className="plain-btn effect-chip__end no-print" aria-label={endLabel} title={endLabel} onClick={onEnd}>{"✕"}</button>
 			: null}
@@ -91,6 +105,19 @@ function Pip ({name, short, text, tone = "good", onOpen}) {
 	return <button type="button" className={`on-you__pip on-you__pip--${tone}`} aria-label={label} title={label} onClick={onOpen}>{short || [
 		...name
 	].slice(0, 2).join("")}</button>;
+}
+
+/** The name of something that ended by itself. */
+function endedName (key, value, {sheet, idx}) {
+	const {kind, id} = readTimerKey(key);
+	const spell = one => idx.spells.get(one)?.name || one.split("|")[0];
+	switch (kind) {
+		case "concentration": return spell(value.spell);
+		case "spell": return spell(id);
+		case "condition": return conditionName(idx, id);
+		case "effect": return sheet.effects.find(e => e.id === id)?.name || id;
+		default: return (sheet.states || []).find(one => one.id === id)?.name || id;
+	}
 }
 
 const FOLDED = "ledger.onYouFolded";
@@ -133,36 +160,48 @@ function useWrap (box, list, labels) {
 
 /**
  * `char` has the play state of now. `update` is null in a read-only view, and `setState` is null for a viewer who cannot
- * change the play state. For this viewer, the line is there only when something is on the character.
+ * change the play state. For this viewer, the line is there only when something is on the character. `onNextTurn` is null
+ * while a fight of the party counts the turns.
  */
-export function OnYou ({char, sheet, idx, policy, update, setState}) {
+export function OnYou ({char, sheet, idx, policy, update, setState, onNextTurn = null}) {
 	const t = useT();
 	const {setPopover} = useApp();
 	const [box, list] = [useRef(null), useRef(null)];
-	const [dialog, setDialog] = useState(null); // "effect" or "condition"
+	const [dialog, setDialog] = useState(null); // "effect", "condition" or "durations"
 	const [folded, setFolded] = useState(() => storage.get(FOLDED, false) === true);
 	const st = char.state;
 	const texts = conditionTexts(sheet, t);
 	const openConditions = setState ? () => setDialog("condition") : null;
 	const change = fn => (setState ? () => setState(fn) : null);
 	const marks = [];
+	if (st.wildShape) marks.push({
+		key: "form", tone: "form", name: t("comp.ws.inForm", {name: st.wildShape.name}), short: "F", text: sheet.form ? t("comp.ws.body") : null,
+		onEnd: change(s => Object.assign(s, endWildShape(s))), endLabel: t("comp.ws.revertFrom", {name: st.wildShape.name})
+	});
+	if (st.cover) marks.push({
+		key: "cover", name: t(`cover.${st.cover}`), short: "▦", text: t("cover.gives", {n: COVER.get(st.cover)}),
+		onEnd: change(s => {
+			delete s.cover;
+		}), endLabel: t("effects.endOf", {name: t(`cover.${st.cover}`)})
+	});
 	if (st.concentration) {
 		const spell = idx.spells.get(st.concentration);
 		const name = spell?.name || st.concentration;
 		marks.push({
-			key: "concentration", name: t("sheet.concentrationOn", {spell: name}), short: "C",
+			key: "concentration", timer: "concentration", name: t("sheet.concentrationOn", {spell: name}), short: "C",
 			onOpen: spell ? () => setPopover({kind: "spell", entity: spell}) : null, openLabel: `${t("common.details")}: ${name}`,
 			onEnd: change(s => setConcentration(s, null)), endLabel: t("sheet.concentrationEnd")
 		});
 	}
 	for (const one of activeStates(t, sheet, setState)) marks.push({
-		key: one.id, name: one.name, text: one.text,
+		key: one.id, timer: `state:${one.id}`, name: one.name, text: one.text,
 		onOpen: () => setPopover({kind: "feature", entity: one.feature, about: aboutFeature(one.feature, sheet)}),
 		openLabel: `${t("common.details")}: ${one.name}`,
 		onEnd: setState && one.end, endLabel: t("effects.endOf", {name: one.name})
 	});
 	for (const e of activeEffects(t, sheet, setState)) marks.push({
-		key: `effect ${e.id}`, tone: e.isHarmful ? "bad" : effectTone(e.changes), name: e.name, text: e.text, mark: e.own ? <ConcentrationMark /> : null,
+		key: `effect ${e.id}`, timer: e.own ? null : e.timer, tone: e.isHarmful ? "bad" : effectTone(e.changes),
+		name: e.name, text: e.text, mark: e.own ? <ConcentrationMark /> : null,
 		onEnd: setState && e.end, endLabel: t("effects.endOf", {name: e.name})
 	});
 	for (const mark of st.masteryMarks || []) {
@@ -181,7 +220,8 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 		const entity = idx.conditions.get(key);
 		const name = conditionName(idx, key);
 		marks.push({
-			key: `condition ${key}`, tone: immuneTo.has(name) ? "neutral" : conditionTone(key, char.ruleset), name, text: immuneTo.get(name) ?? texts.get(name),
+			key: `condition ${key}`, timer: `condition:${key}`, name,
+			tone: immuneTo.has(name) ? "neutral" : conditionTone(key, char.ruleset), text: immuneTo.get(name) ?? texts.get(name),
 			onOpen: entity ? () => setPopover({kind: "condition", entity}) : null, openLabel: `${t("common.details")}: ${name}`,
 			onEnd: change(s => {
 				s.conditions = s.conditions.filter(x => x !== key);
@@ -211,8 +251,10 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 	for (const {name} of sheet.rollMods.filter(m => m.note === "untrained")) {
 		marks.push({key: `gear ${name}`, tone: "bad", name, text: t("why.untrained")});
 	}
+	for (const mark of marks) mark.time = mark.timer ? timeText(t, st, mark.timer) : null;
+	const openDurations = setState ? () => setDialog("durations") : null;
 	const empty = !setState && !marks.length;
-	const {width, wraps, known} = useWrap(box, list, empty ? null : marks.map(m => `${m.name} ${m.text || ""}`).join("|"));
+	const {width, wraps, known} = useWrap(box, list, empty ? null : marks.map(m => `${m.name} ${m.text || ""} ${m.time || ""}`).join("|"));
 	if (empty) return null;
 	const small = folded && known && wraps;
 	const fold = value => {
@@ -231,17 +273,22 @@ export function OnYou ({char, sheet, idx, policy, update, setState}) {
 					onOpen={() => fold(false)} />)}
 				{left > 0 ? <span className="small muted">+{left}</span> : null}
 			</span>
-				: marks.map(({key, ...mark}) => <Mark key={key} {...mark} />)}
+				: marks.map(({key, ...mark}) => <Mark key={key} {...mark} onTime={openDurations} />)}
 		</div>
 		{setState || foldable ? <div className="on-you__end no-print">
 			{setState && !(small && narrow) ? <>
 				<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={() => setDialog("effect")}>{`+ ${t("effects.new")}`}</button>
 				<button type="button" className="btn btn-xs" aria-haspopup="dialog" onClick={openConditions}>{`+ ${t("sheet.condition")}`}</button>
+				{marks.some(({timer}) => timer) ? <button type="button" className="btn btn-xs" aria-haspopup="dialog"
+					onClick={openDurations}>{t("durations.button")}</button> : null}
 			</> : null}
 			{foldable ? <button type="button" className="btn btn-xs on-you__fold" aria-expanded={!small}
 				aria-label={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")} title={t(small ? "sheet.onYouOpen" : "sheet.onYouFold")}
 				onClick={() => fold(!small)}>{small ? "▾" : "▴"}</button> : null}
 		</div> : null}
+		<EndedNotes state={st} setState={setState} nameOf={(key, value) => endedName(key, value, {sheet, idx})} />
+		{dialog === "durations" ? <DurationsDialog things={marks.filter(({timer}) => timer).map(({timer, name}) => ({key: timer, name}))} state={st}
+			setState={setState} onNextTurn={onNextTurn} onClose={() => setDialog(null)} /> : null}
 		{dialog === "effect" ? <EffectDialogs char={char} sheet={sheet} idx={idx} policy={policy} update={update} setState={setState}
 			onClose={() => setDialog(null)} /> : null}
 		{dialog === "condition" ? <ConditionPicker char={char} sheet={sheet} policy={policy} setState={setState} onClose={() => setDialog(null)} /> : null}

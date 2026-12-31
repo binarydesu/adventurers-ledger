@@ -30,12 +30,8 @@ test("the point buy of a class costs 27 points and favors its main abilities", (
 	assert.equal(ABILITIES.reduce((n, ab) => n + POINT_COST[scores[ab]], 0), 27);
 });
 
-test("the save for the concentration: the character, a form, and a form with a better number of its own", () => {
-	const sheet = {pb: 3, pbDie: null, saves: {con: {total: 5, prof: 1}}, effectBonus: {save: 1, "save.con": 0}};
-	const form = (con, saves = []) => ({abil: [10, 10, con, 10, 10, 10], saves});
-	assert.equal(concentrationSave(sheet, null), 5);
-	assert.equal(concentrationSave({...sheet, saves: {con: {total: 2, dice: "2+1d6", prof: 1}}}, null), "2+1d6");
-	assert.equal(concentrationSave(sheet, form(16)), 3 + 3 + 1);
-	assert.equal(concentrationSave(sheet, form(16, [["con", "+9"]])), 10);
-	assert.equal(concentrationSave({...sheet, saves: {con: {total: 2, prof: 0}}}, form(16)), 3 + 1);
+// The save in a form: test/unit/form-sheet.test.js.
+test("the save for the concentration is the Constitution save of the sheet, with a die where the variant has one", () => {
+	assert.equal(concentrationSave({saves: {con: {total: 5, prof: 1}}}), 5);
+	assert.equal(concentrationSave({saves: {con: {total: 2, dice: "2+1d6", prof: 1}}}), "2+1d6");
 });

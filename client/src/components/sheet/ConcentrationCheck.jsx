@@ -12,7 +12,7 @@ import {
 
 const SAVE_TAGS = ["save", "save.con"];
 
-export function ConcentrationCheck ({char, sheet, features, form, setState, roll, modeOf, idx, canEdit}) {
+export function ConcentrationCheck ({char, sheet, features, setState, roll, modeOf, idx, canEdit}) {
 	const t = useT();
 	const [rolled, setRolled] = useState({}); // check id -> total of the roll
 	const st = char.state;
@@ -20,7 +20,7 @@ export function ConcentrationCheck ({char, sheet, features, form, setState, roll
 	if (!checks.length) return null;
 	const spell = idx.spells.get(st.concentration)?.name || st.concentration;
 	const warCaster = features.some(f => /^war caster$/i.test(f.name));
-	const bonus = concentrationSave(sheet, form);
+	const bonus = concentrationSave(sheet);
 	// At 0 hit points the character is unconscious. A form with its own pool still stands.
 	const down = !st.wildShape?.pool && (st.hp.current ?? sheet.hp.max) <= 0;
 	const end = () => setState(s => setConcentration(s, null));

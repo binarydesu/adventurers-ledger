@@ -5,6 +5,8 @@ import {ARMOR_KINDS, lacksTraining} from "../gear-rules.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {naturalArmorBonus, parseNaturalArmor} from "../natural-armor.js";
 import {sum} from "../numbers.js";
+import {coverParts} from "./cover.js";
+import {formArmor} from "./form.js";
 import {labeled, named as part, shownParts, totalOf} from "../parts.js";
 import {lc} from "../../util.js";
 
@@ -30,12 +32,13 @@ function wornGear ({inventory, prof, ruleset}) {
 /**
  * What the traits of the species say: `shells` are own ways to compute the armor class, and `parts` add to every way.
  */
-function naturalArmor (named, armor) {
+function naturalArmor ({named, form}, armor) {
 	const traits = named.filter(n => n.origin === "species" && (n.feature.traitOption || NATURAL_ARMOR_TRAITS.includes(lc(n.name))));
 	const heavy = armor && itemTypeCode(armor.item) === "HA";
 	const counts = b => b && !(armor && b.noArmor) && !(heavy && b.noHeavy);
 	return {
-		shells: traits.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(shell => shell.base),
+		// A form has no shell. A bonus of the species counts in the rules where the character keeps its traits.
+		shells: form ? [] : traits.map(n => ({name: n.name, ...parseNaturalArmor(n.feature.entries)})).filter(shell => shell.base),
 		parts: traits.map(({name, feature}) => ({name, found: naturalArmorBonus(feature.entries)})).filter(({found}) => counts(found))
 			.map(({name, found}) => part(name, found.bonus)),
 	};
@@ -50,9 +53,10 @@ function wornArmorValue ({item, active}, {mod, effects}) {
 	return (Number(item.ac) || 10) + (active ? itemBonus(item, "bonusAc") : 0) + dex;
 }
 
-/** The ways of the rules without armor: [{label, value}], with the value before shield and bonuses. */
-function unarmoredWays ({mod, withUses, textEffects, ruleset}, shield) {
-	const ways = [{label: "unarmored", value: 10 + mod.dex}];
+/** The ways of the rules without armor: [{label, value}], with the value before shield and bonuses. A form has its own way. */
+function unarmoredWays (facts, shield) {
+	const {form, mod, withUses, textEffects, ruleset} = facts;
+	const ways = form ? formArmor(facts) : [{label: "unarmored", value: 10 + mod.dex}];
 	// Nobody gets "Unarmored Defense" again from another class. The features stand in the order of the levels.
 	const isDefense = n => lc(n.name) === "unarmored defense";
 	const named = withUses.filter(n => !n.feature.state || n.feature.state === "unarmored");
@@ -106,14 +110,14 @@ function armorWarnings (gear, forbiddenBy, {prof, ruleset}) {
  * `parts` are the ones of the way that counts, and the first one has the name of the way.
  */
 export function armorClass (facts) {
-	const {mod, named, effects, modifierParts} = facts;
+	const {mod, effects, modifierParts} = facts;
 	const gear = wornGear(facts);
 	const {armor, shield} = gear;
-	const natural = naturalArmor(named, armor);
+	const natural = naturalArmor(facts, armor);
 	// The text of a shell can leave worn armor without a benefit. Then only the shell counts.
 	const instead = armor ? natural.shells.find(shell => shell.wornArmor) : null;
 
-	const always = [...gear.parts, ...natural.parts, ...modifierParts("ac")];
+	const always = [...gear.parts, ...natural.parts, ...modifierParts("ac"), ...coverParts(facts)];
 	const counts = effectCheck(facts, armor);
 	const bonusOf = ({ac = 0, acBonus}) => ac + (acBonus ? acBonus({mod, pb: facts.pb}) : 0);
 	const fromEffects = inArmor => effects.filter(({rule}) => counts(rule, inArmor)).map(({rule, named: {name}}) => part(name, bonusOf(rule)));

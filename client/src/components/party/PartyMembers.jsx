@@ -13,6 +13,7 @@ import {HpBar} from "../HpBar.jsx";
 import {countedXp} from "@shared/leveling.js";
 import {pointPool, spentPoints} from "@shared/engine/spell-points.js";
 import {moreAbilities} from "@shared/engine/more-abilities.js";
+import {COVER} from "@shared/engine/sheet/cover.js";
 
 const nameOf = key => String(key).split("|")[0];
 const left = (max, used) => Math.max(0, max - (used || 0));
@@ -50,6 +51,7 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 	];
 	const slots = (s.slots || []).map((n, i) => ({n, level: i + 1, used: st.slotsUsed?.[i]})).filter(x => x.n);
 	const points = variants?.spells === "points" && s.slots ? pointPool(s.slots) : null;
+	const hasTags = Boolean(status || st.wildShape || st.cover || st.conditions?.length || st.masteryMarks?.length || st.exhaustion || st.concentration);
 	const resources = (s.resources || []).map(r => `${r.name} ${left(r.max, r.used)}/${r.max}`).join(" · ");
 	return <article className={`crew-row${status ? ` crew-row--${status}` : ""}`} aria-label={m.name}>
 		<CharPortrait id={m.characterId} char={m} size={48} />
@@ -73,12 +75,16 @@ function Member ({m, leveling, variants, here, onKick, onSave}) {
 		<dl className="crew-stats" style={stats.length > 6 ? {"--stats": stats.length} : undefined}>{stats.map(([k, v]) => <div key={k}
 			title={t(`party.stat.${k}`)}><dt>{t(`party.short.${k}`)}</dt><dd>{v ?? "–"}</dd></div>)}</dl>
 		<div className="crew-more small">
-			{status || st.conditions?.length || st.masteryMarks?.length || st.exhaustion || st.concentration ? <div className="crew-tags">
+			{hasTags ? <div className="crew-tags">
 				{status ? <span className={`crew-status crew-status--${status}`}>
 					{t(`party.status.${status}`)}
 					{status === "down" && (saves.success || saves.fail)
 						? ` ${t("party.deathSaves", {success: saves.success || 0, fail: saves.fail || 0})}`
 						: ""}
+				</span> : null}
+				{st.wildShape ? <span className="cond-chip crew-cap">{t("comp.ws.inForm", {name: st.wildShape.name})}</span> : null}
+				{COVER.has(st.cover) ? <span className="cond-chip" title={t("cover.gives", {n: COVER.get(st.cover)})}>
+					{`${t(`cover.${st.cover}`)} +${COVER.get(st.cover)}`}
 				</span> : null}
 				{(st.conditions || []).map(c => <span key={c} className="cond-chip crew-cap">{nameOf(c)}</span>)}
 				{(st.masteryMarks || []).map(m => <span key={m.id} className="cond-chip cond-chip--mark crew-cap" title={markText(t, m)}>

@@ -4,6 +4,7 @@ import {stateRows} from "../state-values.js";
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
+import {stateCost} from "../state-cost.js";
 import {CRITICAL_FEATURES, EXTRA_ATTACK_FEATURES, PACT_ATTACK_FEATURES} from "../curated.js";
 import {subclassKey} from "../data-index.js";
 import {hitDice, hitPoints} from "../hit-points.js";
@@ -15,9 +16,14 @@ import {actionRows, markAttacksInRows} from "./action-rows.js";
 import {armorClass} from "./armor-class.js";
 import {attackRows, attacksWithLimit} from "./attacks.js";
 import {deathSave, initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
+import {coverOf} from "./cover.js";
+import {factsInForm, formFields} from "./form.js";
 import {heldScrolls} from "./held-scrolls.js";
-import {attunement, carriedWeight, inventoryRows} from "./inventory.js";
+import {attunement, inventoryRows} from "./inventory.js";
+import {carriedLoad, withEncumbrance} from "./load.js";
+import {fallRules, jumps} from "./movement.js";
 import {speeds} from "./speed.js";
+import {toolChecks} from "./tools.js";
 import {characterSpells} from "./spellcasting.js";
 
 /**
@@ -39,6 +45,7 @@ import {characterSpells} from "./spellcasting.js";
  * @property {string[]} abilities the six abilities, and Honor and Sanity with their variant
  * @property {object} scores the score of each ability
  * @property {object} mod the modifier of each ability
+ * @property {object|null} form the Wild Shape form that the character has, see collect/form.js
  * @property {object} skills what `skillsOf` gives
  * @property {object} prof the proficiencies: `skills` is a Map to 1 or 2 (Expertise). `saves`, `armor`, `weapons`,
  *   `weaponNames`, `tools` and `languages` are Sets. `weaponFilters` comes from `readWeaponFilter`.
@@ -137,8 +144,8 @@ function proficiencyLists ({prof}) {
 	};
 }
 
-/** The targets of an effect whose numbers a beast form needs, because it has values of its own. */
-const FORM_TARGETS = ["ac", "speed", "attack", "save", "save.con"];
+/** The targets of an effect that the attacks of a form need, because the stat block has their numbers. */
+const FORM_TARGETS = ["attack"];
 
 function effectFields ({char, activeEffects, spellEffects, rollMods, withoutEffect, rollNotes, mod, pb, attunedCount}) {
 	const own = Array.isArray(char.effects) ? char.effects : [];
@@ -156,14 +163,21 @@ function effectFields ({char, activeEffects, spellEffects, rollMods, withoutEffe
 }
 
 /** The switches for the states of the character. Only a character with one has the field. */
-function stateFields ({states, mod, pb, attunedCount}) {
+function stateFields ({states, mod, pb, attunedCount}, resources) {
 	if (!states.length) return {};
 	return {states: states.map(({values, options, ...one}) => ({
 		...one,
 		options: options.map(({value, label}) => ({value, label})),
 		gives: stateRows(values, {mod, pb, attuned: attunedCount}),
 		changes: values.flatMap(more => more.changes || []),
+		cost: stateCost(one, resources),
 	}))};
+}
+
+/** The cover of the character: its kind, and the feature that gives it. Only a character in cover has the field. */
+function coverField (facts) {
+	const cover = coverOf(facts);
+	return cover ? {cover: {kind: cover.kind, value: cover.value, by: cover.part.name || null}} : {};
 }
 
 const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toLowerCase()]).filter(Boolean);
@@ -177,10 +191,12 @@ const valuesOf = (table, named) => named.map(n => table[String(n.name ?? "").toL
  * - `noteMissing(spells)`: adds a note for each spell that the data does not have, and returns the rows of all of them
  * @param {Facts} facts
  */
-export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
+export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
+	const facts = withEncumbrance(given);
 	const {ruleset, variants, pb, classes, named} = facts;
-	const skills = skillChecks(facts);
-	const {ac, warnings} = armorClass(facts);
+	const now = factsInForm(facts);
+	const skills = skillChecks(now);
+	const {ac, warnings} = armorClass(now);
 	for (const {key, params} of warnings) warn(key, params);
 
 	const spells = characterSpells(facts, {choose, addPool});
@@ -194,7 +210,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 	if (attuned.count > attuned.max) warn("warn.attunement", {...attuned});
 	const inventory = inventoryRows(facts, {counters: resources, scrolls});
 
-	const attacks = attackRows(facts);
+	const attacks = attackRows(now);
 	const attacksPerAction = Math.max(1, ...valuesOf(EXTRA_ATTACK_FEATURES, named));
 	const attacksWithPact = Math.max(0, ...valuesOf(PACT_ATTACK_FEATURES, named));
 	for (const name of attacksWithLimit(facts)) warn("warn.data", {name, code: "limit", field: "attacks", value: ""});
@@ -207,19 +223,21 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		...(variants.proficiency === "dice" ? {pbDie: proficiencyDie(pb)} : {}),
 		...originFields(facts),
 		classes: classes.map(classRow),
-		scores: facts.scores,
-		mod: facts.mod,
-		saves: savingThrows(facts),
+		scores: now.scores,
+		mod: now.mod,
+		saves: savingThrows(now),
 		skills,
-		passives: passiveValues(facts, skills),
+		passives: passiveValues(now, skills),
 		ac,
-		...initiativeRoll(facts),
-		deathSave: deathSave(facts),
+		...initiativeRoll(now),
+		deathSave: deathSave(now),
 		hp: hitPoints(facts),
 		hitDice: hitDice(facts.hpLevelRolls),
-		...speeds(facts),
+		...speeds(now),
+		...formFields(facts),
 		...effectFields(facts),
-		...stateFields(facts),
+		...stateFields(facts, resources),
+		...coverField(now),
 		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named), ...facts.effects.map(({rule}) => rule.criticalFrom || 20)),
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),
@@ -239,7 +257,11 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		standardActions: standardActions(facts.idx.actions, ruleset),
 		inventory,
 		attunement: attuned,
-		carry: carriedWeight(facts),
+		// The body of the form carries the things that the character has in it.
+		carry: carriedLoad({...now, inventory: facts.inventory, size: facts.form?.size || facts.size}),
+		tools: toolChecks(now),
+		jumps: jumps(now),
+		falls: fallRules(now),
 		exhaustion: facts.exhaustion,
 		masteries: facts.mastery.names,
 	};

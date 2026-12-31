@@ -5,16 +5,22 @@ import {displayName, fmtMod} from "@shared/util.js";
 export const reasonName = (t, {name, note}) => (note ? `${name} (${t(`why.note.${note}`)})` : name);
 
 /** The name of a part of a value, see shared/engine/parts.js. */
-export function partName (t, {name, label, from}) {
+export function partName (t, {name, label, of: owner}) {
 	if (name) return name;
 	const [kind, of] = label.split(".");
 	const word = of ? t(`${kind}.${of}`) : t(`why.part.${kind}`);
-	return from ? `${word} (${from})` : word;
+	return owner ? `${word} (${owner})` : word;
 }
 
 /** The parts of a value: "Dexterity +3, Proficiency +2". The first part of a value like the armor class has no sign. */
 export function partsText (t, parts, {isTotal = false} = {}) {
 	return parts.map((part, i) => `${partName(t, part)} ${isTotal && !i ? part.value : fmtMod(part.value)}`).join(", ");
+}
+
+/** Where the capacity comes from: "Strength 16 × 15, size Large × 2, Powerful Build × 2". See shared/engine/sheet/load.js. */
+export function loadReasons (t, {strength, reasons}) {
+	const word = ({size, name}) => name || t("movement.size", {size: t(`size.${size}`)});
+	return [`${t("ability.str")} ${strength} × 15`, ...reasons.map(reason => `${word(reason)} × ${reason.times}`)].join(", ");
 }
 
 /**
@@ -28,4 +34,10 @@ export function defenseText (t, sheet, kind) {
 		bySource.set(from, [...(bySource.get(from) || []), displayName(value)]);
 	}
 	return [...bySource].map(([from, values]) => `${values.join(", ")} (${from})`).join(", ");
+}
+
+/** What a form says about spells, or null when the character can cast them all. */
+export function castingText (form, t) {
+	if (!form || form.casts === "all") return null;
+	return form.casts.length ? t("comp.ws.castOnly", {names: form.casts.join(", ")}) : t("comp.ws.noCast", {name: form.name});
 }

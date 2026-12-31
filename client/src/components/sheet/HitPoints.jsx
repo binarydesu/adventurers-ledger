@@ -5,50 +5,15 @@ import {useT} from "../../i18n/index.js";
 import {applyHpOp, currentHp} from "../../lib/hp-input.js";
 import {newState} from "@shared/character.js";
 import {d20Expr} from "@shared/dice.js";
-import {displayName, fmtMod} from "@shared/util.js";
+import {fmtMod} from "@shared/util.js";
 import {d20Tags} from "@shared/engine/roll-mods.js";
-import {newItemId} from "@shared/engine/equipment.js";
-import {applyDeathSave, defenseNames, diesAtOnce, hitWhileDown, markDead, resistedDamage} from "@shared/engine/damage.js";
-import {hpSnapshot, noteHit} from "@shared/engine/concentration.js";
+import {applyDeathSave} from "@shared/engine/damage.js";
 import {HpBar} from "../HpBar.jsx";
 import {HpField} from "../HpField.jsx";
 import {RollReasons} from "./RollReasons.jsx";
 import {partsText} from "./reason-text.js";
+import {takeDamage} from "./take-damage.js";
 import {DieIcon, IntField, Pips} from "../ui.jsx";
-
-/**
- * Puts an input of the HP field into the play state. `hit` is the damage after resistances and the like, or null when
- * the input is not damage.
- */
-function changeHp (s, max, op, hit) {
-	if (!hit) {
-		applyHpOp(s, max, op);
-		return;
-	}
-	const before = hpSnapshot(s);
-	const isDead = diesAtOnce(s, hit.damage, max);
-	const down = (s.hp.current ?? max) <= 0;
-	// One click too many at 0 is no new hit, so it is no failed death save.
-	if (down && op.step && !s.hp.temp) return;
-	applyHpOp(s, max, {kind: "damage", n: hit.damage});
-	if (down && hit.damage > 0) hitWhileDown(s);
-	if (isDead) markDead(s);
-	// Damage while concentrating asks for a saving throw. A typed new value is a correction, not damage.
-	noteHit(s, {id: newItemId(), damage: hit.damage, before, step: op.step});
-}
-
-/**
- * The damage of an input after resistances and the like: {damage, reason}. A click without a number is a correction of the
- * value, so nothing changes it.
- */
-export const hitOf = (op, defense) => (op.step && !op.type ? {damage: op.n, reason: null} : resistedDamage(op.n, op.type, defense));
-
-/** What a defense did to the damage, with the names of what gives it, or null. */
-export function hitText (t, op, {damage, reason}, defense) {
-	if (!reason) return null;
-	const names = defenseNames(reason, op.type, defense).join(", ");
-	return `${t(`sheet.damage.${reason}`, {n: op.n, type: op.type ? displayName(op.type) : t("why.damage"), damage})}${names ? ` (${names})` : ""}`;
-}
 
 export function HpBox ({char, sheet, setState}) {
 	const t = useT();
@@ -62,11 +27,8 @@ export function HpBox ({char, sheet, setState}) {
 		s.hp.temp = Math.max(0, Math.min(999, n));
 	});
 	const apply = op => {
-		const hit = op.kind === "damage" ? hitOf(op, sheet) : null;
-		const text = hit && hitText(t, op, hit, sheet);
-		if (text) toast(text, "info");
-		if (hit && diesAtOnce(st, hit.damage, max)) toast(t("sheet.damage.dead", {max}), "error");
-		setState(s => changeHp(s, max, op, hit));
+		if (op.kind === "damage") takeDamage({st, sheet, setState, t, toast}, op);
+		else setState(s => applyHpOp(s, max, op));
 	};
 	const barLabel = `${cur} / ${max}${temp ? `, +${temp} ${t("sheet.tempHpShort")}` : ""}`;
 	return <div className="stat hp-box">

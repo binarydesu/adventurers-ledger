@@ -107,6 +107,22 @@ export function damageText (list, depth = 0) {
 	return shown.map(([line, group], i) => (i ? `${group || shown[i - 1][1] ? ";" : ","} ${line}` : line)).join("");
 }
 
+/** The parts of a line between the commas. A comma in parentheses or in a number such as 1,000 does not count. */
+export const commaParts = line => String(line || "").split(/,(?!\d{3}\b)(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
+
+/**
+ * "fire, cold; piercing, slashing from nonmagical attacks" as the list of a defense. A group with other words than the known
+ * types stays together, because its note counts for all its types.
+ */
+export function defenseList (line, known) {
+	const isKnown = x => known.includes(x.toLowerCase());
+	const groups = String(line || "").split(/;(?![^(]*\))/).map(x => x.trim()).filter(Boolean);
+	return groups.flatMap(group => {
+		const parts = commaParts(group);
+		return parts.every(isKnown) ? parts.map(x => x.toLowerCase()) : [{special: group}];
+	});
+}
+
 /** The roll of a cell of a table: {exact} or {min, max}, with `pad` for a result such as "07". null for anything else. */
 function cellRoll (roll) {
 	if (!isObj(roll)) return null;

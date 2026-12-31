@@ -197,6 +197,7 @@ export const DIALOGS = {
 	"Companions.jsx comp.ws.choose": "wild shape, choose a form",
 	"Compare.jsx title": "compare two entries",
 	"Conditions.jsx init.conditionsOf": "initiative, conditions",
+	"Durations.jsx durations.title": "how long the things on a character last",
 	"Effects.jsx effects.addTitle": "effects dialog",
 	"Effects.jsx effects.editTitle": "new effect dialog",
 	"EncounterMonsters.jsx enc.addTitle": "encounter, add monsters",
@@ -211,6 +212,7 @@ export const DIALOGS = {
 	"KeepDataDialog.jsx keep.title": "keep the characters safe",
 	"Levels.jsx levels.award": "give the experience points of an encounter",
 	"Levels.jsx levels.title": "levels of the party",
+	"MovementDialog.jsx movement.title": "movement and load",
 	"MonsterStat.jsx comp.fullEntry": "initiative, stat block",
 	"NpcForm.jsx npc.one": "NPC, form",
 	"SpellPicker.jsx title": "NPC, add a spell",
@@ -440,6 +442,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByTestId("on-you").getByRole("button", {name: "+ Effect"}).click();
 	const effects = page.getByRole("dialog");
 	await expect(effects.getByRole("button", {name: "Add Guidance"})).toBeVisible();
+	await effects.getByRole("button", {name: "Three-quarters cover +5"}).click();
 	await effects.getByRole("textbox", {name: "Attacker"}).fill(`Goblin ${LONG}`);
 	await check("effects dialog");
 	await effects.getByRole("button", {name: "Add Test Mark"}).click();
@@ -460,14 +463,25 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("conditions of a character");
 	await conditions.getByRole("button", {name: "Done"}).click();
 	await check("sheet with effects");
+	await page.getByTestId("on-you").getByRole("button", {name: "Durations"}).click();
+	const durations = page.getByRole("dialog", {name: "How long it lasts"});
+	await expect(durations.getByRole("combobox").first()).toBeVisible();
+	await check("how long the things on a character last");
+	await durations.getByRole("button", {name: "Done"}).click();
 	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
 	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 	await expect(numbers.getByText("Exhaustion 2").first()).toBeVisible();
 	await check("where the numbers come from");
 	await numbers.getByRole("button", {name: "Done"}).click();
+	await page.getByTitle("Movement: speed, jumps, falls and load").click();
+	const movement = page.getByRole("dialog", {name: "Movement and load"});
+	await expect(movement.getByText("Long jump")).toBeVisible();
+	await check("movement and load");
+	await movement.getByRole("button", {name: "Done"}).click();
 	// The line folds to one row of small marks, and stays so after a reload. A click on a mark opens it again.
 	const line = page.getByTestId("on-you");
 	await line.getByRole("button", {name: "Show what is on you in one line"}).click();
+	await expect(line.locator(".on-you__pip").first()).toBeVisible();
 	await savedSheet(page);
 	await page.reload();
 	await expect(line.locator(".on-you__pip").first()).toBeVisible();
@@ -568,6 +582,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(page.getByRole("dialog")).toContainText("The app deletes this new character");
 	await check("builder, discard");
 	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	const member = page.url().replace(/\/build.*$/, "");
 	await page.goto(party);
 	await expect(page.locator(".crew-row")).toHaveCount(1);
 	await check("party with a character");
@@ -706,6 +721,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	for (let i = await page.locator(".init-row").count(); i > 0; i--) await page.getByRole("button", {name: /^Next turn/}).click();
 	await expect(page.getByRole("alert")).toContainText("Round 2. These monsters arrive now");
 	await check("initiative, a monster arrives");
+	await page.goto(`${member}/sheet`);
+	// All of the line, but for a part of a pixel: its height is no whole number with each font.
+	await expect(page.getByTestId("fight-line").getByRole("link")).toBeInViewport({ratio: 0.98});
+	await check("sheet in a fight");
+	await page.goto(`${party}/initiative`);
 	await page.getByRole("button", {name: "End the fight"}).click();
 	await check("the end of a fight");
 	await page.getByRole("dialog").getByRole("button", {name: "Save as a note"}).click();

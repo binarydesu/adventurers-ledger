@@ -28,7 +28,11 @@ const read = async (version, name) => fs.readFile(path.join(DIR, version, name))
 const json = async (version, name) => JSON.parse(await read(version, name));
 
 /** Values of a sheet that changed on purpose: {"0.9.0": {"Old Fig": {carry: {capacity: 1}}}} replaces `carry`. */
-const CORRECTED = {};
+const CORRECTED = Object.fromEntries(["0.9.0", "0.10.0", "0.11.0"].map(version => [version, {
+	// Coins have weight since the sheet names the load: 50 of them weigh 1 pound.
+	"Old Fig": {carry: {capacity: 225, weight: 73.62}},
+	"Old Barb": {carry: {capacity: 225, weight: 5.74}},
+}]));
 
 const USERS = {gamemaster: "gamemaster has a long passphrase", player: "player has a long passphrase"};
 const started = [];

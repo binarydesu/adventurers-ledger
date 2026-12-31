@@ -8,5 +8,6 @@ export const WildShapePanel = lazyComponent(companions, "WildShapePanel");
 
 export const FoundryDialog = lazyComponent(part(() => import("./FoundryDialog.jsx")), "FoundryDialog", {dialog: true});
 export const ItemDialog = lazyComponent(part(() => import("../ItemDialog.jsx")), "ItemDialog", {dialog: true});
+export const MovementDialog = lazyComponent(part(() => import("./MovementDialog.jsx")), "MovementDialog", {dialog: true});
 export const OfficialSheetDialog = lazyComponent(part(() => import("./OfficialSheetDialog.jsx")), "OfficialSheetDialog", {dialog: true});
 export const SourcesDialog = lazyComponent(part(() => import("../sources/SourcePicker.jsx")), "SourcesDialog", {dialog: true});

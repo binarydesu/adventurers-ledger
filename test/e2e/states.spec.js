@@ -10,7 +10,8 @@ const BREW = {
 	race: [{
 		name: "Frostling", source: "HBState", size: ["M"], speed: 30,
 		entries: [
-			{type: "entries", name: "Frost Skin", entries: ["As a bonus action, you cover yourself with ice for 1 minute. During that time, you have resistance to cold damage and your speed increases by 10 feet."]},
+			{type: "entries", name: "Frost Skin", entries: ["As a bonus action, you cover yourself with ice for 1 minute. During that time, you have resistance to cold damage and your speed increases by 10 feet.",
+				"You can use this trait twice, and you regain all expended uses when you finish a long rest."]},
 			{type: "entries", name: "Cold Heart", entries: ["You have advantage on saving throws against being charmed."]},
 		],
 	}],
@@ -33,13 +34,17 @@ for (const ruleset of ["2014", "2024"]) {
 		await page.setViewportSize({width: 390, height: 844});
 		await importCharacter(frostling(ruleset));
 		await page.getByRole("tab", {name: "Features"}).click();
+		await expect(page.getByTestId("state").first()).toContainText("Costs 1 Frost Skin (2 left).");
 		await page.getByRole("button", {name: "Switch on Frost Skin"}).click();
+		await expect(page.getByTestId("state-paid")).toContainText("Spent 1 Frost Skin (1 left).");
 		await expect(onYou()).toContainText("Frost Skin resistance to Cold · +10 speed");
 		await noSideScrollNow();
 		await onYou().getByRole("button", {name: "+ Effect"}).click();
 		const dialog = page.getByRole("dialog", {name: "Add an effect"});
 		await expect(dialog.getByRole("button", {name: "End Frost Skin"})).toHaveAttribute("aria-pressed", "true");
 		await expect(dialog.getByRole("button", {name: "Add Moss Ward"})).toBeDisabled();
+		await dialog.getByRole("button", {name: "Take back what Frost Skin cost"}).click();
+		await expect(dialog.getByTestId("state-paid")).toHaveCount(0);
 		await dialog.getByRole("combobox", {name: "Choice for Moss Ward"}).selectOption({label: "Fire"});
 		await dialog.getByRole("button", {name: "Add Moss Ward"}).click();
 		await expect(onYou()).toContainText("resistance to Fire");
@@ -51,5 +56,11 @@ for (const ruleset of ["2014", "2024"]) {
 		await noSideScrollNow();
 		await onYou().getByRole("button", {name: "End Frost Skin"}).click();
 		await expect(page.locator(".skills-panel")).toContainText("Resistances: Fire");
+		await page.getByRole("tab", {name: "Main"}).click();
+		await page.locator(".actions-panel").getByRole("button", {name: "Switch on Frost Skin"}).click();
+		await expect(onYou()).toContainText("Frost Skin");
+		await expect(page.locator(".resources-panel, .panel", {hasText: "Resources"}).last()).toContainText("Frost Skin");
+		await noSideScrollNow();
+		if (process.env.SHOTS) await page.screenshot({path: `${process.env.SHOTS}/cost-${ruleset}.png`, fullPage: true});
 	});
 }

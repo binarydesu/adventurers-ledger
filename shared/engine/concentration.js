@@ -2,11 +2,9 @@
 // The check keeps the hit points from before and after the hit, so that a mistyped damage can be corrected in
 // one place and the hit points follow. All functions change the play state that they get.
 
-import {abilityMod} from "../util.js";
 import {damageWildShape} from "./companions.js";
 import {diesAtOnce, markDead} from "./damage.js";
-import {proficiencyRoll} from "./proficiency.js";
-import {endOwnEffects} from "./spell-effects.js";
+import {endOwnEffects, forgetTimer} from "./spell-effects.js";
 
 /** Open checks that a character keeps. An older one drops out. */
 export const CHECK_LIMIT = 5;
@@ -27,17 +25,8 @@ const pool = snapshot => (snapshot.wildShape?.pool ? `${snapshot.wildShape.form}
 
 const same = (a, b) => a.hp.current === b.hp.current && a.hp.temp === b.hp.temp && pool(a) === pool(b);
 
-/** The Constitution save bonus, or its roll with proficiency dice. In a Wild Shape form, the Constitution of the form counts. */
-export function concentrationSave (sheet, form) {
-	const {con} = sheet.saves;
-	if (!form) return con.dice ?? con.total;
-	const effects = sheet.effectBonus.save + sheet.effectBonus["save.con"];
-	const fromForm = abilityMod(form.abil[2]) + (con.prof ? sheet.pb : 0) + effects;
-	const printed = Number(form.saves.find(([k]) => k === "con")?.[1]) + effects;
-	// The number of the form has no die. It counts when it is better than the own one.
-	if (printed > fromForm) return printed;
-	return con.prof && sheet.pbDie ? proficiencyRoll(sheet.pb, fromForm, [{bonus: sheet.pb, times: 1}]) : fromForm;
-}
+/** The Constitution save bonus, or its roll with proficiency dice. In a Wild Shape form, the sheet has the save of the form. */
+export const concentrationSave = ({saves: {con}}) => con.dice ?? con.total;
 
 /** The open checks for the spell that the character concentrates on now. */
 export function pendingChecks (s) {
@@ -117,5 +106,6 @@ export function mergeHits (s) {
 export function setConcentration (s, spell) {
 	s.concentration = spell;
 	s.concentrationChecks = [];
+	forgetTimer(s, "concentration");
 	endOwnEffects(s);
 }

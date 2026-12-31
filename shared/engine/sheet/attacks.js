@@ -15,7 +15,7 @@ import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propert
 import {dieAtLevel} from "../level-dice.js";
 import {limitedWeapons, naturalWeapons} from "../natural-weapons.js";
 import {clampInt} from "../numbers.js";
-import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
+import {named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {rollField} from "../proficiency.js";
 import {itemValues} from "../item-values.js";
 import {weaponAbilities} from "../weapon-abilities.js";
@@ -23,6 +23,7 @@ import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
 import {masteryNames} from "../weapon-mastery.js";
 import {attackFacts} from "../turn-attacks.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
+import {abilityPart} from "./form.js";
 import {entKey, lc} from "../../util.js";
 
 const MELEE_REACH = 5;
@@ -68,7 +69,6 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 	};
 }
 
-const abilityPart = ({mod}, ability) => labeled(`ability.${ability}`, mod[ability]);
 
 function isMonkWeapon (item, properties, ruleset) {
 	if (itemTypeCode(item) !== "M") return false;
@@ -143,7 +143,7 @@ function weaponAttack (facts, style, {entry, item: usual, active, own = null, is
 	const others = style.abilities(entry.id);
 	const better = others.filter(one => mod[one.ability] > mod[ability]).sort((a, b) => mod[b.ability] - mod[a.ability])[0];
 	if (better) ({ability} = better);
-	const ofAbility = {...abilityPart(facts, ability), ...(better ? {from: better.name} : {})};
+	const ofAbility = {...abilityPart(facts, ability), ...(better ? {of: better.name} : {})};
 
 	const proficient = isKnown || others.some(one => one.canUse) || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
 	const ammo = weaponAmmo(entry, item, inventory);

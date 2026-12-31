@@ -8,7 +8,8 @@ import {NoticeLine} from "../components/NoticeLine.jsx";
 import {BlockedParts} from "../components/sources/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {useMissedEvents, usePartyEvents} from "../lib/live.js";
-import {useUsedActions} from "../lib/used-actions.js";
+import {usePartyFight} from "../lib/party-fight.js";
+import {useOwnTurns} from "../lib/own-turns.js";
 import {isGated} from "../components/party/Levels.jsx";
 import {PageWait} from "../components/ui.jsx";
 import {SpellsTab} from "../components/sheet/SpellsTab.jsx";
@@ -19,15 +20,17 @@ import {FavoritesProvider} from "../components/sheet/Favorites.jsx";
 import {ActionsPanel} from "../components/sheet/ActionsPanel.jsx";
 import {newState} from "@shared/character.js";
 import {useNarrow} from "../lib/narrow.js";
-import {AbilityCards, SheetTabs, acOf} from "../components/sheet/SheetTop.jsx";
+import {AbilityCards, SheetTabs} from "../components/sheet/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/sheet/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/sheet/RestDialog.jsx";
+import {FightLine} from "../components/sheet/FightLine.jsx";
 import {OnYou} from "../components/sheet/OnYou.jsx";
+import {durationsFor} from "@shared/engine/duration-of.js";
 import {replaceState, samePlayState} from "@shared/engine/rest.js";
+import {keepTimers} from "@shared/engine/timers.js";
 import {currentHp} from "../lib/hp-input.js";
 import {CompanionsTab, WildShapePanel} from "../components/sheet/lazy-parts.js";
 import {MoneyPanel} from "../components/Coins.jsx";
-import {useMonsterStat} from "../components/MonsterStat.jsx";
 import {SheetHead} from "../components/sheet/SheetHead.jsx";
 import {RollModeBar} from "../components/sheet/RollModeBar.jsx";
 import {PartySignalBanner, RestUndoBanner} from "../components/sheet/SheetBanners.jsx";
@@ -45,6 +48,13 @@ function withState (char, fn) {
 	const state = structuredClone(char.state || newState());
 	fn(state);
 	return {...char, state};
+}
+
+/** The character after a change, with the time for what is new on it. `sheet` has the values from before the change. */
+function withTimers (before, after, {sheet, idx}) {
+	if (!after.state || after.state === before.state) return after;
+	const durations = durationsFor({effects: after.effects, states: sheet.states, spells: idx.spells});
+	return withState(after, state => keepTimers(before.state || newState(), state, durations));
 }
 
 /** The tab "Details" of a viewer who cannot change them. */
@@ -84,23 +94,32 @@ export function SheetPage ({id}) {
 	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
 	const [ignoreConditions, setIgnoreConditions] = useState(false); // for the next roll only
-	// The stat block of the active Wild Shape form (AC and speed on the sheet follow the form).
-	const formStat = useMonsterStat(C.char?.state?.wildShape?.form || null).stat;
 
 	// A change after a roll of the server needs the character of that moment, not the one of the click.
 	const latest = useRef(null);
 	latest.current = C.char;
 	// A change of the whole character that can wait for a roll. The read-only views do not get it.
 	const updateChar = C.update;
+	const facts = useRef(null);
+	facts.current = {sheet: C.result?.sheet, idx};
 	const change = useCallback(fn => {
-		latest.current = fn(latest.current);
+		latest.current = withTimers(latest.current, fn(latest.current), facts.current);
 		updateChar(latest.current);
 	}, [updateChar]);
 	const [critical, setCritical] = useState(null); // the attack whose last roll was a critical hit
 
 	useSheetRollTarget(C);
 
-	const usedActions = useUsedActions(id, C.readOnly ? null : C.doc?.partyId);
+	const ownPartyId = C.readOnly ? null : C.doc?.partyId || null;
+	const fight = usePartyFight(ownPartyId);
+	const setState = fn => {
+		if (!C.canEditState) return;
+		latest.current = withTimers(latest.current, withState(latest.current, fn), facts.current);
+		C.update(latest.current, {kind: "state"});
+	};
+	const turns = useOwnTurns({
+		id, init: fight.init, inParty: Boolean(ownPartyId), state: C.char?.state, setState: C.result && C.canEditState && !C.readOnly ? setState : null,
+	});
 	const partySignal = usePartySignal(id, C.party);
 	const connected = usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
@@ -117,15 +136,12 @@ export function SheetPage ({id}) {
 	useMissedEvents(connected, C.reload);
 
 	if (C.error || !C.char || !C.result) return <PageWait error={C.error} retry={C.reload} />;
-	const {char, result} = C;
+	const {char} = C;
+	// In a Wild Shape form, the page shows the values of the form. A rest and the build need the own ones.
+	const {shown: result} = C;
 	const sheet = result.sheet;
 	const readOnly = C.readOnly;
-	const setState = fn => {
-		if (!C.canEditState) return;
-		latest.current = withState(latest.current, fn);
-		C.update(latest.current, {kind: "state"});
-	};
-	const update = next => !readOnly && C.update(next);
+	const update = next => !readOnly && C.update(withTimers(char, next, {sheet, idx}));
 	const onRolled = () => setIgnoreConditions(false);
 	const {roll, modeOf, rollSkill} = sheetRolls({sheet, t, rollDice, rollMode, ignoreConditions, onRolled});
 	const ownChange = readOnly ? null : change;
@@ -144,7 +160,6 @@ export function SheetPage ({id}) {
 	const tabs = ["main", ...(narrow ? ["skills"] : []), "spells", "features", "inventory", "companions", "details", ...ownTabs];
 	// A wide window has the skills beside the tabs, so it has no tab for them.
 	const tab = tabs.includes(chosenTab) ? chosenTab : "main";
-	const form = st.wildShape && formStat ? formStat : null;
 	const hp = st.wildShape?.pool ? {cur: st.wildShape.hp, max: st.wildShape.hpMax} : {cur, max: sheet.hp.max, temp: st.hp.temp};
 	const sources = {policy: C.policy, inParty: Boolean(C.party)};
 	const ownUpdate = readOnly ? null : update;
@@ -163,12 +178,12 @@ export function SheetPage ({id}) {
 		<WildShapePanel char={playChar} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf}
 			canEditState={C.canEditState} sources={sources} />
 		<ActionsPanel char={playChar} sheet={sheet} features={result.features} attacks={attacks} update={ownUpdate} change={ownChange} setState={setState}
-			canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
+			canEditState={C.canEditState} turn={readOnly ? null : turns} roll={roll} modeOf={modeOf} idx={idx} />
 		<ResourcesPanel char={char} sheet={sheet} setState={setState} features={result.features} idx={idx} />
 	</>;
 	const tabContent = () => {
 		switch (tab) {
-			case "skills": return <SkillsPanel sheet={sheet} rollSkill={rollSkill} />;
+			case "skills": return <SkillsPanel sheet={sheet} rollSkill={rollSkill} roll={roll} modeOf={modeOf} />;
 			case "main": return mainTab();
 			case "spells": return <SpellsTab char={char} sheet={sheet} result={result} setState={setState} update={ownUpdate} policy={C.policy} roll={roll}
 				modeOf={modeOf} canCast={C.canEditState} t={t} idx={idx} editHref={readOnly ? null : `#/c/${id}/build/spells`} />;
@@ -180,9 +195,9 @@ export function SheetPage ({id}) {
 			</>;
 			case "companions": return <CompanionsTab char={playChar} sheet={sheet} update={update} setState={setState} roll={roll} modeOf={modeOf}
 				readOnly={readOnly} canEditState={C.canEditState} sources={sources} />;
-			case "details": return readOnly ? <DetailsText details={char.details} /> : <DetailsEditor id={id} char={char} update={update} result={result} />;
+			case "details": return readOnly ? <DetailsText details={char.details} /> : <DetailsEditor id={id} char={char} update={update} result={C.result} />;
 			case "journal": return <JournalTab char={char} update={update} />;
-			case "settings": return <SettingsTab char={char} sheet={sheet} update={update} idx={idx} />;
+			case "settings": return <SettingsTab char={char} sheet={C.result.sheet} update={update} idx={idx} />;
 			default: return null;
 		}
 	};
@@ -200,7 +215,7 @@ export function SheetPage ({id}) {
 			? <RestUndoBanner key={`rest-${restUndo.at}`} rest={restUndo} onClose={() => setRestUndo(null)} onUndo={undoRest} />
 			: null}
 		{restKind && C.canEditState
-			? <RestDialog kind={restKind} rests={rests} char={playChar} sheet={sheet} idx={idx} policy={C.policy} roll={roll}
+			? <RestDialog kind={restKind} rests={rests} char={playChar} sheet={C.result.sheet} idx={idx} policy={C.policy} roll={roll}
 				onClose={() => setRestKind(null)} onTake={takeRest} />
 			: null}
 		{result.pending && !readOnly
@@ -208,17 +223,18 @@ export function SheetPage ({id}) {
 				text={t(result.pending > 1 ? "sheet.pendingBanner" : "sheet.pendingBannerOne", {n: result.pending})}
 				action={<a className="btn btn-xs" href={`#/c/${id}/build/review`}>{t("sheet.finish")}</a>} />
 			: null}
-		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} form={form} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
-			onShortRest={() => setRestKind("short")} />
-		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} />
-		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
+		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
+			onShortRest={() => setRestKind("short")} idx={idx} policy={C.policy} />
+		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} onNextTurn={turns.count} />
+		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
 			canEdit={C.canEditState} />
 		<div className="sheet-grid">
-			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill}>{cards}</SkillsPanel>}
+			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill} roll={roll} modeOf={modeOf}>{cards}</SkillsPanel>}
 			<div>
-				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} ac={acOf(sheet, form)} hp={hp} />
+				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} ac={sheet.ac.value} hp={hp} />
 				{tabContent()}
 			</div>
 		</div>
+		{ownPartyId ? <FightLine partyId={ownPartyId} characterId={id} fight={fight} /> : null}
 	</div></FavoritesProvider>;
 }

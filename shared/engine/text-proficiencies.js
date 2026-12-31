@@ -282,18 +282,20 @@ function readInstead (text, last) {
 	return known.length > 0;
 }
 
-const namedSkills = grants => grants.filter(({kind}) => kind === "skill").flatMap(({grant}) => Object.keys(grant)).filter(isSkill);
+const hasExpertise = name => isSkill(name) || TOOL.test(name);
+const namedProficiencies = grants => grants.filter(({kind}) => ["skill", "tool"].includes(kind)).flatMap(({grant}) => Object.keys(grant))
+	.filter(hasExpertise);
 
 const DOUBLED = /^your proficiency bonus is doubled for (?:any|all|every) ability checks? (?:that )?you make (?:that uses?|using|with) (.{3,90})$/;
 const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{3,90}?)(?: checks)?$/;
-const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?)$|^(?:it|them)$/;
-/** The skills with Expertise: a list of names, or "same" for the ones of the sentence before. */
+const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?|tools?|kit)$|^(?:it|them)$/;
+/** The skills and tools with Expertise: a list of names, or "same" for the ones of the sentence before. */
 function readExpertise (text) {
 	const [, object] = DOUBLED.exec(text) || EXPERT.exec(text) || [];
 	if (!object) return null;
 	if (SAME.test(object)) return "same";
 	const names = namesIn(object);
-	return !/ or /.test(object) && names.every(isSkill) ? names : null;
+	return !/ or /.test(object) && names.every(hasExpertise) ? names : null;
 }
 
 // ---------- The complete text ----------
@@ -355,7 +357,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 		// "This benefit lasts until ..." limits all that stands before it.
 		if (LIMITS.test(line)) return;
 		const expert = readExpertise(text);
-		if (expert) expertise.push(...(expert === "same" ? namedSkills(last) : expert));
+		if (expert) expertise.push(...(expert === "same" ? namedProficiencies(last) : expert));
 		// What follows can depend on this sentence, and what stands before it does not.
 		else if (startsSomething(lc(line))) break;
 		else if (isOption(line)) isAfterChoice = true;

@@ -53,8 +53,6 @@ function moreDamage (kind, text, type) {
 	return isKind ? {rules: [{attackBoost: {on: {kind}, dice: text, type: type || ""}}]} : {changes: [{target: "damage", dice: text}]};
 }
 
-const COVER = {__proto__: null, half: 2, "three-quarters": 5};
-
 const NAMES = `(?:(?:${ABILITY})(?:-|-based)?(?:,? and |,? or )?)+`;
 const ATTACKS_WITH = new RegExp(`^(?:an? )?(?:melee |ranged )?(${NAMES}) attack rolls?$`, "i");
 /** "Strength-based attack rolls", or what `rollTargets` knows. */
@@ -101,10 +99,6 @@ const FORMS = [
 		([feet]) => ({changes: [{target: "speed", value: 0 - feet}]}),
 	],
 	[form("your hit point maximum (?:and current hit points )?increases? by (\\d+)"), ([more]) => ({changes: [{target: "hp", value: Number(more)}]})],
-	[
-		form("you (?:gain|have) (?:the benefits? of )?(half|three-quarters) cover"),
-		([cover]) => ({changes: ["ac", "save.dex"].map(target => ({target, value: COVER[cover]}))}),
-	],
 ];
 
 /** "A creature has disadvantage on attack rolls against you": the roll is one of the enemies. */

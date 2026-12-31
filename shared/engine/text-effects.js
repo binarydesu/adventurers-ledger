@@ -1,7 +1,9 @@
-// Bonuses that a text always gives, as rules in the form of FLAT_EFFECTS: initiative, saving throws and armor class. Features,
+// Bonuses that a text always gives, as rules in the form of FLAT_EFFECTS: initiative, saving throws and armor class. The ones for
+// jumps, falls and the like are in text-movement.js. Features,
 // feats, traits and options use the same sentences, so all their readers ask this module. A sentence with another form
 // gives nothing: a missing bonus is better than a wrong one.
 import {weaponAbility} from "./weapon-ability.js";
+import {MOVEMENT_FORMS} from "./text-movement.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
@@ -156,17 +158,13 @@ const FORMS = [
 		form(BONUS_TO, "damage rolls (?:on ranged attacks )?", ROLLS, "with (?:the )?([a-z]+) and (?:the )?([a-z]+)"),
 		([bonus, ...weapons]) => ({weaponDamage: Number(bonus), weapons: weapons.map(name => name.replace(/s$/, ""))}),
 	],
-	[
-		form("(?:in addition, )?you (?:also )?count as one size larger when determining your carrying capacity(?: and [^.]*)?"),
-		() => ({carrySizes: 1}),
-	],
-	[form("your carrying capacity(?: \\([^)]*\\))? is doubled(?:, and [^.]*)?"), () => ({carryTimes: 2})],
 	[form("(?:all (?:of )?)?your speeds increase by (\\d+) feet"), ([feet]) => ({speeds: Number(feet)})],
 	[
 		form("your (?:walking )?speed becomes (\\d+) feet,? unless your (?:walking )?speed is (?:already )?higher(?:, and your speed isn't reduced\\b.*)?"),
 		([feet]) => ({walkAtLeast: Number(feet)}),
 	],
 	[form(`your (${ABILITY})(?: score)? is (\\d+)(?: unless [^.]*)?`), ([ability, score]) => ({score: Number(score), scoreOf: abilityOf(ability)})],
+	...MOVEMENT_FORMS,
 ];
 
 /**

@@ -5,11 +5,13 @@ import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {Icon, Modal} from "../ui.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
+import {CoverPicker} from "./Cover.jsx";
 import {amount, effectText, stateText, targetLabel} from "./effect-text.js";
 import {MarkRows} from "./MasteryMarks.jsx";
 import {StateList} from "./States.jsx";
 import {fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
+import {EFFECT_TIMES} from "@shared/engine/duration-of.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {stateRows} from "@shared/engine/state-values.js";
@@ -88,7 +90,7 @@ function EffectDialog ({sheet, effect, onSave, onClose}) {
 			</fieldset>
 			<label className="item-dialog__field"><span>{t("effects.until")}</span>
 				<select value={until} onChange={e => setUntil(e.target.value)}>{[
-					"", "short", "long"
+					"", ...EFFECT_TIMES.keys(), "short", "long"
 				].map(x => <option key={x} value={x}>{t(`effects.until.${x || "none"}`)}</option>)}</select>
 			</label>
 		</form>
@@ -194,9 +196,10 @@ function EffectPicker ({char, sheet, idx, policy, update, setState, onNew, onEdi
 	</>}>
 		<div className="effect-picker">
 			<input type="search" placeholder={t("common.search")} aria-label={t("effects.search")} value={q} onChange={e => setQ(e.target.value)} />
+			{q ? null : <CoverPicker value={char.state.cover} given={sheet.cover} setState={setState} />}
 			{states.length ? <><h4 className="section-title">{t("states.title")}</h4>
 				<p className="small muted">{t("states.help")}</p>
-				<StateList states={states} sheet={sheet} setState={setState} /></> : null}
+				<StateList states={states} state={char.state} sheet={sheet} setState={setState} /></> : null}
 			{own.length ? <><h4 className="section-title">{t("effects.own")}</h4>
 				<ul className="list-plain">{own.map(e => <li key={e.id} className="effect-row">
 					<span className="grow">
@@ -240,13 +243,13 @@ function activeText (t, effect, sheet) {
 	return [weapon, effect.label, stateText(t, effect)].filter(Boolean).join(" · ");
 }
 
-/** The effects that are on: [{id, name, changes, text, isHarmful, own, end}]. `own` is one of the own concentration. */
+/** The effects that are on: [{id, timer, name, changes, text, isHarmful, own, end}]. `own` is one of the own concentration. */
 export const activeEffects = (t, sheet, setState) => [
 	...sheet.effects.filter(e => e.on).map(e => ({
-		id: e.id, name: e.name, changes: e.changes, text: effectText(t, e.changes), end: () => toggleOwn(setState, e)
+		id: e.id, timer: `effect:${e.id}`, name: e.name, changes: e.changes, text: effectText(t, e.changes), end: () => toggleOwn(setState, e)
 	})),
 	...sheet.spellEffects.map(e => ({
-		id: e.key, name: e.name, changes: e.changes, text: activeText(t, e, sheet), isHarmful: e.harmful, own: e.own,
+		id: e.key, timer: `spell:${e.key}`, name: e.name, changes: e.changes, text: activeText(t, e, sheet), isHarmful: e.harmful, own: e.own,
 		end: () => setState(s => endSpellEffect(s, e.key)),
 	})),
 ];

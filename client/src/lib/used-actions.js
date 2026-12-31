@@ -1,8 +1,6 @@
 // What the player used in this turn of the character, for the box "Actions". It stays for this browser tab, also after
 // a reload. When the fight of the party reaches the turn of the character, it is empty again.
 import {useCallback, useEffect, useRef, useState} from "react";
-import {get} from "./api.js";
-import {usePartyEvents} from "./live.js";
 import {NOTHING_USED, followFight, readUsed, toggleUsed} from "@shared/used-actions.js";
 
 const keyOf = id => `used-actions:${id}`;
@@ -15,8 +13,8 @@ function stored (id) {
 	}
 }
 
-/** `partyId` is null without a party, and for somebody who only reads the sheet. */
-export function useUsedActions (id, partyId) {
+/** `init` comes from `usePartyFight`. It is null without a party, and for somebody who only reads the sheet. */
+export function useUsedActions (id, init) {
 	const [state, setState] = useState(() => stored(id));
 	const latest = useRef(state);
 	const set = useCallback(next => {
@@ -33,25 +31,9 @@ export function useUsedActions (id, partyId) {
 		setState(latest.current);
 	}, [id]);
 
-	const seen = useRef(0); // the number of live events, so that a late answer does not replace a newer one
-	const connected = usePartyEvents(partyId, {
-		initiative: init => {
-			seen.current++;
-			set(followFight(latest.current, init, id));
-		},
-	});
-	// The sheet can open in the middle of a fight, and live events of the time without a connection are gone.
 	useEffect(() => {
-		if (!partyId || !connected) return undefined;
-		let gone = false;
-		const before = seen.current;
-		get(`/api/parties/${partyId}/initiative`).then(({initiative}) => {
-			if (!gone && seen.current === before) set(followFight(latest.current, initiative, id));
-		}).catch(() => { /* without an answer, the button still works */ });
-		return () => {
-			gone = true;
-		};
-	}, [partyId, connected, id, set]);
+		if (init) set(followFight(latest.current, init, id));
+	}, [init, id, set]);
 
 	return {
 		used: state.used,

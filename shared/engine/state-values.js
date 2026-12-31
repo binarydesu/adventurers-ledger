@@ -41,6 +41,11 @@ function rowsOfRule (rule, given) {
 	add("criticalFrom", rule.criticalFrom);
 	add("strengthDamage", rule.strengthDamage);
 	add("damage", rule.strikeDamage);
+	add("cover", rule.cover);
+	add("jumpTimes", rule.jump?.times);
+	if (rule.jump && !rule.jump.times) add("jump", true);
+	add("fall", Boolean(rule.fall));
+	add("carry", Boolean(rule.carrySizes || rule.carryTimes));
 	const {attackBoost: boost} = rule;
 	if (boost) rows.push(rowOfBoost(boost, given));
 	return rows;

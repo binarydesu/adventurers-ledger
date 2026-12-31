@@ -27,6 +27,7 @@ function fitsYear (idx, ruleset, ent, kind) {
  * @property {object} char the character document
  * @property {object} idx the index of the rules data
  * @property {"2014"|"2024"} ruleset
+ * @property {object|null} form the stat block of the Wild Shape form whose values the sheet shows
  * @property {string} coreSource the source of the core book of the rules year
  * @property {object} variants the variants of the rules that the party plays, see shared/variants.js
  * @property {object[]} levels the class levels of the document
@@ -44,7 +45,7 @@ function fitsYear (idx, ruleset, ent, kind) {
  */
 
 /** @returns {Rules} */
-export function rulesOf (char, idx, {sourcePolicy} = {}) {
+export function rulesOf (char, idx, {sourcePolicy, form = null} = {}) {
 	const ruleset = char.ruleset === "2014" ? "2014" : "2024";
 	const policy = sourcePolicy || char.sourcePolicy;
 	const variants = sourcePolicy?.variants || {};
@@ -57,6 +58,7 @@ export function rulesOf (char, idx, {sourcePolicy} = {}) {
 		char,
 		idx,
 		ruleset,
+		form,
 		coreSource: ruleset === "2024" ? "XPHB" : "PHB",
 		variants,
 		levels,
@@ -73,3 +75,6 @@ export function rulesOf (char, idx, {sourcePolicy} = {}) {
 		allowsSpell: spell => allowsSource(spell.source) && spellFitsRuleset(idx, spell, ruleset),
 	};
 }
+
+/** Whether a feature is of the species, which the form of the 2024 rules takes away. */
+export const isLostInForm = ({form, ruleset}, feature) => Boolean(form) && ruleset === "2024" && feature.origin?.type === "species";

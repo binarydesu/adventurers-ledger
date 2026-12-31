@@ -5,6 +5,7 @@
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {isBrew, sentenceValues} from "./text-grants.js";
 import {advantageOf, rollsOf} from "./text-rolls.js";
+import {canGoOn, durationIn, featureDuration} from "./durations.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
 import {weaponAbility} from "./weapon-ability.js";
 import {DAMAGE_TYPES, SKILLS, displayName, lc, slug, stripTags} from "../util.js";
@@ -259,7 +260,7 @@ function usualValues (part) {
 }
 
 /** The same for a text with more forms, see `readMore` of readLasting. */
-const valuesOf = (part, readMore) => usualValues(part) || readMore?.(part) || null;
+export const valuesOf = (part, readMore) => usualValues(part) || readMore?.(part) || null;
 
 const LISTS = ["skills", "expertise", "saves", "resist", "immune", "vulnerable", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
 /** Adds the values of a sentence to the ones of a state. */
@@ -381,7 +382,7 @@ function onlyWhen ({changes, notes}, when) {
 class Reader {
 	constructor ({name, entries, names, inner, isClass, readMore}) {
 		Object.assign(this, {name, entries, names, inner, isClass, readMore});
-		this.found = new Map(); // name of the state -> {name, values, options, ends, rests}
+		this.found = new Map(); // name of the state -> {name, values, options, ends, rests, lasts}
 		this.always = {changes: [], notes: []}; // the rolls that the text changes without a state
 		this.isMany = false; // several options can count at the same time
 		this.types = null; // the damage types of which the text lets the player choose one before it names the resistance
@@ -395,7 +396,7 @@ class Reader {
 	}
 
 	#stateOf (name) {
-		if (!this.found.has(name)) this.found.set(name, {name, values: {}, options: new Map(), ends: null, rests: null});
+		if (!this.found.has(name)) this.found.set(name, {name, values: {}, options: new Map(), ends: null, rests: null, lasts: null});
 		return this.found.get(name);
 	}
 
@@ -403,6 +404,7 @@ class Reader {
 		const state = this.#stateOf(at.of || this.name);
 		if (at.time === "long" || !state.ends) state.ends = at.time;
 		if (at.rests) state.rests = at.rests;
+		if (!at.of) state.lasts ??= at.lasts;
 		const pick = ({value, label, values: more}) => {
 			const option = state.options.get(value) || {value, label, values: {}};
 			state.options.set(value, {...option, values: merge(option.values, more)});
@@ -429,7 +431,7 @@ class Reader {
 		}
 		const named = this.#stateIn(line);
 		this.#readRest(line, at);
-		const now = {...at, time: time || at.time, of: named || at.of};
+		const now = {...at, time: time || at.time, of: named || at.of, lasts: durationIn(line)};
 		const inTable = this.isClass && IN_TABLE.test(text) ? tableOptions(this.entries) : [];
 		if (inTable.length) {
 			this.#add({values: null, options: inTable}, {...now, time: null});
@@ -535,9 +537,10 @@ function oneForEach (state) {
 }
 
 /**
- * The states of a feature: [{name, values, options, ends, rests}]. `name` is this feature, or the one whose state the text
+ * The states of a feature: [{name, values, options, ends, rests, lasts}]. `name` is this feature, or the one whose state the text
  * names. `values` has the fields of `fixedValues` and `changes` with changed rolls. `options` are [{value, label, values}]
- * for what the player picks. `ends` is the rest that ends the state, and `rests` are the rests at which the player picks.
+ * for what the player picks. `lasts` is a duration of durations.js, or null. `ends` is the rest that ends the state, and
+ * `rests` are the rests at which the player picks.
  * `names` are the names of all features of the character. `inner(ref)` gives the entries of a feature that the text
  * names and that has no place of its own, or null. `isClass`: the feature is one of a class. Its options can change what
  * counts at once. The player of a species or a feat chooses such options in the builder. `isActive`: all of the text is about the
@@ -556,6 +559,8 @@ export function readLasting ({name, entries}, {names = [], inner = () => null, i
 		...state,
 		options: withoutParents([...state.options.values()]),
 		ends: state.rests || state.ends === "kept" ? null : state.ends,
+		lasts: state.rests || state.ends !== "short" || canGoOn(entries) ? null
+			: state.lasts ?? (state.name === name ? featureDuration(entries) : null),
 	})).flatMap(state => (reader.isMany ? oneForEach(state) : [state])).filter(state => state.options.length || !isEmpty(state.values));
 	return {states, always: reader.always};
 }

@@ -13,6 +13,7 @@ import {Counter} from "../Counter.jsx";
 import {rollName} from "./CastDialog.jsx";
 import {AmmoField, DrinkButton} from "./Consumables.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
+import {StateButton, stateOfRow} from "./States.jsx";
 import {criticalDice, d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
 import {hasNick} from "@shared/engine/actions.js";
@@ -316,14 +317,16 @@ export function FeatureRow ({row, resources, state, setState, potion = null, she
 	const time = row.attack?.when ? [timeText(row.attack.when, t)] : [];
 	const place = row.attack?.isFromElsewhere ? [<Elsewhere key="elsewhere" />] : [];
 	const numbers = useMemo(() => rowNumbers(row, sheet), [row, sheet]);
+	const starts = setState ? stateOfRow(sheet, row) : null;
 	const values = row.attack ? attackCells(row.attack, {sheet, attacks, t}) : {values: false};
 	return <Row {...values} name={row.name} onShow={() => setPopover(featureDetails(row, sheet))}
 		below={<WeaponPick row={row} onPick={onPick} />}
 		sub={[...featureOrigin(row, t), ...weapon, ...place, ...time,
 			...numbers.map(number => <RowNumber key={`${number.kind} ${number.text}`} number={number} name={row.name} roll={roll} />),
 			...(potion?.qty > 1 ? [`× ${potion.qty}`] : [])]}
-		end={resources.length || potion ? <>
+		end={resources.length || potion || starts ? <>
 			{resources.length ? <Uses row={row} resources={resources} state={state} setState={setState} /> : null}
+			{starts ? <StateButton one={starts} sheet={sheet} setState={setState} /> : null}
 			{potion ? <DrinkButton item={potion} sheet={sheet} roll={roll} change={change} /> : null}
 		</> : null} wideEnd={isWide(resources)}
 		showEnd={showEnd} />;

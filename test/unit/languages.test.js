@@ -99,10 +99,10 @@ test("languages: each one names its table of the rules, and whether the DM must 
 test("languages: a book of 2024 gives no language to a 2014 character, but a 2024 character gets it", () => {
 	const own = {
 		...idx,
-		languages: new Map([...idx.languages, ["hand sign|new", {name: "Hand Sign", source: "NEW", type: "standard"}], ["bark|brw", {name: "Bark", source: "BRW"}]]),
+		languages: new Map([...idx.languages, ["hand sign|new", {name: "Hand Sign", source: "NEW", type: "standard"}], ["old speech|tso", {name: "Old Speech", source: "TSO", type: "standard"}]]),
 		sourceById: new Map([
 			...idx.sourceById,
-			["new", {id: "NEW", name: "New", group: "core", edition: "2024"}], ["brw", {id: "BRW", name: "Brew", group: "homebrew", edition: null}],
+			["new", {id: "NEW", name: "New", group: "core", edition: "2024"}], ["tso", {id: "TSO", name: "Old", group: "core", edition: "2014"}],
 		]),
 	};
 	const now = evaluate(char({mode: "all", list: []}), own).choices.find(d => d.id === "origin:languages");
@@ -112,6 +112,9 @@ test("languages: a book of 2024 gives no language to a 2014 character, but a 202
 	const choice = choices => evaluate({...old, choices}, own).choices.find(d => d.id.startsWith("species") && d.labelKey === "choice.language");
 	const {id, options} = choice({});
 	assert.ok(!options.some(o => o.value === "hand sign"));
-	assert.ok(options.some(o => o.value === "elvish"));
+	assert.ok(options.some(o => o.value === "old speech"));
+	own.languages.delete("old speech|tso");
+	assert.ok(choice({}).options.some(o => o.value === "hand sign"), "without an older book, the new languages are better than none");
+	own.languages.set("old speech|tso", {name: "Old Speech", source: "TSO", type: "standard"});
 	assert.ok(choice({[id]: ["hand sign"]}).options.some(o => o.value === "hand sign"), "a language that was chosen before stays");
 });

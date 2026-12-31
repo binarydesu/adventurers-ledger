@@ -10,6 +10,8 @@ import {d20Tags} from "@shared/engine/roll-mods.js";
 import {DieIcon, Icon, Pips} from "../ui.jsx";
 import {RollBonus, rollBonusText} from "../RollBonus.jsx";
 
+const FORM_ABILITIES = ["str", "dex", "con"];
+
 /**
  * A button that opens a list of buttons and links. A click on one of them, a click outside, Escape or a new page closes it.
  * `label` is the text of the button, and `name` its accessible name where the text alone does not say enough. `variant` is
@@ -61,27 +63,18 @@ function Label ({name}) {
 	</span>;
 }
 
-/** The armor class now. A form has its own, and the effects of the character count there too. */
-export const acOf = (sheet, form) => (form?.ac != null ? form.ac + sheet.effectBonus.ac : sheet.ac.value);
-
-/** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. */
-export function StatStrip ({sheet, form, formName, roll, modeOf}) {
+/** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. A click on the speed calls `onMovement`. */
+export function StatStrip ({sheet, roll, modeOf, onMovement}) {
 	const t = useT();
 	// A class with an unknown spellcasting ability has no numbers to show.
 	const casters = (sheet.spellcasting?.classes || []).filter(b => b.ability);
 	const cells = 4 + casters.length * 2;
-	const speeds = form ? form.speed : sheet.speed;
-	const others = Object.entries(speeds).filter(([k, v]) => k !== "walk" && k !== "hover" && v).map(([k, v]) => `${k} ${v}`).join(", ");
-	/** What the armor class comes from. */
-	const acSource = () => {
-		if (form?.ac != null) return formName;
-		return sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label;
-	};
+	const others = Object.entries(sheet.speed).filter(([k, v]) => k !== "walk" && v).map(([k, v]) => `${k} ${v}`).join(", ");
 	return <div className="stat-strip" style={{"--cells": cells > 6 ? cells / 2 : cells}}>
 		<div className="stat">
 			<Label name="ac" />
-			<div className="value">{acOf(sheet, form)}</div>
-			<div className="sub sub--quiet">{acSource()}</div>
+			<div className="value">{sheet.ac.value}</div>
+			<div className="sub sub--quiet">{sheet.ac.label === "unarmored" ? t("sheet.unarmored") : sheet.ac.label}</div>
 		</div>
 		<button type="button" className="stat stat--btn"
 		onClick={e => roll({
@@ -91,11 +84,11 @@ export function StatStrip ({sheet, form, formName, roll, modeOf}) {
 		<Label name="initiative" />
 			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={d20Tags.initiative} /></span>
 		</button>
-		<div className="stat">
+		<button type="button" className="stat stat--btn" aria-haspopup="dialog" title={t("movement.open")} onClick={onMovement}>
 			<Label name="speed" />
-			<div className="value">{form && !sheet.speedZero ? Math.max(0, form.speed.walk + sheet.effectBonus.speed) : sheet.speed.walk}</div>
-			{sheet.speedZero || others ? <div className="sub">{sheet.speedZero || others}</div> : <div className="sub sub--quiet">{t("common.ft")}</div>}
-		</div>
+			<span className="value">{sheet.speed.walk}</span>
+			{sheet.speedZero || others ? <span className="sub">{sheet.speedZero || others}</span> : <span className="sub sub--quiet">{t("common.ft")}</span>}
+		</button>
 		<div className="stat" title={sheet.pbDie ? t("sheet.pbDieHelp", {bonus: fmtMod(sheet.pb)}) : undefined}>
 			<Label name="pb" />
 			<div className="value">{sheet.pbDie || fmtMod(sheet.pb || profBonus(1))}</div>
@@ -186,8 +179,10 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 		const saveBonus = save.dice ?? save.total;
 		const name = t(`ability.${ab}`);
 		const saveName = t(save.prof ? "sheet.saveProficient" : "sheet.saveOf", {ability: name});
-		return <div key={ab} className="ability-card">
-			<button type="button" className="ability-box--btn" title={t("sheet.rollCheck")}
+		// The body belongs to the form, and the mind to the character.
+		const ofForm = sheet.form && FORM_ABILITIES.includes(ab) ? sheet.form.name : null;
+		return <div key={ab} className={`ability-card${ofForm ? " ability-card--form" : ""}`}>
+			<button type="button" className="ability-box--btn" title={ofForm ? t("sheet.rollCheckForm", {name: ofForm}) : t("sheet.rollCheck")}
 				onClick={e => roll({
 					expression: d20Expr(sheet.mod[ab]), label: `${name} check`, kind: "check", tags: d20Tags.check(ab), mode: modeOf(e)
 				})}>

@@ -8,6 +8,7 @@ import {EntityView} from "../EntityView.jsx";
 import {spellLevelLabel, spellMaterial, spellTime, isConcentration, isRitual} from "../../lib/format.js";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {RollBonus} from "../RollBonus.jsx";
+import {castingText} from "./reason-text.js";
 import {SpellPoints} from "./SpellPoints.jsx";
 import {PactCounter, SlotCounter, slotLevels} from "./SpellSlots.jsx";
 import {d20Expr} from "@shared/dice.js";
@@ -249,7 +250,9 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 	const shownOther = other ? narrow(other.groups) : [];
 	const nothing = chips.size > 0 && !shownOther.length && !shownBoxes.some(b => b.groups.length);
 	const book = books.find(b => b.classKey === openBook);
+	const inForm = castingText(sheet.form, t);
 	return <div className="spells-tab">
+		{inForm ? <p className="alert alert-info" role="note">{inForm}</p> : null}
 		{st.concentration ? <div className="alert alert-info concentration-banner" data-testid="concentration-banner" role="status">
 			<span className="grow">{t("sheet.concentratingOn")} <b>{idx.spells.get(st.concentration)?.name || st.concentration}</b></span>
 			<button type="button" className="btn btn-xs" onClick={() => setState(s => {

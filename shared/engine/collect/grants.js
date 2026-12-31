@@ -93,7 +93,7 @@ export class Grants {
 			known.forEach((_, n) => this.addProficiencies(kind, [this.#usualGrant(kind, instead, cls)], n ? `${id}:${n}` : id, origin));
 		});
 		if (ent.expertise?.length) return;
-		for (const name of expertise) this.proficiencies.addSkill(name, 2);
+		for (const name of expertise) this.proficiencies.addExpertise(name);
 		const about = {name: ent.name, cls: lc(cls?.name), ruleset: this.rules.ruleset, origin: "class"};
 		const isInTable = EXPERTISE_FEATURES.some(rule => matchesRule(rule, about));
 		if (anyExpertise && !isInTable) this.proficiencies.expertise.push({count: anyExpertise, origin});
@@ -206,7 +206,7 @@ export class Grants {
 		const grant = this.decisions.chooseOneOf(alternatives, def, a => describeProfObject(a) || "\u2014");
 		if (!grant) return;
 		if (grant.anyProficientSkill) this.proficiencies.expertise.push({count: Number(grant.anyProficientSkill) || 1, origin});
-		for (const [name, value] of Object.entries(grant)) if (value === true) this.proficiencies.addSkill(name, 2);
+		for (const [name, value] of Object.entries(grant)) if (value === true) this.proficiencies.addExpertise(name);
 	}
 
 	/** The defenses of one kind: names, or Choices between names. */

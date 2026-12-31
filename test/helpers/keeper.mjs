@@ -38,8 +38,8 @@ export function keeperCase ({features = [], sub = [], parts = [], level = 6, spe
 	return {char: keeper, idx: createIndex(data)};
 }
 
-/** The result for the character of `keeperCase`. */
-export function runKeeper (opts) {
-	const {char, idx} = keeperCase(opts);
-	return evaluate(char, idx);
+/** The result for the character of `keeperCase`. `opts` are the ones of `evaluate`, such as the variants of a party. */
+export function runKeeper ({opts, ...about}) {
+	const {char, idx} = keeperCase(about);
+	return evaluate(char, idx, opts);
 }

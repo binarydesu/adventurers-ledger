@@ -1,5 +1,6 @@
 // The changes of an effect or of a state in words, for the sheet and its dialogs.
 import {DEFENSE_KINDS} from "@shared/engine/own-defenses.js";
+import {COVER} from "@shared/engine/sheet/cover.js";
 import {displayName, fmtMod} from "@shared/util.js";
 
 /** The name of such a value for the player. */
@@ -67,6 +68,8 @@ function rowText (t, row) {
 	if (kind === "sense") return `${displayName(names[0])} ${t("states.feet", {feet})}`;
 	if (SPEEDS.includes(kind)) return `${t(`states.${kind}`)} ${feet === null ? t("states.asWalk") : t("states.feet", {feet})}`;
 	if (kind === "acAtLeast" || kind === "armorClass" || kind === "speedTimes" || kind === "speedAtMost") return t(`states.${kind}`, {value});
+	if (kind === "cover") return `${t(`cover.${value}`)} +${COVER.get(value)}`;
+	if (["jumpTimes", "jump", "fall", "carry"].includes(kind)) return t(`states.${kind}`, {value});
 	if (kind === "reach" || kind === "strengthDamage") return t(`states.${kind}`, {value: fmtMod(value)});
 	return effectText(t, (of || [null]).map(one => ({target: one ? `${kind}.${one}` : kind, value})));
 }

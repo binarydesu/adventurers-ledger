@@ -6,6 +6,7 @@ import {RollBonus} from "../RollBonus.jsx";
 import {RollReasons} from "./RollReasons.jsx";
 import {defenseText} from "./reason-text.js";
 import {rollNoteText} from "./effect-text.js";
+import {ToolChecks} from "./ToolChecks.jsx";
 
 function SkillRow ({skill, value, rollMods, rollSkill}) {
 	const t = useT();
@@ -46,7 +47,7 @@ function RollNotes ({notes}) {
 
 const names = list => list.map(displayName).join(", ");
 
-export function SkillsPanel ({sheet, rollSkill, children = null}) {
+export function SkillsPanel ({sheet, rollSkill, roll, modeOf, children = null}) {
 	const t = useT();
 	const {proficiencies} = sheet;
 	const passives = ["perception", "investigation", "insight"].map(p => `${t(`sheet.passive.${p}`)} ${sheet.passives[p]}`);
@@ -60,6 +61,7 @@ export function SkillsPanel ({sheet, rollSkill, children = null}) {
 			{Object.entries(sheet.skills).map(([skill, value]) => <SkillRow key={skill} skill={skill} value={value} rollMods={sheet.rollMods}
 				rollSkill={rollSkill} />)}
 		</ul>
+		<ToolChecks sheet={sheet} roll={roll} modeOf={modeOf} />
 		{sheet.rollNotes ? <RollNotes notes={sheet.rollNotes} /> : null}
 		<h4 className="section-title">{t("sheet.passives")}</h4>
 		<p className="small">{passives.join(" · ")}</p>

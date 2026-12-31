@@ -60,6 +60,18 @@ _Avoid_: pick, stance, form
 What a feature does for a time, for example a rage. The player switches it on and off on the sheet, and a rest ends it. A **State** can have a pick inside it, for example the animal of a rage. It is a part of the play state.
 _Avoid_: effect (this is a spell or an own change), condition, buff
 
+**Duration**:
+How long a **State**, a condition or an effect lasts, counted in the turns of its character. What is over ends by itself, and the player can bring it back until the next turn.
+_Avoid_: timer (this is the word of the code)
+
+**Cover**:
+What stands between a character and an attack: half or three-quarters. The player switches it on, or a feature gives it.
+_Avoid_: shelter, protection
+
+**Form**:
+The creature whose body a character has with Wild Shape. The sheet then has the values of this body, and the mind and the features of the character.
+_Avoid_: companion, state
+
 **Encounter**:
 A fight that the DM prepares: monsters with their numbers, the characters that take part, and a note.
 _Avoid_: battle, combat
