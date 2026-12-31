@@ -18,6 +18,7 @@ The folders `hosted`, `server` and `static` are also in the packages. A file the
 | Document | Content |
 |---|---|
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | From a fresh clone to a tested change |
+| [FEATURE-TESTS.md](FEATURE-TESTS.md) | For each feature, the tests that check it, and the gaps |
 | [DEVELOPING.md](DEVELOPING.md) | Learn the code by hand, with the static edition as the example |
 | [EDITIONS.md](EDITIONS.md) | Which edition to take, how the three editions work, and what is different in the code |
 | [STATIC.md](STATIC.md) | Each part of the static edition, and how it works together with the 5etools site |

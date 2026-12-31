@@ -46,7 +46,7 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 2. Write a test that fails without your change. Then make the change. A change that depends on the rules needs tests for the 2014 rules and for the 2024 rules.
 3. Run the tests that the table names.
 4. Look at a changed page in a wide window, in the size of a tablet (820 pixels) and at a width of 390 pixels. `docs/UI-CHECKLIST.md` has the questions to ask.
-5. Change the documents that the change touches. What all editions have is in `docs/FEATURES.md`. What only one edition has is in `docs/server`, `docs/static` or `docs/hosted`.
+5. Change the documents that the change touches. What all editions have is in `docs/FEATURES.md`. What only one edition has is in `docs/server`, `docs/static` or `docs/hosted`. A new feature in `docs/FEATURES.md` also needs an entry in `docs/FEATURE-TESTS.md`.
 6. Add a line to the section "Unreleased" in `CHANGELOG.md`.
 7. Open a merge request or pull request. Say what changes for the user and how you tested it.
 
