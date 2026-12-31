@@ -65,6 +65,8 @@
 
 **Fixed**
 
+- Sheet on a phone: with nothing on the character, "On you" and its two buttons are in one line.
+- Sheet on a phone or a tablet: a row no longer stays gray after you tap it. With a mouse, the row under the pointer is still marked.
 - Partner content and homebrew that links its rule words to the quick reference, such as Tome of Heroes: many features now have a counter, and darkvision, speeds and advantage from the text count.
 - Disadvantage that stands only in the text of a trait, a feature or an item now counts, and the roll names the reason. Under a condition, such as Sunlight Sensitivity, it is in "Notes for rolls". This works for both rules versions, for partner content and for homebrew.
 - "Notes for rolls" also names advantage and disadvantage that count only while something is so, such as "while you are in dim light".

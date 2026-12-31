@@ -527,7 +527,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .table th { text-align: left; border-bottom: 1px solid var(--c-border); padding: 3px 6px; font-size: 12px; color: var(--c-muted); font-weight: 700; }
 .table td { padding: 3px 6px; border-bottom: 1px solid var(--c-border-row); vertical-align: middle; }
-.table tr:hover td { background: var(--c-stripe); }
+/* A touch screen keeps the pointer on what was tapped, so a tapped row would stay marked. */
+@media (hover: hover) { .table tr:hover td { background: var(--c-stripe); } }
 .pips { display: inline-flex; gap: 3px; flex-wrap: wrap; }
 .pip { width: 14px; height: 14px; border: 1px solid var(--c-text); border-radius: 3px; background: none; cursor: pointer; padding: 0; }
 .pip.used { background: var(--c-text); }
@@ -1694,6 +1695,9 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .on-you__marks { display: flex; flex: 1 1 200px; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; min-height: 28px; }
 /* The buttons keep their place at the right end, also when the labels need more lines. */
 .on-you__end { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 28px; margin-left: auto; }
+/* With no labels, the line has only its name and the two buttons. They share one line also on a phone. */
+.on-you--bare { align-items: center; }
+.on-you--bare .on-you__marks { flex-basis: auto; }
 .on-you__fold { min-width: 28px; }
 .on-you__pips { display: inline-flex; align-items: center; gap: 4px; }
 /* The color says what a mark means for the character: green is good, red is bad, orange is neither. */
@@ -1766,6 +1770,9 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 	.action-cols colgroup { display: none; }
 	.action-cols .action-cols__row { display: grid; grid-template-columns: minmax(56px, auto) minmax(0, 1fr) auto auto; gap: 2px 10px; padding: 6px 4px 6px 14px; border-bottom: 1px solid var(--c-border-row); box-shadow: inset 4px 0 0 var(--type); }
 	.action-cols .action-cols__row:not(:has(+ .action-cols__row)) { border-bottom: 0; }
+	/* The cells do not fill the whole row, so the row itself shows the pointer. */
+	.action-cols .action-cols__row:hover td { background: none; }
+	@media (hover: hover) { .action-cols .action-cols__row:hover { background: var(--c-stripe); } }
 	.action-cols__type > .action-cols__row:not(.action-cols__group) > td { align-self: center; padding: 0; border: 0; box-shadow: none; }
 	.action-cols .action-cols__row > td:empty { display: none; }
 	.action-cols .action-cols__row > .action-cols__name { grid-area: 1 / 1 / 2 / 4; }
@@ -2067,7 +2074,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.spell-table .spell-table__row { grid-template-rows: minmax(34px, auto) minmax(18px, auto); padding-bottom: 3px; border-bottom: 1px solid var(--c-border-row); }
 	/* The cells do not fill the whole line, so the line itself shows the pointer. */
 	.spell-table tr:hover td { background: none; }
-	.spell-table .spell-table__row:hover:not(.spell-table__on) { background: var(--c-stripe); }
+	@media (hover: hover) { .spell-table .spell-table__row:hover:not(.spell-table__on) { background: var(--c-stripe); } }
 	.spell-table tbody .spell-table__row td { height: auto; }
 	.spell-table .col-name { grid-area: 1 / 1 / 2 / 3; }
 	.spell-table tbody .spell-table__name { padding-top: 3px; padding-bottom: 3px; }
