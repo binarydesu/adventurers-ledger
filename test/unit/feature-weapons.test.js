@@ -301,3 +301,14 @@ test("a better strike: growth, empty hands, abilities and bonuses in more words"
 	assert.equal(of(3, ["You get 2 enhancements, and you can swap them.", {type: "entries", name: "Iron Fist", entries: ["Your unarmed attacks deal {@damage 1d6} damage."]}]), undefined, "nobody knows whether the player took it");
 	assert.equal(betterStrikes([{name: "Fists", level: 3, entries: [base, "This increases to {@dice 1d6} at 11th level."], feature: {}}], [], {}, 14)[0].die, "1d4", "the level of the class counts");
 });
+
+test("a property that the player chooses is not on the weapon, and the damage can use the higher of two abilities, in both rules", () => {
+	const fist = [
+		"You replace an arm with an iron fist. Your iron fist is a simple melee weapon. When you attack with it, you can use your Intelligence modifier instead of Strength for the attack roll. If you hit with it, you deal bludgeoning damage equal to {@damage 1d10} + your Strength or Intelligence modifier.",
+		"Additionally, you can choose one of the following weapon properties to add to it: finesse, thrown (range 20/60), or reach.",
+	];
+	for (const ruleset of ["2014", "2024"]) {
+		const [own] = sheetWith(fist, {ruleset}).attacks;
+		assert.deepEqual([own.ability, own.damage, own.range ?? null, own.reach], ["int", "1d10+4", null, 5], ruleset);
+	}
+});

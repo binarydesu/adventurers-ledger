@@ -27,7 +27,7 @@ const THINGS = [
 		([, names]) => abilitiesIn(names).flatMap(ability => [`check.${ability}`, `save.${ability}`]),
 	],
 	[new RegExp(`^(?:all |any |your |an? )?(${IN_SKILLS}(?:${JOIN}${IN_SKILLS})*) checks?$`), ([, names]) => skillsIn(names)],
-	[/^(?:your |all )?initiative(?: rolls?)?$/, () => ["initiative"]],
+	[/^(?:your |all )?initiative(?: (?:rolls?|checks?))?$/, () => ["initiative"]],
 	[/^(?:all |any |an |your )?attack rolls?$/, () => ["attack", "spellAttack"]],
 	[/^(?:a |any )?d20 tests?$/, () => ["attack", "spellAttack", "check", "save"]],
 ];

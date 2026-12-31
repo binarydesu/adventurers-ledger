@@ -151,6 +151,8 @@ const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protect
 const HAS_ITS_OBJECT = /^while (?:wearing or carrying|carrying or wearing) an object (?:inscribed with|that bears) this [a-z]{3,20}, (?=you\b)/i;
 /** The player sees this in the text. It limits nothing that stands before it. */
 const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
+/** "You are immune to poison and disease, no longer need food or water, ...": the player sees the rest in the text. */
+const NEEDS_NO_FOOD = /(?<=^you are immune to [a-z, ]{4,40}), no longer need (?:food|to eat)\b[^.]*/i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 /** Not a state of the character: "you don't choose a separate species", how the feature starts, and a limit that belongs to its own sentence only. */
 const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bwhile you (?:aren['’]t|are not) incapacitated\b|\bif you already have\b[^.]*/gi;
@@ -190,14 +192,14 @@ const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, 
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
 /** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
 const RESISTS_SOME = /^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons))$/i;
-const CANNOT_BE = /^you can['’]t be (?!.* by )([a-z, ]{1,60})$/i;
+const CANNOT_BE = /^you (?:can['’]t|cannot|can not) be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
 /** The player sees this advantage in the text. It does not bind the value behind it. */
 const ALWAYS_ADVANTAGE = /^you have advantage on [a-z ]*saving throws(?: against [a-z ,]{1,60})?$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
-const HOW_FAST = "(?:equal to your (?:current )?(?:walking )?speed|of (\\d+) feet)";
+const HOW_FAST = "(?:equal to your (?:current |base )?(?:walking |movement )?speed|of (\\d+) feet)";
 const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? ${HOW_FAST}(?: and can hover)?$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
 
@@ -223,7 +225,7 @@ const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?
 
 /** The character is always in its own aura, so a value for "you and your allies" is one for the character. */
 const AURA = new RegExp("^(?:[^.;]{1,200}; )?you and (?:your allies (.+) while in (?:your|the) aura(?: of [a-z]+)?"
-	+ "|(?:any )?friendly creatures within \\d+ feet of you (.+?)(?: while (?:you are|you['’]re) conscious)?)$", "i");
+	+ "|(?:(?:any )?friendly creatures|(?:your )?allies) within \\d+ feet of you (.+?)(?: while (?:you are|you['’]re) conscious)?)$", "i");
 /** What happens to somebody else in the aura is no limit for the character. */
 const ALLY_ENTERS = /^if an? (?:[a-z]+ )?(?:ally|creature) enters the aura\b/i;
 
@@ -385,7 +387,7 @@ function addressed (body, className) {
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
 function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
-	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "").replace(CRITICAL_IS_NORMAL, "");
+	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "").replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;

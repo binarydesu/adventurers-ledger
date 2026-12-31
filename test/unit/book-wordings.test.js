@@ -168,6 +168,22 @@ inBothRules("a resistance against damage counts, and an action starts another on
 	assert.deepEqual([...on.resist].sort(), ["bludgeoning", "poison", "slashing"]);
 });
 
+/* Wordings of partner content and homebrew */
+
+inBothRules("other words for a speed, an immunity, a saving throw, a tool and Expertise", ({sheet, run}) => {
+	const own = (...entries) => sheet({features: [named("Gift", ...entries)]});
+	const picks = (...entries) => run({features: [named("Gift", ...entries)]}).choices.filter(({id}) => id.includes("text")).map(({options}) => options.length);
+	assert.equal(own("You have a climbing speed equal to your base walking speed.").speed.climb, 30);
+	assert.deepEqual(own("You cannot be charmed or frightened.").conditionImmune, ["charmed", "frightened"]);
+	assert.deepEqual(own("You are immune to poison and disease, no longer need food or water, and can't be aged magically.").immune, ["poison"]);
+	assert.deepEqual(own("You and allies within 10 feet of you have immunity to psychic damage.").immune, ["psychic"]);
+	assert.deepEqual(own("You gain advantage on Initiative checks.").rollMods.flatMap(mod => mod.targets), ["initiative"]);
+	assert.deepEqual(picks("You gain proficiency in one saving throw of your choice that you don't already have."), [5], "without the one of the class");
+	assert.deepEqual(picks("You gain proficiency with one of the following: mason's tools, potter's tools, or weaver's tools."), [3]);
+	const {arcana} = own("You gain proficiency in the Arcana skill.", "You have expertise in Arcana checks.").skills;
+	assert.equal(arcana.prof, 2);
+});
+
 /* Backgrounds */
 
 inBothRules("a background gives the tools and languages that only its list has, and a field counts first", ({ruleset, run}) => {

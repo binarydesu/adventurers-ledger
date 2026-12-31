@@ -30,7 +30,7 @@ const CHOSEN = / ?(?:\(your choice\)|of your choice)$/;
 /** The saving throws of "wisdom and charisma saving throws", or null for another text. */
 function readSaves (text) {
 	if (/^all saving throws$/.test(text)) return {save: named(ABILITIES)};
-	if (/^(?:one|another) saving throw of your choice$/.test(text)) return {save: choose(ABILITIES)};
+	if (/^(?:one|another|one additional|one other) saving throw of your choice(?: that you (?:don't|do not) already have)?$/.test(text)) return {save: choose(ABILITIES)};
 	const [, picked] = /^one saving throw of your choice: (.{5,90})$/.exec(text) || [];
 	if (picked) return readSaves(`${picked} saving throws`);
 	const [, list] = /^(.{4,90}) (?:saving throws?|saves)(?: ?\(your choice\)| of your choice)?$/.exec(text) || [];
@@ -122,7 +122,7 @@ function readName (name) {
 const BEGINS_WITH_COUNT = new RegExp(`^${COUNT} `);
 /** A list such as "medium armor, shields, and martial weapons" as [{kind, grant}], or null. */
 function readList (text) {
-	const tools = /^your choice of (.{5,120})$/.exec(text);
+	const tools = /^(?:your choice of|one of the following(?: tools)?(?: of your choice)?:) (.{5,120})$/.exec(text);
 	// "one martial melee weapon and one martial ranged weapon of your choice": the last words count for each name.
 	const isChoice = CHOSEN.test(text);
 	const names = namesIn(tools ? tools[1] : text)
@@ -149,7 +149,7 @@ const LEVEL = "(?:the )?(?:\\d+(?:st|nd|rd|th) level|level \\d+)";
 const AT_CHOICE = `when you (?:choose|select|join|adopt|take|enter|reach|gain) [a-z' ]{1,60}?(?: at ${LEVEL})?`;
 /** Words before the value that change nothing: "At 6th level, ", "When you choose this domain at 1st level, ". */
 const LEAD = new RegExp([
-	`^(?:also )?(?:starting |beginning )?(?:at|from|by) ${LEVEL}(?: ${AT_CHOICE},|,| (?=you ))`, `^${AT_CHOICE},`, `^upon choosing [a-z' ]{1,60},`,
+	`^(?:also |additionally )?(?:starting |beginning )?(?:at|from|by) ${LEVEL}(?: ${AT_CHOICE},|,| (?=you ))`, `^${AT_CHOICE},`, `^upon choosing [a-z' ]{1,60}?(?: at ${LEVEL})?,`,
 	"^(?:in addition|additionally|also|moreover|furthermore|trained for [a-z]+),", "^you learn [a-z ,]{3,90}, and(?= you )",
 ].map(form => `${form} ?`).join("|"));
 const ALREADY = /,? if you (?:don't|do not|didn't|did not|aren't|are not) (?:already )?(?:have (?:it|them|this proficiency|these proficiencies)|proficient(?: (?:in|with) (?:it|them))?)(?: already| before)?$/;
@@ -281,7 +281,7 @@ function readInstead (text, last) {
 const namedSkills = grants => grants.filter(({kind}) => kind === "skill").flatMap(({grant}) => Object.keys(grant)).filter(isSkill);
 
 const DOUBLED = /^your proficiency bonus is doubled for (?:any|all|every) ability checks? (?:that )?you make (?:that uses?|using|with) (.{3,90})$/;
-const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{3,90})$/;
+const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{3,90}?)(?: checks)?$/;
 const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?)$|^(?:it|them)$/;
 /** The skills with Expertise: a list of names, or "same" for the ones of the sentence before. */
 function readExpertise (text) {

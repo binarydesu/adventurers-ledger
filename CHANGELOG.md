@@ -138,6 +138,12 @@
 - Sheet: more values from the text of features count, for example a second ability for Charisma checks, half the proficiency bonus for some abilities, the initiative of an aura, the armor class of a feat, the resistance for the kind of a genie, and languages.
 - Sheet: more states have a switch or all of their values, for example the wings of a draconic sorcerer or an aasimar, the shell of a tortle, and the shift of a wildhunt shifter.
 - Sheet: Aura of Hate adds to the damage of melee weapons, and Dread Lord has a counter.
+- Backgrounds: tools and languages that stand only in the list of a background count, also in partner content and homebrew.
+- Items: when an item gives a resistance or an immunity to only one of several types, or only one from a table, the sheet does not count all types. The notes of the sheet name the item.
+- Items: a bonus that can go over 20, such as the one of Hammer of Thunderbolts, counts on top of the fixed score of a belt. The dragon masks give their armor class and their darkvision. Armor of Invulnerability and Shield of Missile Attraction show their resistance.
+- "+ Effect": 2014 rules: Aura of Life, Mind Blank, True Seeing, Invulnerability and Tenser's Transformation. Both rules: Aura of Purity, Bestow Curse, Heroes' Feast, Hex and Slow.
+- Sheet: more wordings of partner content and homebrew count, for example "a climbing speed equal to your base walking speed", "you cannot be charmed", "advantage on initiative checks" and "Expertise in Arcana checks".
+- Sheet: a created weapon does not get the range of a property that the player only can choose. Its damage can use the higher of two abilities.
 
 ## 0.11.0 (2026-12-29)
 

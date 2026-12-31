@@ -30,7 +30,11 @@ const DAMAGE = [
 const OWN_ABILITY = [
 	// "You use your Charisma instead of your Strength for attack and damage rolls"
 	new RegExp(`\\byou (?<can>can )?(?:add|use) your ${ABILITY}(?: modifier)?\\b[^.]{0,80}\\b(?:attack and damage|attack rolls and damage) rolls\\b`, "i"),
+	// "you deal bludgeoning damage equal to 1d10 + your Strength or Intelligence modifier"
+	new RegExp(`\\b(?<can>you) deals? ${TYPE} damage equal to ${DIE} (?:\\+|plus) your strength or ${ABILITY} modifier\\b`, "i"),
 ];
+/** "you can choose one of the following weapon properties to add": what stands there is not all on the weapon. */
+const PICKS_PROPERTY = /\bchoose (?:one|two|an?)\b[^.]*\bpropert(?:y|ies)\b/i;
 /** "a melee weapon with which you are proficient", "a simple melee weapon for you" */
 const IS_PROFICIENT = /\b(?:with which you are|you are|you're|you have) proficien(?:t|cy)\b|\bweapon for you\b|\bfor you, /i;
 /** The properties in the words of the rules, with their codes in the data. */
@@ -93,7 +97,7 @@ function propertiesIn (lines) {
 
 /** The range as the data has it: "60/120", or "60" for a weapon without a long range. Undefined for a melee weapon. */
 function rangeIn (lines) {
-	const [, normal, long] = findForm(lines, RANGE) || [];
+	const [, normal, long] = findForm(lines.filter(line => !PICKS_PROPERTY.test(line)), RANGE) || [];
 	return long ? `${normal}/${long}` : normal;
 }
 
