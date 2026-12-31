@@ -269,10 +269,13 @@ export function Entry ({entry, depth = 0, ctx}) {
 			return <NamedFeature feature={f} depth={depth} ctx={ctx} />;
 		}
 		case "abilityDc": case "abilityAttackMod": {
-			const key = entry.type === "abilityDc" ? "entries.saveDc" : "entries.attackMod";
+			const name = stripTags(entry.name);
 			const abilities = (entry.attributes || []).join(t("entries.or"));
+			const [title, formula] = entry.type === "abilityDc"
+				? [t("entries.saveDc", {name}), t("entries.saveDc.is", {abilities})]
+				: [t("entries.attackMod", {name}), t("entries.attackMod.is", {abilities})];
 			return <p className="rd__ability-formula">
-				<b>{t(key, {name: stripTags(entry.name)})}</b> = {t(`${key}.is`, {abilities})}
+				<b>{title}</b> = {formula}
 				{entry.value === undefined ? null : <>{" "}<SheetNumber number={String(entry.value)} /></>}
 			</p>;
 		}
