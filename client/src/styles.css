@@ -2243,6 +2243,12 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.party-nav .tabs a { padding: 6px 1px; font-size: 12px; }
 	.party-nav .tab-count { min-width: 14px; padding: 0 3px; }
 }
+/* An upright tablet: the skills give some room away, so that the tabs of the sheet stay in one line. */
+@media (min-width: 801px) and (max-width: 960px) {
+	.sheet-grid { grid-template-columns: 250px minmax(0, 1fr); }
+	.sheet-tabs:not(.party-nav) .tabs { gap: 0; }
+	.sheet-tabs:not(.party-nav) .tabs button { padding: 6px 5px; }
+}
 @media (min-width: 560px) and (max-width: 800px) {
 	.skill-list { columns: 2; column-gap: 20px; }
 	.skill-list li { break-inside: avoid; }

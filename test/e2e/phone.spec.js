@@ -48,8 +48,11 @@ for (const width of WIDTHS) {
 		await walkDialogs(page, check, "/");
 		await done();
 	});
+}
 
-	test(`the dialogs of the server on a phone of ${width} px`, async ({browser}) => {
+// The walk over the dialogs on a tablet is in test/static/tablet.spec.js. It does not have these, which only the server has.
+for (const width of [...WIDTHS, TABLETS[0]]) {
+	test(`the dialogs of the server on ${device(width)}`, async ({browser}) => {
 		// In WebKit, a page with a service worker sends its requests past the answers of `page.route`.
 		const {page, check, done} = await openPhone(browser, width, {serviceWorkers: "block"});
 		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
