@@ -5,17 +5,18 @@ import {displayName, fmtMod} from "@shared/util.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {useT} from "../../i18n/index.js";
 import {Modal} from "../ui.jsx";
-import {RollReasons} from "./RollReasons.jsx";
+import {DiceReasons, RollReasons} from "./RollReasons.jsx";
 import {partsText, reasonName} from "./reason-text.js";
 
-/** One value: {name, total, parts, isTotal, tags, mods}. `isTotal` is for a value without a sign, such as the armor class. */
-function NumberRow ({row: {name, total, parts, isTotal = false, tags, mods}, rollMods}) {
+/** One value: {name, total, parts, isTotal, tags, mods, isDamage}. `isTotal` is for a value without a sign, such as the armor class. */
+function NumberRow ({row: {name, total, parts, isTotal = false, tags, mods, isDamage = false}, rollMods}) {
 	const t = useT();
 	return <li className="number-row">
 		<span className="number-row__name">{name}</span>
 		<b className="number-row__total">{isTotal ? total : fmtMod(total)}</b>
 		<span className="number-row__why small">
 			<span className="muted">{partsText(t, parts, {isTotal}) || t("why.nothing")}</span>
+			{isDamage ? <DiceReasons mods={rollMods} tags={d20Tags.damage} /> : null}
 			{tags ? <RollReasons mods={[...rollMods, ...(mods || [])]} tags={tags} /> : null}
 		</span>
 	</li>;
@@ -49,7 +50,9 @@ function mainRows (sheet, t) {
 
 const attackRowsOf = (sheet, t) => sheet.attacks.flatMap(a => [
 	{name: `${a.name}: ${t("sheet.toHit")}`, total: a.toHit, parts: a.toHitParts, tags: d20Tags.attack(a.ability), mods: a.mods},
-	...(a.damage ? [{name: `${a.name}: ${t("sheet.damage")}`, total: a.damageParts.reduce((all, {value}) => all + value, 0), parts: a.damageParts}] : []),
+	...(a.damage ? [{
+		name: `${a.name}: ${t("sheet.damage")}`, total: a.damageParts.reduce((all, {value}) => all + value, 0), parts: a.damageParts, isDamage: true,
+	}] : []),
 ]);
 
 /** What has no effect now, and what takes the effect away: "Poisoned: no effect, immune by Periapt". */

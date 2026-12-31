@@ -20,8 +20,8 @@ import {timeText} from "@shared/engine/attack-time.js";
 import {masteryOf} from "@shared/engine/mastery-rules.js";
 import {shownItem} from "@shared/engine/items.js";
 import {extraDice} from "@shared/engine/critical-rolls.js";
-import {d20Tags} from "@shared/engine/roll-mods.js";
-import {hasReasons, RollReasons} from "./RollReasons.jsx";
+import {addedDice, d20Tags} from "@shared/engine/roll-mods.js";
+import {DiceReasons, hasReasons, RollReasons} from "./RollReasons.jsx";
 import {setSpent, spentUses, usesLeft} from "@shared/engine/counters.js";
 import {aboutFeature, numbersOf} from "@shared/engine/text-numbers.js";
 
@@ -170,11 +170,15 @@ function MasteryRule ({idx, rule, columns}) {
 /** What changes the attack rolls, also what is only for this weapon. */
 const attackMods = (sheet, a) => [...sheet.rollMods, ...(a.mods || [])];
 
-/** Why the attack has advantage or disadvantage, over the whole width: the name column is too narrow for it on a tablet. */
+/** Why the attack has advantage or disadvantage, and which effects add damage, over the whole width: the name column is too narrow for it on a tablet. */
 function AttackReasons ({mods, attack, columns}) {
 	const tags = d20Tags.attack(attack.ability);
-	if (!hasReasons(mods, tags)) return null;
-	return <tr className="action-cols__why"><td colSpan={columns}><RollReasons mods={mods} tags={tags} /></td></tr>;
+	const hasDamage = attack.damage && addedDice(mods, d20Tags.damage).length > 0;
+	if (!hasReasons(mods, tags) && !hasDamage) return null;
+	return <tr className="action-cols__why"><td colSpan={columns}>
+		<RollReasons mods={mods} tags={tags} />
+		{hasDamage ? <DiceReasons mods={mods} tags={d20Tags.damage} /> : null}
+	</td></tr>;
 }
 
 /** The cells of an attack: the to-hit value, the damage and the range. */

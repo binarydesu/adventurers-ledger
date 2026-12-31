@@ -32,10 +32,12 @@ export function effectText (t, changes) {
 	const byAmount = new Map();
 	for (const c of changes) {
 		const key = c.mode || (c.dice ? amount(t, c) : fmtMod(c.value));
-		byAmount.set(key, [...(byAmount.get(key) || []), c.target]);
+		const {targets = []} = byAmount.get(key) || {};
+		byAmount.set(key, {targets: [...targets, c.target], note: c.note});
 	}
-	return [...byAmount.entries()].map(([key, targets]) => {
-		const what = targetList(t, targets);
+	return [...byAmount.entries()].map(([key, {targets, note}]) => {
+		const list = targetList(t, targets);
+		const what = note ? `${list} (${t(`why.note.${note}`)})` : list;
 		return MODES.includes(key) ? t(`effects.short.${key}`, {what}) : `${key} ${what}`;
 	}).join(" · ");
 }
