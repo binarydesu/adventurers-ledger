@@ -19,6 +19,14 @@ for (const ruleset of ["2014", "2024"]) {
 			["You cannot use this property again until you finish a Long Rest.", 1, "long"],
 			["Once three objects have been pulled from the bag, the bag can't be used again until the next dawn.", 3, "day"],
 			["This power can be used up to three times per day.", 3, "day"],
+			["When the wings disappear, you can't use them again for {@dice 1d12} hours.", 1, "none"],
+			["Once you use the horn, it can't be used again for 7 days.", 1, "none"],
+			["You can't use this feature again until dawn seven days later.", 1, "none"],
+			["The whistle has three uses. It regains expended uses daily at dawn.", 3, "day"],
+			["You can do so three times, and expended uses recharge daily at dawn.", 3, "day"],
+			["This property can be used three times. The claw regains all expended uses at the next dawn.", 3, "day"],
+			["Once used you may not use this fury again until you finish a short or long rest.", 1, "short"],
+			["Once you use the belt's Storm property, that property can't be used again until the next dawn.", 1, "day"],
 			["Once per day, you can gain blindsight out to a range of 30 feet for 5 minutes.", 1, "day"],
 		]) assert.deepEqual(one(text, ruleset), [[max, recharge]], text);
 	});
@@ -29,6 +37,8 @@ for (const ruleset of ["2014", "2024"]) {
 			"A creature can't benefit from it again until it finishes a long rest.",
 			"The flames last until you use a bonus action to speak the command word again or until you drop the sword.",
 			"You can carry it for 30 days.",
+			"Once a creature has gained this benefit, it can't gain it again for 1 hour.",
+			"The staff has three heads. It regains its shine daily at dawn.",
 		]) assert.deepEqual(one(text, ruleset), [], text);
 	});
 
@@ -40,6 +50,7 @@ for (const ruleset of ["2014", "2024"]) {
 			["item:i0#spark", "Item 0: Spark", 1, "day"],
 		]);
 		assert.deepEqual(one([limit, limit], ruleset), []);
+		assert.deepEqual(one([limit, "When the lion disappears, it can't be summoned again for 2 hours."], ruleset), [[1, "day"]], "the pause is shorter");
 	});
 
 	test(`charges and a limit in the text stand beside each other (${ruleset})`, () => {
