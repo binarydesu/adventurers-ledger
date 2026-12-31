@@ -70,7 +70,7 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Direct connection | `lib/peerjs.js`, which gives the object `Peer` | `static/peer.js` |
 | Links to entries | Pages such as `spells.html`, the form of the part after `#`, and the source of a tag that names none | `shared/tags.js` |
 | Service worker | It keeps `*.html`, `js/**/*.js`, `lib/**/*.js` and `css/**/*.css` | Names of the files in `client/vite.config.js` |
-| Menu | One line in `js/navigation.js`, which a person adds by hand | [static/README.md](static/README.md) |
+| Menu | One line in `js/navigation.js`, below the line of the Stat Generator. A person adds it by hand, or the build of an own image adds it | [static/README.md](static/README.md), `deploy/5etools-image/add-to-site.mjs` |
 | Link in the menu | A link to `ledger.html` in `#navigation`. With it, Safari shows the steps for the home screen. | `components/storage/KeepDataDialog.jsx` |
 
 ## 3. The files of the edition
@@ -414,6 +414,7 @@ their hashes and writes it into `sw.js`.
   after the installation, the Ledger also works without a connection.
 - After each update of the Ledger, the operator must build the service worker again. Until then, the browsers can get
   the old files from the cache.
+- The build of an own image ([static/README.md](static/README.md)) does not run `build:sw`, because the image of a site does not have what it needs. It adds the files of the Ledger to the list in `sw.js`, and it writes the new hash of `js/navigation.js` there. Without the new hash, a browser keeps the old menu.
 - A file in the list can have at most 5 MB. `ledger.js` has about 1.7 MB.
 - A site without a service worker works too, but only with a connection.
 
