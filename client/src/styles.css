@@ -881,6 +881,21 @@ details[open] > summary.panel__head::before { content: "▾"; }
 .sources-bar { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 0 9px 6px; min-height: 28px; }
 .sources-group { grid-column: 1 / -1; font-weight: 700; margin-top: 6px; color: var(--c-name); font-family: var(--font-name); font-variant: small-caps; }
 
+/* ---------- The running fight at the lower edge of the sheet ---------- */
+/* Above the tabs of a phone, which stick to the upper edge, and below the menus. */
+.fight-dock { position: sticky; bottom: 0; z-index: 20; }
+.fight-line { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 12px; position: relative; min-height: 46px; margin-top: 8px; padding: 6px 30px 6px 12px; border: 1px solid var(--c-link); border-radius: 4px 4px 0 0; background: var(--c-bg); box-shadow: 0 -2px 8px rgb(0 0 0 / 20%); color: var(--c-text); overflow-wrap: anywhere; }
+.fight-line b { font-size: 16px; }
+.fight-line b, .fight-line span { min-width: 0; }
+.fight-line:hover { text-decoration: none; }
+.fight-line:focus-visible { outline-offset: -3px; }
+.fight-line--own { border-color: var(--c-primary-dark); background: var(--c-primary); color: #fff; }
+.fight-line--own:focus-visible { outline-color: #fff; }
+.fight-line__go { position: absolute; top: 50%; right: 12px; font-size: 22px; line-height: 1; transform: translateY(-50%); }
+/* The line covers neither the last roll nor what gets the focus. */
+body:has(.fight-line) .dice-panel { bottom: 58px; }
+:is(html, .viewport-wrapper):has(.fight-line) { scroll-padding-bottom: 60px; }
+
 /* ---------- Dice log, modal, toasts ---------- */
 .dice-panel { position: fixed; right: 12px; bottom: 12px; width: 320px; max-height: 60vh; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); display: flex; flex-direction: column; z-index: 40; }
 /* With the panel open, the end of the page can scroll out from under it. */

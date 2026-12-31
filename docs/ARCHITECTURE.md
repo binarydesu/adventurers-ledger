@@ -199,6 +199,8 @@ This separation makes the engine a candidate for reuse in other tools that read 
   level from the game data and the released level of each member. So the server checks a save without the game data. It
   drops only the change of the levels, with a notice, and the other changes of the save count.
 - Server-sent events push party changes, rolls and initiative to the browsers.
+- `client/src/lib/party-fight.js` has the running fight for the sheet of a player. `shared/fight-line.js` makes the line at the lower
+  edge from it, and `client/src/lib/used-actions.js` the start of the own turn.
 - `client/src/lib/init-sync.js` keeps the initiative of the DM and the one of the server in step. An open change stays in the
   session storage (`client/src/lib/init-draft.js`), which builds it again field by field. A new field of a figure needs an
   entry there. `shared/initiative-clash.js` says when an open change would overwrite a newer value of the server.
