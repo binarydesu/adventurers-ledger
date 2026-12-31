@@ -3,7 +3,8 @@
 // that this module does not know completely gives nothing: a missing proficiency is better than a wrong one.
 import {READING, blocksOf} from "./feature-text.js";
 import {ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE} from "./pick-words.js";
-import {LIMITS, numberOf} from "./text-grants.js";
+import {LIMITS} from "./fixed-values.js";
+import {numberOf} from "./number-words.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const COUNT = "(an?|one|another|two|three|four|five|a different|any one|any two)";

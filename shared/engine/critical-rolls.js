@@ -4,7 +4,7 @@
 // knows.
 import {sentenceReader, withoutChoices} from "./feature-text.js";
 import {damageTypeName} from "./items.js";
-import {numberOf} from "./text-grants.js";
+import {numberOf} from "./number-words.js";
 import {lc} from "../util.js";
 
 const AT_LEVEL = /^(?:(?:starting|beginning) )?(?:at|from) \d+(?:st|nd|rd|th) level,? /i;

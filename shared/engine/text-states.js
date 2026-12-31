@@ -1,9 +1,10 @@
 // What a feature gives only for a time, or while something lasts: "While raging, you have resistance to bludgeoning
 // damage." The sheet cannot know when that is, so the player switches such a state on and off. This module reads the
-// states from the text, with the same sentences that text-grants.js knows for lasting values. It also finds what the
+// states from the text, with the same sentences that sentence-values.js knows for lasting values. It also finds what the
 // player picks for it, for example one damage type. A sentence with another form gives nothing.
 import {ABILITY, abilityOf} from "./ability-words.js";
-import {isBrew, sentenceValues} from "./text-grants.js";
+import {isBrew} from "./fixed-values.js";
+import {sentenceValues} from "./sentence-values.js";
 import {advantageOf, rollsOf} from "./text-rolls.js";
 import {canGoOn, durationIn, featureDuration} from "./durations.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";

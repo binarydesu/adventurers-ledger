@@ -62,8 +62,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - The builder, the level-up dialog and the randomizer all work on this list of decisions.
   A new rule in the engine therefore appears in every part of the interface without extra code.
 - `text-grants.js` reads what an optional feature gives only in its text, such as "You have proficiency in the Stealth
-  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text. For the features
-  of classes and subclasses, it reads only resistances, immunities, senses, speeds, hit points for each level and
+  skill". It knows whole sentences with a fixed form. A field of the data always counts before the text.
+- `fixed-values.js` reads what the text of a feature of a class or a subclass always gives. It finds out what a sentence
+  depends on, and `sentence-values.js` reads the value of the sentence. They read only resistances, immunities, senses, speeds, hit points for each level and
   formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
   armor class, the text wins over a row of `curated.js`. `text-effects.js` has the sentences for bonuses to initiative,
   saving throws and armor class. Feats, traits and options use the same readers.

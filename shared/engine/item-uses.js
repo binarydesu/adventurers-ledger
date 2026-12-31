@@ -1,7 +1,7 @@
 // How often a character can use an item, when only its text says it: "Once used, it can't be used again until the next
 // dawn." The data has a field only for charges. A limit in another form gives nothing: no counter is better than a wrong one.
 import {blocksOf, READING} from "./feature-text.js";
-import {numberOf} from "./text-grants.js";
+import {numberOf} from "./number-words.js";
 import {lc} from "../util.js";
 
 const COUNT = "(two|three|four|five|six|seven|eight|nine|ten|\\d{1,2})";

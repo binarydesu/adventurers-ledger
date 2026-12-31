@@ -3,7 +3,7 @@
 // with a choice or a cost, and one with another form, gives nothing.
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
-import {numberOf} from "./text-grants.js";
+import {numberOf} from "./number-words.js";
 import {valuesOf} from "./text-states.js";
 import {lc, stripTags} from "../util.js";
 

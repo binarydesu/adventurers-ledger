@@ -2,7 +2,7 @@
 // books print. The data describes a variant twice: as an own version of the species, and as single options of the
 // species, such as a list of resistances. The player must decide only once.
 import {parseUid, stripTags, lc} from "../util.js";
-import {numberOf} from "./text-grants.js";
+import {numberOf} from "./number-words.js";
 import {fitsRuleset, reprintPasses} from "./sources.js";
 import {getEntity} from "./data-index.js";
 

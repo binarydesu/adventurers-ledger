@@ -12,7 +12,7 @@ import {MAX_SIDEKICK_LEVEL, attackBonus, levelHp, missingSpells, sidekickCasting
 import {getClassFeature} from "../engine/data-index.js";
 import {spellFitsRuleset} from "../engine/sources.js";
 import {sentences} from "../engine/feature-text.js";
-import {numberOf} from "../engine/text-grants.js";
+import {numberOf} from "../engine/number-words.js";
 
 const ABILITY_NAMES = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 const SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"];

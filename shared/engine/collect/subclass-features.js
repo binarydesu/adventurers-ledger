@@ -3,7 +3,7 @@
 import {progressionAt, lc, slug} from "../../util.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
 import {boundByState, collectRefs, strongerState} from "../feature-refs.js";
-import {fixedValues, resistanceByKind} from "../text-grants.js";
+import {fixedValues, resistanceByKind} from "../fixed-values.js";
 
 /** The level in a reference: "name|class|source|subclass|source|level". */
 const levelOf = ref => Number(String(ref).split("|")[5]);

@@ -3,7 +3,7 @@
 // no counter is better than a wrong one. A use can also cost something, such as a Focus Point. The limit counts all the same.
 import {blocksOf, READING} from "./feature-text.js";
 import {PICKS_SOME} from "./pick-words.js";
-import {numberOf} from "./text-grants.js";
+import {numberOf} from "./number-words.js";
 import {lc} from "../util.js";
 
 const REST = "(a short or long rest|a long or short rest|a short rest or a long rest|a long rest or short rest|a long rest|a rest)";

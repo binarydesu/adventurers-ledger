@@ -1,7 +1,7 @@
 // The defenses that a feature gives only in armor: "While wearing heavy armor, you have resistance to ...".
 import {itemTypeCode} from "../items.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
-import {defensesInArmor} from "../text-grants.js";
+import {defensesInArmor} from "../fixed-values.js";
 
 const KINDS = {LA: "light", MA: "medium", HA: "heavy"};
 
