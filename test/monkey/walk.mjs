@@ -106,7 +106,8 @@ async function openTab (page, address, tab) {
 	await page.evaluate(to => {
 		window.location.hash = to;
 	}, address);
-	await page.locator(".sheet-tabs").getByRole("tab", {name: tab, exact: true}).click();
+	// Not a click of the mouse: the dice log can lie over the tabs, until the user scrolls or closes it.
+	await page.locator(".sheet-tabs").getByRole("tab", {name: tab, exact: true}).dispatchEvent("click");
 	await waitForRest(page);
 	await page.waitForTimeout(300);
 	return page.evaluate(openSheet);

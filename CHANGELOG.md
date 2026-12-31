@@ -123,6 +123,7 @@
 - The text of a feature with a save DC or an attack modifier showed "[object Object] save DC". It shows the name again, for example "Spell save DC". This was wrong for both rules versions.
 - Builder: an extra spell of a class, such as Mystic Arcanum, showed "Warlock {level}" in place of "Warlock".
 - Party: "Delete party" and then "Back" kept the question open, and it came again on the next visit of the settings.
+- On a phone, a wide table in the text of a feature made the whole print view wider than the screen, and a dialog there lost its close button at the edge. Such a table now scrolls in its own box, on each page. On paper it is complete.
 - 2014 rules: "Deft Explorer" asks for the skill with Expertise and for two languages. Other features with these words ask too.
 - Homebrew: a bite with a second damage of an "elemental" type, claws that hands turn into, and a bite attack with a bonus action are attacks on the sheet. A later feature also raises the second damage.
 - Homebrew: when a text allows only some melee weapons for an attack with a bonus action, the row offers no others.
