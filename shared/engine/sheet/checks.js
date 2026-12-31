@@ -78,7 +78,7 @@ export function deathSave (facts) {
 		...saveEffects(helping).filter(({saves}) => !saves).map(e => e.part), ...modifierParts("deathSave"),
 	];
 	const total = totalOf(parts);
-	return {total, parts: shownParts(parts), critical: deathSaveCritical(facts.named), ...rollField(facts, "dice", total, {bonus, times: 1})};
+	return {total, parts: shownParts(parts), critical: deathSaveCritical(facts.effects), ...rollField(facts, "dice", total, {bonus, times: 1})};
 }
 
 /** The skills on the sheet. One that is not in the list shows only with a proficiency, a custom modifier or an effect. */

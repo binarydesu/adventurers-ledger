@@ -451,8 +451,7 @@ function rowsOf (facts, style) {
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const ofItems = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
 	const ofFeatures = attacksOfFeatures(facts, style);
-	const itemsInUse = facts.inventory.filter(row => row.active).map(({item}) => ({name: item.name, entries: item.entries}));
-	const extras = criticalExtras([...facts.named, ...itemsInUse]);
+	const extras = criticalExtras(facts.effects);
 	const withExtras = row => {
 		const criticalDice = criticalExtrasOf(extras, row);
 		const extra = [...(row.extra || []), ...style.boostDice(row.id)];

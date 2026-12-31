@@ -2,6 +2,7 @@
 // jumps, falls and the like are in text-movement.js. Features,
 // feats, traits and options use the same sentences, so all their readers ask this module. A sentence with another form
 // gives nothing: a missing bonus is better than a wrong one.
+import {CRITICAL_FORMS} from "./text-criticals.js";
 import {MOVEMENT_FORMS} from "./text-movement.js";
 import {weaponAbility} from "./weapon-ability.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
@@ -165,6 +166,7 @@ const FORMS = [
 	],
 	[form(`your (${ABILITY})(?: score)? is (\\d+)(?: unless [^.]*)?`), ([ability, score]) => ({score: Number(score), scoreOf: abilityOf(ability)})],
 	...MOVEMENT_FORMS,
+	...CRITICAL_FORMS,
 ];
 
 /**

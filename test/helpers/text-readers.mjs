@@ -55,6 +55,31 @@ function sidekickLevel (m, {name, entries}) {
 	return [hints, decisions];
 }
 
+/** The effects of one text in the form of `featureEffects`. */
+function effectsOf (m, one) {
+	const rules = one.origin === "item" ? m.itemValues(one.feature).rules : m.criticalRules(one.entries);
+	return rules.map(rule => ({rule, named: one}));
+}
+
+/** The dice of critical hits and the death save. In an older commit, these functions read the texts of the features themselves. */
+function criticalValues (m, one) {
+	if (!m.criticalExtras) return null;
+	const given = m.criticalDiceOf ? [one] : effectsOf(m, one);
+	const deathSave = m.deathSaveCritical(given);
+	return [m.criticalExtras(given), deathSave.name && deathSave];
+}
+
+/** The armor class in a text. An older commit has two functions for it, and their results have other names. */
+function armorInText (m, entries) {
+	if (m.naturalArmor) return m.naturalArmor({entries}, true);
+	const {ability, ...shell} = m.parseNaturalArmor(entries) || {};
+	const {bonus, ...worn} = m.naturalArmorBonus(entries) || {};
+	return {
+		rules: bonus ? [{ac: bonus, ...worn}] : [],
+		armorClass: shell.base ? {...shell, abilities: ability ? [ability] : [], shield: true} : null,
+	};
+}
+
 const NO_BOOKS = {items: new Map(), sourceById: new Map()};
 
 /** For each reader, what it gives for one text of `featureTexts`. */
@@ -67,10 +92,10 @@ export const READERS = {
 	},
 	// An older commit can lack this module.
 	"text-proficiencies": (m, one) => m.textProficiencies?.({...one.feature, className: one.classes(1)[0]?.cls.name}) ?? null,
-	"critical-dice": (m, one) => (m.criticalExtras ? [m.criticalExtras([one]), m.deathSaveCritical([one]).name && m.deathSaveCritical([one])] : null),
+	"critical-dice": criticalValues,
 	"item-values": (m, one) => m.itemValues?.(one) ?? null,
 	"roll-notes": (m, one) => (m.rollsOf ? m.allTexts(one.entries || []).flatMap(m.sentences).map(m.rollsOf).filter(Boolean) : null),
-	"armor-and-slots": (m, {feature: {entries = []}}) => [m.parseNaturalArmor(entries), m.naturalArmorBonus(entries), m.allowsSlots(entries) || null],
+	"armor-and-slots": (m, {feature: {entries = []}}) => [armorInText(m, entries), m.allowsSlots(entries) || null],
 	"ability-maximum": (m, one) => ABILITIES.map(ability => m.abilityMaximum(one.entries, ability, 2)).map(max => (Number.isFinite(max) ? max : null)),
 	"scrolls": (m, one) => Object.values(m.scrollNumbers(NO_BOOKS, "2014", one)),
 	"sidekicks": (m, one) => sidekickLevel(m, one),
@@ -91,7 +116,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "item-values", "text-rolls", "feature-text",
+	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "item-values", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

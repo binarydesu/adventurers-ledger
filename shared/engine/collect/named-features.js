@@ -2,6 +2,7 @@
 // are what `FeatureList` has, `modes` is the ModePicks of the character, and `classes` its ClassProgress.
 import {unarmoredMovement} from "../class-table.js";
 import {FLAT_EFFECTS, matchesRule} from "../curated.js";
+import {criticalRules} from "../text-criticals.js";
 import {lc} from "../../util.js";
 
 /** The other types of an origin, such as "subclass", count as the class. */
@@ -93,5 +94,6 @@ export function featureEffects (named, texts, classes, ruleset) {
 		const named = {name, origin: classKey ? "class" : origin, cls: null, classKey: classKey || null};
 		return rules.filter(rule => !isInTable(named, rule)).map(rule => ({rule, named}));
 	});
-	return [...curated, ...fromTexts];
+	const criticals = named.flatMap(one => criticalRules(one.entries).map(rule => ({rule, named: one})));
+	return [...curated, ...criticals, ...fromTexts];
 }

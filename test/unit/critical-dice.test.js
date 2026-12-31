@@ -1,7 +1,8 @@
 // More dice for a critical hit, and a death save that counts as a 20. The texts have the form of the books with other names.
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {criticalDiceOf, extraDice} from "../../shared/engine/critical-rolls.js";
+import {extraDice} from "../../shared/engine/critical-rolls.js";
+import {criticalRuleOf} from "../../shared/engine/text-criticals.js";
 import {adjustRoll} from "../../shared/engine/roll-mods.js";
 import {applyDeathSave} from "../../shared/engine/damage.js";
 import {runKeeper} from "../helpers/keeper.mjs";
@@ -20,11 +21,12 @@ const diceOf = (ruleset, features) => {
 };
 
 test("a sentence with another form gives no dice", () => {
-	assert.deepEqual(criticalDiceOf(SAVAGE), {count: 1, attack: "a melee weapon attack", type: null});
-	assert.deepEqual(criticalDiceOf(PIERCE), {count: 1, attack: "", type: "piercing"});
-	assert.equal(criticalDiceOf("When you score a critical hit with a melee attack against an undead, you can roll one additional damage die."), null);
-	assert.equal(criticalDiceOf("Once per turn, you can roll one additional weapon damage die."), null);
-	assert.equal(criticalDiceOf(`When ${"you ".repeat(5000)}`), null);
+	const diceIn = sentence => criticalRuleOf(sentence)?.criticalDice ?? null;
+	assert.deepEqual(diceIn(SAVAGE), {count: 1, attack: "a melee weapon attack", type: null});
+	assert.deepEqual(diceIn(PIERCE), {count: 1, attack: "", type: "piercing"});
+	assert.equal(diceIn("When you score a critical hit with a melee attack against an undead, you can roll one additional damage die."), null);
+	assert.equal(diceIn("Once per turn, you can roll one additional weapon damage die."), null);
+	assert.equal(diceIn(`When ${"you ".repeat(5000)}`), null);
 });
 
 both("the higher level of a feature counts, only for melee weapons and with its name", ruleset => {
