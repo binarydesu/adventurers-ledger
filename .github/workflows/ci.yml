@@ -154,8 +154,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps "$PW_BROWSER"
-      - run: npm run build:static
-      - run: npm run test:static -- "$REPEAT" --repeat-each 10 --trace off
+      - run: npm run build:hosted
+      - run: npm run test:hosted -- phone -g "$REPEAT" --repeat-each 30 --trace off
 
   docker:
     name: Docker image
