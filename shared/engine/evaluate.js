@@ -57,6 +57,18 @@ function readEffects ({char, idx}, stateEffects) {
 	return {spellEffects, activeEffects: [...own, ...spellEffects, ...stateEffects]};
 }
 
+/** What the effects of spells give besides numbers: proficiencies for a time, and notes for the rolls. */
+function proficienciesAndNotes (spellEffects) {
+	const all = spellEffects.flatMap(({name, values}) => values.map(more => ({name, ...more})));
+	const listOf = field => all.flatMap(more => more[field] || []);
+	return {
+		skills: listOf("skills"),
+		expertise: listOf("expertise"),
+		saves: listOf("saves"),
+		notes: all.flatMap(({name, notes = []}) => notes.map(note => ({name, ...note}))),
+	};
+}
+
 /** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
 function openProficiencyPools ({rules, notes, decisions, proficiencies, feats}, classMasteries, named) {
 	const {idx, ruleset, variants, allowsSource} = rules;
@@ -168,7 +180,9 @@ export function evaluate (char, idx, opts = {}) {
 	const states = addStates(collectors, inventory);
 	const switchedOn = readEffects(rules, states.effects);
 	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);
-	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes: favored.withNotes(states.notes)};
+	const ofSpells = proficienciesAndNotes(switchedOn.spellEffects);
+	const rollNotes = favored.withNotes([...states.notes, ...ofSpells.notes]);
+	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes};
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));
 	spells.setUses({pb: rules.pb, mod});
@@ -179,8 +193,10 @@ export function evaluate (char, idx, opts = {}) {
 	const effects = featureEffects(named, values.textEffects, classes, ruleset);
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
-	for (const ability of states.saves) proficiencies.saves.add(ability);
-	for (const skill of states.skills) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
+	for (const ability of [...states.saves, ...ofSpells.saves]) proficiencies.saves.add(ability);
+	for (const skill of [...states.skills, ...ofSpells.skills]) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
+	// Such a spell needs a skill that the character is proficient in.
+	for (const skill of ofSpells.expertise) if (proficiencies.has("skill", skill)) proficiencies.addSkill(skill, 2);
 
 	const found = {
 		species, background, size, hpLevelRolls: levels.hitPoints, scores: scores.current, mod, named, withUses, effects, mastery,

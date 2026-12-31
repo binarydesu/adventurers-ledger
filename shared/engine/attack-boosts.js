@@ -1,8 +1,9 @@
 // What the player switches on for some attacks only: a lower attack roll for more damage ("take a -5 penalty to the attack
 // roll. If the attack hits, you add +10 to the attack's damage"), and a weapon that a feature makes better for a time. A
 // boost is {on, words, attack, damage}: `on` says which attacks have it, in the form of `allowedAttacks`, or as {id} for
-// one weapon. `words` are the ones of the text. `attack` and `damage` are functions of {mod, pb}. A text in another form
-// gives nothing.
+// one weapon. `words` are the ones of the text. `attack` and `damage` are functions of {mod, pb}. A spell can also give
+// `dice` with their `type`, and let a weapon use another `ability` and another `die`, see SPELL_EFFECTS in curated.js. `die`
+// is a function of {totalLevel}. A text in another form gives nothing.
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {allowedAttacks} from "./attack-weapon.js";
 import {allTexts, sentences} from "./feature-text.js";
@@ -71,8 +72,17 @@ export function imbuedWeapon ({entries}) {
 	return null;
 }
 
+/** A boost with the numbers of a character. */
+const withNumbers = ({attack, damage, die, dice, type, ability}, given) => ({
+	attack: attack?.(given) || 0,
+	damage: damage?.(given) || 0,
+	...(dice ? {dice, type: type || ""} : {}),
+	...(ability ? {ability} : {}),
+	...(die ? {die: die(given)} : {}),
+});
+
 /**
- * Which attacks have which boosts: id -> [{name, attack, damage}] with numbers. `effects` are the ones of featureEffects,
+ * Which attacks have which boosts: id -> [{name, attack, damage, dice?, type?, ability?, die?}] with numbers. `effects` are the ones of featureEffects,
  * and `facts` are the ones of `attackFacts` with the rows without a boost.
  */
 export function boostsOf (effects, facts, given) {
@@ -81,7 +91,7 @@ export function boostsOf (effects, facts, given) {
 		const {on} = boost;
 		const fitting = on.id ? facts.known.filter(({id}) => id === on.id) : allowedAttacks({line: "", ...on}, facts);
 		for (const {id} of fitting.filter(attack => !on.isProficient || attack.proficient)) {
-			found.set(id, [...(found.get(id) || []), {name, attack: boost.attack(given), damage: boost.damage?.(given) || 0}]);
+			found.set(id, [...(found.get(id) || []), {name, ...withNumbers(boost, given)}]);
 		}
 	}
 	return found;
