@@ -2,7 +2,8 @@
 import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
-import {defaultCoreSources, sourcesOfEdition, addSources} from "@shared/engine/sources.js";
+import {defaultCoreSources} from "@shared/engine/core-books.js";
+import {sourcesOfEdition, addSources} from "@shared/engine/sources.js";
 import {mergeIntoSourcePolicy, POLICY_LIMITS} from "@shared/engine/blocklist.js";
 import {BlocklistImport, countText} from "./BlocklistImport.jsx";
 import {SourceList} from "./SourceList.jsx";

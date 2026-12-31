@@ -2,6 +2,7 @@
 // The numbers of the books come from the server (server/data/game-tables.js). Without them, only the benchmark counts.
 import {crToNumber} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
+import {isNewerBook} from "./rules-version.js";
 
 export const DIFFICULTIES = {2024: ["low", "moderate", "high"], 2014: ["easy", "medium", "hard", "deadly"]};
 export const SHAPES = ["boss", "minions", "pair", "squad", "horde"];
@@ -109,7 +110,7 @@ export const livesIn = (m, place) => !place || (m.places || []).some(p => p === 
  */
 export const coreMonsters = (entries, {ruleset, bookOf}) => entries.filter(m => {
 	const book = bookOf(m.source);
-	return book?.group === "core" && !(ruleset === "2014" && book.edition === "2024");
+	return book?.group === "core" && !isNewerBook(book.edition, ruleset);
 });
 
 /** Monsters that a suggestion can use: with a rating above 0, no single persons, and no old print when a new one is there. */

@@ -3,7 +3,9 @@
 // can change all of it.
 import {entKey, lc} from "../util.js";
 import {cryptoRandInt, rollDice} from "../dice.js";
+import {guideOf} from "./core-books.js";
 import {resolveItem, variantName} from "./items.js";
+import {fitsRuleset} from "./rules-version.js";
 
 export const THEMES = ["arcana", "armaments", "implements", "relics"];
 /** Themes that pay a part of the coins in gems or art objects. */
@@ -37,19 +39,13 @@ function hasValue (item, key, want) {
 
 const matches = (item, needs) => Object.entries(needs).every(([key, want]) => hasValue(item, key, want));
 
-/** Whether an item of the data can be in the loot of a ruleset. One without an edition belongs to both. */
-const itemFits = (item, ruleset) => (ruleset === "2024" ? item.edition !== "classic" : item.edition !== "one");
-
 /** Common items that a magic form such as "+1 Weapon" can have. */
 export function basesFor (idx, variant, ruleset) {
 	const requires = (variant.requires || []).filter(r => r && typeof r === "object");
 	const excludes = variant.excludes && typeof variant.excludes === "object" ? Object.entries(variant.excludes) : [];
 	const isBase = item => requires.some(r => matches(item, r)) && !excludes.some(([key, value]) => hasValue(item, key, value));
-	return [...idx.baseitems.values()].filter(item => itemFits(item, ruleset) && isBase(item));
+	return [...idx.baseitems.values()].filter(item => fitsRuleset(item, ruleset) && isBase(item));
 }
-
-/** Whether a magic form belongs to a ruleset. One without an edition belongs to both. */
-export const formFits = (variant, ruleset) => !variant.edition || (ruleset === "2024" ? variant.edition === "one" : variant.edition !== "one");
 
 const allForms = new WeakMap();
 /** Every common item in every magic form that it can have: [{name, variant, base, source}], for the search of the DM. */
@@ -59,7 +55,7 @@ export function magicForms (idx, ruleset) {
 	if (!have.has(ruleset)) {
 		const forms = [];
 		for (const [key, variant] of idx.magicvariants) {
-			if (!formFits(variant, ruleset)) continue;
+			if (!fitsRuleset(variant, ruleset)) continue;
 			const source = variant.inherits?.source || variant.source;
 			for (const base of basesFor(idx, variant, ruleset)) {
 				forms.push({name: variantName(base, variant), variant: key, base: entKey(base.name, base.source), source});
@@ -77,9 +73,9 @@ function byFullName (idx, ruleset, name) {
 	composedNames.set(idx, have);
 	if (!have.has(ruleset)) {
 		const names = new Map();
-		const core = ruleset === "2024" ? "xdmg" : "dmg";
+		const guide = lc(guideOf(ruleset));
 		for (const [key, variant] of idx.magicvariants) {
-			if (!key.endsWith(`|${core}`)) continue;
+			if (!key.endsWith(`|${guide}`)) continue;
 			for (const base of basesFor(idx, variant, ruleset)) {
 				const made = {variant: key, base: entKey(base.name, base.source)};
 				// Homebrew can have the name of an official item. That item comes first, whatever the order of the data.
@@ -128,7 +124,7 @@ function generator ({tables, ruleset, idx, allowSource = () => true, rand = cryp
 	};
 	const ofRarity = rarity => {
 		const items = [...(idx?.items.values() || [])];
-		const list = items.filter(it => lc(it.rarity || "") === rarity && allowSource(it.source) && itemFits(it, ruleset));
+		const list = items.filter(it => lc(it.rarity || "") === rarity && allowSource(it.source) && fitsRuleset(it, ruleset));
 		if (!list.length) return null;
 		const item = pick(list);
 		return entryOf(idx, `${item.name}|${item.source}`);

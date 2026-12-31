@@ -11,7 +11,8 @@ import {classKey} from "../engine/data-index.js";
 import {pick} from "../engine/decisions.js";
 import {evaluate} from "../engine/evaluate.js";
 import {MORE_ABILITIES} from "../engine/more-abilities.js";
-import {fitsRuleset, makeSourceFilter} from "../engine/sources.js";
+import {fitsRuleset} from "../engine/rules-version.js";
+import {makeSourceFilter} from "../engine/sources.js";
 import {ABILITIES, lc} from "../util.js";
 
 export class FoundryImportError extends Error {

@@ -5,7 +5,7 @@ import {DEMO, STATIC} from "../../lib/edition.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {navigate} from "../../lib/router.js";
-import {defaultCoreSources} from "@shared/engine/sources.js";
+import {defaultCoreSources} from "@shared/engine/core-books.js";
 
 /** `player` has the name of the player, which the static edition needs. `open`: unfolded at first. */
 export function CreatePartyForm ({player, open}) {

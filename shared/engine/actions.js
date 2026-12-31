@@ -4,6 +4,7 @@
 // one by hand. The data is untrusted, so the walk and the length of every pattern test have limits.
 import {stripTags, lc} from "../util.js";
 import {timeKey} from "./attack-time.js";
+import {handbookOf} from "./core-books.js";
 import {countersNamed} from "./counters.js";
 import {allTexts, lowerWords, MAX_DEPTH, NOT_ABOUT_FEATURE, PLAIN_PART} from "./feature-text.js";
 import {spellRolls} from "./casting.js";
@@ -378,7 +379,7 @@ export function splitStandard (list, {weapons = false, spells = false, secondWea
 
 /** What every character can do, from the core book of the ruleset. */
 export function standardActions (actions, ruleset) {
-	const book = ruleset === "2024" ? "xphb" : "phb";
+	const book = lc(handbookOf(ruleset));
 	const rows = [];
 	for (const action of actions || []) {
 		if (!action?.name || lc(action.source) !== book) continue;

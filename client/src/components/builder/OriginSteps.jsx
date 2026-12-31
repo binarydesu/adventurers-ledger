@@ -6,7 +6,7 @@ import {originFilterDefs, originValues} from "../../lib/origin-filters.js";
 import {stepLabel, stepOf} from "../../lib/builder-steps.js";
 import {pick} from "@shared/engine/decisions.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
-import {coreFirst} from "@shared/engine/sources.js";
+import {coreFirst} from "@shared/engine/core-books.js";
 import {entKey} from "@shared/util.js";
 import {ListDetail} from "../ListDetail.jsx";
 import {EntityImage, EntityView} from "../EntityView.jsx";

@@ -46,7 +46,7 @@ const DEATH_SAVE = /^when(?:ever)? you roll (?:an? )?(\d+)(?: ?(?:[-–—]|to|o
  */
 const LIKE_A_20 = /^when(?:ever)? you (?:roll|make) (?:a )?death saving throws?,? (?:you (?:can )?treat )?an? (?:roll of )?(\d+)(?: or (?:better|higher))? (?:counts )?as (?:if you (?:had )?rolled )?an? (?:natural )?20(?: on the (?:die|d20))?$/i;
 
-const diceRule = ({count, attack = "", type = null}) => ({criticalDice: {count: numberOf(count), attack, type}});
+const diceRule = ({count, attack = "", type = null}) => ({criticalDice: {count: numberOf(count) || 1, attack, type}});
 
 /**
  * [form of a sentence, groups => rule]. The rules: `criticalDice` {count, attack, type}, and `deathSaveFrom`, the lowest

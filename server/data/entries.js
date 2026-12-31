@@ -5,13 +5,6 @@ import {lc} from "../../shared/util.js";
 /** "name|source" of an entry, and also of what a `_copy` names. */
 export const nameSource = e => `${lc(e.name)}|${lc(e.source)}`;
 
-/** The rules version that an entry names itself, or null. */
-export function editionOf (ent) {
-	if (ent.edition === "one") return "2024";
-	if (ent.edition === "classic") return "2014";
-	return null;
-}
-
 const STRIP_PROPS = new Set([
 	"page", "otherSources", "referenceSources", "additionalSources", "hasFluff", "hasFluffImages", "fluff",
 	"soundClip", "lootTables", "hasToken", "tokenCredit", "tokenCustom", "altArt", "foundryImg", "foundryTokenScale",

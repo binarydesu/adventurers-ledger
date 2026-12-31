@@ -1,25 +1,11 @@
 // What stays the same while the engine collects: the character document, the rules data, and what of it the rules year,
 // the sources and the variants of the party allow.
-import {ABILITIES, parseUid, profBonus, lc} from "../../util.js";
-import {getEntity} from "../data-index.js";
+import {ABILITIES, profBonus} from "../../util.js";
+import {handbookOf} from "../core-books.js";
 import {moreAbilities, RAISED_BY_LEVELS} from "../more-abilities.js";
+import {entryFits, spellFitsRuleset} from "../rules-version.js";
 import {skillsOf} from "../skills.js";
-import {backgroundFits, fitsRuleset, has2024Print, makeSourceFilter, spellFitsRuleset} from "../sources.js";
-
-/** Whether an entry belongs to the rules year: its own `edition` says it, else the rule for its kind. */
-function fitsYear (idx, ruleset, ent, kind) {
-	if (!ent) return false;
-	const is2024 = ruleset === "2024";
-	if (ent.edition === "one") return is2024;
-	if (ent.edition === "classic") return !is2024;
-	const ofSource = idx.sourceById.get(lc(ent.source))?.edition;
-	switch (kind) {
-		case "feat": return is2024 ? Boolean(ent.category) || ofSource === "2024" : ofSource !== "2024";
-		case "background": return backgroundFits(idx, ent, ruleset);
-		case "optionalfeature": return is2024 ? !has2024Print(idx, ent, kind) : ofSource !== "2024";
-		default: return fitsRuleset(ent, ruleset, uid => getEntity(idx, kind, parseUid(uid).key));
-	}
-}
+import {makeSourceFilter} from "../sources.js";
 
 /**
  * The rules. Nothing changes them during an evaluation.
@@ -59,7 +45,7 @@ export function rulesOf (char, idx, {sourcePolicy, form = null} = {}) {
 		idx,
 		ruleset,
 		form,
-		coreSource: ruleset === "2024" ? "XPHB" : "PHB",
+		coreSource: handbookOf(ruleset),
 		variants,
 		levels,
 		totalLevel: levels.length,
@@ -71,7 +57,7 @@ export function rulesOf (char, idx, {sourcePolicy, form = null} = {}) {
 		freeAbilities: abilities.filter(ab => ABILITIES.includes(ab) || RAISED_BY_LEVELS.includes(ab)),
 		onlyListedSources: policy?.mode === "whitelist",
 		allowsSource,
-		fits: (ent, kind) => fitsYear(idx, ruleset, ent, kind),
+		fits: (ent, kind) => entryFits(idx, ent, kind, ruleset),
 		allowsSpell: spell => allowsSource(spell.source) && spellFitsRuleset(idx, spell, ruleset),
 	};
 }

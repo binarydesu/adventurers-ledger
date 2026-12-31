@@ -1,6 +1,6 @@
 // The languages that a character can choose. `rules` is what `rulesOf` gives.
 import {displayName, lc} from "../../util.js";
-import {fitsRuleset} from "../sources.js";
+import {bookVersion, fitsRuleset, isNewerBook} from "../rules-version.js";
 
 /** The languages that only a feature of a class teaches. */
 const SECRET = ["druidic", "thieves' cant"];
@@ -14,9 +14,8 @@ const groupOfSource = ({idx}, language) => idx.sourceById?.get(lc(language.sourc
  */
 function allowedLanguages ({idx, ruleset, allowsSource}) {
 	const all = [...idx.languages.values()].filter(language => fitsRuleset(language, ruleset) && allowsSource(language.source));
-	const bookOf = language => idx.sourceById?.get(lc(language.source));
-	const isNewer = language => ruleset === "2014" && bookOf(language)?.edition === "2024";
-	const hasOlder = all.some(language => bookOf(language)?.group === "core" && !isNewer(language));
+	const isNewer = language => isNewerBook(bookVersion(idx, language.source), ruleset);
+	const hasOlder = all.some(language => groupOfSource({idx}, language) === "core" && !isNewer(language));
 	return {all, isNewer: language => hasOlder && isNewer(language)};
 }
 

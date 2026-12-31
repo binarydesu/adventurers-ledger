@@ -4,8 +4,9 @@
 import {ABILITIES, STANDARD_ARRAY, uniq, lc} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {isEpicBoon} from "./prerequisites.js";
-import {backgroundFits, fitsRuleset, makeSourceFilter} from "./sources.js";
-import {isOlderPrint, speciesFits} from "./species.js";
+import {entryFits, fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
+import {isOlderPrint} from "./species.js";
 import {MORE_SCORE, openAbilities, scoresFit, withScores} from "./more-abilities.js";
 
 const PRIMARY_2014 = {
@@ -93,21 +94,14 @@ function eligible (map, pred) {
 export function availableOptions (idx, ruleset, sourcePolicy) {
 	const allow = makeSourceFilter(sourcePolicy);
 	const ev = {idx, ruleset};
-	const fitsKind = (ent, kind) => {
-		if (ent.edition === "one") return ruleset === "2024";
-		if (ent.edition === "classic") return ruleset === "2014";
-		if (kind === "background") return backgroundFits(idx, ent, ruleset);
-		if (kind === "race") return speciesFits(idx, ent, ruleset);
-		return fitsRuleset(ent, ruleset);
-	};
-	const species = eligible(idx.races, r => !r._versionOf && allow(r.source) && fitsKind(r, "race") && !r.traitTags?.includes("NPC Race"));
+	const species = eligible(idx.races, r => !r._versionOf && allow(r.source) && entryFits(idx, r, "race", ruleset) && !r.traitTags?.includes("NPC Race"));
 	const all = new Set(species);
 	return {
 		species,
 		/** The species that a newer book in the list prints again. */
 		olderSpecies: new Set(species.filter(r => isOlderPrint(idx, r, all))),
-		classes: eligible(idx.classes, c => allow(c.source) && fitsKind(c, "class") && !c.isSidekick && Array.isArray(c.classFeatures) && c.hd),
-		backgrounds: eligible(idx.backgrounds, b => !b._versionOf && allow(b.source) && fitsKind(b, "background")),
+		classes: eligible(idx.classes, c => allow(c.source) && fitsRuleset(c, ruleset) && !c.isSidekick && Array.isArray(c.classFeatures) && c.hd),
+		backgrounds: eligible(idx.backgrounds, b => !b._versionOf && allow(b.source) && entryFits(idx, b, "background", ruleset)),
 		ev,
 	};
 }

@@ -1,15 +1,15 @@
 // The conditions that a figure can have. The box on the sheet and the initiative list offer the same ones.
 import {displayName, entKey, lc} from "../util.js";
 import {CONDITION_RULES} from "./curated.js";
-import {fitsRuleset, makeSourceFilter} from "./sources.js";
-
-const BOOK = {2014: "PHB", 2024: "XPHB"};
+import {handbookOf} from "./core-books.js";
+import {fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
 
 /** The conditions of a rules version, and those of the homebrew that fits it and that `policy` allows, by name. */
 export function conditionsFor (idx, {ruleset, policy}) {
 	const allowed = makeSourceFilter(policy);
 	const ofHomebrew = c => Boolean(idx.sourceById.get(lc(c.source))?.homebrew) && allowed(c.source) && fitsRuleset(c, ruleset);
-	return [...idx.conditions.values()].filter(c => c.source === BOOK[ruleset] || ofHomebrew(c)).sort((a, b) => a.name.localeCompare(b.name));
+	return [...idx.conditions.values()].filter(c => c.source === handbookOf(ruleset) || ofHomebrew(c)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** The name of a stored condition. The data can lack it, for example homebrew that is gone. */

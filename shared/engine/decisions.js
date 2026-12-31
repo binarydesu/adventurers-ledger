@@ -10,7 +10,7 @@ import {classKey} from "./data-index.js";
 import {
 	availableOptions, classAbilityPriority, fillScores, pickMany, pickOne, placeScores, randomChoiceValue, rollAbilityScores, rollMore,
 } from "./randomize.js";
-import {onlyCore} from "./sources.js";
+import {onlyCore} from "./core-books.js";
 import {moreAbilities} from "./more-abilities.js";
 
 /** A value of a Decision that the player did not choose. */

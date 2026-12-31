@@ -9,7 +9,9 @@ import {rulesOfItem} from "./item-template.js";
 import {ruledItem} from "./ruled-item.js";
 import {readFormula} from "./item-formula.js";
 import {fillPlaceholders} from "./item-text.js";
-import {isCoreBook, makeSourceFilter} from "./sources.js";
+import {isCoreBook} from "./core-books.js";
+import {fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
 
 /** "M|XPHB" -> "M" */
 export function itemTypeCode (item) {
@@ -61,7 +63,7 @@ export function ruleNames (item) {
 }
 
 /** The common items of a ruleset. One without an edition belongs to both. */
-export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => it.edition !== (ruleset === "2024" ? "classic" : "one"));
+export const baseItemsFor = (idx, ruleset) => [...idx.baseitems.values()].filter(it => fitsRuleset(it, ruleset));
 
 /** An item for its details: with the name that the player sees, and without a source when it is an own one. */
 export const shownItem = item => item && {...item, name: itemLabel(item), source: item.custom ? null : item.source};
@@ -275,8 +277,7 @@ export function toolOptionItems (idx, ruleset, category) {
 	for (const it of [...idx.baseitems.values(), ...idx.items.values()]) {
 		if (!codes.includes(itemTypeCode(it))) continue;
 		if (it.rarity && it.rarity !== "none") continue;
-		if (ruleset === "2024" && it.edition === "classic") continue;
-		if (ruleset === "2014" && it.edition === "one") continue;
+		if (!fitsRuleset(it, ruleset)) continue;
 		const name = lc(it.name);
 		if (seen.has(name)) continue;
 		seen.add(name);
@@ -318,9 +319,7 @@ export function equipmentTypeOptions (idx, ruleset, equipmentType, policy) {
 	if (!pred) return [];
 	const fitting = [...idx.baseitems.values(), ...idx.items.values()].filter(it => {
 		if (it.rarity && it.rarity !== "none") return false;
-		if (ruleset === "2024" && it.edition === "classic") return false;
-		if (ruleset === "2014" && it.edition === "one") return false;
-		return pred(it);
+		return fitsRuleset(it, ruleset) && pred(it);
 	});
 	const isAllowed = makeSourceFilter(policy);
 	const isNamed = source => policy?.mode === "whitelist" && isAllowed(source) && !isCoreBook(source);

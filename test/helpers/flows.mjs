@@ -1,7 +1,7 @@
 // What the browser tests of the server edition share: the start of a file, and the steps that many tests take.
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
-import {defaultCoreSources} from "../../shared/engine/sources.js";
+import {defaultCoreSources} from "../../shared/engine/core-books.js";
 import {ACCOUNT, HEADERS, useServer} from "./server.mjs";
 
 /** The page of the DM, who is also the admin. Each file has one, and `flow` opens it. */

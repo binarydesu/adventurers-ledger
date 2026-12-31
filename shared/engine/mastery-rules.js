@@ -2,7 +2,8 @@
 // masteries. The values come from the text of the data, so a property of homebrew has them too. A text that is not clear
 // gives no values, and the sheet then shows the rule only.
 import {ABILITY, abilityOf} from "./ability-words.js";
-import {fitsRuleset, makeSourceFilter} from "./sources.js";
+import {fitsRuleset} from "./rules-version.js";
+import {makeSourceFilter} from "./sources.js";
 import {lc, parseUid, stripTags} from "../util.js";
 
 const BOOK = "XPHB";

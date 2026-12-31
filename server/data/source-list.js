@@ -1,7 +1,7 @@
 // The list of the sources of a build: the books and the homebrew files that the entries of the data name.
 
-import {editionOf} from "./entries.js";
 import {sourceOf} from "../../shared/engine/data-index.js";
+import {markedVersion} from "../../shared/engine/rules-version.js";
 import {SOURCE_ABBREVIATIONS, SOURCE_NAMES} from "../../shared/source-names.js";
 import {lc} from "../../shared/util.js";
 
@@ -55,7 +55,7 @@ function countEntries ({lists, variants, conditions, monsters, monsterSources, i
 			if (!source) continue;
 			const stat = stats.get(lc(source)) || start(String(source));
 			stat.counts[type] = (stat.counts[type] || 0) + 1;
-			const edition = editionOf(ent);
+			const edition = markedVersion(ent);
 			if (edition) stat.editions[edition]++;
 		}
 	};
