@@ -22,17 +22,19 @@ function isOfClass ({idx, coreSource}, spell, name) {
 }
 
 /**
- * Spells matching a 5etools filter such as "level=0|class=Wizard", "level=1|school=E;D",
- * "source=EGW;!XGE" or "level=1|components & miscellaneous=ritual". An empty filter matches every spell.
+ * Whether a spell fits a 5etools filter such as "level=0|class=Wizard", "level=1|school=E;D",
+ * "source=EGW;!XGE" or "level=1|components & miscellaneous=ritual", as a function. An empty filter matches every spell,
+ * and so does a part that the app does not know.
  */
-export function spellsOfFilter (rules, text) {
+export function spellFilter (rules, text) {
 	const filter = readFilter(text);
 	const [levels, schools, classes] = ["level", "school", "class"].map(name => filter.get(name));
 	const sources = filter.get("source") || [];
 	const only = sources.filter(x => !x.startsWith("!"));
 	const without = sources.filter(x => x.startsWith("!")).map(x => x.slice(1));
 	const misc = filter.get("components & miscellaneous") || [];
-	const fits = spell => {
+	const attacks = filter.get("spell attack");
+	return spell => {
 		const source = lc(spell.source);
 		if (levels && !levels.includes(String(spell.level))) return false;
 		if (schools && !schools.includes(lc(spell.school))) return false;
@@ -40,8 +42,14 @@ export function spellsOfFilter (rules, text) {
 		if (without.includes(source)) return false;
 		if (misc.includes("ritual") && !spell.meta?.ritual) return false;
 		if (misc.includes("concentration") && !(spell.duration || []).some(d => d?.concentration)) return false;
+		if (attacks && !(spell.spellAttack || []).some(kind => attacks.includes(lc(kind)))) return false;
 		return !classes || classes.some(name => isOfClass(rules, spell, name));
 	};
+}
+
+/** The spells that fit such a filter, as options. */
+export function spellsOfFilter (rules, text) {
+	const fits = spellFilter(rules, text);
 	return optionsOf([...rules.idx.spells.values()].filter(spell => rules.allowsSpell(spell) && fits(spell)));
 }
 

@@ -1,4 +1,4 @@
-// A feat or an option that asks for another feat, a feature, a background, a pact or a level in a class: the sheet warns
+// A feat or an option that asks for another feat, a feature, a background, a pact, a spell or a level in a class: the sheet warns
 // when the character does not have it. What the data does not have, and what the app cannot check, gives no warning.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import {newCharacter} from "../../shared/character.js";
 import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 
 const {idx} = await fixtureIndex();
-const MAPS = ["classes", "subclasses", "races", "backgrounds", "feats", "optionalfeatures", "classFeatures"];
+const MAPS = ["classes", "subclasses", "races", "backgrounds", "feats", "optionalfeatures", "classFeatures", "spells"];
 const own = {...idx, ...Object.fromEntries(MAPS.map(name => [name, new Map(idx[name])]))};
 
 // The same entries exist for both rules: the source TS1 is of the 2014 rules, and TST with a category or "one" of 2024.
@@ -42,7 +42,23 @@ for (const {src, edition} of RULES) {
 	option("Bladed", [{pact: "Blade"}]);
 	option("Starred", [{pact: "Unknown Star"}]);
 	option("Thirsting", [{optionalfeature: [`pact of the blade|${src}`]}]);
-	option("Armored", [{item: ["A suit of armor"], spell: ["spark#c"], patron: "The Deep"}]);
+	option("Armored", [{item: ["A suit of armor"], patron: "The Deep"}]);
+	const spell = (name, more) => add("spells", src, name, {level: 0, school: "V", _classes: [`hexer|${src}`.toLowerCase()], ...more});
+	spell("Hex Ray", {damageInflict: ["force"], spellAttack: ["R"]});
+	spell("Hex Cloud", {damageInflict: ["poison"], savingThrow: ["constitution"]});
+	spell("Hex Light");
+	spell("Priest Ray", {damageInflict: ["radiant"], spellAttack: ["R"], _classes: [`cleric|${src}`.toLowerCase()]});
+	for (const name of ["Hex Ray", "Hex Cloud", "Hex Light", "Priest Ray"]) feat(`Gift of ${name}`, undefined, {additionalSpells: [{known: {_: [`${name}|${src}#c`]}}]});
+	const cantrip = (words, more = "") => ({choose: `level=0|class=Hexer${more}`, entry: `a Hexer Cantrip That ${words}`});
+	option("Ray Trick", [{spell: ["hex ray#c"]}]);
+	option("Other Ray Trick", [{spell: [`hex ray|${src}#c`]}]);
+	option("Damage Trick", [{spell: [cantrip("Deals Damage")]}]);
+	option("Attack Trick", [{spell: [cantrip("Deals Damage via an Attack Roll", "|spell attack=m;r;o")]}]);
+	option("Strange Trick", [{spell: ["no such spell#c", {choose: "level=0|class=Nobody"}, {entry: "a spell of the moon"}]}]);
+	option("Hex Trick", [{spell: ["hex mark/curse#x"]}]);
+	spell("Hex Mark", {level: 1});
+	feat("Gift of Hex Mark", undefined, {additionalSpells: [{known: {_: [`hex mark|${src}`]}}]});
+	feat("Gift of Curses", undefined, {entries: ["You can curse a creature that you see."]});
 	option("Full Name", [{pact: "Pact of the Blade"}]);
 	option("Tagged", [{feature: [`{@optfeature Pact of the Blade|${src}}`]}]);
 	// Only the other rules version has this pact, so nobody can take it here.
@@ -137,6 +153,26 @@ for (const {ruleset, src} of RULES) {
 		const tricks = [...(ruleset === "2024" ? ["Pact of the Blade"] : []), "Bladed", "Thirsting"];
 		assert.deepEqual(warned(hero({tricks: ["Bladed", "Thirsting"]})), ["Bladed", "Thirsting"]);
 		assert.deepEqual(warned(hero({tricks, ...blade})), []);
+	});
+
+	it("an option that needs a spell", () => {
+		const tricks = ["Ray Trick", "Other Ray Trick", "Damage Trick", "Attack Trick"];
+		const with_ = (...gifts) => warned(hero({tricks, feats: gifts.map(name => `Gift of ${name}`)}));
+		assert.deepEqual(with_(), tricks);
+		assert.deepEqual(with_("Hex Ray"), []);
+		assert.deepEqual(with_("Hex Cloud"), ["Ray Trick", "Other Ray Trick", "Attack Trick"], "damage, but no attack roll");
+		assert.deepEqual(with_("Hex Light"), tricks, "no damage");
+		assert.deepEqual(with_("Priest Ray"), tricks, "a cantrip of another class");
+	});
+
+	it("an option that needs the spell Hex or a feature that curses", () => {
+		assert.deepEqual(warned(hero({tricks: ["Hex Trick"]})), ["Hex Trick"]);
+		assert.deepEqual(warned(hero({tricks: ["Hex Trick"], feats: ["Gift of Hex Mark"]})), []);
+		assert.deepEqual(warned(hero({tricks: ["Hex Trick"], feats: ["Gift of Curses"]})), []);
+	});
+
+	it("no warning for a spell that the data does not have, or that only words name", () => {
+		assert.deepEqual(warned(hero({tricks: ["Strange Trick"]})), []);
 	});
 
 	it("a pact with its full name or as a tag", () => {
