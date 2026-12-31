@@ -636,3 +636,19 @@ test("the DM moved to another browser: the player hears what to do, and the new 
 	await player.api("POST", "/api/parties/join", {code: invite, characterId: hero.id});
 	assert.deepEqual((await gm.api("GET", base)).party.members.map(m => m.characterId), [hero.id]);
 });
+
+test("a try to connect failed: the state says whether the network, the broker or the table is the reason", async t => {
+	const {gm, player, party} = await table(t);
+	const {connect} = player.tables.transport;
+	const state = async () => (await player.api("GET", `/api/local/table/${party.id}`)).state;
+	for (const [reason, expected] of [["blocked", "blocked"], ["broker", "error"], [undefined, "offline"]]) {
+		player.tables.transport.connect = async () => {
+			throw Object.assign(new Error("no way"), {reason});
+		};
+		await gm.api("POST", `/api/local/table/${party.id}`, {open: false});
+		await until(async () => await state() === expected, `the state ${expected}`);
+		player.tables.transport.connect = connect;
+		await gm.api("POST", `/api/local/table/${party.id}`, {open: true});
+		await until(async () => await state() === "online", "the next connection");
+	}
+});

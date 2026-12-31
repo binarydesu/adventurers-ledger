@@ -25,6 +25,8 @@ function memberText (t, table, online) {
 	if (table.state === "online" || (online && table.state === "connecting")) return null;
 	if (!online) return t(table.waiting ? "table.member.waitingNoInternet" : "table.member.noInternet");
 	if (table.state === "refused") return t(table.waiting ? "table.member.oldInvite" : "table.member.refused");
+	if (table.state === "blocked") return t("table.member.blocked");
+	if (table.state === "error") return t("table.member.error");
 	return t(table.waiting ? "table.member.waiting" : "table.member.offline");
 }
 

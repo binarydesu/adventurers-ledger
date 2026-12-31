@@ -78,6 +78,8 @@
 
 **Fixed**
 
+- Static and hosted edition: when the two browsers of a table get no direct connection, the player reads this and what helps, for example the same Wi-Fi. Before, the page said that the table was not open.
+- Static and hosted edition: when the public service that joins the browsers does not answer, the DM reads this after about 10 seconds, and the player reads it too. Before, the page of the DM said "The table opens..." without an end.
 - 2014 rules: "Deft Explorer" asks for the skill with Expertise and for two languages. Other features with these words ask too.
 - Homebrew: a bite with a second damage of an "elemental" type, claws that hands turn into, and a bite attack with a bonus action are attacks on the sheet. A later feature also raises the second damage.
 - Homebrew: when a text allows only some melee weapons for an attack with a bonus action, the row offers no others.
