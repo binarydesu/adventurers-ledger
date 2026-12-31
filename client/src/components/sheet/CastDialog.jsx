@@ -1,6 +1,7 @@
 // The dialog to cast a spell from the Spells tab: choose what the cast spends, then roll its dice. The rules are
 // in @shared/engine/casting.js.
 import {useState} from "react";
+import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {Modal} from "../ui.jsx";
 import {Entries} from "../Entries.jsx";
@@ -9,16 +10,46 @@ import {displayName} from "@shared/util.js";
 import {d20Expr} from "@shared/dice.js";
 import {applyCast, castChoices, defaultChoice, spellRolls} from "@shared/engine/casting.js";
 import {newState} from "@shared/character.js";
-import {PutOnMe} from "./Effects.jsx";
+import {PutOnMe, canPutOnMe} from "./Effects.jsx";
 import {RollBonus} from "../RollBonus.jsx";
+
+const DONE_TIME = 7000; // ms. Long enough to read the saving throw to the table.
+
+/**
+ * What stays to do after a cast with the choice `done`: {rolls, higher, either, attack, isEmpty}. `isEmpty` is true when there
+ * is nothing to roll, to read or to put on the character.
+ */
+function afterCast ({spell, row, done, sheet, idx}) {
+	const abilityMod = row.ability ? sheet.mod[row.ability] : null;
+	const found = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod});
+	const attack = Boolean(spell.spellAttack?.length) && row.attack != null;
+	const hasEffect = canPutOnMe(row.key, spell.name, sheet, idx);
+	return {...found, attack, isEmpty: done.kind !== "dice" && !found.rolls.length && !found.higher && !attack && !hasEffect};
+}
+
+/** The saving throw against the spell, or null. */
+function saveText (t, {spell, row}) {
+	const saves = (spell.savingThrow || []).map(s => displayName(String(s))).join(", ");
+	return saves && row.dc != null ? t("cast.save", {dc: row.dc, ability: saves}) : null;
+}
 
 /**
  * What the "Cast" buttons of a sheet need: `open(row, block)` opens the dialog for a row of the spell list, and
  * `cast` is what the dialog shows, or null. A cantrip without a cost asks only when it would end another
- * concentration.
+ * concentration. `finish(cast, done)` is true when nothing stays to do after the cast. The result is then a message at the
+ * top of the window, so that nobody has to close a dialog.
  */
 export function useCast ({char, sheet, idx, setState}) {
+	const t = useT();
+	const {toast} = useApp();
 	const [cast, setCast] = useState(null);
+	const finish = ({spell, row}, done) => {
+		if (!afterCast({spell, row, done, sheet, idx}).isEmpty) return false;
+		const parts = [doneText(t, done), isConcentration(spell) ? t("cast.concentrating", {spell: spell.name}) : null, saveText(t, {spell, row})];
+		toast(`${spell.name}: ${parts.filter(Boolean).join(" ")}`, "success", DONE_TIME);
+		setCast(null);
+		return true;
+	};
 	const open = (row, block) => {
 		const spell = idx.spells.get(row.key);
 		const state = char.state || newState();
@@ -26,9 +57,10 @@ export function useCast ({char, sheet, idx, setState}) {
 		const concentration = isConcentration(spell);
 		const direct = !spell.level && choices[0].kind === "free" && !(concentration && state.concentration && state.concentration !== row.key);
 		if (direct && concentration) setState(s => applyCast(s, choices[0], {key: row.key, concentration}));
+		if (direct && finish({spell, row}, choices[0])) return;
 		setCast({spell, row, choices, slotsFit, spent, done: direct ? choices[0] : null, open: Date.now()});
 	};
-	return {cast, open, close: () => setCast(null)};
+	return {cast, open, finish, close: () => setCast(null)};
 }
 
 function choiceText (t, c) {
@@ -49,9 +81,9 @@ export function rollName (t, r) {
 
 /**
  * `cast` is what the tab opened: {spell, row, choices, slotsFit, spent, done}. `done` is the choice that is already
- * applied, for a cantrip that needs no question, or null.
+ * applied, for a cantrip that needs no question, or null. `onDone(cast, choice)` is `finish` of useCast.
  */
-export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onClose}) {
+export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onDone, onClose}) {
 	const t = useT();
 	const {spell, row, choices, slotsFit} = cast;
 	const [picked, setPicked] = useState(() => defaultChoice(choices)?.id || "");
@@ -65,7 +97,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 	const confirm = () => {
 		if (!choice) return;
 		if (choice.kind !== "dice") setState(s => applyCast(s, choice, {key: row.key, concentration, slots: sheet.spellcasting.slots}));
-		setDone(choice);
+		if (!onDone(cast, choice)) setDone(choice);
 	};
 
 	const title = t("cast.title", {spell: spell.name});
@@ -98,11 +130,8 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 		</Modal>;
 	}
 
-	const {
-		rolls, higher, either
-	} = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod: row.ability ? sheet.mod[row.ability] : null});
-	const attack = Boolean(spell.spellAttack?.length) && row.attack != null;
-	const saves = (spell.savingThrow || []).map(s => displayName(String(s))).join(", ");
+	const {rolls, higher, either, attack} = afterCast({spell, row, done, sheet, idx});
+	const save = saveText(t, cast);
 	const make = async (name, opts) => {
 		const entry = await roll({...opts, label: `${spell.name}: ${name}`.slice(0, 80)});
 		if (entry) setResults(list => [...list, {id: entry.id, name, total: entry.result.total, natural: entry.result.natural}]);
@@ -113,7 +142,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, modeOf, onC
 				<p>{doneText(t, done)}</p>
 				{concentration && done.kind !== "dice" ? <p>{t("cast.concentrating", {spell: spell.name})}</p> : null}
 			</div>
-			{saves && row.dc != null ? <p><b>{t("cast.save", {dc: row.dc, ability: saves})}</b></p> : null}
+			{save ? <p><b>{save}</b></p> : null}
 			{attack || rolls.length ? <div className="cast-rolls">
 				{attack ? <button type="button" className="btn"
 					onClick={e => make(t("cast.attack"), {

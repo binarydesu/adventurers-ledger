@@ -339,8 +339,8 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await dialog.getByLabel(/2nd-level spell slot \(3 of 3 free\)/).check();
 	await expect(used("2nd")).toHaveCount(0);
 	await confirm.click();
-	await expect(dialog.getByRole("status")).toContainText("Cast with a 2nd-level spell slot.");
-	await close();
+	await expect(page.locator(".toast", {hasText: "Mend Wounds"})).toHaveText("Mend Wounds: Cast with a 2nd-level spell slot.");
+	await expect(dialog).toHaveCount(0);
 	await expect(used("2nd")).toHaveCount(1);
 	await expect(used("1st")).toHaveCount(0);
 
@@ -368,7 +368,9 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await cast("Smite Ward").click();
 	await expect(dialog.getByRole("alert")).toHaveCount(0);
 	await confirm.click();
-	await close();
+	// There is nothing to roll, so the result is a message at the top, and no dialog stays open.
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator(".toast", {hasText: "Smite Ward"})).toHaveText("Smite Ward: Cast with a 2nd-level spell slot. You now concentrate on Smite Ward.");
 	await expect(banner).toContainText("Smite Ward");
 	await cast("Blur Test").click();
 	await expect(dialog.getByRole("alert")).toContainText("your concentration on Smite Ward ends");
@@ -388,7 +390,7 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await slots("2nd").locator(".pip.used").first().click();
 	await cast("Blur Test").click();
 	await confirm.click();
-	await close();
+	await expect(dialog).toHaveCount(0);
 	await expect(banner).toContainText("Blur Test");
 
 	// On a phone the Cast buttons stay inside the tables.

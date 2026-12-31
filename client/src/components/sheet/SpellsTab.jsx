@@ -261,7 +261,7 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 				onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
 		</div> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
-			modeOf={modeOf} onClose={casting.close} /> : null}
+			modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
 		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
 			const next = togglePrepared(char, idx, book, key, {sourcePolicy: policy});
 			if (next) update(next.char);

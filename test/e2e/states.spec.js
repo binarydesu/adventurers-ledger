@@ -6,7 +6,7 @@ import {addHomebrew, flow, importCharacter, noSideScrollNow, page, saved} from "
 flow();
 
 const BREW = {
-	_meta: {sources: [{json: "HBState", full: "Book of States", abbreviation: "HBS"}], edition: "one"},
+	_meta: {sources: [{json: "HBState", full: "Book of States", abbreviation: "HBS"}]},
 	race: [{
 		name: "Frostling", source: "HBState", size: ["M"], speed: 30,
 		entries: [
