@@ -1,7 +1,7 @@
 // The encounter planner: difficulty, benchmark, hints, suggestions, the stored form and the combatants. All numbers are invented.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {assess, benchmark, budgets, carriesTreasure, groupFactor, suggestEncounters, suggestionPool, xpTable} from "../../shared/engine/encounter.js";
+import {assess, benchmark, budgets, carriesTreasure, coreMonsters, groupFactor, suggestEncounters, suggestionPool, xpTable} from "../../shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, fighters, parseEncounter} from "../../shared/encounter-plan.js";
 import {TreasuryError} from "../../shared/treasury.js";
 import {monsterFields, newMonsters, newPlayer} from "../../shared/initiative.js";
@@ -171,4 +171,12 @@ test("new combatants: numbers go on, and a group shares one value", () => {
 	assert.deepEqual(newMonsters([], "Wolf", 2, fields, {group: false, roll: () => value++, newId}).map(c => [c.init, c.group]), [[11, undefined], [12, undefined]]);
 	assert.deepEqual(newMonsters([], "Bear", 1, fields, {group: true, roll: () => null, newId}).map(c => [c.name, c.init, c.group]), [["Bear", null, undefined]]);
 	assert.equal(newMonsters([], "Bear", 1, {...fields, init: 0}, {group: true, roll: () => 9, newId})[0].init, 0);
+});
+
+test("suggestions: the core books of a 2014 group leave out what stands only in a newer book, and 2024 keeps the older ones", () => {
+	const books = {OLD: {group: "core", edition: "2014"}, NEW: {group: "core", edition: "2024"}, ADV: {group: "adventure", edition: "2014"}};
+	const entries = Object.keys(books).map(source => ({name: `Beast of ${source}`, source}));
+	const names = ruleset => coreMonsters(entries, {ruleset, bookOf: source => books[source]}).map(m => m.source);
+	assert.deepEqual(names("2014"), ["OLD"]);
+	assert.deepEqual(names("2024"), ["OLD", "NEW"]);
 });

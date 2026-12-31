@@ -6,7 +6,7 @@ import {createRoot} from "react-dom/client";
 import {flushSync} from "react-dom";
 import {preparableSpells} from "@shared/engine/spell-list.js";
 import {useT} from "../../i18n/index.js";
-import {isConcentration, isRitual, spellLevelLabel, spellLevelSchool} from "../../lib/format.js";
+import {bookTitle, isConcentration, isRitual, spellLevelLabel, spellLevelSchool} from "../../lib/format.js";
 import {pagesOf, runsOf, spellBlocks, splitCards} from "../../lib/spell-cards.js";
 import {entityFacts} from "../EntityView.jsx";
 import {ManyBox} from "../sources/SourceList.jsx";
@@ -122,12 +122,13 @@ function sectionsOf (result, idx, spells, t) {
 	const seen = new Set(spells.flatMap(s => s.ready.map(r => r.key)));
 	return spells.map(({block, ready, book}) => {
 		const more = new Map(book.map(r => [r.key, r.spell]));
-		// A class without a book has all spells of its list that it could prepare. The sheet calls this "Spellbook" too.
-		for (const {key} of (block && preparableSpells(result, idx, block.classKey))?.rows || []) if (!seen.has(key)) more.set(key, idx.spells.get(key));
+		// A class without a book has all spells of its list that it could prepare. The sheet has a button for this list.
+		const prepares = block && preparableSpells(result, idx, block.classKey);
+		for (const {key} of prepares?.rows || []) if (!seen.has(key)) more.set(key, idx.spells.get(key));
 		const list = [...more].map(([key, spell]) => ({key, spell})).sort((a, b) => a.spell.level - b.spell.level || a.spell.name.localeCompare(b.spell.name));
 		return {
 			id: block?.classKey || "other", title: block ? block.className : t("sheet.otherSpells"),
-			bookTitle: block ? t("sheet.spellbookTitle", {cls: block.className}) : "", ready, book: list
+			bookTitle: block ? bookTitle({fromBook: prepares?.fromBook ?? true, className: block.className}, t) : "", ready, book: list
 		};
 	});
 }

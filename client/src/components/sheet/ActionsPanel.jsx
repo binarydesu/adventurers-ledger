@@ -231,6 +231,6 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 			cast(preview.row);
 		})} /> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
-			modeOf={modeOf} onClose={casting.close} /> : null}
+			modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
 	</div>;
 }

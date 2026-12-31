@@ -241,14 +241,14 @@ test.describe("the spellbook", () => {
 	});
 
 	test("spells: the spellbook lists what a caster could prepare, and its buttons prepare spells", async () => {
-		const open = page.getByRole("button", {name: "Spellbook: Priest"});
+		const open = page.getByRole("button", {name: "Spell list: Priest"});
 		// The button is at the top of the tab, right below the tab bar and above every box.
 		const top = async locator => (await locator.boundingBox()).y;
 		const tabs = page.locator(".tabs").first();
 		expect(await top(open) - await top(tabs)).toBeLessThan(160);
 		expect(await top(open)).toBeLessThan(await top(page.locator(".spells-tab .panel").first()));
 		await open.click();
-		const dialog = page.getByRole("dialog", {name: "Spellbook: Priest"});
+		const dialog = page.getByRole("dialog", {name: "Spell list: Priest"});
 		await expect(dialog).toContainText("By the rules, you change your prepared spells after a long rest. The buttons in this list work at any time.");
 		await expect(dialog).toContainText("Prepared now: 5 of 6");
 		await expect(dialog).not.toContainText("only one prepared spell");
@@ -316,7 +316,7 @@ test.describe("the spellbook", () => {
 		await page.goto("/#/");
 		await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
 		await page.getByRole("tab", {name: "Spells"}).click();
-		await expect(page.getByRole("button", {name: /^Spellbook:/})).toHaveCount(0);
+		await expect(page.getByRole("button", {name: /^(Spellbook|Spell list):/})).toHaveCount(0);
 	});
 });
 
@@ -339,8 +339,8 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await dialog.getByLabel(/2nd-level spell slot \(3 of 3 free\)/).check();
 	await expect(used("2nd")).toHaveCount(0);
 	await confirm.click();
-	await expect(dialog.getByRole("status")).toContainText("Cast with a 2nd-level spell slot.");
-	await close();
+	await expect(page.locator(".toast", {hasText: "Mend Wounds"})).toHaveText("Mend Wounds: Cast with a 2nd-level spell slot.");
+	await expect(dialog).toHaveCount(0);
 	await expect(used("2nd")).toHaveCount(1);
 	await expect(used("1st")).toHaveCount(0);
 
@@ -368,7 +368,9 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await cast("Smite Ward").click();
 	await expect(dialog.getByRole("alert")).toHaveCount(0);
 	await confirm.click();
-	await close();
+	// There is nothing to roll, so the result is a message at the top, and no dialog stays open.
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator(".toast", {hasText: "Smite Ward"})).toHaveText("Smite Ward: Cast with a 2nd-level spell slot. You now concentrate on Smite Ward.");
 	await expect(banner).toContainText("Smite Ward");
 	await cast("Blur Test").click();
 	await expect(dialog.getByRole("alert")).toContainText("your concentration on Smite Ward ends");
@@ -388,7 +390,7 @@ test("spells: Cast spends the chosen slot, asks before it ends a concentration, 
 	await slots("2nd").locator(".pip.used").first().click();
 	await cast("Blur Test").click();
 	await confirm.click();
-	await close();
+	await expect(dialog).toHaveCount(0);
 	await expect(banner).toContainText("Blur Test");
 
 	// On a phone the Cast buttons stay inside the tables.

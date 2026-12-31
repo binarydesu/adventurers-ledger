@@ -5,7 +5,7 @@ import {useApp} from "../../lib/app.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "../FilterList.jsx";
 import {SourceBadge, Modal, Hint} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
-import {spellLevelLabel, spellMaterial, spellTime, isConcentration, isRitual} from "../../lib/format.js";
+import {bookTitle, spellLevelLabel, spellMaterial, spellTime, isConcentration, isRitual} from "../../lib/format.js";
 import {CastDialog, useCast} from "./CastDialog.jsx";
 import {RollBonus} from "../RollBonus.jsx";
 import {castingText} from "./reason-text.js";
@@ -182,7 +182,7 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 			.filter(([value]) => rows.some(r => r.values.status.includes(value))).map(([value, label]) => ({value, label}));
 		return [...(options.length ? [{id: "status", label: t("sheet.preparedStatus"), options}] : []), ...spellFilterDefs(rows, t)];
 	}, [rows, t]);
-	return <Modal title={t("sheet.spellbookTitle", {cls: book.className})} onClose={onClose} variant="picker">
+	return <Modal title={bookTitle(book, t)} onClose={onClose} variant="picker">
 		<div className="picker__limits spellbook__head">
 			<p>{t(editable ? "sheet.spellbookSwitches" : "sheet.spellbookHint")}{editHref ? <> <a href={editHref}>{t("sheet.spellbookEdit")}</a></> : null}</p>
 			{book.rule === "one" ? <p className="spellbook__one">{t("sheet.spellbookOne")}</p> : null}
@@ -261,10 +261,10 @@ export function SpellsTab ({char, sheet, result, setState, update, policy, roll,
 		</div> : null}
 		{books.length ? <div className="row wrap spellbook-bar">
 			{books.map(b => <button key={b.classKey} type="button" className="btn" aria-haspopup="dialog" title={t("sheet.spellbookHelp")}
-				onClick={() => setOpenBook(b.classKey)}>{t("sheet.spellbookTitle", {cls: b.className})}</button>)}
+				onClick={() => setOpenBook(b.classKey)}>{bookTitle(b, t)}</button>)}
 		</div> : null}
 		{casting.cast ? <CastDialog key={casting.cast.open} cast={casting.cast} char={char} sheet={sheet} idx={idx} setState={setState} roll={roll}
-			modeOf={modeOf} onClose={casting.close} /> : null}
+			modeOf={modeOf} onDone={casting.finish} onClose={casting.close} /> : null}
 		{book ? <SpellbookDialog key={book.classKey} book={book} editHref={editHref} onToggle={update ? key => {
 			const next = togglePrepared(char, idx, book, key, {sourcePolicy: policy});
 			if (next) update(next.char);

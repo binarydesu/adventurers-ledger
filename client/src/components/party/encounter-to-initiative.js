@@ -3,7 +3,7 @@ import {get, put} from "../../lib/api.js";
 import {kindsOf, withFacts} from "./encounter-monsters.js";
 import {missingFrom, monsterOptions, partyCombatants, rollInit} from "./init-helpers.js";
 import {fighters, monsterId} from "@shared/encounter-plan.js";
-import {addCombatants, addWaiting, monsterFields, newMonsters, npcFields, numbersOf, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
+import {addCombatants, addWaiting, isRunning, monsterFields, newMonsters, npcFields, numbersOf, waitingOf, MAX_COMBATANTS} from "@shared/initiative.js";
 import {newItemId} from "@shared/engine/item-id.js";
 
 /** The monsters of the encounter with their data as it is now. Those of the start come first. */
@@ -30,6 +30,9 @@ function newCombatants ({initiative, encounter, party, sidekicks, monsters, opti
 	}
 	return {added, later};
 }
+
+/** Whether a fight of the party runs. The DM may have forgotten it, and the players see the new monsters at once. */
+export const fightRuns = async party => isRunning((await get(`/api/parties/${party.id}/initiative`)).initiative);
 
 /**
  * Puts the encounter on the initiative list, next to what is there. Returns "sent", "full" when the list has no room, or

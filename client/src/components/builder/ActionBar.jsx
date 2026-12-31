@@ -77,7 +77,9 @@ export function ActionBar ({id, step, result, counts, marked, nudged, setNudged}
 		}
 		navigate(`/c/${id}/build/${STEPS[ix + 1]}`);
 	};
-	const finish = () => navigate(open(result).length || counts.equipment ? `/c/${id}/build/review` : `/c/${id}/sheet`);
+	// With open decisions, the way leads to the review step, which lists them. So the button has the name of this step.
+	const isOpen = open(result).length > 0 || counts.equipment > 0;
+	const finish = () => navigate(isOpen ? `/c/${id}/build/review` : `/c/${id}/sheet`);
 	let nextLabel = <>{t("common.next")} {"→"}</>;
 	if (marked) nextLabel = marked.equipment ? t("builder.applyEquipment") : t("builder.selectNow", {name: marked.name});
 	// After "Select" or "Add starting equipment", the buttons move, and "Finish" can be below the mouse. So the second click
@@ -86,8 +88,10 @@ export function ActionBar ({id, step, result, counts, marked, nudged, setNudged}
 		onClickCapture={e => e.detail > 1 && acted.current && e.stopPropagation()}>
 		<button className="btn" disabled={ix <= 0} onClick={() => navigate(`/c/${id}/build/${STEPS[ix - 1]}`)}>{"←"} {t("common.back")}</button>
 		<Status step={step} marked={marked} nudged={nudged} openCount={counts[step]} />
-		{/* After a change on an earlier step, "Finish" skips the other steps. Open decisions lead to the review step, which lists them. */}
-		{step !== "review" ? <button className="btn" title={t("builder.finishHelp")} onClick={finish}>{t("builder.finish")}</button> : null}
+		{/* After a change on an earlier step, this button skips the other steps. */}
+		{step !== "review" ? <button className="btn" title={t(isOpen ? "builder.reviewHelp" : "builder.finishHelp")} onClick={finish}>
+			{t(isOpen ? "builder.step.review" : "builder.finish")}
+		</button> : null}
 		{ix < STEPS.length - 1
 			// While the list shows an entry that is not selected, "Select" has the place of "Next". Before the
 			// equipment is there, its button has this place.

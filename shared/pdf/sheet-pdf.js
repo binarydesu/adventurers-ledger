@@ -4,7 +4,7 @@
 // Everything that comes from the character or from the data is untrusted text. `createPdf` converts every
 // string to WinAnsi and escapes it. This module also cuts the lengths and the counts, so that a hostile
 // character cannot make a huge file.
-import {createPdf, winAnsi, measure} from "./pdf.js";
+import {cutText, createPdf, winAnsi, measure} from "./pdf.js";
 import {ACCENT, INK, MUTED, Pages, RULE} from "./page-flow.js";
 import {fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
@@ -36,7 +36,7 @@ const mod = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "-");
 const list = v => (Array.isArray(v) ? v : []);
 /** Room for weapons by property, such as "Simple and martial weapons (Finesse or Light, not Heavy)". */
 export const WEAPON_TEXT = 160;
-const cut = (v, n) => winAnsi(typeof v === "string" ? stripTags(v) : v, n);
+const cut = (v, n) => cutText(typeof v === "string" ? stripTags(v) : v, n);
 
 /** The pool of the variant "spell points" for paper: "27 for each long rest. Cost of a slot: 1st 2, 2nd 3, 3rd 5". */
 export function pointsText (t, {max, level}) {

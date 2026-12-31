@@ -361,6 +361,7 @@ test("a closed table says so, and the player can leave without it", async () => 
 	await expect(player.getByText("The table is closed. Only you see your rolls.")).toBeVisible();
 	await partyPage(player, "Initiative").click();
 	await expect(player.getByTestId("table")).toContainText("The table of the DM is not open now");
+	await player.locator(".init-mine-fold summary").click(); // folded, because the fight runs and the player has a value
 	await expect(player.getByRole("button", {name: /Roll in the app/})).toBeDisabled();
 	await player.goBack();
 	await player.reload();

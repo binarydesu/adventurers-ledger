@@ -176,7 +176,7 @@ function EffectPicker ({char, sheet, idx, policy, update, setState, onNew, onEdi
 	const t = useT();
 	const [q, setQ] = useState("");
 	const fits = e => e.name.toLowerCase().includes(q.trim().toLowerCase());
-	const offered = useMemo(() => offeredSpellEffects(idx, char.ruleset), [idx, char.ruleset]);
+	const offered = useMemo(() => offeredSpellEffects(idx, char.ruleset, policy), [idx, char.ruleset, policy]);
 	const masteries = lastingMasteries(idx, {ruleset: char.ruleset, policy}).filter(fits);
 	const marks = char.state.masteryMarks || [];
 	const putMark = mark => {
@@ -271,11 +271,17 @@ export function EffectDialogs ({char, sheet, idx, policy, update, setState, onCl
 			onEdit={effect => setForm({effect})} onClose={onClose} />;
 }
 
+/** Whether a spell has an effect that helps the caster. An own effect with its name counts instead. */
+export function canPutOnMe (spellKey, name, sheet, idx) {
+	const row = spellEffect(spellKey, idx);
+	return Boolean(row) && !isHarmful(row) && !ownIsOn(sheet, name);
+}
+
 /** The button "Put it on me" after a cast. It shows only for a spell of the list that helps. */
 export function PutOnMe ({spellKey, name, sheet, idx, setState}) {
 	const t = useT();
+	if (!canPutOnMe(spellKey, name, sheet, idx)) return null;
 	const row = spellEffect(spellKey, idx);
-	if (!row || isHarmful(row) || ownIsOn(sheet, name)) return null;
 	const active = sheet.spellEffects.find(e => e.name === name);
 	if (active) return <p role="status" data-testid="on-me">{t("effects.onMe", {name, change: activeText(t, active, sheet)})}</p>;
 	return <PutOnMeRow spellKey={spellKey} effect={{...row, name, values: usualValues(row), options: helpfulOptions(row)}} sheet={sheet} setState={setState} />;

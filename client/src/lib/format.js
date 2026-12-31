@@ -84,3 +84,6 @@ export function damageType (code) {
 export function coinsText (c) {
 	return ["pp", "gp", "ep", "sp", "cp"].filter(k => c?.[k]).map(k => `${c[k]} ${k}`).join(" ") || "0 gp";
 }
+
+/** The name of the list of all spells that a class can prepare. Only some classes, such as the wizard, have a book. */
+export const bookTitle = ({fromBook, className}, t) => t(fromBook ? "sheet.spellbookTitle" : "sheet.spellListTitle", {cls: className});

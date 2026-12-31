@@ -8,6 +8,18 @@ const SECRET = ["druidic", "thieves' cant"];
 const isSpecial = language => ["exotic", "rare"].includes(language.type);
 const groupOfSource = ({idx}, language) => idx.sourceById?.get(lc(language.source))?.group;
 
+/**
+ * The languages of the allowed books. The 2014 rules do not have the new languages of the 2024 books, such as a sign
+ * language, and these entries do not say so themselves. Without an older book, the new ones are better than none.
+ */
+function allowedLanguages ({idx, ruleset, allowsSource}) {
+	const all = [...idx.languages.values()].filter(language => fitsRuleset(language, ruleset) && allowsSource(language.source));
+	const bookOf = language => idx.sourceById?.get(lc(language.source));
+	const isNewer = language => ruleset === "2014" && bookOf(language)?.edition === "2024";
+	const hasOlder = all.some(language => bookOf(language)?.group === "core" && !isNewer(language));
+	return {all, isNewer: language => hasOlder && isNewer(language)};
+}
+
 /** The sources that a character belongs to: its class, species and background, and the skill list of the party. */
 function ownSources ({char, variants, levels}) {
 	const keys = [char.species?.key, char.background?.key, ...levels.map(l => l?.class)];
@@ -30,13 +42,15 @@ function knownLanguages (rules) {
 	const isCore = language => lc(language.source) === lc(rules.coreSource);
 	const near = new Set();
 	const byName = new Map();
-	for (const language of rules.idx.languages.values()) {
+	const {all, isNewer} = allowedLanguages(rules);
+	for (const language of all) {
 		const group = groupOfSource(rules, language);
-		if (!fitsRuleset(language, rules.ruleset) || !rules.allowsSource(language.source) || !isOpen(group)) continue;
 		const name = lc(language.name);
+		const isChosen = chosen.has(name) || chosen.has(`language:${name}`);
+		if (!isOpen(group) || (isNewer(language) && !isChosen)) continue;
 		// A core language without a type is the tongue of one kind of monster (Blink Dog, Otyugh). The language
 		// tables of the rules do not have it. A character that chose one before keeps it.
-		if (!language.type && group === "core" && !chosen.has(name) && !chosen.has(`language:${name}`)) continue;
+		if (!language.type && group === "core" && !isChosen) continue;
 		if (rules.onlyListedSources || group === "core" || own.has(lc(language.source))) near.add(name);
 		const before = byName.get(name);
 		if (!before || (isCore(language) && !isCore(before))) byName.set(name, language);

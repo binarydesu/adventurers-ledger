@@ -48,7 +48,7 @@ function shownRows (rows, {search, state, modes, combine, sort}) {
 
 export function FilterList ({
 	rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null,
-	pickOnShow = false, random = true, searchLabel, hideButton = true, className = ""
+	pickOnShow = false, random = true, waitText = null, searchLabel, hideButton = true, className = ""
 }) {
 	const t = useT();
 	const {idx} = useApp();
@@ -84,7 +84,10 @@ export function FilterList ({
 	const state = useDeferredValue(f.state);
 	const {modes, combine} = f;
 
-	const shown = useMemo(() => shownRows(rows, {search, state, modes, combine, sort}), [rows, search, state, modes, combine, sort]);
+	// With `waitText`, the list starts empty. A word, a filter or a click on "Show all" fills it.
+	const [showsAll, setShowsAll] = useState(!waitText);
+	const waits = !showsAll && !search.trim() && !f.count;
+	const shown = useMemo(() => (waits ? [] : shownRows(rows, {search, state, modes, combine, sort})), [rows, search, state, modes, combine, sort, waits]);
 
 	// Thousands of rows take seconds to lay out, and a box shows about twenty. So the list draws a first part and
 	// adds to it near the end. A new search, filter or order starts again with the first part.
@@ -187,7 +190,11 @@ export function FilterList ({
 					active={Boolean(action?.active?.(r))} disabled={Boolean(action?.disabled?.(r))} label={action ? action.label(r) : null} />)}</tbody>
 			</table>
 			{limit < shown.length ? <p ref={end} className="flist__more small"><Spinner label={t("filter.loadingMore")} /></p> : null}
-			{!shown.length ? <p className="muted small" style={{padding: 8}}>{emptyText || t("filter.none")}</p> : null}
+			{waits ? <p className="small row" style={{padding: 8}}>
+				<span className="muted">{waitText}</span>
+				<button type="button" className="btn btn-sm" onClick={() => setShowsAll(true)}>{t("filter.fill", {n: rows.length})}</button>
+			</p> : null}
+			{!waits && !shown.length ? <p className="muted small" style={{padding: 8}}>{emptyText || t("filter.none")}</p> : null}
 		</div>
 		{renderDetail ? <div className="flist__detail" ref={pane}>
 			{focused ? <>

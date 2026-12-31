@@ -174,6 +174,7 @@ export async function moveDmInFight (browser, table, file) {
 	for (const [i, page] of moved.players.entries()) await expect(fightLineOf(page)).toContainText(i ? `Turn: ${names[0]}` : "Your turn");
 	await playersOpen(moved, "/initiative");
 	for (const page of moved.players) await expect(page.locator(".init-row.current")).toContainText(names[0]);
+	await moved.players[2].locator(".init-mine-fold summary").click(); // folded, because the fight runs
 	await moved.players[2].locator(".init-mine input").fill("19");
 	await moved.players[2].locator(".init-mine").getByRole("button", {name: "Send"}).click();
 	await expect(dm.getByLabel(`Initiative: ${names[2]}`, {exact: true})).toHaveValue("19");
@@ -278,8 +279,8 @@ export async function castAndConcentrate (table) {
 	await caster.getByRole("button", {name: `Cast ${spell}`, exact: true}).first().click();
 	const dialog = caster.getByRole("dialog");
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-	await expect(dialog.getByRole("status")).toContainText(`Cast with a ${table.slots}-level spell slot.`);
-	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+	await expect(caster.locator(".toast").last()).toContainText(`Cast with a ${table.slots}-level spell slot.`);
+	await expect(dialog).toHaveCount(0);
 	await openPage(dm, `/party/${id}`);
 	await expect(dm.getByRole("article", {name: names[1]})).toContainText(spell, {ignoreCase: true});
 	await openPage(dm, `/c/${ids[1]}/sheet`);

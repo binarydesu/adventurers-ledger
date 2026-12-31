@@ -64,6 +64,10 @@ test("lists: a long list opens at once, and the rest appears while you scroll, w
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await page.getByRole("button", {name: "+ Add item"}).click();
 	const rows = page.locator(".flist__table tbody tr");
+	// The list waits for a word, a filter or a click.
+	await expect(page.getByText("Type a name, or choose a filter.")).toBeVisible();
+	await expect(rows).toHaveCount(0);
+	await page.getByRole("button", {name: /^Show all \d+$/}).click();
 	await expect(rows.first()).toBeVisible();
 	// Only the first part is drawn. The count still names every entry.
 	expect(await rows.count()).toBeLessThan(400);

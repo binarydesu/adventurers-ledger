@@ -199,8 +199,8 @@ test("actions: standard actions, quick spells with their cast button, spells of 
 	await expect(dialog).toHaveCount(1);
 	await expect(dialog).toContainText("What the cast spends");
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-	await expect(dialog).toContainText("Cast with a 1st-level spell slot.");
-	await dialog.locator(".modal__close").click();
+	await expect(dialog).toHaveCount(0);
+	await expect(page.locator(".toast", {hasText: "Quick Word"})).toHaveText("Quick Word: Cast with a 1st-level spell slot.");
 
 	// The charges of the wand are one counter: in each row of its spells and in the resources.
 	const pressed = locator => locator.locator('.pip[aria-pressed="true"]');
@@ -261,7 +261,7 @@ test("actions: a cantrip rolls at once, a spell with a level asks for its slot, 
 	await bolt.click();
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+	await expect(dialog).toHaveCount(0);
 	await expect(used(slots)).toHaveCount(1);
 	await page.getByRole("tab", {name: "Spells"}).click();
 	const tab = page.locator(".spells-tab");

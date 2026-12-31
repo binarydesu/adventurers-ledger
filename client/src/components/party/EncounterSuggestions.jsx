@@ -2,8 +2,8 @@
 import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {allowedMonsters} from "../../lib/monster-list.js";
-import {DieIcon} from "../ui.jsx";
-import {suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
+import {DieIcon, SourceBadge} from "../ui.jsx";
+import {coreMonsters, suggestEncounters, suggestionPool, xpTable, DIFFICULTIES, SHAPES} from "@shared/engine/encounter.js";
 
 const capital = s => s[0].toUpperCase() + s.slice(1);
 
@@ -20,10 +20,11 @@ function Suggestion ({suggestion: s, hasMonsters, onUse, onRead, t}) {
 		<div className="enc-suggest__what">
 			<div>{s.monsters.map((m, i) => <span key={m.k}>
 				{i ? ", " : ""}{m.count}× <button type="button" className="rd__ref" onClick={() => onRead(m)}>{m.name}</button>{" "}
-				<span className="small muted">{t("enc.cr", {cr: m.cr})}</span>
+				<span className="small muted">{t("enc.cr", {cr: m.cr})}</span>{" "}<SourceBadge source={m.source} />
 			</span>)}</div>
 			<div className="small muted">
-				{t(`enc.shape.${s.shape}`)} · {t("enc.xp", {xp: s.result.xp.toLocaleString()})}{s.result.benchmark.deadly ? ` · ${t("enc.canBeDeadly")}` : ""}
+				{t(`enc.shape.${s.shape}`)} · {t("enc.xp", {xp: s.result.xp.toLocaleString()})}
+				{s.result.benchmark.deadly ? ` · ${t("enc.butDeadly", {rating: t(`enc.rating.${s.result.rating}`)})}` : ""}
 			</div>
 		</div>
 		<button type="button" className="btn btn-sm" onClick={() => onUse(s.monsters)}>{t(hasMonsters ? "enc.replace" : "enc.use")}</button>
@@ -44,10 +45,10 @@ export function Suggestions ({entries, levels, party, tables, hasMonsters, onUse
 	// Most suggestions come from the core books: the adventures have many monsters that fit only one place.
 	const policy = JSON.stringify(party.sourcePolicy || null);
 	const byBooks = useMemo(() => new Map([
-		["core", entries.filter(m => idx?.sourceById.get(m.source.toLowerCase())?.group === "core")],
+		["core", coreMonsters(entries, {ruleset: party.ruleset, bookOf: source => idx?.sourceById.get(source.toLowerCase())})],
 		["party", allowedMonsters(entries, JSON.parse(policy))],
 		["all", entries],
-	].filter(([, list], i, all) => list.length && (i === all.length - 1 || list.length < entries.length))), [entries, idx, policy]);
+	].filter(([, list], i, all) => list.length && (i === all.length - 1 || list.length < entries.length))), [entries, idx, policy, party.ruleset]);
 	const from = byBooks.has(books) ? books : "all";
 	const pool = useMemo(() => suggestionPool(byBooks.get(from) || [], {
 		ruleset: party.ruleset, xpOf: xpTable(tables), yearOf: source => idx?.sourceById.get(source.toLowerCase())?.edition,

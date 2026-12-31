@@ -19,6 +19,13 @@ function Origin ({from, ruleset, startRuleset, partyRuleset}) {
 	return <p className="small muted npc-origin">{lines.filter(Boolean).join(" ")}</p>;
 }
 
+/** Why another dialog cannot open yet, or null. An empty form has no marked field: it only waits for the name. */
+function wrongHint (form, errors) {
+	const wrong = Object.keys(errors);
+	if (!wrong.length) return null;
+	return wrong.length === 1 && wrong[0] === "name" && !form.name.trim() ? "side.nameFirst" : "side.wrong";
+}
+
 /**
  * `start` has the fields as the form opened, and `from` is the monster that the NPC is a copy of. The buttons call
  * `onPickPicture`, `onRating` (the dialog for another challenge rating) and `onMakeSidekick`.
@@ -55,7 +62,7 @@ export function NpcBasics ({fields, data, start, from, party, onPickPicture, onR
 		<Origin from={from} ruleset={data.ruleset} startRuleset={start.ruleset} partyRuleset={party.ruleset} />
 		{!data.sidekick && sidekickClasses(idx).length ? <div className="row side-make">
 			<LevelButton label={t("side.make")} disabled={wrong} onClick={onMakeSidekick} />
-			<span className="small muted">{t(wrong ? "side.wrong" : "side.makeHint")}</span>
+			<span className="small muted">{t(wrongHint(form, errors) || "side.makeHint")}</span>
 		</div> : null}
 	</Group>;
 }

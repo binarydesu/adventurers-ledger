@@ -70,7 +70,7 @@ test.describe("a blocked entry and its links", () => {
 			const panel = page.locator(".panel", {hasText: "Links to your 5etools website"});
 			await panel.getByLabel("Website address").fill(address);
 			const saved = page.waitForResponse(r => r.url().endsWith("/api/admin/website") && r.ok());
-			await panel.getByRole("button", {name: "Save"}).click();
+			await panel.getByLabel("Website address").press("Enter");
 			await saved;
 		};
 		await setWebsite("https://someone:secret@5e.example.org/tools");

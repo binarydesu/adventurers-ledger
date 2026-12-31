@@ -306,3 +306,29 @@ test("mobile: pages fit a phone screen", async () => {
 	await page.screenshot({path: "test-results/mobile-spells.png", fullPage: false});
 	await page.setViewportSize({width: 1280, height: 720});
 });
+
+test("keyboard: the arrow keys change the tab of the sheet, and the first stop of the page leads past the menu", async () => {
+	await page.goto("/#/");
+	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();
+	await page.reload(); // so the Tab key starts at the top of the page
+	const tab = name => page.getByRole("tab", {name, exact: true});
+	await expect(tab("Main")).toHaveAttribute("aria-selected", "true");
+	await page.evaluate(() => document.activeElement?.blur());
+	await page.locator("body").press("Tab");
+	const skip = page.getByRole("button", {name: "Skip to the content"});
+	await expect(skip).toBeFocused();
+	await expect(skip).toBeInViewport();
+	await skip.press("Enter");
+	await expect(tab("Main")).toBeFocused();
+	await page.keyboard.press("ArrowRight");
+	await expect(tab("Spells")).toBeFocused();
+	await expect(tab("Spells")).toHaveAttribute("aria-selected", "true");
+	await expect(page.getByRole("tabpanel", {name: "Spells"})).toBeVisible();
+	await page.keyboard.press("End");
+	await expect(page.getByRole("tab").last()).toBeFocused();
+	await page.keyboard.press("ArrowRight");
+	await expect(tab("Main")).toBeFocused();
+	// The name of the app is a link, so the keyboard reaches it too.
+	await page.getByRole("link", {name: "Adventurer's Ledger", exact: true}).press("Enter");
+	await expect(page).toHaveURL(/#\/$/);
+});

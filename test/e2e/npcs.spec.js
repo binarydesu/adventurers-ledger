@@ -819,7 +819,7 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 		await pictures.getByPlaceholder("Search monsters...").fill(name);
 		await pictures.locator("tbody tr", {hasText: name}).first().getByRole("button", {name: "Use picture"}).click();
 	};
-	await picture.getByRole("button", {name: "Choose a monster"}).click();
+	await picture.getByRole("button", {name: "Take it from a monster"}).click();
 	await use("Test Dragon");
 	await expect(dm.locator(".toast").last()).toContainText("Test Dragon has no picture in your data.");
 	await use("Test Goblin");
@@ -835,7 +835,7 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await form.getByLabel("Name", {exact: true}).fill("Baron Vesper");
 	await picture.getByRole("button", {name: "Remove"}).click();
 	await expect(picture.locator(".token")).toHaveCount(0);
-	await picture.getByRole("button", {name: "Choose a monster"}).click();
+	await picture.getByRole("button", {name: "Take it from a monster"}).click();
 	await use("Test Goblin");
 	await form.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();

@@ -9,7 +9,7 @@ import {SourcesDialog, sourcesText} from "../components/sources/SourcePicker.jsx
 import {BlockedParts} from "../components/sources/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {Confirm, Icon, PageWait, SourceBadge} from "../components/ui.jsx";
-import {STEPS, stepOf} from "../lib/builder-steps.js";
+import {STEPS, stepLabel, stepOf} from "../lib/builder-steps.js";
 import {DetailsEditor} from "../components/DetailsEditor.jsx";
 import {availableOptions} from "@shared/engine/randomize.js";
 import {equipmentMissing} from "@shared/engine/equipment.js";
@@ -52,7 +52,7 @@ const STEP_PARTS = {
 };
 
 /** The list of the steps, with the number of open decisions of each. */
-function StepNav ({id, step, counts}) {
+function StepNav ({id, step, counts, ruleset}) {
 	const t = useT();
 	const list = useRef(null);
 	// On a narrow window, the list is wider than the window. The current step goes to the middle, so the steps beside it show too.
@@ -64,7 +64,7 @@ function StepNav ({id, step, counts}) {
 	const badge = s => (counts[s] ? <span className="badge-open">{counts[s]}</span> : <span className="badge-done">{"✓"}</span>);
 	return <nav className="steps" ref={list} aria-label={t("builder.steps")}>
 		{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""} aria-current={s === step ? "step" : undefined}>
-			<span>{i + 1}. {t(`builder.step.${s}`)}</span>
+			<span>{i + 1}. {t(stepLabel(s, ruleset))}</span>
 			{s === "review" ? null : badge(s)}
 		</a>)}
 	</nav>;
@@ -97,6 +97,8 @@ export function BuilderPage ({id, step: rawStep}) {
 	};
 	const Step = STEP_PARTS[step] || ClassStep;
 	const {sheet} = C.result;
+	// The step "Review" shows the whole character itself.
+	const isReview = step === "review";
 	const summary = [sheet.species?.name, sheet.classes.map(c => `${c.name} ${c.level}`).join(" / "), sheet.background?.name].filter(Boolean).join(" · ");
 	const discard = async () => {
 		setDiscarding(false);
@@ -111,18 +113,17 @@ export function BuilderPage ({id, step: rawStep}) {
 	let saved = null;
 	if (C.unsaved) saved = <span className="small text-danger" role="status">{t("common.notSaved")}</span>;
 	else if (C.saving) saved = <span className="small muted">{t("common.saving")}</span>;
-	return <div className="builder">
-		<StepNav id={id} step={step} counts={counts} />
+	return <div className={`builder${isReview ? " builder--review" : ""}`}>
+		<StepNav id={id} step={step} counts={counts} ruleset={C.char.ruleset} />
 		<div className="builder__main">
 			<div className="row mb">
-				<h2 className="section-title grow" style={{margin: 0}}>{t(`builder.step.${step}`)}</h2>
+				<h2 className="section-title grow" style={{margin: 0}}>{t(stepLabel(step, C.char.ruleset))}</h2>
 				{saved}
 				{C.party ? <span className="pill">{t("sheet.party", {name: C.party.name})}</span> : null}
 				<button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setSources(true)}>{sourcesText(t, C.policy)}</button>
 				<SourceBadge source={C.char.ruleset} />
-				{newCharacterId.is(id) ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setDiscarding(true)}>
-					<Icon name="trash" size={16} /> {t("builder.discard")}
-				</button> : null}
+				{newCharacterId.is(id) ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={t("builder.discard")}
+					title={t("builder.discard")} onClick={() => setDiscarding(true)}><Icon name="trash" size={16} /></button> : null}
 			</div>
 			{discarding
 				? <Confirm action={t("builder.discard")} message={t("builder.discardConfirm", {name: C.char.name})} onNo={() => setDiscarding(false)}
@@ -132,13 +133,13 @@ export function BuilderPage ({id, step: rawStep}) {
 			<SaveConflicts C={C} />
 			<BlockedParts key={id} id={id} char={C.char} party={C.party} />
 			{/* Narrow screens have no side column: the summary folds open here instead. */}
-			<details className="preview-fold">
+			{isReview ? null : <details className="preview-fold">
 				<summary>{t("builder.summary")}: {summary || "—"}</summary>
 				<Preview result={C.result} char={C.char} />
-			</details>
+			</details>}
 			<Step ctx={ctx} />
 			<ActionBar id={id} step={step} result={C.result} counts={counts} marked={marked} nudged={nudged} setNudged={setNudged} />
 		</div>
-		<Preview result={C.result} char={C.char} />
+		{isReview ? null : <Preview result={C.result} char={C.char} />}
 	</div>;
 }

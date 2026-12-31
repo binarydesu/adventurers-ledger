@@ -511,6 +511,9 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	// The other characters have no value yet.
 	await master.getByRole("dialog").getByRole("button", {name: "Start without them"}).click();
 	await expect(player.locator(".init-row.current")).toContainText("Pim Player");
+	// In the fight, the form of a player with a value is folded.
+	await expect(player.getByRole("button", {name: /Roll in the app/})).toBeHidden();
+	await player.getByText("Pim Player: initiative 18. Change it").click();
 	await player.getByRole("button", {name: /Roll in the app/}).click();
 	await expect(player.locator(".init-mine")).toContainText(/Sent: -?\d+/);
 	// Only the DM has the stat block of a monster. The player sees the name as text.

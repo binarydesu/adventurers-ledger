@@ -86,19 +86,20 @@ export function SourcesDialog ({char, party, update, onClose}) {
 	const t = useT();
 	const [policy, setPolicy] = useState(char.sourcePolicy || ALL);
 	const problem = sourcesProblem(t, policy);
-	if (party) return <Modal title={t("party.sources")} onClose={onClose}
-		footer={<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>}>
+	const footer = <>
+		{party ? null : <span className={`small grow ${problem ? "text-danger" : "muted"}`} role="status">{problem || t("sources.autosave")}</span>}
+		<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>
+	</>;
+	if (party) return <Modal title={t("party.sources")} onClose={onClose} footer={footer}>
 		<p>{t("sources.byParty", {party: party.name})}</p>
 	</Modal>;
-	return <Modal wide title={t("party.sources")} onClose={onClose} footer={<>
-		{problem ? <span className="small text-danger grow" role="status">{problem}</span> : null}
-		<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-		<button type="button" className="btn btn-primary" disabled={Boolean(problem)} onClick={() => {
-			update({...char, sourcePolicy: policy});
-			onClose();
-		}}>{t("common.save")}</button>
-	</>}>
+	// Each choice counts at once. One that cannot work, such as an empty list, waits until it can.
+	const change = next => {
+		setPolicy(next);
+		if (!sourcesProblem(t, next)) update({...char, sourcePolicy: next});
+	};
+	return <Modal wide title={t("party.sources")} onClose={onClose} footer={footer}>
 		<p className="small muted">{t("sources.hint")}</p>
-		<SourcePicker policy={policy} ruleset={char.ruleset} onChange={setPolicy} />
+		<SourcePicker policy={policy} ruleset={char.ruleset} onChange={change} />
 	</Modal>;
 }

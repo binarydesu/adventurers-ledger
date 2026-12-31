@@ -41,10 +41,11 @@ export function AppProvider ({children}) {
 		storage.set("ledger.night", night);
 	}, [night]);
 
-	const toast = useCallback((message, kind = "info") => {
+	/** `time` is how long the message stays, in ms. */
+	const toast = useCallback((message, kind = "info", time = kind === "error" ? 7000 : 3500) => {
 		const id = ++toastId;
 		setToasts(t => [...t, {id, message, kind}]);
-		setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), kind === "error" ? 7000 : 3500);
+		setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), time);
 	}, []);
 
 	const reloadSession = useCallback(async () => {

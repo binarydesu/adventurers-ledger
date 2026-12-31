@@ -4,7 +4,7 @@ import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 import {fmtMod} from "../../shared/util.js";
-import {createPdf, winAnsi, measure, wrap, pdfString, LIMITS} from "../../shared/pdf/pdf.js";
+import {createPdf, cutText, winAnsi, measure, wrap, pdfString, LIMITS} from "../../shared/pdf/pdf.js";
 import {buildSheetPdf, pdfFileName, SHEET_LIMITS} from "../../shared/pdf/sheet-pdf.js";
 import {t} from "../../client/src/i18n/index.js";
 
@@ -361,4 +361,10 @@ test("pdfFileName: safe names", () => {
 	assert.equal(pdfFileName("日本"), "character.pdf");
 	assert.ok(pdfFileName("x".repeat(500)).length <= 64);
 	assert.doesNotMatch(pdfFileName("a\\b/c:d*e?\"<>|"), /[\\/:*?"<>|]/);
+});
+
+test("pdf: a name that is too long for its box ends with a sign, and a fitting one stays", () => {
+	assert.equal(cutText("Trophy of a fallen enemy", 24), "Trophy of a fallen enemy");
+	assert.equal(cutText("Trophy of a fallen enemy", 12), "Trophy of a…");
+	assert.equal(cutText(null, 5), "");
 });

@@ -3,6 +3,14 @@ import {rootOf} from "../../../shared/engine/decisions.js";
 
 export const STEPS = ["class", "background", "species", "abilities", "equipment", "spells", "details", "review"];
 
+/** The key of the name of a step in en.js. The books of the 2014 rules have races, and those of 2024 have species. */
+export const stepLabel = (step, ruleset) => `builder.step.${step === "species" && ruleset === "2014" ? "race" : step}`;
+
+/** The featureType of the Pact Boon. Many invocations ask for one, so the player chooses it before them. */
+const PACT_BOON = "PB";
+/** Pools in the order in which a player can answer them. */
+export const inOrder = pools => [...pools.filter(p => p.types?.includes(PACT_BOON)), ...pools.filter(p => !p.types?.includes(PACT_BOON))];
+
 /** A Decision that starts with something from the DM, also behind a feat or an option. It stands in the part "From your DM". */
 export const isExtra = c => rootOf(c)?.type === "extra";
 

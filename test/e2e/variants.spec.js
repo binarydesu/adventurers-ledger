@@ -219,8 +219,8 @@ test("party settings: with spell points, a cast spends points, and without them 
 		await expect(dialog.getByText("1st-level slot: 2 spell points (12 of 14 left)")).toBeVisible();
 		await dialog.getByText("2nd-level slot: 3 spell points").click();
 		await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-		await expect(dialog.getByRole("status")).toContainText("Cast at 2nd level for 3 spell points.");
-		await dialog.getByRole("button", {name: "Close", exact: true}).last().click();
+		await expect(page.locator(".toast").last()).toContainText("Cast at 2nd level for 3 spell points.");
+		await expect(dialog).toHaveCount(0);
 		await expect(panel.locator(".counter")).toContainText("9 / 14");
 		await panel.getByRole("button", {name: "Give a 1st-level spell slot back"}).click();
 		await expect(panel.locator(".counter")).toContainText("11 / 14");

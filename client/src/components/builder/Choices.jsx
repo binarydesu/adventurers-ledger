@@ -13,6 +13,7 @@ import {prerequisiteText} from "@shared/prerequisite.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../../lib/format.js";
+import {inOrder} from "../../lib/builder-steps.js";
 import {sourceText} from "../../lib/source-text.js";
 import {
 	FilterList, featColumns, featFilterDefs, featRow, optionalFeatureColumns, optionalFeatureFilterDefs, optionalFeatureRow,
@@ -399,11 +400,11 @@ function RandomButton ({decision, ids, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx} = useApp();
 	const [asking, setAsking] = useState(false);
-	const lastRandom = useRef([]); // the parts of the last random answer: they are no choice of the player
+	const lastRandom = useRef([]); // the parts of the last random answers: they are no choice of the player
 	const isOwn = partsOf(decision.value).some(part => !lastRandom.current.includes(part));
 	const randomize = () => {
 		const {char: next, result} = fill(char, idx, {ids, sourcePolicy});
-		lastRandom.current = partsOf([...result.choices, ...result.pools].find(d => d.id === decision.id)?.value);
+		lastRandom.current = [...result.choices, ...result.pools].filter(d => ids.includes(d.id)).flatMap(d => partsOf(d.value));
 		setAsking(false);
 		onChange(next);
 	};
@@ -412,6 +413,15 @@ function RandomButton ({decision, ids, char, onChange, sourcePolicy}) {
 		{asking ? <Confirm action={t("common.random")} message={t("common.randomConfirm", {name: t(decision.labelKey, decision.params)})}
 			onNo={() => setAsking(false)} onYes={randomize} /> : null}
 	</>;
+}
+
+const WAY_END = /:alt$/;
+const isAbilityWay = ({type, id}) => type === "alt" && id.endsWith(":ability:alt");
+
+/** The decisions of one box, for one random answer. The increase itself opens only when its way is known. */
+function randomIds (choice, way) {
+	if (way) return [way.id, choice.id];
+	return isAbilityWay(choice) ? [choice.id, choice.id.replace(WAY_END, "")] : [choice.id];
 }
 
 /**
@@ -445,7 +455,7 @@ export function ChoiceCard ({choice, way = null, rule = null, folded = false, ch
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen}
 			entityOf={comparable.entityOf} onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
-			{choice.optional ? null : <RandomButton decision={choice} ids={way ? [way.id, choice.id] : [choice.id]} char={char} onChange={onChange}
+			{choice.optional ? null : <RandomButton decision={choice} ids={randomIds(choice, way)} char={char} onChange={onChange}
 				sourcePolicy={sourcePolicy} />}
 		</div>
 		<ChoiceHelp help={choice.help} />
@@ -595,7 +605,7 @@ export function ChoiceList ({result, char, onChange, filter, poolFilter, sourceP
 	// The way to increase the ability scores and the abilities are one question for the player, so they share a box.
 	const wayOf = c => (c.type === "ability" ? result.choices.find(w => w.id === `${c.id}:alt`) : null);
 	const inBox = new Set(choices.map(c => wayOf(c)?.id));
-	const pools = result.pools.filter(p => (poolFilter ? poolFilter(p) : false));
+	const pools = inOrder(result.pools.filter(p => (poolFilter ? poolFilter(p) : false)));
 	if (!choices.length && !pools.length) return <p className="muted">{emptyText ?? t("builder.noDecisions")}</p>;
 	const all = [...choices.filter(c => !inBox.has(c.id)), ...pools];
 	const shown = classFirst ? [...all.filter(isOfClass), ...all.filter(d => !isOfClass(d))] : all;
@@ -603,7 +613,7 @@ export function ChoiceList ({result, char, onChange, filter, poolFilter, sourceP
 	return <div className="choices">{shown.map(d => {
 		const shared = {rule: ruleOf(d, result, idx), folded: classFirst && d !== unfolded, char, onChange, sourcePolicy};
 		if (pools.includes(d)) return <PoolCard key={d.id} pool={d} {...shared} />;
-		const key = d.type === "alt" && d.id.endsWith(":ability:alt") ? d.id.slice(0, -4) : d.id;
+		const key = isAbilityWay(d) ? d.id.replace(WAY_END, "") : d.id;
 		return <ChoiceCard key={key} choice={d} way={wayOf(d)} {...shared} />;
 	})}</div>;
 }
