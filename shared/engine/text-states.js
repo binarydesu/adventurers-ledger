@@ -45,7 +45,7 @@ const PICKS_AT_REST = /\b(?:choose|choice|gains?|chosen|pick)\b/i;
 
 const RAGING = "(?:while|when) (?:you(?:'re| are) )?raging|while (?:in|under) (?:a|your) rage|(?:while|when|as long as) your rage is active"
 	+ "|during (?:your|a) rage|(?:while|when) you rage|until (?:your|the) rage ends";
-const LASTING = "(?:is|are) (?:active|summoned|present|manifested|out|raised|in effect)|(?:lasts?|exists?|remains?(?: active)?)";
+const LASTING = "(?:is|are) (?:active|summoned|present|manifested|grown|unfurled|out|raised|in effect)|(?:lasts?|exists?|remains?(?: active)?)";
 const SOMETHING = "[A-Za-z][A-Za-z' -]{0,40}?";
 const IN_STATE = [
 	RAGING,

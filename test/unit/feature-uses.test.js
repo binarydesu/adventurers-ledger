@@ -290,3 +290,13 @@ test("a spell that the player picks once until a rest has one use, and one of se
 		assert.deepEqual(uses("You can cast each of {@spell alarm} and {@spell bane} without a spell slot."), []);
 	}
 });
+
+test("the words 'after a rest' and 'before using it again' are a limit too, in both rules", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const uses = text => sheetWith([["Gift", text]], {ruleset}).resources.filter(({name}) => name === "Gift").map(({max, recharge}) => [max, recharge]);
+		assert.deepEqual(uses("You can use this trait twice, and regain all expended uses after a short or long rest."), [[2, "short"]]);
+		assert.deepEqual(uses("You can shine a number of times equal to your proficiency bonus, regaining all uses after a long rest."), [[3, "long"]]);
+		assert.deepEqual(uses("After using this ability, you must finish a long rest before using it again."), [[1, "long"]]);
+		assert.deepEqual(uses("After using this trait, you must take a short or long rest before doing so, again."), [[1, "short"]]);
+	}
+});

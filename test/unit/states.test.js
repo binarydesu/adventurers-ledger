@@ -237,3 +237,8 @@ test("a sentence for the duration counts also behind one with a value of its own
 	const {resist, speed} = sheet([dust], {"state-dust": "on"});
 	assert.deepEqual([resist, speed.fly], [["cold"], 30]);
 });
+
+test("wings that grow for a time are a switch, in both rules", () => {
+	const wings = named("Wings", "As a bonus action, your small wings grow for 10 minutes. While your wings are grown, you have a fly speed equal to your speed.");
+	for (const ruleset of RULESETS) assert.deepEqual([{}, {"state-wings": "on"}].map(modes => sheet([wings], modes, {ruleset}).speed.fly), [undefined, 30]);
+});

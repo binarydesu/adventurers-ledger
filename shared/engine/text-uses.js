@@ -27,7 +27,7 @@ const TIMES = `(once|twice|(?:two|three|four|five|six|\\d) times|a (?:total )?nu
 const DO = "(?:(?!\\b(?:either|one of|each|times|once|twice|level|cast an?|cast one|cast any)\\b)[^,.:;]){1,80}?";
 const ALL_EXPENDED = `(?:(?:(?:all|any)(?: of)? )?(?:your )?expended uses|all uses)(?: of (?:it|${THIS}))?`;
 const ALL_BACK = `(?:regain|recover) ${ALL_EXPENDED}`;
-const AT_REST = `(?:when you finish|upon finishing|after finishing) ${REST}`;
+const AT_REST = `(?:when you finish|upon finishing|after finishing|after) ${REST}`;
 /** Words behind the number that do not change it. */
 const NOT_ALWAYS = "(?:, but (?:you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll)|a use is expended only if [^,.]{1,40}))?";
 const PER_TURN = "(?: but only once per turn| \\(but no more than once per turn\\))?";
@@ -81,6 +81,7 @@ const RULES = complete([
 		m => ({times: "once", rest: m[2]}),
 	],
 	[`(?:once|after) you ${DO}, you must [^,.:;]{1,60} or (?:finish|take) ${REST} before ${USE_AGAIN}`, m => ({times: "once", rest: m[1]})],
+	[`after using ${THIS}, you must (?:finish|take) ${REST} before (?:doing so|using it),? again`, m => ({times: "once", rest: m[1]})],
 	[`to use ${THIS} again, you must (?:finish|take) ${REST}${OR_ELSE}`, m => ({times: "once", rest: m[1]})],
 	// "If the attack hits, it deals its normal damage, and you can't use this trait again until you finish a long rest."
 	[`if the attack hits, [^.]{1,240},? and ${AGAIN}`, m => ({times: "once", rest: m[1] || m[2]})],
