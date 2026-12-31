@@ -16,20 +16,29 @@ function tableValue (cls, label, level) {
 
 const groupsOf = caster => [...(caster.classTableGroups || []), ...(caster.subclassTableGroups || [])].filter(Boolean);
 
-/** The number in a cell, such as 3 in 3 and "3rd". 0 for a dash and for an empty cell. In "3+1", the slot after the plus is only for some spells. */
+/** The number in a cell, such as 3 in 3 and "3rd". 0 for a dash and for an empty cell. */
 const numberIn = cell => (typeof cell === "number" ? cell : parseInt(stripTags(String(cell ?? "")), 10) || 0);
+
+/** The slots in a cell. "2+1" is 3: homebrew writes slots with an extra use apart, and they also cast every other spell. */
+const slotsIn = cell => String(cell ?? "").split("+").reduce((sum, part) => sum + numberIn(part), 0);
+
+/** The labels of the columns with a cell. A label that is there twice by mistake makes the rows shorter than the labels. */
+function labelsOfCells ({colLabels, rows}) {
+	const labels = (colLabels || []).map(labelOf);
+	return rows?.[0]?.length < labels.length ? [...new Set(labels)] : labels;
+}
 
 /**
  * The slots in a table with plain columns "1st", "2nd", "3rd", …, as homebrew writes them, also between other columns.
  * null when a column is missing between them.
  */
 function plainSlots (groups, level) {
-	for (const {colLabels, rows} of groups) {
-		const labels = (colLabels || []).map(labelOf);
+	for (const group of groups) {
+		const labels = labelsOfCells(group);
 		const columns = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th"].map(label => labels.indexOf(label));
 		const count = columns.findLastIndex(column => column >= 0) + 1;
 		if (count < 2 || columns.slice(0, count).includes(-1)) continue;
-		return columns.slice(0, count).map(column => numberIn(rows?.[level - 1]?.[column]));
+		return columns.slice(0, count).map(column => slotsIn(group.rows?.[level - 1]?.[column]));
 	}
 	return null;
 }
