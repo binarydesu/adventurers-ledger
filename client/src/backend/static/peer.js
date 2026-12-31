@@ -7,6 +7,10 @@ const PREFIX = "ledger-";
 const OPEN_MS = 20_000;
 /** A direct connection that works is there in this time in most networks. Else a new one tries it again. */
 const FIRST_TRY_MS = 6000;
+/** The broker answers in a second or two. After this time, the DM reads that the table cannot open. */
+const BROKER_MS = 10_000;
+/** The errors of PeerJS that are about the way to the broker, and not about the other browser. */
+const BROKER_ERRORS = new Set(["network", "server-error", "socket-error", "socket-closed"]);
 let library = null;
 
 /** The library loads only when somebody opens or joins a table. */
@@ -45,27 +49,46 @@ function lineOf (conn) {
 	return line;
 }
 
+/** The error of PeerJS when the browser found no way. PeerJS then lets go of the WebRTC connection. */
+const GAVE_UP = "negotiation-failed";
+
+/**
+ * Why no connection came: "broker" when the broker does not answer, and "blocked" when the browser of the DM answered
+ * over the broker, but no direct way between the two opened. Undefined when there is no table, or nobody knows.
+ */
+function reasonOf (error, hasBroker, conn) {
+	if (BROKER_ERRORS.has(error.type) || (!error.type && !hasBroker)) return "broker";
+	return conn?.peerConnection?.remoteDescription ? "blocked" : undefined;
+}
+
+/** An error of this function has a `reason`, see reasonOf. */
 function connectOnce (id, ms) {
 	const peer = new globalThis.Peer();
+	let conn = null;
+	let hasBroker = false;
 	return new Promise((resolve, reject) => {
 		let settled = false;
 		const fail = e => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
+			e.reason ||= reasonOf(e, hasBroker, conn);
 			peer.destroy();
 			reject(e);
 		};
 		const timer = setTimeout(() => fail(new Error("No answer")), ms);
 		peer.on("error", fail);
 		peer.on("open", () => {
-			const conn = peer.connect(PREFIX + id, {serialization: "raw", reliable: true});
+			hasBroker = true;
+			conn = peer.connect(PREFIX + id, {serialization: "raw", reliable: true});
 			const line = lineOf(conn);
 			const close = line.close;
 			line.close = () => {
 				close();
 				peer.destroy();
 			};
+			// The callers know only the types of the broker, so this error has no type.
+			conn.on("error", e => e.type === GAVE_UP && fail(Object.assign(new Error("No direct way"), {reason: "blocked"})));
 			conn.on("open", () => {
 				settled = true;
 				clearTimeout(timer);
@@ -87,10 +110,15 @@ export function createTransport (site) {
 			const end = error => {
 				if (ended) return;
 				ended = true;
+				clearTimeout(brokerTimer);
 				peer.destroy();
 				onEnd(error);
 			};
-			peer.on("open", onOpen);
+			const brokerTimer = setTimeout(() => end(new Error("The broker does not answer")), BROKER_MS);
+			peer.on("open", () => {
+				clearTimeout(brokerTimer);
+				onOpen();
+			});
 			peer.on("connection", conn => {
 				// Only plain texts. The other formats of PeerJS collect and unpack data before anybody checks who sent it.
 				if (conn.serialization !== "raw") return void conn.close();
@@ -110,6 +138,7 @@ export function createTransport (site) {
 			});
 			return () => {
 				ended = true;
+				clearTimeout(brokerTimer);
 				peer.destroy();
 			};
 		},

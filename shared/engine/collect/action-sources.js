@@ -1,5 +1,6 @@
 // The features that the action list reads, and how it finds a feature that only the text of another one names.
 import {getClassFeature, getSubclassFeature} from "../data-index.js";
+import {traitOptions} from "../species.js";
 import {lc} from "../../util.js";
 
 /** The level in a reference, "name|class|source|level" or "name|class|source|subclass|source|level". */
@@ -19,13 +20,21 @@ function referencedFeature ({rules, features, classes}, ref, parent) {
 	return features.has(found) ? null : found;
 }
 
+/** A trait without the lists of options from which the player picks for good. A picked option is a feature of its own. */
+function withoutTraitOptions (feature) {
+	const lists = traitOptions(feature);
+	if (!lists.length) return feature;
+	return {...feature, entries: feature.entries.filter(entry => entry?.type !== "list")};
+}
+
 /**
  * {features, expand(ref, parent)} for the action list. With a pick, the other options of a Mode are not in it.
  * It gets the collectors `rules`, `features`, `classes` and `modes`.
  */
 export function actionSources ({rules, features, classes, modes}) {
+	const all = features.all.map(withoutTraitOptions);
 	const expand = (ref, parent) => referencedFeature({rules, features, classes}, ref, parent);
-	if (!modes.hasPick()) return {features: features.all, expand};
+	if (!modes.hasPick()) return {features: all, expand};
 	const shown = (feature, classKey) => {
 		const picked = modes.pickedIn(feature, classKey);
 		return picked ? {...feature, entries: picked.parts.shown(picked.mode.value)} : feature;
@@ -33,7 +42,7 @@ export function actionSources ({rules, features, classes, modes}) {
 	// The features of a class without a pick keep their rows.
 	const hidden = new Set(modes.idle.filter(f => modes.hasPick(f.classKey)));
 	return {
-		features: features.all.filter(f => !hidden.has(f)).map(f => shown(f, f.classKey)),
+		features: all.filter((f, i) => !hidden.has(features.all[i])).map(f => shown(f, f.classKey)),
 		expand: (ref, parent) => shown(expand(ref, parent), parent.classKey),
 	};
 }

@@ -263,3 +263,40 @@ test("the free use of a spell that is only in the text has a counter, but not wh
 	assert.equal(usesOf("You learn a spell of your choice.", free), null);
 	assert.equal(usesOf("You learn {@spell glow|HB} and {@spell shine|HB}.", free), null);
 });
+
+test("the things that a feature makes are a stock with a number, when the feature has no other limit", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const stock = (...entries) => counters([["Glow", ...entries]], {ruleset});
+		assert.deepEqual(stock("Whenever you finish a long rest, you can create a number of glass lamps equal to your proficiency bonus."), ["Glow 3/long"]);
+		assert.deepEqual(stock("With one hour of work or when you finish a long rest, you can cook a number of cakes equal to your proficiency bonus."), ["Glow 3/long"]);
+		assert.deepEqual(stock("When you finish a Short or Long Rest, you can use Glass Tools to make a number of lamps equal to your Charisma modifier (minimum of one)."), ["Glow 3/short"]);
+		assert.deepEqual(stock("With 1 hour of work using a kit and 5 gp, you can create a number of doses of oil equal to your proficiency bonus."), ["Glow 3/none"], "the player counts them");
+		assert.deepEqual(stock("Whenever you finish a long rest, you can prepare a number of spells equal to your proficiency bonus."), []);
+		assert.deepEqual(stock("You can use this feature twice.", LONG, "When you finish a long rest, you can make a number of lamps equal to your proficiency bonus."), ["Glow 2/long"]);
+	}
+});
+
+test("a ritual that comes back when a long rest starts has a counter", () => {
+	const text = "Once you perform the ritual, you can't do so again until you start a long rest";
+	assert.equal(usesOf(`${text}.`), "1/long");
+	assert.equal(usesOf(`${text}, and you know the chosen spell until you start a long rest.`), "1/long");
+});
+
+test("a spell that the player picks once until a rest has one use, and one of several named spells has none", () => {
+	const once = "Once you cast a spell using this feature, you can't do so again until you finish a long rest.";
+	for (const ruleset of ["2014", "2024"]) {
+		const uses = text => sheetWith([["Gift", text, once]], {ruleset}).resources.filter(({name}) => name === "Gift").map(({max, recharge}) => [max, recharge]);
+		assert.deepEqual(uses("You can cast {@spell alarm} without a spell slot."), [[1, "long"]]);
+		assert.deepEqual(uses("You can cast each of {@spell alarm} and {@spell bane} without a spell slot."), []);
+	}
+});
+
+test("the words 'after a rest' and 'before using it again' are a limit too, in both rules", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const uses = text => sheetWith([["Gift", text]], {ruleset}).resources.filter(({name}) => name === "Gift").map(({max, recharge}) => [max, recharge]);
+		assert.deepEqual(uses("You can use this trait twice, and regain all expended uses after a short or long rest."), [[2, "short"]]);
+		assert.deepEqual(uses("You can shine a number of times equal to your proficiency bonus, regaining all uses after a long rest."), [[3, "long"]]);
+		assert.deepEqual(uses("After using this ability, you must finish a long rest before using it again."), [[1, "long"]]);
+		assert.deepEqual(uses("After using this trait, you must take a short or long rest before doing so, again."), [[1, "short"]]);
+	}
+});

@@ -87,7 +87,7 @@ test("the armor model of the armorer gives its speed and its counters, and only 
 	const INT = {abilities: {method: "manual", base: {str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10}, rolled: null}};
 	const at = (cls, sub, level, pick) => result(cls, `${cls}|${sub}`, level, {...INT, state: {...newCharacter({}).state, ...(pick ? {modes: {[`armor-model:${cls}`]: pick}} : {})}});
 	const uses = (cls, sub, level, pick) => {
-		const plain = new Set(["Flash of Genius", "Tinker's Magic", "Magic Item Tinker: Drain Magic Item", "Magic Item Tinker: Transmute Magic Item"]);
+		const plain = new Set(["Flash of Genius", "Spell-Storing Item", "Tinker's Magic", "Magic Item Tinker: Drain Magic Item", "Magic Item Tinker: Transmute Magic Item"]);
 		const {speed, resources} = at(cls, sub, level, pick).sheet;
 		return [speed.walk, ...resources.filter(r => !plain.has(r.name)).map(r => `${r.name} ${r.max}`)];
 	};

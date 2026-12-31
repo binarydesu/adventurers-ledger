@@ -5,13 +5,16 @@ import {isAway} from "../../lib/table.js";
 import {TableBox} from "./TableBox.jsx";
 import {variantNames} from "./Variants.jsx";
 
+/** The states of a table that is not there. In all others, the table can be open, and only the way to it fails. */
+const CLOSED = ["offline", "refused", "waiting", "off"];
+
 /** `connected` says whether the live events arrive. `table` is the table of the static edition, or null. */
 export function PartyHead ({party, table, onTable, connected}) {
 	const t = useT();
 	const {id} = party;
 	const isDm = party.role === "dm";
 	let dot;
-	if (isAway(table)) dot = [false, t(table.state === "connecting" ? "party.offline" : "table.dot.closed")];
+	if (isAway(table)) dot = [false, t(CLOSED.includes(table.state) ? "table.dot.closed" : "party.offline")];
 	else dot = [connected, t(connected ? "party.live" : "party.offline")];
 	let tableLine = null;
 	if (DEMO) tableLine = <p className="small muted">{t("demo.table")}</p>;

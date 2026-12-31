@@ -288,7 +288,8 @@ calls an open party a *table*. The table is open only while the browser of the D
 
 `static/peer.js` uses the library PeerJS. The DM registers the address `ledger-<code>` at the public broker of PeerJS.
 The players ask the broker for this address. After that, WebRTC connects the two browsers. If a direct way is not
-possible, a relay of PeerJS passes the encrypted data on.
+possible, the two browsers cannot play at one table, and the player reads this. The app has no relay: the settings of
+PeerJS name two relay servers, but on 2026-12-31 their names had no address.
 
 An invite link is `<code>.<secret>?p=<settings>`. The code is the address. The secret never goes over the connection.
 
@@ -417,6 +418,7 @@ The test page and the real page have the same origin, so they would share one st
 | `test/hosted/demo.spec.js` | The demo, and that it leaves the data of the user alone |
 | `test/hosted/parts.spec.js` | The pages and dialogs that load later, also when they do not load |
 | `test/hosted/closed-table.spec.js` | The invite link while the table is closed: rules data, homebrew, and the later join |
+| `test/hosted/no-connection.spec.js` | What the DM and the player read when the broker is silent, or when no direct way opens |
 | `test/hosted/keep.spec.js` | The ways to keep the characters |
 | `test/hosted/offline.spec.js` | The service worker, with two versions of the page |
 | `test/hosted/phone.spec.js` | All pages and dialogs in the size of a phone |

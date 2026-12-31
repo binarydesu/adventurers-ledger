@@ -103,7 +103,7 @@ test("a rest ends the effects, and the preview names them", () => {
 });
 
 test("the dialog offers only spells of the data, with the version of the ruleset first", () => {
-	assert.deepEqual(offeredSpellEffects(idx, "2024").map(e => [e.key, e.concentration]), [["bane|phb", true], ["bless|xphb", true], ["foresight|xphb", false], ["guidance|xphb", true], ["shield|xphb", false]]);
+	assert.deepEqual(offeredSpellEffects(idx, "2024").map(e => [e.key, e.concentration]), [["bane|phb", true], ["bless|xphb", true], ["foresight|xphb", false], ["guidance|xphb", true], ["magic weapon|xphb", true], ["shield|xphb", false]]);
 	assert.equal(offeredSpellEffects(idx, "2014").find(e => e.name === "Bless").key, "bless|phb");
 	// The new Resistance does something else, so a 2024 character gets no row for it.
 	assert.equal(offeredSpellEffects(idx, "2014").find(e => e.name === "Resistance").key, "resistance|phb");
@@ -138,7 +138,8 @@ test("a value shows the die and the roll mode of the effects, and a condition ca
 test("every row of the list has changes that the effects can express", () => {
 	for (const [key, row] of Object.entries(SPELL_EFFECTS)) {
 		assert.match(key, /^[a-z'/ ]+\|[a-z]+$/);
-		assert.ok(row.changes || row.values || row.options, key);
+		assert.ok(row.changes || row.values || row.options || row.boost, key);
+		assert.equal(Boolean(row.onWeapon), Boolean(row.boost || row.options?.some(option => option.boost)), `${key}: a boost needs a weapon`);
 		const changes = [...(row.changes || []), ...(row.options || []).flatMap(option => option.changes || [])];
 		for (const c of changes) assert.ok(Number.isInteger(c.value) || (row.choice ? c.target === row.choice : isRollTarget(c.target)), `${key}: ${c.target}`);
 	}

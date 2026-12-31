@@ -187,3 +187,58 @@ test("an object that the character keeps gives one picked benefit, and no rest e
 		for (const kind of ["short", "long"]) assert.deepEqual(restState(char, sheet([pebble], char.state.modes, {ruleset}), kind).modes, char.state.modes, kind);
 	}
 });
+
+test("a place where a feature counts is a switch that no rest ends, in both rules", () => {
+	const lark = named("Lark", "At 1st level, you have a flying speed equal to your current walking speed whenever you are not underground or indoors.");
+	assert.deepEqual(switches([lark]), [["state-lark", [], null, []]]);
+	for (const ruleset of RULESETS) {
+		assert.deepEqual([{}, {"state-lark": "on"}].map(modes => sheet([lark], modes, {ruleset}).speed.fly), [undefined, 30]);
+	}
+});
+
+test("a sentence that says what you gain behind a comma gives the value in its state, in both rules", () => {
+	const tale = named("Tale", "As a bonus action, you gain the following benefits for 1 minute:", {type: "list", items: ["You are lit by an old light, gaining advantage on all Charisma checks.", "You sing."]});
+	for (const ruleset of RULESETS) {
+		const mods = sheet([tale], {"state-tale": "on"}, {ruleset}).rollMods;
+		assert.equal(adjustRoll({expression: "1d20", tags: ["check", "check.cha"]}, mods).mode, "advantage");
+	}
+});
+
+test("a longer reach of a later feature stands for the shorter one in the same state, in both rules", () => {
+	const features = [named("Rage", "While raging, your reach increases by 5 feet."), named("Tall Rage", "When you rage, your reach increases by 10 feet, your size can increase to Large, and you can push harder.")];
+	for (const ruleset of RULESETS) {
+		const reach = list => sheet(list, {"state-rage": "on"}, {ruleset, items: [{name: "Club", weapon: true, type: "M", weaponCategory: "simple", dmg1: "1d4", dmgType: "B"}]}).attacks[0].reach;
+		assert.deepEqual([reach(features.slice(0, 1)), reach(features)], [10, 15]);
+	}
+});
+
+test("the player picks the damage type that another feature asks for, in both rules", () => {
+	const bond = types => named("Bond", "While your newt is summoned, you and the newt gain the following benefits:", {type: "list", items: [
+		{type: "item", name: "Bite", entries: ["The newt bites harder."]}, {type: "item", name: "Skin", entries: [`You gain resistance to the damage type chosen for ${types}.`]},
+	]});
+	assert.deepEqual(switches([bond("the newt's Draconic Blood")]), [["state-bond", ["acid", "cold", "fire", "lightning", "poison"], "short", []]]);
+	assert.equal(sheet([bond("your Moth Blood")]).states[0].options.length, 13, "all types without a word about dragons");
+	for (const ruleset of RULESETS) assert.deepEqual(sheet([bond("the newt's Draconic Blood")], {"state-bond": "cold"}, {ruleset}).resist, ["cold"]);
+});
+
+test("advantage on saves against the magic of some creatures is a note while the state is on, in both rules", () => {
+	const old = named("Halo", "As an action, you shine for 1 minute.", "In addition, for the duration, you have advantage on saving throws against spells cast by moths or newts.");
+	const recent = named("Halo", "As a Bonus Action, you gain the benefits below for 10 minutes.", named("Ward", "You have Advantage on any saving throw you are forced to make by a Moth or a Newt."));
+	for (const [ruleset, feature, condition] of [["2014", old, "against spells cast by moths or newts"], ["2024", recent, "you are forced to make by a Moth or a Newt"]]) {
+		const [off, on] = [{}, {"state-halo": "on"}].map(modes => sheet([feature], modes, {ruleset}));
+		assert.equal(off.rollNotes, undefined);
+		const note = {targets: ["save"], kind: "advantage", condition};
+		assert.deepEqual([on.rollNotes, on.states[0].gives], [[{name: "Halo", ...note}], [{...note, kind: "note", roll: note.kind}]]);
+	}
+});
+
+test("a sentence for the duration counts also behind one with a value of its own", () => {
+	const dust = named("Dust", "For one minute, you have resistance to cold damage, your size becomes Large, and you gain 5 temporary hit points. For the duration, the ground shakes, you gain a flying speed equal to your walking speed, and you are loud.");
+	const {resist, speed} = sheet([dust], {"state-dust": "on"});
+	assert.deepEqual([resist, speed.fly], [["cold"], 30]);
+});
+
+test("wings that grow for a time are a switch, in both rules", () => {
+	const wings = named("Wings", "As a bonus action, your small wings grow for 10 minutes. While your wings are grown, you have a fly speed equal to your speed.");
+	for (const ruleset of RULESETS) assert.deepEqual([{}, {"state-wings": "on"}].map(modes => sheet([wings], modes, {ruleset}).speed.fly), [undefined, 30]);
+});

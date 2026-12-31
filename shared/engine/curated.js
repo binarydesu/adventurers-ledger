@@ -2,27 +2,42 @@
 // Matching is by feature name (case-insensitive) plus optional class / ruleset / origin constraints.
 // Anything not covered here can still be handled on the sheet with custom modifiers.
 // A table with a name from the data as its key has `__proto__: null`, so it does not find "constructor" and the like.
-import {displayName} from "../util.js";
+import {DAMAGE_TYPES, SKILLS, displayName, slug} from "../util.js";
 
 /**
- * What well-known spells change for the character that they affect, by the key of the spell. Only spells whose change is
- * a die, a number or a roll mode are here. `choice`: the player picks the target, for example one skill. `long`: the
- * effect lasts longer than a short rest. `harmful`: the caster does not want it on itself. `values` are resistances, speeds
- * and more in the form of text-states.js. `options` are what the player picks: [{value, label, changes?, values?}]. The data
- * has no field for this. A spell that is not here can have an effect too, when spell-values.js finds it in the text.
+ * What well-known spells change for the character that they affect, by the key of the spell. `changes` are dice, numbers and
+ * roll modes. `values` are resistances, speeds, proficiencies, notes for rolls and more in the form of text-states.js.
+ * `options` are what the player picks: [{value, label, changes?, values?, boost?, harmful?, afterLongRest?}]. `choice`: the
+ * player picks the target, for example one skill. `onWeapon`: the player picks one weapon, "melee", "ranged" or "any", and
+ * `boost` is what it gets, see attack-boosts.js. `long`: the effect lasts longer than a short rest. `harmful`: the caster
+ * does not want it, or this option of it, on itself. `afterLongRest`: a long rest changes the option to this one instead of ending it.
+ * The data has no field for this. A spell that is not here can have an effect too, when spell-values.js finds it in the
+ * text. A spell that only gives a condition needs no row, because the sheet has the conditions.
  */
 const die = (dice, ...targets) => targets.map(target => ({target, dice}));
 const plus = (value, ...targets) => targets.map(target => ({target, value}));
 const up = (...targets) => targets.map(target => ({target, mode: "advantage"}));
 const both = (name, row) => ({[`${name}|phb`]: row, [`${name}|xphb`]: row});
 const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
+const ELEMENTS = ["acid", "cold", "fire", "lightning", "thunder"];
 const typeOption = (type, label = displayName(type)) => ({value: type, label, values: {resist: [type]}});
 const down = (...targets) => targets.map(target => ({target, mode: "disadvantage"}));
 const ABILITIES = [["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]];
-const worseWith = (...rolls) => ({
-	harmful: true, options: ABILITIES.map(([value, label]) => ({value, label, changes: down(...rolls.map(roll => `${roll}.${value}`))})),
-});
+const CASTING_ABILITIES = ABILITIES.slice(3);
+const D20_ROLLS = ["attack", "spellAttack", "check", "save"];
+const worseWith = (...rolls) => ABILITIES.map(([value, label]) => ({
+	value, label, harmful: true, changes: down(...rolls.map(roll => `${roll}.${value}`)),
+}));
 const checksWith = (ability, label) => ({value: ability, label, changes: up(`check.${ability}`)});
+const note = (kind, targets, condition = null, value = null) => ({targets, kind, condition, ...(value ? {value} : {})});
+const HALF_COVER = plus(2, "ac", "save.dex");
+const HALF_SPEED = {rules: [{speedTimes: 0.5}]};
+/** One damage roll more for each hit with such an attack. */
+const onHit = (kind, dice, type) => ({attackBoost: {on: {kind}, dice, type}});
+/** The levels of a slot as options: [["level-3", "Level 3", 0], ...]. The last number counts the levels above the first one. */
+const slots = (from, to) => Array.from({length: to - from + 1}, (_, i) => [`level-${from + i}`, `Level ${from + i}`, i]);
+const anySkill = field => Object.keys(SKILLS).map(skill => ({value: slug(skill), label: displayName(skill), values: {[field]: [skill]}}));
+
 const ENLARGE = {options: [
 	{value: "enlarge", label: "Enlarge", changes: [...up("check.str", "save.str"), ...die("1d4", "damage")]},
 	{value: "reduce", label: "Reduce", changes: [
@@ -30,15 +45,67 @@ const ENLARGE = {options: [
 	]},
 ]};
 /** The hit points for each level of the slot. */
-const AID = {long: true, options: [2, 3, 4, 5, 6, 7, 8, 9].map(level => (
-	{value: `level-${level}`, label: `Level ${level}`, changes: plus(5 * (level - 1), "hp")}
+const AID = {long: true, options: slots(2, 9).map(([value, label, more]) => ({value, label, changes: plus(5 * (more + 1), "hp")}))};
+const HEX = {options: [{value: "hits", label: "You hit the cursed target", changes: die("1d6", "damage")}, ...worseWith("check")]};
+const HUNTERS_MARK = {
+	changes: die("1d6", "damage"),
+	values: {notes: [note("advantage", ["skill.perception", "skill.survival"], "to find the marked creature")]},
+};
+/** A bonus to the attack and the damage rolls with one weapon. */
+const better = (value, label, bonus) => ({value, label, boost: {attack: () => bonus, damage: () => bonus}});
+const magicWeapon = labels => ({onWeapon: "any", options: labels.map((label, i) => better(`plus-${i + 1}`, `+${i + 1} (${label})`, i + 1))});
+const ELEMENTAL_WEAPON = {onWeapon: "any", options: [["3", "level 3 or 4"], ["5", "level 5 or 6"], ["7", "level 7 or higher"]].flatMap(([level, slot], i) => (
+	ELEMENTS.map(type => ({value: `${type}-${level}`, label: `${displayName(type)}, ${slot}`, boost: {attack: () => i + 1, dice: `${i + 1}d4`, type}}))
 ))};
+/** The weapon uses the ability for spells and a better die. `dice` are [level of the character, die], the highest level first. */
+const shillelagh = dice => ({onWeapon: "melee", options: CASTING_ABILITIES.map(([ability, label]) => (
+	{value: ability, label, boost: {ability, die: ({totalLevel}) => dice.find(([level]) => totalLevel >= level)[1]}}
+))});
+const PHANTOM_PAIN = {
+	harmful: true,
+	changes: down("attack", "spellAttack", "check", ...["str", "dex", "int", "wis", "cha"].map(ability => `save.${ability}`)),
+	values: {rules: [{speedAtMost: 10}]},
+};
+/** The penalty after a return from the dead. Each long rest makes it smaller. */
+const WEAK_FROM_DEATH = {harmful: true, long: true, options: [4, 3, 2, 1].map(loss => ({
+	value: `minus-${loss}`, label: `-${loss}`, changes: plus(0 - loss, ...D20_ROLLS), ...(loss > 1 ? {afterLongRest: `minus-${loss - 1}`} : {}),
+}))};
+const hallow = types => ({long: true, options: [
+	{value: "courage", label: "Courage", values: {conditionImmune: ["frightened"]}},
+	...types.map(type => typeOption(type, `Resistance to ${type}`)),
+	...types.map(type => ({value: `vulnerable-${type}`, label: `Vulnerability to ${type}`, harmful: true, values: {vulnerable: [type]}})),
+]});
+const PLANES = [
+	["lower", "Lower Planes", {immune: ["fire", "poison"], conditionImmune: ["poisoned"]}],
+	["upper", "Upper Planes", {immune: ["radiant", "necrotic"], conditionImmune: ["charmed"]}],
+];
+const OTHERWORLDLY_GUISE = {
+	changes: plus(2, "ac"),
+	values: {speeds: [{mode: "fly", feet: 40}]},
+	options: PLANES.flatMap(([plane, name, immunities]) => CASTING_ABILITIES.map(([ability, label]) => (
+		{value: `${plane}-${ability}`, label: `${name}, ${label}`, values: {...immunities, rules: [{attackBoost: {on: {}, ability}}]}}
+	))),
+};
+/** An effect that lasts for days: a long rest does not end it. */
+const forDays = options => options.map(option => ({...option, afterLongRest: option.value}));
+const sick = (value, label, changes, values) => ({value, label, changes, harmful: true, ...(values ? {values} : {})});
+const DISEASES = {long: true, options: forDays([
+	sick("blinding-sickness", "Blinding Sickness", down("check.wis", "save.wis")),
+	sick("filth-fever", "Filth Fever", down("check.str", "save.str", "attack.str")),
+	sick("flesh-rot", "Flesh Rot", down("check.cha"), {vulnerable: ["all damage"]}),
+	sick("mindfire", "Mindfire", down("check.int", "save.int")),
+	sick("seizure", "Seizure", down("check.dex", "save.dex", "attack.dex")),
+	sick("slimy-doom", "Slimy Doom", down("check.con", "save.con")),
+])};
+const FROM_OUTSIDERS = "against being charmed, frightened or possessed by the creatures that the spell names";
+const GLIBNESS = {values: {notes: [note("lowest", ["check.cha"], null, 15)]}};
+
 export const SPELL_EFFECTS = {
 	...both("bane", {changes: die("-1d4", "attack", "spellAttack", "save"), harmful: true}),
 	...both("bless", {changes: die("1d4", "attack", "spellAttack", "save")}),
 	...both("crusader's mantle", {changes: die("1d4", "damage")}),
 	...both("divine favor", {changes: die("1d4", "damage")}),
-	...both("foresight", {changes: up("attack", "spellAttack", "check", "save"), long: true}),
+	...both("foresight", {changes: up(...D20_ROLLS), long: true}),
 	"gift of alacrity|egw": {changes: die("1d8", "initiative"), long: true},
 	"guidance|phb": {changes: die("1d4", "check")},
 	"guidance|xphb": {changes: die("1d4", "skill"), choice: "skill"},
@@ -48,40 +115,94 @@ export const SPELL_EFFECTS = {
 	"resistance|phb": {changes: die("1d4", "save")},
 	...both("shield", {changes: plus(5, "ac")}),
 	...both("shield of faith", {changes: plus(2, "ac")}),
+	"absorb elements|xge": {options: ELEMENTS.map(type => typeOption(type))},
 	...both("aid", AID),
+	"alustriel's mooncloak|frhof": {changes: HALF_COVER, values: {resist: ["cold", "lightning", "radiant"]}},
+	"ashardalon's stride|ftd": {options: slots(3, 9).map(([value, label, more]) => ({value, label, values: {rules: [{speed: 20 + 5 * more}]}}))},
 	"aura of life|phb": {values: {resist: ["necrotic"]}},
-	...both("aura of purity", {values: {resist: ["poison"]}}),
+	...both("aura of purity", {values: {
+		resist: ["poison"],
+		notes: [note("advantage", ["save"], "against being blinded, charmed, deafened, frightened, paralyzed, poisoned or stunned")],
+	}}),
 	"barkskin|phb": {values: {rules: [{acAtLeast: 16}]}},
 	"barkskin|xphb": {values: {rules: [{acAtLeast: 17}]}},
 	...both("beacon of hope", {changes: up("save.wis", "deathSave")}),
-	...both("bestow curse", worseWith("check", "save")),
+	...both("bestow curse", {options: worseWith("check", "save")}),
+	"blade ward|phb": {values: {resist: PHYSICAL.map(type => `${type} from weapon attacks`)}},
+	"ceremony|xge": {long: true, options: [
+		{value: "coming-of-age", label: "Coming of Age", changes: die("1d4", "check")},
+		{value: "dedication", label: "Dedication", changes: die("1d4", "save")},
+		{value: "wedding", label: "Wedding", changes: plus(2, "ac"), afterLongRest: "wedding"},
+	]},
+	"cacophonic shield|frhof": {values: {resist: ["thunder"]}},
+	"compelled duel|phb": {harmful: true, values: {notes: [note("disadvantage", ["attack", "spellAttack"], "against anyone but the caster")]}},
+	"conjure minor elementals|xphb": {options: slots(4, 9).map(([value, label, more]) => ({value, label, changes: die(`${2 + more}d8`, "damage")}))},
+	"contagion|phb": DISEASES,
+	"contagion|xphb": {long: true, options: forDays(worseWith("save"))},
+	"divine shield|wow": {values: {immune: ["all damage"]}},
+	...both("elemental weapon", ELEMENTAL_WEAPON),
 	...both("enhance ability", {options: ABILITIES.map(([ability, label]) => checksWith(ability, label))}),
 	...both("enlarge/reduce", ENLARGE),
+	"enthrall|phb": {harmful: true, values: {notes: [note("disadvantage", ["skill.perception"], "to perceive anyone but the caster")]}},
+	"enthrall|xphb": {harmful: true, changes: plus(-10, "skill.perception")},
 	...both("fire shield", {options: [typeOption("cold", "Warm shield"), typeOption("fire", "Chill shield")]}),
+	"fizban's platinum shield|ftd": {changes: HALF_COVER, values: {resist: ["acid", "cold", "fire", "lightning", "poison"]}},
+	"flame arrows|xge": {onWeapon: "ranged", boost: {dice: "1d6", type: "fire"}},
+	"fount of moonlight|xphb": {values: {resist: ["radiant"], rules: [onHit("melee", "2d6", "radiant")]}},
 	"freedom of movement|xphb": {values: {speeds: [{mode: "swim", feet: null}]}},
+	"friends|phb": {values: {notes: [note("advantage", ["check.cha"], "directed at the creature that you chose")]}},
+	...both("glibness", GLIBNESS),
 	"guardian of nature|xge": {options: [
 		{
-			value: "primal-beast", label: "Primal Beast",
-			values: {rules: [{speed: 10}], senses: [{sense: "darkvision", feet: 120}]},
+			value: "primal-beast", label: "Primal Beast", changes: up("attack.str"),
+			values: {rules: [{speed: 10}, onHit("melee", "1d6", "force")], senses: [{sense: "darkvision", feet: 120}]},
 		},
-		{value: "great-tree", label: "Great Tree", changes: up("save.con")},
+		{value: "great-tree", label: "Great Tree", changes: up("save.con", "attack.dex", "attack.wis")},
 	]},
+	"hallow|phb": hallow(DAMAGE_TYPES.filter(type => !PHYSICAL.includes(type))),
+	"hallow|xphb": hallow(DAMAGE_TYPES),
 	...both("haste", {changes: [...plus(2, "ac"), ...up("save.dex")], values: {rules: [{speedTimes: 2}]}}),
+	...both("heat metal", {harmful: true, changes: down("attack", "spellAttack", "check")}),
 	"heroes' feast|phb": {long: true, changes: up("save.wis"), values: {immune: ["poison"], conditionImmune: ["frightened", "poisoned"]}},
 	"heroes' feast|xphb": {long: true, values: {resist: ["poison"], conditionImmune: ["frightened", "poisoned"]}},
 	...both("heroism", {values: {conditionImmune: ["frightened"]}}),
-	...both("hex", worseWith("check")),
+	...both("hex", HEX),
+	"holy weapon|xge": {onWeapon: "any", boost: {dice: "2d8", type: "radiant"}},
+	...both("hunter's mark", HUNTERS_MARK),
 	"intellect fortress|tce": {changes: up("save.int", "save.wis", "save.cha"), values: {resist: ["psychic"]}},
 	"investiture of wind|xge": {values: {speeds: [{mode: "fly", feet: 60}]}},
 	"invulnerability|xge": {values: {immune: ["all damage"]}},
 	...both("mage armor", {long: true, values: {armorClass: {base: 13, abilities: ["dex"], shield: true}}}),
+	"inflict doubt|au": {harmful: true, changes: down(...D20_ROLLS)},
+	"invulnerability|au": {values: {immune: ["all damage"]}},
+	"magic weapon|phb": magicWeapon(["level 2 or 3", "level 4 or 5", "level 6 or higher"]),
+	"magic weapon|xphb": magicWeapon(["level 2", "level 3 to 5", "level 6 or higher"]),
+	...both("meld into stone", {values: {notes: [note("disadvantage", ["skill.perception"], "to hear sounds outside the stone")]}}),
 	"mind blank|phb": {long: true, values: {immune: ["psychic"], conditionImmune: ["charmed"]}},
-	...both("protection from energy", {options: ["acid", "cold", "fire", "lightning", "thunder"].map(type => typeOption(type))}),
-	...both("slow", {harmful: true, changes: plus(-2, "ac", "save.dex"), values: {rules: [{speedTimes: 0.5}]}}),
+	...both("otto's irresistible dance", {harmful: true, changes: down("attack", "spellAttack", "save.dex")}),
+	"phantasmal killer|xphb": {harmful: true, changes: down("attack", "spellAttack", "check")},
+	"power word pain|au": PHANTOM_PAIN,
+	"power word pain|xge": PHANTOM_PAIN,
+	...both("protection from energy", {options: ELEMENTS.map(type => typeOption(type))}),
+	...both("protection from evil and good", {values: {notes: [note("advantage", ["save"], FROM_OUTSIDERS)]}}),
+	...both("raise dead", WEAK_FROM_DEATH),
+	"ray of enfeeblement|xphb": {harmful: true, changes: [...down("check.str", "save.str", "attack.str"), ...die("-1d8", "damage")]},
+	...both("resurrection", WEAK_FROM_DEATH),
+	"shillelagh|phb": shillelagh([[1, "1d8"]]),
+	"shillelagh|xphb": shillelagh([[17, "2d6"], [11, "1d12"], [5, "1d10"], [1, "1d8"]]),
+	...both("silence", {values: {immune: ["thunder"]}}),
+	"skill empowerment|xge": {options: anySkill("expertise")},
+	...both("slow", {harmful: true, changes: plus(-2, "ac", "save.dex"), values: HALF_SPEED}),
 	...both("spider climb", {values: {speeds: [{mode: "climb", feet: null}]}}),
+	...both("spirit guardians", {harmful: true, values: HALF_SPEED}),
+	"spirit shroud|tce": {options: [["3", "Level 3 or 4"], ["5", "Level 5 or 6"], ["7", "Level 7 or 8"], ["9", "Level 9"]].map(([level, label], i) => (
+		{value: `level-${level}`, label, changes: die(`${i + 1}d8`, "damage")}
+	))},
 	"stoneskin|phb": {values: {resist: [`${PHYSICAL.join(", ")} from nonmagical attacks`]}},
 	"stoneskin|xphb": {values: {resist: PHYSICAL}},
-	"tenser's transformation|xge": {changes: [...up("attack"), ...die("2d12", "damage")]},
+	"tasha's otherworldly guise|tce": OTHERWORLDLY_GUISE,
+	"temple of the gods|xge": {harmful: true, changes: die("-1d4", ...D20_ROLLS)},
+	"tenser's transformation|xge": {changes: [...up("attack"), ...die("2d12", "damage")], values: {saves: ["str", "con"]}},
 	"true seeing|phb": {values: {senses: [{sense: "truesight", feet: 120}]}},
 	...both("warding bond", {changes: plus(1, "ac", "save"), values: {resist: ["all damage"]}}),
 };
@@ -224,6 +345,13 @@ export const FEATURE_RESOURCES = [
 		feature: "Flash of Genius", cls: "artificer", uses: (l, c) => Math.max(1, c.mod.int),
 		recharge: (l, c) => (l < 14 || c.classKey !== "artificer|efa" ? "long" : l >= 20 && c.attuned ? "short" : "short1"),
 	},
+	// The stored spell works this many times. The next long rest stores a new one.
+	{feature: "Spell-Storing Item", cls: "artificer", uses: (l, c) => Math.max(2, 2 * c.mod.int), recharge: "long"},
+	// The feature has two limits: how often the mind appears, and how many spells the wizard casts from its place.
+	{feature: "Manifest Mind", cls: "wizard", uses: () => 1, recharge: "long"},
+	{feature: "Manifest Mind", cls: "wizard", label: "Manifest Mind: Cast From Its Space", uses: (l, c) => c.pb, recharge: "long"},
+	// One spell of the current phase, and from level 6 on one of each of the three phases.
+	{feature: "Lunar Embodiment", cls: "sorcerer", uses: l => (l >= 6 ? 3 : 1), recharge: "long"},
 	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
 	{feature: "Dread Lord", cls: "paladin", uses: () => 1, recharge: "long"},
 	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},

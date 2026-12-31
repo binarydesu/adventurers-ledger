@@ -139,6 +139,13 @@ function withoutTwins (notes) {
 	return notes.filter((note, i) => !notes.some((other, n) => n > i && textOf(other) === textOf(note)));
 }
 
+/** "Your reach increases by 10 feet" of a later feature stands for the 5 feet of the one before it in the same state. */
+function withWidestReach (values) {
+	const widest = Math.max(0, ...values.flatMap(({rules = []}) => rules.map(({reach}) => reach || 0)));
+	const isLess = rule => rule.reach && rule.reach < widest;
+	return widest ? values.map(more => (more.rules ? {...more, rules: more.rules.filter(rule => !isLess(rule))} : more)) : values;
+}
+
 /** A change whose number comes from the character, such as the proficiency bonus. */
 const withNumber = ({by, ...change}, rules) => (by ? {...change, value: rules[by]} : change);
 const withNumbers = (values, rules) => values.map(more => (more.changes ? {...more, changes: more.changes.map(change => withNumber(change, rules))} : more));
@@ -153,18 +160,19 @@ export function addStates (collectors, inventory) {
 	const always = inventory.active.map(item => ({name: item.name, ...itemValues(item).rolls}));
 	const switches = [...collectStates(collectors, inventory, always)].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
 		.map(one => ({...one, values: [...(one.of ? [] : [{rules: tableRules(one.name, collectors)}]), ...one.values]}))
-		.map((one, _, all) => ({...one, isOn: isOn(one, all), values: withNumbers(givenBy(one), collectors.rules)}));
+		.map((one, _, all) => ({...one, isOn: isOn(one, all), values: withNumbers(withWidestReach(givenBy(one)), collectors.rules)}));
 	const effects = always.filter(({changes}) => changes.length).map(({name, changes}) => ({name, changes}));
 	const skills = [];
 	const saves = [];
+	const notes = always.flatMap(one => one.notes.map(note => ({name: one.name, ...note})));
 	for (const {name, values} of switches.filter(one => one.isOn)) {
 		giveValues(lasting, name, values);
 		for (const more of values) {
 			skills.push(...(more.skills || []));
 			saves.push(...(more.saves || []));
+			notes.push(...(more.notes || []).map(note => ({name, ...note})));
 			if (more.changes?.length) effects.push({name, changes: more.changes});
 		}
 	}
-	const notes = always.flatMap(one => one.notes.map(note => ({name: one.name, ...note})));
 	return {switches, effects, skills, saves, notes: withoutTwins(notes)};
 }

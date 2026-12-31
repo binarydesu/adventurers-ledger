@@ -103,7 +103,7 @@ Write the test first, and see it fail. All tests use the synthetic data of `test
 
 1. Reproduce it in a unit test. `test/unit/engine.test.js` has examples. `fixtureIndex()` in `test/helpers/helpers.mjs` gives the test data.
 2. Find out which of the three places above must know the rule.
-3. For a feature that the data has only as text, add one row to a table in `curated.js`. `SPELL_EFFECTS` has the ready-made effects of spells, `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `STRIKE_COLUMNS` has the class columns with a die for the unarmed strike. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. `text-uses.js` reads the uses of a class feature from its text. A row in `FEATURE_RESOURCES` wins over the text, so use a row to correct a counter. For hit points and armor class, the text wins over a row. Set `ruleset` if the rule differs between 2014 and 2024. `FEATURE_MODES` has the features with a Mode: what the player changes during play, such as the model of an armor. One row gives the feature a list on the sheet, and `modes.js` reads the options from the data.
+3. For a feature that the data has only as text, add one row to a table in `curated.js`. `SPELL_EFFECTS` has the ready-made effects of spells, also the ones on one weapon (`onWeapon` and `boost`), `FLAT_EFFECTS` has fixed bonuses, `FEATURE_RESOURCES` has counters, and `AC_FORMULAS` has armor class. `STRIKE_COLUMNS` has the class columns with a die for the unarmed strike. `SHARED_BY_CLASSES` has the counters that several classes share. Only `shared/engine/counters.js` reads `FEATURE_RESOURCES`, `RESOURCE_COLUMNS` and `SHARED_BY_CLASSES`. Its tests are in `test/unit/counters.test.js`, and they need no index. `text-uses.js` reads the uses of a class feature from its text. A row in `FEATURE_RESOURCES` wins over the text, so use a row to correct a counter. For hit points and armor class, the text wins over a row. Set `ruleset` if the rule differs between 2014 and 2024. `FEATURE_MODES` has the features with a Mode: what the player changes during play, such as the model of an armor. One row gives the feature a list on the sheet, and `modes.js` reads the options from the data.
 4. If you have a 5etools copy, run `npm run test:realdata`.
 
 To see the result of the engine without the app, save this as `try.mjs` in the main folder and run `node try.mjs`. Do not commit the file.
@@ -220,7 +220,7 @@ At run time, the server needs only Node.js, and the client needs only `react` an
 3. After an update of Vite, build and test all editions. `client/vite.config.js` depends on details of Vite for the static edition and the hosted edition.
 4. After an update of Playwright, run `npx playwright install chromium webkit firefox`. It brings new browsers. Change their numbers in `docs/FEATURES.md` ("What version 1 promises") and in `docs/hosted/README.md` ("Browsers").
 
-The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
+The Node.js version is in several places: `engines` in `package.json`, `Dockerfile`, `deploy/5etools-image/Dockerfile`, `portable/start.sh`, `portable/start.ps1`, and the workflows in `.github/workflows`. Change them together.
 
 ### Make a release
 
