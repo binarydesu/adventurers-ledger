@@ -33,6 +33,30 @@ export async function readSiteContent (site = globalThis) {
 	return {files, blocklist, problems, other};
 }
 
+/**
+ * Let the site load homebrew and prerelease content by the source abbreviations, from the repository that is set there. The
+ * site also loads the files that a file needs. Gives the abbreviations that no file has.
+ */
+export async function addSiteBrews (sources, site = globalThis) {
+	const missing = [];
+	for (const source of sources) if (!await addSiteBrew(source, site)) missing.push(source);
+	return missing;
+}
+
+async function addSiteBrew (source, site) {
+	for (const util of [site.BrewUtil2, site.PrereleaseUtil]) {
+		try {
+			const has = async () => (await util.pGetBrew()).some(({body}) => body?._meta?.sources?.some(s => s.json === source));
+			if (await has()) return true; // another file needed it
+			const url = await util.pGetSourceUrl(source);
+			if (!url) continue;
+			await util.pAddBrewFromUrl(url);
+			if (await has()) return true;
+		} catch { /* the site has no such function, or the repository does not answer */ }
+	}
+	return false;
+}
+
 class Checker extends DataService {
 	constructor () {
 		super({store: null, cfg: {maxHomebrewMb: 50}});

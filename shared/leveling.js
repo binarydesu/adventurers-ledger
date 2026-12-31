@@ -5,7 +5,7 @@
 
 export const LEVELING_MODES = ["free", "milestone", "xp"];
 export const MAX_XP = 1e7;
-const MAX_LEVEL = 20;
+export const MAX_LEVEL = 20;
 
 export class LevelingError extends Error {}
 

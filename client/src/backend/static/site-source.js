@@ -1,6 +1,6 @@
 // Where the page of a 5etools site gets its rules data from: the site around it. `client/vite.config.js` puts this file
 // or `hosted-source.js` behind the name `@source`. Both have the same exports.
-import {readSiteContent} from "./site-content.js";
+import {addSiteBrews, readSiteContent} from "./site-content.js";
 
 /** The folder of the 5etools site. The page lies beside its other pages. */
 const site = () => new URL("./", document.baseURI);
@@ -29,6 +29,12 @@ export async function siteStorage () {
 
 /** The homebrew and the rules data belong to the site, and its state file has the homebrew. */
 export const gameData = null;
+
+/** Load homebrew by its source abbreviations. Gives the ones that the site does not find. The page has them after a new start. */
+export async function loadBrews (sources) {
+	await siteScripts();
+	return addSiteBrews(sources);
+}
 
 /** {files, blocklist, problems, other} */
 export async function readContent () {

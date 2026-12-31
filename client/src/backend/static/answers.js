@@ -196,7 +196,8 @@ export function readAnswer (answer) {
 	return out;
 }
 
-const address = v => {
+/** An address on the web, or null. */
+export const address = v => {
 	try {
 		return typeof v === "string" && v.length <= 500 && ["http:", "https:"].includes(new URL(v).protocol) ? v : null;
 	} catch {

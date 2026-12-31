@@ -11,6 +11,7 @@ import {STATIC} from "../lib/edition.js";
 import {importCharacterFile, importReportMessage} from "./Roster.jsx";
 import {SourcePicker, sourcesProblem, sourcesText} from "../components/sources/SourcePicker.jsx";
 import {PlayerName, usePlayerName} from "../components/party/TableBox.jsx";
+import {InviteHomebrew} from "../components/party/InviteHomebrew.jsx";
 import {Icon} from "../components/ui.jsx";
 import {waitingInvite} from "../lib/table.js";
 import {newCharacterId} from "../lib/new-character.js";
@@ -114,7 +115,7 @@ export function NewCharacterPage () {
 	let inviteText = null;
 	if (asking) inviteText = t("new.invite.asking");
 	else if (invited?.error) inviteText = t("new.invite.closed", {message: invited.error});
-	else if (invited) inviteText = t("new.invite.joins", {party: invited.name});
+	else if (invited) inviteText = t(invited.closed ? "new.invite.waits" : "new.invite.joins", {party: invited.name});
 	const quickOpen = method === "quick" && (!lock.cls || !lock.species || !lock.bg);
 
 	return <div>
@@ -127,6 +128,7 @@ export function NewCharacterPage () {
 		<MethodPicker method={method} onMethod={setMethod} />
 		<input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={importFile} />
 		{invite ? <div className={`alert ${invited?.error ? "alert-warning" : "alert-info"}`} role="status" data-testid="invited">{inviteText}</div> : null}
+		{invite ? <InviteHomebrew invite={invite} /> : null}
 		<div className="panel"><div className="panel__body">
 			{STATIC && joinsInvite && player.isNew ? <PlayerName player={player} /> : null}
 			<BasicFields method={method} choice={choice} name={name} onName={setName} level={level} onLevel={setLevel} />

@@ -41,7 +41,7 @@ async function writeSite (dir) {
 				for (const key of Object.keys(dump)) await this.pSet(key, dump[key]);
 			},
 		};`,
-		"js/utils-brew.js": "const read = key => JSON.parse(localStorage.getItem(key) || \"[]\"); globalThis.BrewUtil2 = {pGetBrew: async () => read(\"test-brew\")}; globalThis.PrereleaseUtil = {pGetBrew: async () => read(\"test-prerelease\")}; globalThis.ExcludeUtil = {pInitialise: async () => {}, getList: () => read(\"test-blocklist\")};",
+		"js/utils-brew.js": "const read = key => JSON.parse(localStorage.getItem(key) || \"[]\"); globalThis.BrewUtil2 = {pGetBrew: async () => read(\"test-brew\"), pGetSourceUrl: async source => (source in JSON.parse(localStorage.getItem(\"test-brew-repo\") || \"{}\") ? source : null), pAddBrewFromUrl: async url => localStorage.setItem(\"test-brew\", JSON.stringify([...read(\"test-brew\"), {head: {}, body: JSON.parse(localStorage.getItem(\"test-brew-repo\"))[url]}]))}; globalThis.PrereleaseUtil = {pGetBrew: async () => read(\"test-prerelease\")}; globalThis.ExcludeUtil = {pInitialise: async () => {}, getList: () => read(\"test-blocklist\")};",
 		"lib/peerjs.js": await fs.readFile(process.env.PEERJS_FILE || path.join(import.meta.dirname, "fake-peer.js"), "utf8"),
 		"js/navigation.js": "addEventListener(\"DOMContentLoaded\", () => { document.getElementById(\"navbar\").innerHTML = \"<li><a href='index.html'>Home</a></li>\"; });",
 	};

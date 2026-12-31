@@ -7,7 +7,8 @@ import {Ledger, MARK_LENGTH} from "./ledger.js";
 import {TabLive} from "./live.js";
 import {TabStore} from "./store.js";
 import {TableHost} from "./table-host.js";
-import {Tables, isInvite, parseInvite} from "./tables.js";
+import {isInvite} from "./invite.js";
+import {Tables} from "./tables.js";
 
 const PARTY_RE = /^\/api\/parties\/([A-Za-z0-9_-]{8,64})(?=\/|$)/;
 const CHARACTER_RE = /^\/api\/characters\/([A-Za-z0-9_-]{8,64})$/;
@@ -21,15 +22,15 @@ export class LedgerApp {
 	/**
 	 * `db` has the rows, `transport` makes the direct connections, `channel` is a BroadcastChannel or null.
 	 * `dataState` is "unconfigured" while the user has not chosen the rules data. `sharing` tells players at the own
-	 * tables where the rules data is (hosted-source.js), or is null.
+	 * tables where the rules data is (hosted-source.js), or is null. `homebrew()` gives the abbreviations of the homebrew here.
 	 */
-	constructor ({db, transport, compendium, siteUrl, dataState = "ready", channel = null, sharing = null}) {
+	constructor ({db, transport, compendium, siteUrl, dataState = "ready", channel = null, sharing = null, homebrew = async () => []}) {
 		this.dataState = dataState;
 		this.live = new TabLive({usersOf: id => this.ledger.usersOf(id), copy: data => this.ledger.copy(data), channel});
 		this.store = new TabStore(db, {live: this.live});
 		this.ledger = new Ledger({store: this.store, live: this.live, compendium, siteUrl});
 		const onState = partyId => this.live.page(partyId, "table", {});
-		this.host = new TableHost({ledger: this.ledger, live: this.live, transport, sharing, onState});
+		this.host = new TableHost({ledger: this.ledger, live: this.live, transport, sharing, homebrew, onState});
 		this.tables = new Tables({ledger: this.ledger, live: this.live, transport, onState});
 	}
 
@@ -115,18 +116,20 @@ export class LedgerApp {
 		if (!partyId) throw new ApiError(404, "not_found", "Not found");
 		const member = await tables.has(partyId);
 		if (member && method === "POST") tables.retry(partyId);
-		if (member) return {role: "member", state: tables.state(partyId), busy: tables.isBusy(partyId), trouble: tables.trouble(partyId)};
+		if (member) return {
+			role: "member", state: tables.state(partyId), busy: tables.isBusy(partyId), trouble: tables.trouble(partyId),
+			waiting: await tables.isWaiting(partyId),
+		};
 		if (method === "POST" && typeof body?.share === "boolean") await host.setShare(partyId, body.share);
 		else if (method === "POST") await (renew ? host.renew(partyId, {address: body?.address === true}) : host.setOpen(partyId, body?.open === true));
-		const invite = await host.invite(partyId);
-		return {role: "dm", invite, ...host.state(partyId), sharing: await host.shares(partyId)};
+		const [invite, link] = [await host.invite(partyId), await host.link(partyId)];
+		return {role: "dm", invite, link, ...host.state(partyId), sharing: await host.shares(partyId)};
 	}
 
 	/** {partyId} of a party of this player, or else the party that knows an older link (tables.js `olderLink`). `askAgain`: no answer yet. */
 	async #invite (tables, text) {
-		const invite = parseInvite(text);
-		if (!invite) return {partyId: null}; // the player still types
-		const partyId = await tables.findParty(invite.code);
+		if (!isInvite(text)) return {partyId: null}; // the player still types
+		const partyId = await tables.findParty(text);
 		if (partyId) return {partyId};
 		try {
 			const older = await tables.olderLink(text);

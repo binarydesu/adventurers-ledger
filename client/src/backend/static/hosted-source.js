@@ -6,6 +6,7 @@ import {FetchLoader, loginHeaders} from "./fetch-loader.js";
 import {BuiltData} from "./built-data.js";
 import {STORED_BASE, brewIds, builtRows, clearFiles, dataOfZip, deleteBrew as removeBrew, listBrews as storedBrews, readBrew, saveBrew,
 	saveFiles} from "./data-files.js";
+import {loadFromRepo} from "./brew-repo.js";
 import {gameDataFile} from "./game-data-file.js";
 import {checkBrews} from "./site-content.js";
 import {unpackText} from "./zip.js";
@@ -227,11 +228,28 @@ export async function takeBrews (files) {
 	return failed;
 }
 
+/** Load homebrew by its source abbreviations, from the repository that the DM named in the link. The same as in `site-source.js`. */
+export async function loadBrews (sources, repo) {
+	if (!repo) return sources;
+	const installed = async () => new Set((await listBrews()).flatMap(b => b.sources));
+	return loadFromRepo(sources, {repo, installed, add: (text, name) => addBrew(new File([text], name))});
+}
+
+/** The repository that the user looked at last, or null. */
+function brewRepo () {
+	try {
+		const {repo} = brewAddress(lastBrewAddress());
+		return repo && !isLocal(new URL(repo)) ? repo : null;
+	} catch {
+		return null; // no address yet
+	}
+}
+
 let lastBrew = null; // the parts of one file come one after another
 
 /**
  * What the table of this browser tells players who have no rules data yet (table-host.js). `offer()` gives {kind, url,
- * images, brews: [{id, name, size}]}. The kind is "url", or "login" for an address that
+ * images, brews: [{id, name, size}], repo}. The kind is "url", or "login" for an address that
  * also needs a user name and a password. The login itself never goes to a player. "zip" and "local" stand for data that
  * no other browser can read.
  */
@@ -244,7 +262,7 @@ export const sharing = {
 		const kind = this.kind();
 		const {url, images} = currentChoice() || {};
 		const brews = (await listBrews()).map(({id, name, size}) => ({id, name, size}));
-		return {kind, ...(url && kind !== "local" ? {url, images: images && !isLocal(new URL(images)) ? images : null} : {}), brews};
+		return {kind, ...(url && kind !== "local" ? {url, images: images && !isLocal(new URL(images)) ? images : null} : {}), brews, repo: brewRepo()};
 	},
 	/** The text of one homebrew file, or null. */
 	async brew (id) {

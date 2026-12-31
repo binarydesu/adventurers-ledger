@@ -85,7 +85,7 @@ The open connection of a party in the static edition and in the hosted edition. 
 _Avoid_: room, session, lobby
 
 **Invite link**:
-The address and the secret that let a player join a **Table**.
+The address and the secret that let a player join a **Table**, with a copy of the settings of the party for the time before the table opens.
 _Avoid_: invite code (the server edition has this for its short codes)
 
 **Own item**:

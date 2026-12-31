@@ -39,8 +39,23 @@ The Ledger uses the homebrew and the blocklist that you set on the 5etools site.
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
-2. The DM selects "Open the table" and sends the invite link to the players. A character that a player makes after opening the link joins the party right away.
-3. Each player opens the link, selects a character and joins. If the party does not allow a part of the character, the app names it.
+2. The DM selects "Invite link" on the page of the party and sends the link to the players. The table can still be closed.
+3. If the page names missing homebrew, the player selects "Load the homebrew".
+4. A character that a player makes after opening the link belongs to the party right away.
+5. The DM selects "Open the table" for the game.
+
+### Prepare before the table opens
+
+The link has the rules version, the allowed books, the variants and the names of the homebrew. So the players make their characters with the right settings.
+
+- The DM allows the homebrew in the settings of the party first. The link has the settings of the moment when you copy it. A later change arrives when the table opens, or with a link that you copy again.
+- A character that waits joins by itself. For this, the table and the app of the player must be open at the same time once. Before that, the DM does not see the character.
+- "Load the homebrew" takes the files from the homebrew repository that is set on the site. The page names each file that is not there. The DM sends such a file to the players, or the operator puts it into the folder `homebrew/` of the site.
+- A link from an older version works only while the table is open.
+
+### At the table
+
+- Each player opens the link, selects a character and joins. If the party does not allow a part of the character, the app names it.
 
 The party is in the browser of the DM, so the table is open only while the Ledger is open there. Without the table, a player plays on with the character. The app brings both copies together later. Coins and quantities that changed on both sides add up. For any other value, the newer change counts, and the sheet names a value of the player that got lost.
 

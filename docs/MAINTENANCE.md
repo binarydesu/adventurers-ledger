@@ -170,7 +170,7 @@ The app depends on things that others change. These are the usual reasons for a 
 | 5etools changes the format of a value | A line above each page names the values that the app does not find, such as spell slots | Read the new format in the engine. `shared/engine/core-values.js` has the list of these values. |
 | 5etools renames a file or a list | "far fewer entries than before", or a failed build. The server keeps the old data. | Change `loader.js` and `compendium.js`. |
 | 5etools renames a feature | A bonus or a counter is missing | Change the name in `curated.js`. |
-| A new book appears | A source shows only its id | Add it to `shared/source-names.js`. |
+| A new book appears | A source shows only its id | Add it to `shared/source-names.js`. To keep invite links short, also add its id at the end of `client/src/backend/static/invite-sources.js`. |
 | 5etools changes its page frame, scripts or styles | The static edition looks wrong or does not start | `client/ledger.html`, `client/public-static/css/ledger/site.css`, `site-content.js` |
 | 5etools changes or removes `lib/peerjs.js`, a new PeerJS version works in another way, or the PeerJS broker is down | No table opens. Characters still work. | `client/src/backend/static/peer.js` |
 | GitHub changes GitHub Pages or its actions | The last job of the workflow `ci.yml` fails. The old page stays online. | `.github/workflows/pages.yml` |

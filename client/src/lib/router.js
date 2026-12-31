@@ -63,6 +63,12 @@ export function navigate (path) {
 	if (`#${path}` !== window.location.hash) window.location.hash = path;
 }
 
+/** The invite of a link "#/join/<invite>?p=<settings>", with the settings (backend/static/invite.js). */
+export function inviteOf ({params, query}) {
+	const settings = query.get("p");
+	return `${params.invite}${settings ? `?p=${settings}` : ""}`;
+}
+
 /** Goes on to `path` after an answer of the server, unless the user left the page `from` (a hash) while it was on its way. */
 export function navigateFrom (from, path) {
 	if (window.location.hash === from) navigate(path);

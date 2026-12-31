@@ -270,7 +270,18 @@ calls an open party a *table*. The table is open only while the browser of the D
 The players ask the broker for this address. After that, WebRTC connects the two browsers. If a direct way is not
 possible, a relay of PeerJS passes the encrypted data on.
 
-An invite link has two parts: `<code>.<secret>`. The code is the address. The secret never goes over the connection.
+An invite link is `<code>.<secret>?p=<settings>`. The code is the address. The secret never goes over the connection.
+
+The settings let a player make a character before the table opens. [STATIC.md](STATIC.md#before-the-table-opens)
+describes them. In this edition, the link can have two more values:
+
+- The address of the rules data, if the DM shares it. The link never has the login, a ZIP file or an address that leads
+  only to the computer of the DM.
+- The address of the homebrew repository that the DM used last. `static/brew-repo.js` loads the homebrew from there after
+  a click. It finds a file by the name of its source in the index files of the repository.
+
+The app first asks the table. For the party, it makes only one try of 6 seconds if the link has settings. For the rules
+data, it makes a second try, because only the table can send the homebrew files.
 
 ### Prove the identity
 
@@ -385,6 +396,7 @@ The test page and the real page have the same origin, so they would share one st
 | `test/hosted/hosted.spec.js` | Data source, homebrew, pages, parties between two browsers |
 | `test/hosted/demo.spec.js` | The demo, and that it leaves the data of the user alone |
 | `test/hosted/parts.spec.js` | The pages and dialogs that load later, also when they do not load |
+| `test/hosted/closed-table.spec.js` | The invite link while the table is closed: rules data, homebrew, and the later join |
 | `test/hosted/keep.spec.js` | The ways to keep the characters |
 | `test/hosted/offline.spec.js` | The service worker, with two versions of the page |
 | `test/hosted/phone.spec.js` | All pages and dialogs in the size of a phone |

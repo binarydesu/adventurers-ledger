@@ -3,9 +3,11 @@
 // players while `party.table.open` is set and a page of the Ledger runs in this browser.
 import {HttpError} from "../../../../server/http.js";
 import {newId} from "../../../../server/store.js";
+import {makeSourceFilter} from "../../../../shared/engine/sources.js";
 import {cleanName} from "./ledger.js";
 import {Budget, Channel, greetClient, randomCode, randomHex} from "./channel.js";
 import {LOCAL_USER} from "./db.js";
+import {packInvite} from "./invite.js";
 import {sameText} from "./sha256.js";
 
 /** Lines without a proof, lines with an invite that did not join yet, and lines of one player. The oldest one goes first. */
@@ -29,8 +31,8 @@ const isAllowed = (partyId, method, pathname) => {
 export class TableHost {
 	#places = new Map(); // partyId -> {code, stop, lines: Set, strangers: Set, state}
 
-	constructor ({ledger, live, transport, sharing = null, onState = () => {}}) {
-		Object.assign(this, {ledger, live, transport, sharing, onState});
+	constructor ({ledger, live, transport, sharing = null, homebrew = async () => [], onState = () => {}}) {
+		Object.assign(this, {ledger, live, transport, sharing, homebrew, onState});
 		live.listen(e => {
 			// Another tab opened or closed the table, or deleted the party.
 			if (e.userId === LOCAL_USER && (e.event === "hosting" || (e.event === "party" && e.data.deleted))) this.refresh().catch(console.error);
@@ -102,6 +104,19 @@ export class TableHost {
 		return this.ledger.step(() => {
 			const {table} = this.#party(partyId);
 			return table ? `${table.code}.${table.secret}` : null;
+		});
+	}
+
+	/** The same with a copy of the settings, so that players can prepare while the table is closed (invite.js). */
+	async link (partyId) {
+		const invite = await this.invite(partyId);
+		if (!invite) return null;
+		const brews = await this.homebrew().catch(() => []);
+		const shares = await this.shares(partyId);
+		const source = shares?.on ? await this.sharing.offer().catch(() => null) : null;
+		return this.ledger.step(() => {
+			const party = this.#party(partyId);
+			return packInvite(invite, {party, dm: this.ledger.name, brews: brews.filter(makeSourceFilter(party.sourcePolicy)), repo: source?.repo, source});
 		});
 	}
 

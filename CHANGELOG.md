@@ -4,6 +4,8 @@
 
 **New**
 
+- Static and hosted edition: the DM can send the invite link while the table is closed. The link has the rules version, the allowed books, the variants and the names of the homebrew. Players make their characters with these settings, and the characters belong to the party at once. They join when the table is open and both apps are open. A player of the party can also add another character while the table is closed. This works for both rules versions.
+- Static and hosted edition: the page of an invite link names the homebrew of the DM that the player does not have, and loads it with one click. In a 5etools site, the site gets the files from its homebrew repository. In the hosted edition, they come from the repository that the DM used last.
 - Initiative: monsters, NPCs and sidekicks can have temporary hit points. Type them in the field "Temp" of the row, or type "t5" in the field of the hit points. Damage takes them first.
 - Static and hosted edition: "Save all to a file" also has the running fight, so the DM can move to another browser in the middle of it. The round, the turn, the hit points, the conditions and the monsters that wait come back. A character that joins again gets its place back if it has the same name. A file from before still loads.
 - Initiative: when a character joins the party, and the list has a player with the same name and no character, the two become one row. The conditions of this row go, because a character has them on its sheet.
@@ -73,6 +75,7 @@
 - 2024 rules: a bonus to the speed also counts for the special speeds that the character has.
 - 2014 rules: the Archdruid uses Wild Shape without a limit. The Belt of Dwarvenkind gives darkvision to a character that is no dwarf.
 - Gloves of Swimming and Climbing: the bonus to checks is in "Notes for rolls".
+- Page of a party: the buttons stay in their place while the page loads. Before, a click in the first moment could go wrong.
 - Companions: the armor class and the hit points come from the character when the stat block has a formula, such as "13 plus your Wisdom modifier" or "5 + five times your ranger level". They grow with the level. For a creature of a spell, you choose the level of the spell and the variant on its card. This works for both rules versions, for partner content and for homebrew. A formula that is not clear stays a text, and you type the value. A companion from before keeps its number, and a button takes the calculated one.
 - Companions: the attack bonus, the damage and the save DC of a companion come from the character too, such as "your spell attack modifier", "1d8 + PB" or "1d6 + 4 + the spell's level". You can roll these attacks from the card. An attack with a part that is not clear stays a text.
 - Attacks of companions and beast forms: extra damage under a condition, such as "if the target is prone", has its own line with the condition. Before, each hit added it. If the damage can have one of several types, the attack no longer names the first or the last of them only.
