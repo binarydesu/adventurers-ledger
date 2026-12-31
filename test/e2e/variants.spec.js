@@ -35,8 +35,7 @@ test("party settings: the DM chooses a variant of the rules, and every sheet of 
 		await expect(skills.filter({hasText: "Old Lore"})).toHaveCount(0);
 		await page.goto(`/#/party/${party.id}/settings`);
 		await page.getByLabel("Skills", {exact: true}).selectOption({label: "The Lord of the Rings Roleplaying"});
-		await page.getByRole("button", {name: "Save", exact: true}).click();
-		await expect(page.getByText("Saved").first()).toBeVisible();
+		await expect(page.getByText("Saved", {exact: true})).toBeVisible();
 		await page.goto(`/#/party/${party.id}`);
 		await expect(page.getByTestId("party-variants")).toHaveText("The Lord of the Rings Roleplaying");
 		await page.goto(`/#/c/${character.id}/sheet`);
@@ -64,7 +63,7 @@ test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it
 		await expect(page.locator(".sheet-name")).toHaveText("Dice Hero");
 		await expect(save).toContainText("+6");
 		await page.goto(`/#/party/${party.id}/settings`);
-		await page.getByLabel("Proficiency bonus", {exact: true}).selectOption({label: "Proficiency dice"});
+		await expect(page.getByLabel("Proficiency bonus", {exact: true})).toBeVisible();
 		// The page loads the party again. This answer has the old values and comes after the live event with the new ones.
 		const saved = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().endsWith(`/api/characters/${character.id}`));
 		let held = 0;
@@ -76,7 +75,7 @@ test("proficiency dice: the sheet shows the die and rolls it, and the DM sees it
 			await route.fulfill({response});
 			held++;
 		});
-		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await page.getByLabel("Proficiency bonus", {exact: true}).selectOption({label: "Proficiency dice"});
 		await expect.poll(() => held).toBeGreaterThan(0);
 		await page.unroute(`**/api/parties/${party.id}`);
 		// The DM gets the new values without a change of the player.
@@ -144,9 +143,8 @@ test("party settings: Honor and Sanity are abilities of each character, from the
 	const card = name => page.locator(".ability-card", {hasText: name});
 	const setVariant = async (label, value) => {
 		await page.goto(`/#/party/${party.id}/settings`);
-		await page.getByLabel(label, {exact: true}).selectOption({label: value});
 		const saved = page.waitForResponse(r => r.request().method() === "PATCH" && r.url().includes(character.id));
-		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await page.getByLabel(label, {exact: true}).selectOption({label: value});
 		expect((await saved).status()).toBe(200);
 	};
 	try {
@@ -204,8 +202,7 @@ test("party settings: with spell points, a cast spends points, and without them 
 	const setVariant = async label => {
 		await page.goto(`/#/party/${party.id}/settings`);
 		await page.getByLabel("Spell slots", {exact: true}).selectOption({label});
-		await page.getByRole("button", {name: "Save", exact: true}).click();
-		await expect(page.getByText("Saved").first()).toBeVisible();
+		await expect(page.getByText("Saved", {exact: true})).toBeVisible();
 	};
 	const openSpells = async () => {
 		await page.goto(`/#/c/${character.id}/sheet`);
@@ -265,8 +262,7 @@ test("party settings: a book adds its skills to every sheet, and a new character
 		const list = page.getByLabel("Skills", {exact: true});
 		await expect(list.locator("option")).toHaveText(["None - the standard rules", "Arcadia Issue 11"]);
 		await list.selectOption({label: "Arcadia Issue 11"});
-		await page.getByRole("button", {name: "Save", exact: true}).click();
-		await expect(page.getByText("Saved").first()).toBeVisible();
+		await expect(page.getByText("Saved", {exact: true})).toBeVisible();
 		await page.goto(`/#/c/${character.id}/sheet`);
 		await expect(skills.filter({hasText: "Cooking"})).toBeVisible();
 		await expect(skills.filter({hasText: "Athletics"}).getByTitle("Proficient")).toHaveCount(1);

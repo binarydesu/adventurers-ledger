@@ -130,8 +130,7 @@ test("mastery: the DM switches the masteries off for the party, and on again wit
 	const setMastery = async option => {
 		await page.goto(`/#/party/${party.id}/settings`);
 		await page.getByLabel("Weapon mastery").selectOption({label: option});
-		await page.getByRole("button", {name: "Save", exact: true}).click();
-		await expect(page.locator(".toast").last()).toContainText("Saved");
+		await expect(page.getByText("Saved", {exact: true})).toBeVisible();
 	};
 	const openSheet = async () => {
 		await page.goto(`/#/c/${character.id}/sheet`);

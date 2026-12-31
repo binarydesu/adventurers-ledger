@@ -77,7 +77,7 @@ try {
 	// A new party allows only the official books, and the synthetic data is in none of them.
 	await dm.locator(".tabs").getByText("Settings", {exact: true}).click();
 	await dm.getByRole("combobox", {name: "Allowed sources"}).selectOption("all");
-	await dm.getByRole("button", {name: "Save", exact: true}).click();
+	await dm.getByText("Saved", {exact: true}).first().waitFor();
 	await dm.getByText("Saved", {exact: true}).first().waitFor();
 	await dm.locator(".tabs").getByText("Group", {exact: true}).click();
 	await dm.getByRole("button", {name: "Open the table"}).click();

@@ -47,6 +47,7 @@
 
 **Changed**
 
+- Settings of a party: there is no "Save" button. The page saves each change by itself, and a line at the bottom of the box says that it is saved. While the list of the books has no book, or the name is empty, the page does not save that value and says why.
 - "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
 - In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.
 - Filters: the books have the same short names as in the lists, such as PHB'24. The full name shows when you point at a book.

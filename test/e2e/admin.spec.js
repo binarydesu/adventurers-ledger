@@ -125,8 +125,11 @@ test("5etools blocklist: import into the sources of a party and into the content
 	await expect(mode).toHaveValue("blacklist");
 	for (const id of ["TSW", "PRMAG"]) await expect(page.locator(`.sources-list label[title="${id}"] input`)).toBeChecked();
 	await expect(page.getByText("2 selected")).toBeVisible();
-	// The buttons of the dialog do not send the form of the party: nothing is saved before "Save".
-	expect((await read(partyUrl)).party.sourcePolicy).toEqual(storedParty);
+	// The settings of a party save themselves.
+	await expect(page.getByText("Saved", {exact: true}).first()).toBeVisible();
+	const imported = (await read(partyUrl)).party.sourcePolicy;
+	expect(imported).not.toEqual(storedParty);
+	expect(imported.list).toEqual(expect.arrayContaining(["TSW", "PRMAG"]));
 
 	await page.goto("/#/admin");
 	const panel = page.locator(".panel", {hasText: "Content for the whole server"});

@@ -49,7 +49,7 @@ test("a new player takes the data and the homebrew from the link of a closed tab
 	await dm.getByRole("button", {name: "Create party"}).click();
 	await dm.locator(".party-nav").getByRole("link", {name: /^Settings/}).click();
 	await dm.getByLabel("Allowed sources").first().selectOption("all");
-	await dm.getByRole("button", {name: "Save", exact: true}).first().click();
+	await expect(dm.getByText("Saved", {exact: true}).first()).toBeVisible();
 	await dm.locator(".party-nav").getByRole("link", {name: /^Group/}).click();
 	await dm.getByRole("button", {name: "Invite link"}).click();
 	const link = await dm.getByLabel("Invite link").inputValue();
