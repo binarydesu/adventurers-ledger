@@ -82,6 +82,7 @@ test("why: the attacks, the skills and the death saves name their parts", async 
 	await importCharacter(fighter("Explained", {
 		inventory: [{id: "e1", ref: "longsword|tst", qty: 1, equipped: true}],
 		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 8, wis: 10, cha: 10}},
+		state: {...newCharacter().state, exhaustion: 2},
 	}));
 	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
 	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
@@ -89,7 +90,7 @@ test("why: the attacks, the skills and the death saves name their parts", async 
 	await expect(row("Longsword")).toContainText("Strength +3");
 	await expect(row("Athletics")).toContainText("Strength +3");
 	await expect(row("Speed")).toContainText("30");
-	await expect(row("Death saves")).toContainText("Death saves");
+	await expect(row("Death saves")).toContainText("Exhaustion 2 −4");
 });
 
 test("on you: the line stands on every tab, with the exhaustion and what it does", async () => {
@@ -126,6 +127,19 @@ test("favorites: the star keeps a form, and one click assumes it", async () => {
 	await sheetTab("Main");
 	await page.getByTestId("wild-shape").getByRole("button", {name: "Assume the form Mock Bear"}).click();
 	await expect(page.getByTestId("on-you")).toContainText("In the form of Mock Bear");
+});
+
+test("favorites: the star of a companion keeps it, and one click adds another one", async () => {
+	await importCharacter(fighter("Keeper"));
+	await sheetTab("Companions");
+	const browser = page.getByTestId("add-companion");
+	await browser.getByRole("searchbox", {name: "Search monsters..."}).fill("raven");
+	await browser.getByRole("button", {name: "Add Mock Raven to the favorites"}).click();
+	const favorites = page.getByRole("group", {name: "Favorite companions"});
+	await favorites.getByRole("button", {name: "Add Mock Raven as a companion"}).click();
+	await expect(page.getByTestId("companion-card")).toHaveCount(1);
+	await favorites.getByRole("button", {name: "Add Mock Raven as a companion"}).click();
+	await expect(page.getByTestId("companion-card")).toHaveCount(2);
 });
 
 test("features: see text marks a value that is not on the sheet, and dice in a formula roll", async () => {

@@ -153,7 +153,6 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/wild-shape.spec.js: the sheet follows the form, says why, and comes back (${ruleset})
   - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
   - e2e/feature-gaps.spec.js: why: the attacks, the skills and the death saves name their parts
-  - GAP: No test checks the parts of the death saves in "Why?", only that the line is there.
 - Armor without training, loud armor
   - unit/gear-rolls.test.js: a shield without training gives the disadvantage only in the 2014 rules
   - unit/gear-rolls.test.js: 2014: a heavy weapon is too large for a small character, and the scores do not count
@@ -261,7 +260,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - A star marks favorite forms
   - unit/consumables.test.js: favorite forms and companions stay with the character
   - e2e/feature-gaps.spec.js: favorites: the star keeps a form, and one click assumes it
-  - GAP: No test clicks the star of a companion.
+  - e2e/feature-gaps.spec.js: favorites: the star of a companion keeps it, and one click adds another one
 - The box "Actions" has a button "Use"
   - e2e/inventory.spec.js: potions and ammunition: a use changes the quantity, in the inventory and in the box \"Actions\"
   - unit/consumables.test.js: a healing potion has its dice, and a drink heals and takes one
