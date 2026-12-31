@@ -1,7 +1,7 @@
 // The armor class: the "Unarmored Defense" of only one class, and natural armor beside worn armor.
 import {test, before} from "node:test";
 import assert from "node:assert/strict";
-import {fixedValues} from "../../shared/engine/text-grants.js";
+import {fixedValues} from "../../shared/engine/fixed-values.js";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";

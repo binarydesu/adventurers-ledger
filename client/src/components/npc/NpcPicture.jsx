@@ -3,7 +3,7 @@ import {get} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {Modal} from "../ui.jsx";
-import {MonsterBrowser} from "../sheet/Companions.jsx";
+import {MonsterBrowser} from "../MonsterBrowser.jsx";
 import {BrowserFavorites} from "../sheet/Favorites.jsx";
 import {Token} from "../Token.jsx";
 import {tellsName} from "@shared/npc/npc-names.js";

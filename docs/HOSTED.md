@@ -348,7 +348,7 @@ with at most 8 million characters in each connection.
 `static/tables.js` holds the connection. It tries again after 2, 5, 10, 20 and then each 30 seconds.
 
 The document in the browser of the player stays the original. The table gets a copy without the private journal and the
-private fields. A sync brings both copies together:
+private fields. A sync (`static/table-sync.js`) brings both copies together:
 
 - The changes of the player go to the table.
 - From the table, the player takes only the play state, the inventory and the coins.

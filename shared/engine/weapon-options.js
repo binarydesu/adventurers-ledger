@@ -6,7 +6,7 @@ import {naturalWeapons} from "./natural-weapons.js";
 import {nounIn} from "./natural-weapon-forms.js";
 import {READING, sentences, sentencesOf} from "./feature-text.js";
 import {ASKS} from "./pick-words.js";
-import {numberOf} from "./text-grants.js";
+import {numberOf} from "./number-words.js";
 
 const MAX_DEPTH = 3;
 const MAX_OPTIONS = 40;

@@ -65,6 +65,10 @@ export const READERS = {
 		const {times, ...grants} = m.textGrants(one.feature);
 		return [grants, times > 1 ? times : null, m.fixedValues(one.feature)];
 	},
+	"states": (m, one) => m.readLasting(one, {names: ["Rage"], isClass: true}),
+	"class-values": (m, {entries}) => [
+		m.defensesInArmor({entries}), m.resistanceByKind({entries}), m.scoreIncreases({level: 20, entries}), m.maximumOverFixed(entries),
+	],
 	// An older commit can lack this module.
 	"text-proficiencies": (m, one) => m.textProficiencies?.({...one.feature, className: one.classes(1)[0]?.cls.name}) ?? null,
 	"critical-dice": (m, one) => (m.criticalExtras ? [m.criticalExtras([one]), m.deathSaveCritical([one]).name && m.deathSaveCritical([one])] : null),
@@ -91,7 +95,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "item-values", "text-rolls", "feature-text",
+	"natural-armor", "fixed-values", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "item-values", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */
