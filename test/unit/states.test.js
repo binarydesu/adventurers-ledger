@@ -228,7 +228,7 @@ test("advantage on saves against the magic of some creatures is a note while the
 		const [off, on] = [{}, {"state-halo": "on"}].map(modes => sheet([feature], modes, {ruleset}));
 		assert.equal(off.rollNotes, undefined);
 		const note = {targets: ["save"], kind: "advantage", condition};
-		assert.deepEqual([on.rollNotes, on.states[0].gives], [[{name: "Halo", ...note}], [{kind: "note", note}]]);
+		assert.deepEqual([on.rollNotes, on.states[0].gives], [[{name: "Halo", ...note}], [{...note, kind: "note", roll: note.kind}]]);
 	}
 });
 

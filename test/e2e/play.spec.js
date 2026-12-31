@@ -583,7 +583,9 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 	try {
 		await page.goto("/#/");
 		await page.reload();
-		await importCharacter({...priestCharacter("Blessing Priest"), inventory: [{id: "charm", ref: "charm of test blessings|testcharm", qty: 1, equipped: true}]});
+		await importCharacter({...priestCharacter("Blessing Priest"), inventory: [
+			{id: "charm", ref: "charm of test blessings|testcharm", qty: 1, equipped: true}, {id: "sword", ref: "longsword|tst", qty: 1, equipped: true},
+		]});
 		await page.getByRole("tab", {name: "Main"}).click();
 		const box = page.locator(".actions-panel");
 		const line = page.getByTestId("on-you");
@@ -614,6 +616,21 @@ test("ready-made effects: a cast puts Bless on the caster, the concentration end
 		await expect(line).toContainText("Guidance +1d4 Stealth");
 		await expect(page.locator(".skill-list li", {hasText: "Stealth"})).toContainText("+1d4");
 		await expect(page.locator(".skill-list li", {hasText: "Arcana"})).not.toContainText("+1d4");
+
+		// A spell on a weapon waits for the weapon and for the option.
+		const sword = box.locator(".action-cols__row", {hasText: "Longsword"}).locator(".action-cols__hit");
+		const plain = await sword.textContent();
+		const better = plain.replace(/\d+/, bonus => Number(bonus) + 1);
+		await line.getByRole("button", {name: "+ Effect"}).click();
+		await dialog.getByLabel("Search effects").fill("magic weapon");
+		await dialog.getByLabel("Choice for Magic Weapon").selectOption("plus-1");
+		await expect(dialog.getByRole("button", {name: "Add Magic Weapon"})).toBeDisabled();
+		await dialog.getByLabel("Weapon for Magic Weapon").selectOption({label: "Longsword"});
+		await dialog.getByRole("button", {name: "Add Magic Weapon"}).click();
+		await expect(line).toContainText("Magic Weapon Longsword");
+		await expect(sword).toHaveText(better);
+		await line.getByRole("button", {name: "End Magic Weapon"}).click();
+		await expect(sword).toHaveText(plain);
 
 		// Another concentration spell ends the own Bless, and the effect of another character stays.
 		await box.getByRole("button", {name: /^Smite Ward /}).click();

@@ -244,7 +244,7 @@ const ONLY_IN_STATES = [
 const FROM_WHOM = /^(?:against spells cast|you are forced to make) by \S/i;
 const TWICE_AS_FAST = /^your (?:walking )?speed (?:is doubled|doubles)$/i;
 /** The values and the changed rolls of one part of a sentence, or null. */
-function valuesOf (part) {
+function usualValues (part) {
 	const advantage = advantageOf(part);
 	if (advantage?.condition) {
 		const {targets, mode: kind, condition} = advantage;
@@ -256,7 +256,10 @@ function valuesOf (part) {
 	return form ? read(form.exec(part)) : sentenceValues(part);
 }
 
-const LISTS = ["skills", "saves", "resist", "immune", "vulnerable", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
+/** The same for a text with more forms, see `readMore` of readLasting. */
+const valuesOf = (part, readMore) => usualValues(part) || readMore?.(part) || null;
+
+const LISTS = ["skills", "expertise", "saves", "resist", "immune", "vulnerable", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
 /** Adds the values of a sentence to the ones of a state. */
 function merge (into, more) {
 	for (const field of LISTS) if (more[field]?.length) into[field] = [...(into[field] || []), ...more[field]];
@@ -269,9 +272,9 @@ function merge (into, more) {
 const NO_ARMOR = / (?:if|while|as long as) you (?:aren't|are not) wearing (?:any )?armor$/i;
 
 /** What a sentence gives in its state: {values, options}, or null. */
-function readSentence (text) {
+function readSentence (text, readMore) {
 	if (NO_ARMOR.test(text)) {
-		const values = valuesOf(text.replace(NO_ARMOR, ""));
+		const values = valuesOf(text.replace(NO_ARMOR, ""), readMore);
 		return values?.speeds?.length ? {values: {speeds: values.speeds.map(speed => ({...speed, noArmor: true}))}, options: null} : null;
 	}
 	if (DEPENDS.test(text)) return null;
@@ -279,10 +282,14 @@ function readSentence (text) {
 	if (options) return {values: null, options};
 	const parts = text.replace(GRANTING, ", you gain ").split(NEXT_PART).map(part => part.trim())
 		.filter((part, i, all) => !isAboutOthers(part, all.slice(0, i).join(", ")))
-		.map(part => valuesOf(withYou(part))).filter(Boolean);
-	const whole = valuesOf(text);
+		.map(part => valuesOf(withYou(part), readMore)).filter(Boolean);
+	const whole = valuesOf(text, readMore);
 	// The values of a whole sentence leave out the rolls: "You gain a +4 bonus to AC, and you have advantage on ...".
-	if (whole) return {values: parts.filter(({changes}) => changes && !whole.changes).reduce(merge, {...whole}), options: null};
+	const hasOnlyNotes = whole?.notes?.length && Object.keys(whole).length === 1;
+	if (whole && !(hasOnlyNotes && parts.length)) {
+		const withRolls = parts.filter(({changes}) => changes && !whole.changes);
+		return {values: withRolls.reduce(merge, {...whole}), options: null};
+	}
 	return parts.length ? {values: parts.reduce(merge, {}), options: null} : null;
 }
 
@@ -293,7 +300,11 @@ const CHOICE = /\b(?:choose|chose|chosen|choice|one of the following|either|opti
 /** "You can select three of the following properties:" */
 const SOME_OF = new RegExp("\\b(?:choose|select|pick|gain|have|(?:gives?|grants?) (?:the )?\\w+|up to) "
 	+ `(?:up to )?(?:${COUNT}|four) of (?:the following|these)\\b`, "i");
-const ONE_OF = /\b(?:choose|gain|(?:gives?|grants?) \w+) (?:one of the following|the benefit from the following)\b/i;
+/** "A creature of your choice gains the following benefits:": all of them count. */
+const ALL_OF = /\b(?:gains?|have|has|gets?|receives?) the following (?:benefits|effects|properties)\b/i;
+const ONE_OF = /\b(?:choose|gain|suffer|(?:gives?|grants?) \w+) (?:one of the following|the benefit from the following)\b/i;
+/** The stages of a curse do not count together. */
+const STAGE = /^stage \d/i;
 const refOf = entry => [entry.classFeature, entry.subclassFeature].find(ref => typeof ref === "string") || null;
 const nameOf = entry => stripTags(String(entry.name || refOf(entry)?.split("|")[0] || "")).replace(/[.:]\s*$/, "").trim();
 
@@ -364,8 +375,8 @@ function onlyWhen ({changes, notes}, when) {
 }
 
 class Reader {
-	constructor ({name, entries, names, inner, isClass}) {
-		Object.assign(this, {name, entries, names, inner, isClass});
+	constructor ({name, entries, names, inner, isClass, readMore}) {
+		Object.assign(this, {name, entries, names, inner, isClass, readMore});
 		this.found = new Map(); // name of the state -> {name, values, options, ends, rests}
 		this.always = {changes: [], notes: []}; // the rolls that the text changes without a state
 		this.isMany = false; // several options can count at the same time
@@ -422,7 +433,7 @@ class Reader {
 		}
 		const chosen = this.types && HAS_CHOSEN.test(text) ? {values: null, options: this.types} : null;
 		const isCounted = isInState || SAME_TIME.test(line) || at.time || at.rests || (at.option && this.isClass) || chosen;
-		const found = isCounted && now.time !== "turn" ? chosen || readSentence(text) : null;
+		const found = isCounted && now.time !== "turn" ? chosen || readSentence(text, this.readMore) : null;
 		if (found) {
 			this.#add(found, {...now, time: now.time || (isInState ? "short" : null)});
 			if (/\bone of the following\b/i.test(line)) at.isChoice = true;
@@ -438,6 +449,7 @@ class Reader {
 		}
 		if (named) at.of = named;
 		if (CHOICE.test(line)) at.isChoice = true;
+		if (this.readMore && ALL_OF.test(line)) at.isChoice = false;
 		at.isOne = ONE_OF.test(line);
 		if (FOR_EACH.test(line)) this.isMany = true;
 		at.isSome = SOME_OF.test(line) || /^(?:if|based on|depending on)\b.*:$/i.test(line);
@@ -477,6 +489,7 @@ class Reader {
 		const isBlock = entry => entry && typeof entry === "object" && (refOf(entry) || (BLOCKS.includes(entry.type) && entry.name));
 		const all = entries.filter(isBlock).map(nameOf).filter(label => slug(label)).map(label => ({value: slug(label).slice(0, 60), label}));
 		const isList = all.length > 1;
+		if (this.readMore && all.filter(({label}) => STAGE.test(label)).length > 1) at.isChoice = true;
 		const lasts = entries.some(entry => typeof entry === "string" && sentences(entry).some(line => EFFECT_LASTS.test(line)));
 		at.depth = depth;
 		at.isBrew ||= isBrew(entries.filter(entry => typeof entry === "string").flatMap(sentences));
@@ -524,7 +537,7 @@ function oneForEach (state) {
  * `names` are the names of all features of the character. `inner(ref)` gives the entries of a feature that the text
  * names and that has no place of its own, or null. `isClass`: the feature is one of a class. Its options can change what
  * counts at once. The player of a species or a feat chooses such options in the builder. `isActive`: all of the text is about the
- * state, as for a spell or a drink.
+ * state, as for a spell or a drink. `readMore(part)` gives the values of forms that only such a text has, or null.
  */
 export const readStates = (feature, options) => readLasting(feature, options).states;
 
@@ -532,8 +545,8 @@ export const readStates = (feature, options) => readLasting(feature, options).st
  * The same with what counts outside of a state: {states, always}. `always` has the `changes` and the `notes` of `rollsOf`
  * in text-rolls.js.
  */
-export function readLasting ({name, entries}, {names = [], inner = () => null, isClass = false, isActive = false} = {}) {
-	const reader = new Reader({name, entries, names, inner, isClass});
+export function readLasting ({name, entries}, {names = [], inner = () => null, isClass = false, isActive = false, readMore = null} = {}) {
+	const reader = new Reader({name, entries, names, inner, isClass, readMore});
 	reader.read(entries, {time: isActive ? "short" : null, of: null, rests: null, option: null, isChoice: false});
 	const states = [...reader.found.values()].map(state => ({
 		...state,
