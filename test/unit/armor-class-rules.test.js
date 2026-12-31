@@ -187,6 +187,7 @@ test("natural armor counts under each name of the trait, in both rules", () => {
 	for (const ruleset of ["2014", "2024"]) {
 		assert.deepEqual(values("When you aren't wearing armor, your AC is 13 + your Dexterity modifier.", ruleset), [15, 17, 13], ruleset);
 		assert.deepEqual(values("While you aren't wearing armor, your base Armor Class is 13 + your Dexterity modifier. You can use your natural armor to determine your AC if the armor you wear would leave you with a lower AC.", ruleset), [15, 17, 15], ruleset);
+		assert.deepEqual(values("When you aren't wearing armour, your AC is 12 + your Constitution modifier. You can use your natural armour to determine your AC if the armour you wear would leave you with a lower AC.", ruleset), [16, 18, 16], ruleset);
 		assert.deepEqual(values("Your thick shell grants you a +1 bonus to AC.", ruleset), [13, 15, 14], ruleset);
 	}
 });
@@ -200,5 +201,7 @@ test("a trait with another name gives no armor class for a time, by an action or
 	];
 	for (const ruleset of ["2014", "2024"]) {
 		for (const text of texts) assert.equal(ac(hero(["fighter|tst"], {}, {...LIZARD, ruleset}), withTrait([text], "Chitin Shell")).value, 12, text);
+		const parts = withTrait([{type: "entries", name: "Scaled Skin", entries: ["When unarmored, your AC is equal to 11 + your Dexterity modifier."]}], "Variant Feature (Choose 1)");
+		assert.equal(ac(hero(["fighter|tst"], {}, {...LIZARD, ruleset}), parts).value, 12, "one of several parts");
 	}
 });

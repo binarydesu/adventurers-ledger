@@ -5,8 +5,8 @@ import {NATURAL_ARMOR_TRAITS} from "./curated.js";
 import {sentences} from "./feature-text.js";
 import {fixedValues} from "./fixed-values.js";
 
-/** The books write "AC" and "Armor Class" for the same thing. */
-const shortName = text => text.replace(/\barmor class\b/gi, "AC");
+/** The books write "AC" and "Armor Class" for the same thing, and some write "armour". */
+const shortName = text => text.replace(/\barmour\b/gi, "armor").replace(/\barmor class\b/gi, "AC");
 
 // -------------------------------------------------------------------------------------------------
 // A shell: another way to compute the armor class
@@ -70,11 +70,15 @@ function readBonus (entries) {
 	return null;
 }
 
+/** "Variant Feature (Choose 1)": the player takes only one of the parts, and the data does not say which one. */
+const IS_CHOICE = /\(choose \w+\)/i;
+
 /**
  * The same for a trait with another name. Nobody knows whether such a trait is natural armor, so an armor class counts only
  * in the sentences that `fixedValues` knows, without an action, a time or a choice.
  */
 function fromFixedValues (trait) {
+	if (IS_CHOICE.test(trait.name)) return {rules: [], armorClass: null};
 	const {rules, armorClass} = fixedValues(trait);
 	const fixed = rules.filter(rule => rule.ac);
 	const bonus = !fixed.length && readBonus(trait.entries);
