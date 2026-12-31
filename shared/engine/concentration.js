@@ -6,7 +6,7 @@ import {abilityMod} from "../util.js";
 import {damageWildShape} from "./companions.js";
 import {diesAtOnce, markDead} from "./damage.js";
 import {proficiencyRoll} from "./proficiency.js";
-import {endOwnEffects} from "./spell-effects.js";
+import {endOwnEffects, forgetTimer} from "./spell-effects.js";
 
 /** Open checks that a character keeps. An older one drops out. */
 export const CHECK_LIMIT = 5;
@@ -117,5 +117,6 @@ export function mergeHits (s) {
 export function setConcentration (s, spell) {
 	s.concentration = spell;
 	s.concentrationChecks = [];
+	forgetTimer(s, "concentration");
 	endOwnEffects(s);
 }

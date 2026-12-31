@@ -1726,6 +1726,10 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .effect-chip__name { min-height: 24px; padding: 0; font: inherit; color: inherit; text-align: left; }
 .effect-chip > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .effect-chip:not(:has(.effect-chip__end)) { padding-right: 10px; }
+.effect-chip__time { min-height: 24px; padding: 0 6px; border-left: 1px solid var(--tone); font: inherit; font-size: 12px; color: inherit; white-space: nowrap; }
+.on-you__ended { flex: 1 1 100%; margin: 0; }
+.on-you__ended li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 28px; }
+.durations__row { display: flex; width: 100%; max-width: none; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--c-border); }
 .effect-chip__end { min-width: 24px; min-height: 24px; color: inherit; }
 .effect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--c-border-row); }
 .effect-row > .grow { flex-basis: 150px; }

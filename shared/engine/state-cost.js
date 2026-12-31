@@ -12,8 +12,8 @@ const END = "(?= feature| as | to | when | and | on |[,.;(]|$)";
 /** "you can spend 4 ki points", "expend one use of your Channel Divinity", "use your Channel Divinity to" */
 const SPENDS = new RegExp(`\\b(?:spend|expend) ${COUNT}(?: or more)? (?:uses? of (?:your |the )?|of your )?([a-z][a-z' -]{1,40}?)(?: or more)?${END}`);
 const USES = /\buse your ([a-z][a-z' -]{3,40}?)(?= feature| to |[,.;(]|$)/;
-/** The words of a sentence that pays for something else: a use that comes back, or what the character can do later. */
-const PAYS_FOR_OTHER = /\b(?:unless|restore|again|regain)\b|^(?:while|when(?:ever)?|if|once|each time)\b/;
+/** The words of a sentence that pays for something else: a use that comes back, a hit, or what the character can do later. */
+const PAYS_FOR_OTHER = /\b(?:unless|restore|again|regain|creature|you hit|the roll)\b|^(?:while|when(?:ever)?|if|once|each time|additionally|in addition)\b/;
 
 const numberOf = word => WORDS.get(word) ?? Number(word);
 /** The two rules have two names for the points of the monk, and a subclass of one can be with the class of the other. */
@@ -40,7 +40,9 @@ function costOf (sentence, resources) {
 export function stateCost ({name, of, ends, feature}, resources) {
 	if (of || !ends) return [];
 	const [own] = [name, feature.name].flatMap(one => ofFeatures(resources, one));
-	const other = plainTexts(feature.entries).flatMap(sentences).map(line => costOf(lc(line), resources)).find(Boolean);
+	const spent = plainTexts(feature.entries).flatMap(sentences).map(line => costOf(lc(line), resources)).filter(Boolean);
+	// A list of things with a price each says nothing about the state.
+	const other = spent.every(({count}) => count === spent[0].count) ? spent[0] : null;
 	const all = [own && {counter: own, count: 1}, other && other.counter !== own ? other : null];
 	return all.filter(one => one && !one.counter.unlimited).map(({counter, count}) => ({id: counter.id, name: counter.name, count}));
 }

@@ -10,6 +10,7 @@ import {MarkRows} from "./MasteryMarks.jsx";
 import {StateList} from "./States.jsx";
 import {fmtMod} from "@shared/util.js";
 import {LIMITS} from "@shared/character.js";
+import {EFFECT_TIMES} from "@shared/engine/duration-of.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {stateRows} from "@shared/engine/state-values.js";
@@ -86,7 +87,7 @@ function EffectDialog ({sheet, effect, onSave, onClose}) {
 			</fieldset>
 			<label className="item-dialog__field"><span>{t("effects.until")}</span>
 				<select value={until} onChange={e => setUntil(e.target.value)}>{[
-					"", "short", "long"
+					"", ...EFFECT_TIMES.keys(), "short", "long"
 				].map(x => <option key={x} value={x}>{t(`effects.until.${x || "none"}`)}</option>)}</select>
 			</label>
 		</form>
@@ -206,13 +207,14 @@ const toggleOwn = (setState, effect) => setState(s => {
 /** What the effect of a spell that is on does, with the option that the player chose. */
 const activeText = (t, effect) => [effect.label, stateText(t, effect)].filter(Boolean).join(" · ");
 
-/** The effects that are on: [{id, name, changes, text, own, end}]. `own` is one of the own concentration. */
+/** The effects that are on: [{id, timer, name, changes, text, own, end}]. `own` is one of the own concentration. */
 export const activeEffects = (t, sheet, setState) => [
 	...sheet.effects.filter(e => e.on).map(e => ({
-		id: e.id, name: e.name, changes: e.changes, text: effectText(t, e.changes), end: () => toggleOwn(setState, e)
+		id: e.id, timer: `effect:${e.id}`, name: e.name, changes: e.changes, text: effectText(t, e.changes), end: () => toggleOwn(setState, e)
 	})),
 	...sheet.spellEffects.map(e => ({
-		id: e.key, name: e.name, changes: e.changes, text: activeText(t, e), own: e.own, end: () => setState(s => endSpellEffect(s, e.key))
+		id: e.key, timer: `spell:${e.key}`, name: e.name, changes: e.changes, text: activeText(t, e), own: e.own,
+		end: () => setState(s => endSpellEffect(s, e.key))
 	})),
 ];
 

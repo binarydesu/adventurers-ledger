@@ -3,6 +3,7 @@
 // option. text-states.js reads the texts.
 import {attackTrade, imbuedWeapon} from "../attack-boosts.js";
 import {tableValues} from "../class-dice.js";
+import {canGoOn, featureDuration} from "../durations.js";
 import {itemValues} from "../item-values.js";
 import {isWeapon, itemLabel, itemTypeCode} from "../items.js";
 import {pickedMode} from "../modes.js";
@@ -38,7 +39,7 @@ function weaponsOf ({rows}) {
 
 /** The states of a feature that change some attacks only: a lower attack roll for more damage, and one better weapon. */
 function attackStates (feature, inventory) {
-	const state = {name: feature.name, values: {}, options: [], ends: null, rests: null};
+	const state = {name: feature.name, values: {}, options: [], ends: null, rests: null, lasts: null};
 	const states = [];
 	const trade = attackTrade(feature);
 	if (trade) states.push({...state, values: {rules: [{attackBoost: trade}]}});
@@ -79,11 +80,18 @@ const mainFeature = (collectors, name, parts) => collectors.features.all.find(fe
 
 const longest = parts => (parts.some(({state}) => state.ends === "long") ? "long" : parts.map(({state}) => state.ends).find(Boolean) || null);
 
+/** How long a state lasts: what its sentences say, or the text of its feature when only other features give values for it. */
+function lastsOf (name, parts, feature) {
+	const own = parts.map(({state}) => state.lasts).find(Boolean);
+	if (own || longest(parts) !== "short" || plainName(feature.name) !== name || canGoOn(feature.entries)) return own || null;
+	return featureDuration(feature.entries);
+}
+
 /** One switch of the sheet. `of` is the id of the state in which a pick counts. */
-function makeSwitch ({name, feature, options, value, ends = null, rests = null, of = null, values}) {
+function makeSwitch ({name, feature, options, value, ends = null, rests = null, lasts = null, of = null, values}) {
 	return {
 		id: `${of ? "pick" : "state"}-${slug(name)}`.slice(0, 100),
-		name, options, value, of, ends,
+		name, options, value, of, ends, lasts,
 		rests: rests || [],
 		values,
 		origin: feature.origin,
@@ -103,9 +111,9 @@ function switchesOf (name, parts, collectors) {
 		return {...made, value: pickedMode(char.state, made.id, options.length ? options : [{value: ON}])};
 	};
 	if (parts.length === 1 && picks.length) {
-		return [add(first.state.options, {name, feature, ends: first.state.ends, rests: first.state.rests, values: shared})];
+		return [add(first.state.options, {name, feature, ends: first.state.ends, rests: first.state.rests, lasts: first.state.lasts, values: shared})];
 	}
-	const main = add([], {name, feature, ends: longest(parts), values: shared});
+	const main = add([], {name, feature, ends: longest(parts), lasts: lastsOf(name, parts, feature), values: shared});
 	return [main, ...picks.map(({feature: from, state}) => add(state.options, {name: from.name, feature: from, of: main.id, values: []}))];
 }
 

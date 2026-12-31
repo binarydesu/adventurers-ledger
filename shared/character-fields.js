@@ -13,14 +13,15 @@ const WHOLE = [
 	"portrait", "crest", "avatar", "picture",
 	"state.hp.current", "state.hp.temp", "state.deathSaves", "state.pactUsed", "state.exhaustion", "state.concentration",
 	"state.inspiration", "state.wildShape", "state.xp", "state.spellPoints",
+	"state.turns", "state.ended",
 ];
 /** A document without a value for one of these does not have the field at all. The others have null. */
-const ABSENT_WHEN_EMPTY = ["startingGear", "actionList", "plan", "state.xp", "state.spellPoints"];
+const ABSENT_WHEN_EMPTY = ["startingGear", "actionList", "plan", "state.xp", "state.spellPoints", "state.turns", "state.ended"];
 /** Each key is a field. The spell slots are an array, and each index is a key. */
 const MAPS = [
 	"subclasses", "choices", "pools", "copiedSpells", "details", "currency",
 	"state.hitDiceUsed", "state.slotsUsed", "state.resourcesUsed", "state.companionHp", "state.scoreChange", "state.modes", "state.paid",
-	"state.spellEffects",
+	"state.spellEffects", "state.timers",
 ];
 /** Lists of objects with an id. Each entry is a field. */
 const LISTS = [
@@ -65,7 +66,7 @@ export function parseField (field) {
 }
 
 /** The groups of the play state that an older version does not know. The table of a DM with it refuses a whole request with one of them. */
-const NEW_STATE = ["modes", "spellEffects", "masteryMarks"];
+const NEW_STATE = ["modes", "spellEffects", "masteryMarks", "paid", "timers", "turns", "ended"];
 export const isNewField = field => NEW_STATE.some(k => String(field).split("/")[0] === `state.${k}`);
 export function withoutNewFields (data) {
 	if (!isObj(data.state)) return data;

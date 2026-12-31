@@ -197,6 +197,7 @@ export const DIALOGS = {
 	"Companions.jsx comp.ws.choose": "wild shape, choose a form",
 	"Compare.jsx title": "compare two entries",
 	"Conditions.jsx init.conditionsOf": "initiative, conditions",
+	"Durations.jsx durations.title": "how long the things on a character last",
 	"Effects.jsx effects.addTitle": "effects dialog",
 	"Effects.jsx effects.editTitle": "new effect dialog",
 	"EncounterMonsters.jsx enc.addTitle": "encounter, add monsters",
@@ -460,6 +461,11 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("conditions of a character");
 	await conditions.getByRole("button", {name: "Done"}).click();
 	await check("sheet with effects");
+	await page.getByTestId("on-you").getByRole("button", {name: "Durations"}).click();
+	const durations = page.getByRole("dialog", {name: "How long it lasts"});
+	await expect(durations.getByRole("combobox").first()).toBeVisible();
+	await check("how long the things on a character last");
+	await durations.getByRole("button", {name: "Done"}).click();
 	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
 	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 	await expect(numbers.getByText("Exhaustion 2").first()).toBeVisible();

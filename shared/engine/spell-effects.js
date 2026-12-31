@@ -109,7 +109,13 @@ export function offeredSpellEffects (idx, ruleset) {
 
 // The functions below change the play state that they get.
 
+/** The time of a thing that ends or that starts again (timers.js) does not count any more. `keepTimers` gives it a new one. */
+export function forgetTimer (s, key) {
+	if (s.timers?.[key]) s.timers[key] = null;
+}
+
 export function endSpellEffect (s, key) {
+	for (const k of Object.keys(s.spellEffects || {})) if (nameOf(k) === nameOf(key)) forgetTimer(s, `spell:${k}`);
 	const rest = Object.entries(s.spellEffects || {}).filter(([k]) => nameOf(k) !== nameOf(key));
 	if (rest.length) s.spellEffects = Object.fromEntries(rest);
 	else delete s.spellEffects;

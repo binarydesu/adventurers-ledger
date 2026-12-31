@@ -6,6 +6,7 @@ import {cleanAvatar, PICTURES} from "./avatar.js";
 import {newState, pruneState, validateState} from "./character-state.js";
 import {cleanCrest} from "./crest.js";
 import {ACTION_TYPES} from "./engine/actions.js";
+import {EFFECT_TIMES} from "./engine/duration-of.js";
 import {repairContainers} from "./engine/bags.js";
 import {FAVORITE_RE} from "./engine/favorites.js";
 import {parseItemRules} from "./engine/item-rules.js";
@@ -336,7 +337,7 @@ function validateEffect (e, path) {
 		throw new ValidationError(`needs 1 to ${LIMITS.effectChanges} changes`, `${path}.changes`);
 	}
 	const changes = e.changes.map((c, i) => validateChange(c, `${path}.changes[${i}]`));
-	return {id: e.id, name, until: ["short", "long"].includes(e.until) ? e.until : null, changes};
+	return {id: e.id, name, until: ["short", "long", ...EFFECT_TIMES.keys()].includes(e.until) ? e.until : null, changes};
 }
 
 /** A list whose entries have an id each, or null for an empty one: only a character with entries gets the field. */

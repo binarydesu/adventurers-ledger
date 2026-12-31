@@ -3,6 +3,7 @@
 import {CHECK_LIMIT} from "./engine/concentration.js";
 import {counterOwner} from "./engine/counters.js";
 import {cleanSpellEffects} from "./engine/spell-effects.js";
+import {MAX_TIMERS, readTimerKey, timerKeys} from "./engine/timers.js";
 import {MAX_XP} from "./leveling.js";
 import {marksField} from "./mastery-marks.js";
 import {ID_RE, LIMITS, ValidationError, int, isInherited, isObj, key, moreValues, requiredStr} from "./validation.js";
@@ -119,6 +120,49 @@ function checkCompanionHp (companionHp) {
 	return Object.fromEntries(known.map(([id, hp]) => [id, hitPoints(hp, 0, `state.companionHp.${id}`)]));
 }
 
+const MAX_TIMER_KEY = 200;
+const isTimerKey = key => typeof key === "string" && key.length <= MAX_TIMER_KEY && !isInherited(key) && Boolean(readTimerKey(key));
+
+/** How many turns the things on the character still last (shared/engine/timers.js), or null. `out` is the checked state. */
+function checkTimers (timers, out) {
+	const on = new Set(timerKeys(out));
+	const isTimer = timer => isObj(timer) && ["start", "end"].includes(timer.at);
+	const known = Object.entries(timers).filter(([key, timer]) => isTimerKey(key) && on.has(key) && isTimer(timer));
+	const checked = known.slice(0, MAX_TIMERS)
+		.map(([key, {at, left}]) => [key, {at, left: int(left, 1, 99, `state.timers.${key}`)}]);
+	return checked.length ? Object.fromEntries(checked) : null;
+}
+
+/** What it takes to bring back something that ended: a text, true, or the spell with its own effects. */
+function checkEndedValue (timerKey, value) {
+	const {kind, id} = readTimerKey(timerKey);
+	if (kind === "state") return typeof value === "string" && MODE_RE.test(value) ? value : null;
+	if (kind === "spell") return Object.values(cleanSpellEffects({[id]: value}, null) || {})[0] || null;
+	if (kind !== "concentration") return true;
+	const spell = isObj(value) && typeof value.spell === "string" ? key(value.spell, "state.ended") : null;
+	return spell && {spell, own: cleanSpellEffects(value.own, spell) || {}};
+}
+
+/** What ended by itself since the start of the own turn, or null. */
+function checkEnded (list, out) {
+	const on = new Set(timerKeys(out));
+	const found = list.slice(0, MAX_TIMERS).filter(one => isObj(one) && isTimerKey(one.key) && !on.has(one.key))
+		.map(({key: id, value}) => ({key: id, value: checkEndedValue(id, value)})).filter(({value}) => value);
+	return found.length ? found : null;
+}
+
+/** The fields of timers.js. Only a character with something that counts turns has them. */
+function checkTurns ({timers, turns, ended}, out) {
+	const fields = {
+		timers: isObj(timers) ? checkTimers(timers, out) : null,
+		ended: Array.isArray(ended) ? checkEnded(ended, out) : null,
+	};
+	const isCounting = isObj(turns) && (fields.timers || fields.ended);
+	const at = name => int(turns[name], 0, 999, `state.turns.${name}`);
+	const all = {...fields, turns: isCounting ? {started: at("started"), ended: at("ended")} : null};
+	return Object.fromEntries(Object.entries(all).filter(([, value]) => value));
+}
+
 /** Open concentration saves (shared/engine/concentration.js). Only those of the current spell stay. */
 function checkConcentrationSaves (list, spell) {
 	if (list == null) return [];
@@ -181,7 +225,7 @@ export function validateState (s, owner = null) {
 	if (Array.isArray(st.slotsUsed)) out.slotsUsed = out.slotsUsed.map((_, i) => int(st.slotsUsed[i], 0, 20, `state.slotsUsed[${i}]`));
 	out.pactUsed = int(st.pactUsed, 0, 10, "state.pactUsed");
 	// Some fields are only there for a character that uses them: spellPoints, modes, paid, xp, scoreChange,
-	// masteryMarks and spellEffects.
+	// masteryMarks, spellEffects, timers, turns and ended.
 	if (isObj(st.spellPoints)) out.spellPoints = checkSpellPoints(st.spellPoints);
 	if (isObj(st.resourcesUsed)) out.resourcesUsed = checkCounters(st.resourcesUsed);
 	const modes = isObj(st.modes) ? checkModes(st.modes) : null;
@@ -204,5 +248,6 @@ export function validateState (s, owner = null) {
 	if (spellEffects) out.spellEffects = spellEffects;
 	out.wildShape = checkWildShape(st.wildShape);
 	out.concentrationChecks = checkConcentrationSaves(st.concentrationChecks, out.concentration);
+	Object.assign(out, checkTurns(st, out));
 	return out;
 }

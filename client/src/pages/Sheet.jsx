@@ -8,7 +8,7 @@ import {BlockedParts} from "../components/sources/BlockedParts.jsx";
 import {SaveConflicts} from "../components/SaveConflicts.jsx";
 import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {usePartyFight} from "../lib/party-fight.js";
-import {useUsedActions} from "../lib/used-actions.js";
+import {useOwnTurns} from "../lib/own-turns.js";
 import {isGated} from "../components/party/Levels.jsx";
 import {PageWait} from "../components/ui.jsx";
 import {SpellsTab} from "../components/sheet/SpellsTab.jsx";
@@ -24,7 +24,9 @@ import {ConcentrationCheck} from "../components/sheet/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/sheet/RestDialog.jsx";
 import {FightLine} from "../components/sheet/FightLine.jsx";
 import {OnYou} from "../components/sheet/OnYou.jsx";
+import {durationsFor} from "@shared/engine/duration-of.js";
 import {replaceState, samePlayState} from "@shared/engine/rest.js";
+import {keepTimers} from "@shared/engine/timers.js";
 import {currentHp} from "../lib/hp-input.js";
 import {CompanionsTab, WildShapePanel} from "../components/sheet/lazy-parts.js";
 import {MoneyPanel} from "../components/Coins.jsx";
@@ -46,6 +48,13 @@ function withState (char, fn) {
 	const state = structuredClone(char.state || newState());
 	fn(state);
 	return {...char, state};
+}
+
+/** The character after a change, with the time for what is new on it. `sheet` has the values from before the change. */
+function withTimers (before, after, {sheet, idx}) {
+	if (!after.state || after.state === before.state) return after;
+	const durations = durationsFor({effects: after.effects, states: sheet.states, spells: idx.spells});
+	return withState(after, state => keepTimers(before.state || newState(), state, durations));
 }
 
 /** The tab "Details" of a viewer who cannot change them. */
@@ -94,8 +103,10 @@ export function SheetPage ({id}) {
 	latest.current = C.char;
 	// A change of the whole character that can wait for a roll. The read-only views do not get it.
 	const updateChar = C.update;
+	const facts = useRef(null);
+	facts.current = {sheet: C.result?.sheet, idx};
 	const change = useCallback(fn => {
-		latest.current = fn(latest.current);
+		latest.current = withTimers(latest.current, fn(latest.current), facts.current);
 		updateChar(latest.current);
 	}, [updateChar]);
 	const [critical, setCritical] = useState(null); // the attack whose last roll was a critical hit
@@ -104,7 +115,14 @@ export function SheetPage ({id}) {
 
 	const ownPartyId = C.readOnly ? null : C.doc?.partyId || null;
 	const fight = usePartyFight(ownPartyId);
-	const usedActions = useUsedActions(id, fight.init);
+	const setState = fn => {
+		if (!C.canEditState) return;
+		latest.current = withTimers(latest.current, withState(latest.current, fn), facts.current);
+		C.update(latest.current, {kind: "state"});
+	};
+	const turns = useOwnTurns({
+		id, init: fight.init, inParty: Boolean(ownPartyId), state: C.char?.state, setState: C.result && C.canEditState && !C.readOnly ? setState : null,
+	});
 	const partySignal = usePartySignal(id, C.party);
 	const connected = usePartyEvents(C.doc?.partyId, {
 		signal: partySignal.receive,
@@ -124,12 +142,7 @@ export function SheetPage ({id}) {
 	const {char, result} = C;
 	const sheet = result.sheet;
 	const readOnly = C.readOnly;
-	const setState = fn => {
-		if (!C.canEditState) return;
-		latest.current = withState(latest.current, fn);
-		C.update(latest.current, {kind: "state"});
-	};
-	const update = next => !readOnly && C.update(next);
+	const update = next => !readOnly && C.update(withTimers(char, next, {sheet, idx}));
 	const onRolled = () => setIgnoreConditions(false);
 	const {roll, modeOf, rollSkill} = sheetRolls({sheet, t, rollDice, rollMode, ignoreConditions, onRolled});
 	const ownChange = readOnly ? null : change;
@@ -167,7 +180,7 @@ export function SheetPage ({id}) {
 		<WildShapePanel char={playChar} result={result} setState={setState} roll={opts => roll({tags: [opts.kind], ...opts})} modeOf={modeOf}
 			canEditState={C.canEditState} sources={sources} />
 		<ActionsPanel char={playChar} sheet={sheet} features={result.features} attacks={attacks} update={ownUpdate} change={ownChange} setState={setState}
-			canEditState={C.canEditState} turn={readOnly ? null : usedActions} roll={roll} modeOf={modeOf} idx={idx} />
+			canEditState={C.canEditState} turn={readOnly ? null : turns} roll={roll} modeOf={modeOf} idx={idx} />
 		<ResourcesPanel char={char} sheet={sheet} setState={setState} features={result.features} idx={idx} />
 	</>;
 	const tabContent = () => {
@@ -214,7 +227,7 @@ export function SheetPage ({id}) {
 			: null}
 		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} form={form} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
 			onShortRest={() => setRestKind("short")} boxRef={vitals} />
-		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} />
+		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} onNextTurn={turns.count} />
 		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
 			canEdit={C.canEditState} />
 		<div className="sheet-grid">
