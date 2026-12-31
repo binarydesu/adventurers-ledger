@@ -1,6 +1,6 @@
 // What a character used in this turn: the action, the bonus action and the reaction. The state is only in the browser
 // tab of the player: {used, turn}. `turn` is the round of the last own turn that the state knows, or 0 without a fight.
-import {isRunning} from "./initiative.js";
+import {currentIdOf, isRunning} from "./initiative.js";
 
 export const TURN_ACTIONS = ["action", "bonus", "reaction"];
 export const NOTHING_USED = Object.freeze({used: Object.freeze([]), turn: 0});
@@ -30,7 +30,7 @@ export function followFight (state, init, characterId) {
 
 /** The round of the last turn that the combatant at `own` had or has. */
 function lastTurn (init, own, known) {
-	const currentId = Object.hasOwn(init, "currentId") ? init.currentId : init.combatants[init.turn]?.id;
+	const currentId = currentIdOf(init);
 	const at = init.combatants.findIndex(c => c.id === currentId);
 	// A hidden figure has its turn. A player does not see if it stands before or after the character.
 	if (at < 0) return known === init.round ? known : init.round - 1;

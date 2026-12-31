@@ -25,6 +25,12 @@ const valueOf = c => c.init ?? low;
 /** Data from before version 0.4 does not say if the fight runs. A list with combatants was always a running fight. */
 export const isRunning = init => init.started ?? init.combatants.length > 0;
 
+/**
+ * The id of the combatant whose turn it is, in the list of the DM and in the one of a player. Null for a player while a
+ * hidden figure has its turn.
+ */
+export const currentIdOf = init => (Object.hasOwn(init, "currentId") ? init.currentId : init.combatants[init.turn]?.id ?? null);
+
 /** An initiative as the user typed it: a whole number, or null for nothing. */
 export function readInit (value) {
 	if (value == null || String(value).trim() === "") return null;
