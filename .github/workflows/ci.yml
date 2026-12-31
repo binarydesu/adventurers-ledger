@@ -77,7 +77,9 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      # This takes half a minute. It once hung for eleven minutes, so stop early.
       - run: npx playwright install --with-deps "$PW_BROWSER"
+        timeout-minutes: 4
       - name: Server edition, all tests
         if: matrix.edition == 'server' && matrix.browser == 'chromium'
         run: npm run build && npm run test:e2e
@@ -148,7 +150,9 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      # This takes half a minute. It once hung for eleven minutes, so stop early.
       - run: npx playwright install --with-deps "$PW_BROWSER"
+        timeout-minutes: 4
       # "e2e" is the server edition. Its build has no name of its own.
       - run: if [ "$EDITION" = e2e ]; then npm run build; else npm run "build:$EDITION"; fi
       - run: npm run "test:$EDITION" -- "$REPEAT" --repeat-each 10 --trace off

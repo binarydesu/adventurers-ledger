@@ -55,6 +55,13 @@ test("a random character has no feat and no option that it does not qualify for"
 	assert.deepEqual(problems, []);
 });
 
+/** The pools of a character who also has the spells that a prerequisite names, such as "eldritch blast#c". */
+function poolsWithSpells (char, {spell = []}) {
+	const names = [spell].flat().filter(wanted => typeof wanted === "string").map(uid => parseUid(uid.split("#")[0]).key.split("|")[0]);
+	const pools = evaluate(char, idx).pools.filter(p => p.kind === "spell");
+	return Object.fromEntries(pools.map(p => [p.id, p.options.filter(o => names.includes(o.value.split("|")[0])).map(o => o.value).slice(0, 1)]).filter(([, keys]) => keys.length));
+}
+
 /** Whether a character of this rules version can get one of these entries at all. Some exist only for the other version. */
 const canGet = (char, pool, map, keys) => {
 	const {features} = evaluate({...char, pools: {[pool]: keys}}, idx);
@@ -108,7 +115,8 @@ test("each option that needs a pact or another option has a warning without it, 
 			const [only, ...others] = idx.optionalfeatures.get(key).prerequisite || [];
 			const named = only && namedBy(only);
 			if (!named?.options.length || others.length) continue;
-			const warned = extra => prerequisiteWarnings({...char, pools: {[pool.id]: [key], "extra:options": extra}}).some(w => w.option === label);
+			const withSpells = poolsWithSpells(char, only);
+			const warned = (extra, spells = withSpells) => prerequisiteWarnings({...char, pools: {...spells, [pool.id]: [key], "extra:options": extra}}).some(w => w.option === label);
 			checked++;
 			if (!canGet(char, "extra:options", idx.optionalfeatures, named.options)) {
 				if (warned([])) problems.push(`${ruleset} ${key}: a warning, but nobody can get ${named.options}`);
@@ -116,6 +124,9 @@ test("each option that needs a pact or another option has a warning without it, 
 			}
 			if (!warned([])) problems.push(`${ruleset} ${key}: no warning without ${named.options}`);
 			if (warned(named.options)) problems.push(`${ruleset} ${key}: a warning with ${named.options}`);
+			// An option that gives the spell itself has it as soon as it is chosen, so it cannot lack it.
+			const givesSpells = Boolean(idx.optionalfeatures.get(key).additionalSpells);
+			if (Object.keys(withSpells).length && !givesSpells && !warned(named.options, {})) problems.push(`${ruleset} ${key}: no warning without ${only.spell}`);
 		}
 	}
 	assert.ok(checked > 20, String(checked));
