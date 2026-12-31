@@ -47,6 +47,14 @@ const PEERJS_FILE = `lib/peerjs.js?v=${JSON.parse(packageFile("peerjs", "package
 const LEGAL_PAGE = legalPage(process.env);
 
 /**
+ * The demo has the free rules (SRD), and people who host the page for their own data do not need them twice. So only a build
+ * with WITH_DEMO=1 has the folder "demo" and the button for it, for example the public page of this project.
+ */
+const WITH_DEMO = Boolean(process.env.WITH_DEMO);
+const namesDemo = html => html.replace("It runs in the browser.", "It runs in the browser and has a demo.")
+	.replace(/(property="og:description" content="[^"]*)"/, "$1 Try the demo without your own data.\"");
+
+/**
  * The picture in the preview of a link needs a complete address. The build knows it only from PAGE_ADDRESS, for example
  * "https://example.org/ledger/". Without it, the preview has only text.
  */
@@ -65,7 +73,10 @@ const previewTags = PAGE_ADDRESS ? [
 const hostedFiles = {
 	name: "ledger-hosted-files",
 	// The test page beside the real page, see src/lib/test-page.js. Search engines leave it out.
-	transformIndexHtml: html => (process.env.VITE_TEST_PAGE ? html.replace("<title>", "<meta name=\"robots\" content=\"noindex\">\n\t<title>Test: ") : {html, tags: previewTags}),
+	transformIndexHtml (page) {
+		const html = WITH_DEMO ? namesDemo(page) : page;
+		return process.env.VITE_TEST_PAGE ? html.replace("<title>", "<meta name=\"robots\" content=\"noindex\">\n\t<title>Test: ") : {html, tags: previewTags};
+	},
 	generateBundle: {
 		order: "post",
 		async handler (_, bundle) {
@@ -74,7 +85,8 @@ const hostedFiles = {
 			this.emitFile({type: "asset", fileName: "lib/peerjs.js", source: packageFile("peerjs", "dist/peerjs.min.js").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n")});
 			this.emitFile({type: "asset", fileName: "lib/LICENSES.txt", source: ["react", "react-dom", "scheduler", ...PEERJS].map(licenseOf).join("\n\n----------\n\n")});
 			// The browser loads the demo only after the click on its button, so the service worker does not have these files.
-			for (const [fileName, source] of Object.entries(await demoFiles())) this.emitFile({type: "asset", fileName, source});
+			const demo = WITH_DEMO ? await demoFiles() : {};
+			for (const [fileName, source] of Object.entries(demo)) this.emitFile({type: "asset", fileName, source});
 			if (PAGE_ADDRESS) this.emitFile({type: "asset", fileName: PREVIEW, source: fs.readFileSync(here(PREVIEW))});
 			if (LEGAL_PAGE) this.emitFile({type: "asset", fileName: "legal.html", source: LEGAL_PAGE});
 			for (const f of ["LICENSE", "NOTICE.md"]) this.emitFile({type: "asset", fileName: f, source: fs.readFileSync(here(`../${f}`))});
@@ -95,7 +107,7 @@ export default defineConfig(({mode}) => {
 		base: isStatic ? "./" : "/",
 		publicDir: inSite ? "public-static" : hosted ? "public-hosted" : "public",
 		plugins: [react(), ...(hosted ? [hostedFiles] : [])],
-		define: {"import.meta.env.APP_VERSION": JSON.stringify(buildVersion(JSON.parse(fs.readFileSync(here("../package.json"), "utf8")).version)), "import.meta.env.LEGAL_PAGE": JSON.stringify(hosted && LEGAL_PAGE ? "legal.html" : ""), "import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
+		define: {"import.meta.env.APP_VERSION": JSON.stringify(buildVersion(JSON.parse(fs.readFileSync(here("../package.json"), "utf8")).version)), "import.meta.env.WITH_DEMO": JSON.stringify(hosted && WITH_DEMO), "import.meta.env.LEGAL_PAGE": JSON.stringify(hosted && LEGAL_PAGE ? "legal.html" : ""), "import.meta.env.PEERJS_FILE": JSON.stringify(hosted ? PEERJS_FILE : "lib/peerjs.js")},
 		css: inSite ? {postcss: {plugins: [scopedStyles]}} : {},
 		resolve: {alias: [
 			{find: "@shared", replacement: here("../shared")},

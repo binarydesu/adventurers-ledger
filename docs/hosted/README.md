@@ -3,14 +3,16 @@
 A character builder, character sheet and party tracker for Dungeons & Dragons 5th edition, as a web page of its own.
 It supports the 2014 rules and the 2024 rules. It needs no Ledger server and has no accounts. This edition is a prototype.
 
-The page contains no game content. Each person chooses the source of the rules data in the app.
+The page contains no content of the rulebooks. Each person chooses the source of the rules data in the app.
 
 ## Demo
 
-To look at the app without your own data, select "Try the demo" on the first page. The demo has two characters, a party
-with a fight, and some classes, spells and monsters. All of its data is invented for this app.
+The public page of this project has a demo. To look at the app without your own data, select "Try the demo" on the first
+page. The demo has two characters, a party with a fight, and the free rules (SRD) of 2014 and 2024. "Sources" at the top
+names the license of these rules. The free rules have only one subclass for each class, and only a part of the spells, the
+items and the monsters. They have no table for the difficulty of a fight with the 2014 rules.
 
-The demo keeps nothing that you change, and it starts again after a reload. It does not touch your own characters. Nobody
+You can save a character of the demo to a file and load it in the app with your own data. The demo itself keeps nothing that you change, and it starts again after a reload. It does not touch your own characters. Nobody
 else can join its party. The button "End the demo" at the top brings you back. The demo needs a connection.
 
 ## First start
@@ -159,6 +161,8 @@ You can put the page on any static web server, also in a folder.
 
 1. Run `npm ci` and `npm run build:hosted`.
 2. Copy the content of `client/dist-hosted` to the web server.
+
+This build has no demo. To add it, set `WITH_DEMO=1` in the environment of the build. The page then has about 3 MB more, and a browser loads them only after a click on "Try the demo". `NOTICE.md` has the notices that the license asks for.
 
 For GitHub Pages, the workflow `.github/workflows/ci.yml` does this after each push to the branch `main`, when all tests are good. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. The address is then `https://<user>.github.io/<repository>/`.
 

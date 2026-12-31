@@ -15,7 +15,7 @@ Most source files start with a comment that says what the file does and why. Rea
 
 1. **A character stores decisions, not results.** The document has "class: fighter, 5 levels" and "skill choice: Athletics". It does not have the armor class. `evaluate(character, index)` computes everything else, each time.
 2. **The rules run in the browser.** The server checks the form of a character, the rights and the levels that a party allows. It does not compute the sheet.
-3. **The data comes from outside.** The repository has no game content. The app reads 5etools files at run time, brings them into one form, and calls the result the compendium.
+3. **The data comes from outside.** The repository has no game content, only the free rules for the demo of the hosted edition. The app reads 5etools files at run time, brings them into one form, and calls the result the compendium.
 4. **All editions run the same API.** The static edition and the hosted edition run `server/api.js` in the browser. The build replaces the modules of Node with small stand-ins.
 5. **All input is untrusted.** This includes requests, homebrew, files that a player loads, and the messages of another browser. Each entry point checks types and limits, and copies only known fields.
 
@@ -228,8 +228,8 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 
 1. Set the version in `package.json` and `package-lock.json`.
 2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
-3. Run all tests: `npm run lint`, `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`. Also test the update from the last release: `node scripts/build-older.mjs v<last version> <folder>`, then `OLDER_LEDGER=<folder> npm run test:static -- update`.
-4. If the pages look different, make new pictures for the README: `npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots` and at `client/preview.png`, the picture in the preview of a link.
+3. Run all tests: `npm run lint`, `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `WITH_DEMO=1 npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`. Also test the update from the last release: `node scripts/build-older.mjs v<last version> <folder>`, then `OLDER_LEDGER=<folder> npm run test:static -- update`.
+4. If the pages look different, make new pictures for the README: `WITH_DEMO=1 npm run build:hosted && node test/screenshots.mjs`. Look at the four files in `docs/screenshots` and at `client/preview.png`, the picture in the preview of a link.
 5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 6. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
 7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Type the tag of the last release into the field for the older version, so that the run also tests the update in Firefox and WebKit. Push to `main` only after it is green. The owner tries the version on the test page before that. See "Test page".

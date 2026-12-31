@@ -197,6 +197,7 @@ export const DIALOGS = {
 	"Companions.jsx comp.ws.choose": "wild shape, choose a form",
 	"Compare.jsx title": "compare two entries",
 	"Conditions.jsx init.conditionsOf": "initiative, conditions",
+	"DemoLine.jsx demo.sources.title": "demo, sources",
 	"Effects.jsx effects.addTitle": "effects dialog",
 	"Effects.jsx effects.editTitle": "new effect dialog",
 	"EncounterMonsters.jsx enc.addTitle": "encounter, add monsters",
@@ -946,6 +947,10 @@ export async function walkDemo (page, check, first) {
 	await expect(page.getByRole("region", {name: "Demo"})).toBeVisible();
 	await first?.();
 	await check("demo, sheet");
+	await page.getByRole("button", {name: "Sources"}).click();
+	await expect(page.getByRole("dialog")).toContainText("Creative Commons Attribution 4.0");
+	await check("demo, sources");
+	await page.getByRole("dialog").getByRole("button", {name: "Close"}).first().click();
 	for (const [link, text] of [["Roster", "Wick Halfcandle"], ["Parties", "The Lowbridge Crossing"]]) {
 		await page.locator(".app-nav").getByRole("link", {name: link}).click();
 		await expect(page.locator("main").getByText(text, {exact: true})).toBeVisible();

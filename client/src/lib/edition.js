@@ -16,8 +16,11 @@ export const EDITION = HOSTED ? "hosted" : IN_SITE ? "static" : "server";
 /** The state of the code, such as "837bfc4", when this build is the test page beside the real page. See test-page.js. */
 export const TEST_PAGE = (HOSTED && import.meta.env?.VITE_TEST_PAGE) || "";
 
+/** Whether this build has the demo: a hosted edition that was built with WITH_DEMO=1. The normal build has no game content. */
+export const HAS_DEMO = HOSTED && Boolean(import.meta.env?.WITH_DEMO);
+
 /**
- * Whether this page shows the demo: the hosted edition with invented data. It is the same page with "?demo" in its
+ * Whether this page shows the demo: the hosted edition with the free rules. It is the same page with "?demo" in its
  * address, so that nothing of the demo is in the page before. See demo.js. Always false in the worker of the data build.
  */
-export const DEMO = HOSTED && new URLSearchParams(globalThis.location?.search).has("demo");
+export const DEMO = HAS_DEMO && new URLSearchParams(globalThis.location?.search).has("demo");
