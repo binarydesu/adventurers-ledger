@@ -149,6 +149,8 @@ const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you rea
 const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
 /** "While wearing or carrying an object that bears this rune": the character always has its object with it. */
 const HAS_ITS_OBJECT = /^while (?:wearing or carrying|carrying or wearing) an object (?:inscribed with|that bears) this [a-z]{3,20}, (?=you\b)/i;
+/** "You have no eyes, and cannot be blinded" */
+const HAS_NO_PART = /^you have no [a-z]{3,12},? and (?=(?:can['’]t|cannot|are immune)\b)/i;
 /** The player sees this in the text. It limits nothing that stands before it. */
 const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
 /** "You are immune to poison and disease, no longer need food or water, ...": the player sees the rest in the text. */
@@ -387,7 +389,7 @@ function addressed (body, className) {
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
 function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
-	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "")
+	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "")
 		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];

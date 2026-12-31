@@ -29,6 +29,7 @@ const NO_STATE = [
 	/\b(?:again|regains?|can't (?:use|do)|expended)\b[^.]*\b(?:until|when|rest)\b/gi,
 	/\bonce you (?:use|have used)\b/gi,
 	/\buntil they\b[^.,]*/gi,
+	/\buntil you suffer level \d exhaustion\b/gi,
 	/\b(?:while|as long as|if|even (?:while|when|if)) [^.,]{0,30}\b(?:wearing|wielding|isn't active|incapacitated|conscious)\b[^.,]*/gi,
 ];
 const withoutLimits = line => NO_STATE.reduce((words, form) => words.replace(form, ""), line);

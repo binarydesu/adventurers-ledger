@@ -176,3 +176,56 @@ both("a resistance to nonmagical damage shows in words", ruleset => {
 	const {resist, immune} = sheetWith(armor, {ruleset});
 	assert.deepEqual([resist, immune], [["nonmagical damage"], []]);
 });
+
+both("a part of an item with its own words about the use counts, whatever the text before it starts", ruleset => {
+	const story = "When you hit with this pick, the target takes 3 thunder damage.";
+	const part = (first, items, name = "Mastery") => ({type: "entries", name, entries: [first, {type: "list", items}]});
+	const list = ["You have {@sense tremorsense} out to a range of 60 feet.", "You can cast {@spell glow|HB}. Once you have done so, the pick can't be used this way again until the next dawn."];
+	const senses = entries => sheetWith({entries}, {ruleset}).senses.tremorsense;
+	assert.equal(senses([story, part("You gain the following benefits while you hold this pick:", list)]), 60);
+	assert.equal(senses([story, "While you hold this pick, you gain the following benefits:", {type: "list", items: list}]), 60);
+	assert.equal(senses([story, part("While you hold this pick in this state, you gain the following benefits:", list)]), undefined, "a state of the item");
+	assert.equal(senses([story, part("You gain the following benefits while you hold this pick:", list, "Awakened")]), undefined, "a state of the item in the name");
+	assert.equal(senses(["Each dawn, choose one of the following options.", part("You gain the following benefits while you hold this pick:", list)]), undefined, "one of several");
+});
+
+both("the text of an item can improve the unarmed strike", ruleset => {
+	const strike = text => sheetWith(text, {ruleset}).attacks.find(({id}) => id === "unarmed");
+	const usual = plain(ruleset).attacks.find(({id}) => id === "unarmed");
+	const worn = strike("While wearing this glove, your unarmed strikes deal 1d8 force damage.");
+	assert.match(worn.damage, /^1d8/);
+	assert.deepEqual([worn.damageType, worn.toHit], ["force", usual.toHit]);
+	const claws = strike("The armor's iron gloves turn unarmed strikes with your hands into magic weapons that deal slashing damage, with a +1 bonus to attack and damage rolls and a damage die of 1d8.");
+	assert.match(claws.damage, /^1d8/);
+	assert.deepEqual([claws.damageType, claws.toHit], ["slashing", usual.toHit + 1]);
+	assert.ok(claws.toHitParts.some(({name, value}) => name === "Item 0" && value === 1), "the reason has a name");
+});
+
+both("a weapon can use another ability, when its text says so", ruleset => {
+	const blade = text => ({type: "M", weaponCategory: "martial", dmg1: "1d8", dmgType: "S", entries: [text]});
+	const abilities = {method: "manual", base: {str: 8, dex: 10, con: 10, int: 10, wis: 10, cha: 18}};
+	const abilityOf = text => sheetWith(blade(text), {ruleset, char: {abilities}}).attacks.find(({id}) => id === "i0").ability;
+	for (const [text, ability] of [
+		["You can use your Charisma modifier instead of your Strength modifier for attack and damage rolls made with the weapon.", "cha"],
+		["You can use your Charisma modifier, instead of Strength, for its attack and damage rolls.", "cha"],
+		["When you make an attack with this weapon, you can use your Charisma modifier, instead of Strength or Dexterity, for the attack and damage rolls.", "cha"],
+		["You can use your Charisma modifier for the attack and damage rolls of this weapon.", "cha"],
+		["You can use your Wisdom modifier instead of Strength for its attack and damage rolls.", "wis"],
+		["If you are a bard, you can use your Charisma modifier instead of your Strength modifier for attack and damage rolls made with the weapon.", "str"],
+		["You can use your Charisma modifier for the spell attack rolls of this weapon.", "str"],
+	]) assert.equal(abilityOf(text), ability, text);
+	const strong = {...abilities, base: {...abilities.base, str: 20}};
+	assert.equal(sheetWith(blade("You can use your Charisma modifier, instead of Strength, for its attack and damage rolls."), {ruleset, char: {abilities: strong}}).attacks[0].ability, "str", "the better one counts");
+});
+
+both("a die for initiative counts in the roll", ruleset => {
+	for (const text of [
+		"You add 1d10 to your Initiative rolls.",
+		"While the sword is on your person, you add a d10 to your initiative at the start of every combat.",
+		"Whenever you roll Initiative while the bow is on your person, you can roll 1d10 and add the number rolled to the total.",
+	]) {
+		const {rollMods} = sheetWith(text, {ruleset});
+		assert.deepEqual(rollMods.filter(({dice}) => dice).map(({name, targets, dice}) => [name, targets, dice]), [["Item 0", ["initiative"], "+1d10"]], text);
+	}
+	assert.equal(sheetWith("As an action, you add 1d10 to the initiative rolls of your allies.", {ruleset}).rollMods?.length ?? 0, 0);
+});
