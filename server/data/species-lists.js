@@ -78,8 +78,19 @@ function applyLegacyLineage (race) {
 }
 
 /**
- * {race, subrace}. `race` has each species, and behind it its versions. `subrace` has each subspecies merged with its
- * species. `markLike(child, parent)` keeps the mark of a homebrew file (homebrew-entries.js).
+ * The versions of a subspecies, from its merged entry. Some name only their own part ("Coast Folk; Swimmer"): they get the
+ * name of the species too, like every subspecies.
+ */
+function subraceVersions (merged, warnings) {
+	return expandVersions(merged, warnings).map(({overwrite: _, ...version}) => {
+		const isComplete = lc(version.name).startsWith(lc(merged._baseName));
+		return {...version, name: isComplete ? version.name : getSubraceName(merged._baseName, version.name), _isOfSubrace: true};
+	});
+}
+
+/**
+ * {race, subrace}. `race` has each species, and behind it its versions and the ones of its subspecies. `subrace` has each
+ * subspecies merged with its species. `markLike(child, parent)` keeps the mark of a homebrew file (homebrew-entries.js).
  */
 export function buildSpecies (races, subraces, {markLike, warnings}) {
 	const listed = new Map(); // key of a species -> its subspecies
@@ -92,12 +103,14 @@ export function buildSpecies (races, subraces, {markLike, warnings}) {
 		const _baseKey = nameSource(race);
 		const subs = [...(listed.get(_baseKey) || []), ...(race.subraces || []).map(sr => markLike(sr, race))];
 		const {subraces: _omit, ...base} = race;
-		for (const sr of subs) lists.subrace.push(strip({...mergeSubrace(base, {...sr, source: sr.source || race.source}), _baseKey}));
+		const merged = subs.map(sr => mergeSubrace(base, {...sr, source: sr.source || race.source}));
+		for (const {_versions, ...sr} of merged) lists.subrace.push(strip({...sr, _baseKey}));
 		lists.race.push(strip(subs.length ? {...base, _hasSubraces: true} : base));
 		for (const version of expandVersions(race, warnings)) {
 			const {subraces: _none, ...v} = markLike(version, race);
 			lists.race.push(strip({...v, _baseKey}));
 		}
+		for (const version of merged.flatMap(sr => subraceVersions(sr, warnings))) lists.race.push(strip({...version, _baseKey}));
 	}
 	return lists;
 }

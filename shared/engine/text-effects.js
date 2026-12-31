@@ -37,7 +37,9 @@ function saveRule (names, saveBonus) {
 }
 
 /** A bonus to the checks with a skill, or null for a word that is no skill. */
-const skillRule = (skill, bonus) => (SKILLS[skill] ? {skillBonus: Number(bonus), skills: [skill]} : null);
+const skillRule = (skill, bonus) => (SKILLS[skill] ? {skillBonus: bonus, skills: [skill]} : null);
+/** "Strength, Dexterity, or Constitution" as short names. */
+const abilitiesIn = names => names.match(new RegExp(ABILITY, "g")).map(abilityOf);
 const spellRule = bonus => ({spellAttack: Number(bonus), spellDc: Number(bonus)});
 
 const strikeRule = (bonus, andNatural) => ({
@@ -56,6 +58,10 @@ const FORMS = [
 	],
 	[
 		form("when(?:ever)? you roll (?:for )?initiative, you (?:can )?(?:give yourself a bonus to the roll equal to|add) ", AMOUNT, "(?: to the roll)?"),
+		([amount, minimum]) => ({initiative: amountOf(amount, minimum)}),
+	],
+	[
+		form("when you and any creatures of your choice within \\d+ feet of you roll initiative, you all gain a bonus to initiative equal to ", AMOUNT),
 		([amount, minimum]) => ({initiative: amountOf(amount, minimum)}),
 	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", INITIATIVE), ([bonus]) => ({initiative: () => Number(bonus)})],
@@ -107,7 +113,7 @@ const FORMS = [
 		},
 	],
 	[form(BONUS_TO, `(?:all |your )?(${ABILITY}) checks`), ([bonus, ability]) => ({checkBonus: Number(bonus), checks: [abilityOf(ability)]})],
-	[form(BONUS_TO, `(?:all |any |your |an? )?${ABILITY} \\(([a-z ]{4,20})\\) checks?`), ([bonus, skill]) => skillRule(skill, bonus)],
+	[form(BONUS_TO, `(?:all |any |your |an? )?${ABILITY} \\(([a-z ]{4,20})\\) checks?`), ([bonus, skill]) => skillRule(skill, Number(bonus))],
 	[
 		form(BONUS_TO, `(?:all |any |your )?${ABILITY} \\(([a-z ]{4,20})\\)(?: checks)?,? (?:and|or) ${ABILITY} \\(([a-z ]{4,20})\\) checks`),
 		([bonus, ...skills]) => (skills.every(skill => SKILLS[skill]) ? {skillBonus: Number(bonus), skills} : null),
@@ -115,6 +121,19 @@ const FORMS = [
 	[
 		form(BONUS_TO, `(?:all |any |your )?(${ABILITY}) checks? (?:and|or) (${ABILITY}) saving throws?`),
 		([bonus, check, save]) => ({checkBonus: Number(bonus), checks: [abilityOf(check)], saveBonus: () => Number(bonus), saves: [abilityOf(save)]}),
+	],
+	[
+		form(`(?:as a result, )?when(?:ever)? you make an? (${ABILITY}) (?:\\(([a-z ]{4,20})\\) )?check, `,
+			"you (?:gain a bonus to the check equal to|(?:can )?add) ", AMOUNT, "(?: to the (?:check|roll))?"),
+		([ability, skill, amount, minimum]) => {
+			const bonus = amountOf(amount, minimum);
+			return skill ? skillRule(skill, bonus) : {checkBonus: bonus, checks: [abilityOf(ability)]};
+		},
+	],
+	[
+		form(`you can add half your proficiency bonus,? (?:\\()?rounded (up|down)\\)?,? to any ((?:${ABILITY}(?:,? or |, )?)+) checks? (?:that )?you make that `
+			+ "(?:doesn't|don't) already (?:include|use) your proficiency bonus"),
+		([rounded, names]) => ({halfProficiency: rounded, checks: abilitiesIn(names)}),
 	],
 	[form(BONUS_TO, SPELL_ATTACK, " and (?:to )?", SPELL_DC), ([bonus]) => spellRule(bonus)],
 	[form(BONUS_TO, SPELL_DC, " and (?:to )?", SPELL_ATTACK), ([bonus]) => spellRule(bonus)],

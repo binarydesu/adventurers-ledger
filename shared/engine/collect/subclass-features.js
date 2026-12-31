@@ -1,9 +1,9 @@
 // The features of the chosen subclass of one class. The text of a feature can name other features, and these can name
 // more. A feature that the text binds to a state, or that belongs to a Mode, changes no Decision.
-import {progressionAt, lc} from "../../util.js";
+import {progressionAt, lc, slug} from "../../util.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
 import {boundByState, collectRefs, strongerState} from "../feature-refs.js";
-import {fixedValues} from "../text-grants.js";
+import {fixedValues, resistanceByKind} from "../text-grants.js";
 
 /** The level in a reference: "name|class|source|subclass|source|level". */
 const levelOf = ref => Number(String(ref).split("|")[5]);
@@ -77,7 +77,18 @@ export class SubclassFeatures {
 
 	#give (feat, at, more = {}, isBound = false) {
 		this.given.add(feat);
+		if (!isBound) this.#addResistanceOfKind(feat);
 		return this.gains.add(feat, at.origin, this.#extra(more), at.idPrefix, isBound);
+	}
+
+	/** The kind of a patron is the name of the spell block that the player picks for the subclass. */
+	#addResistanceOfKind (feat) {
+		const types = resistanceByKind(feat);
+		if (!types.size || feat.resist?.length) return;
+		const {subclass, gains, values} = this;
+		const picked = gains.decisions.stored(`sub:${slug(subclass.shortName)}:spells:alt`);
+		const type = types.get(lc(subclass.additionalSpells?.[picked]?.name));
+		if (type) values.addDefense("resist", type, feat.name);
 	}
 
 	#chooseOptions (feat, at) {

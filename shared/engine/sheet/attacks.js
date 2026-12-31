@@ -31,7 +31,7 @@ function strikeColumnDie (classes, equipped) {
 }
 
 /** What the character has for all attacks: the features, and the numbers that add to each roll. */
-function fightingStyle ({effects, classes, inventory, ruleset, modifierParts, d20Parts}) {
+function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierParts, d20Parts}) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const isArmored = equipped.some(({item}) => isArmor(item) || isShield(item));
 	const partsOf = field => shownParts(effects.map(({rule, named: {name}}) => part(name, rule[field] || 0)));
@@ -46,6 +46,7 @@ function fightingStyle ({effects, classes, inventory, ruleset, modifierParts, d2
 		hasDueling: effects.some(e => e.rule.note === "dueling"),
 		hasTwoWeaponFighting: effects.some(e => e.rule.offhandAbility),
 		thrown: partsOf("thrownDamage"),
+		melee: shownParts(effects.filter(({rule}) => rule.meleeWeaponDamage).map(({rule, named: {name}}) => part(name, rule.meleeWeaponDamage({mod})))),
 		reach: MELEE_REACH + totalOf(partsOf("reach")),
 		strike: {attack: partsOf("strikeAttack"), damage: partsOf("strikeDamage")},
 		natural: {attack: partsOf("naturalAttack"), damage: partsOf("naturalDamage")},
@@ -136,7 +137,7 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const ofTexts = facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name)))
 		.map(({rule, named: {name}}) => part(name, rule.weaponDamage));
 	const damageParts = [
-		abilityPart(facts, ability), ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts,
+		abilityPart(facts, ability), ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
 		...(isThrown && isRanged ? style.thrown : []),
 	];
 	const bonus = totalOf(damageParts);

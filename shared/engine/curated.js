@@ -212,6 +212,7 @@ export const FEATURE_RESOURCES = [
 		recharge: (l, c) => (l < 14 || c.classKey !== "artificer|efa" ? "long" : l >= 20 && c.attuned ? "short" : "short1"),
 	},
 	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
+	{feature: "Dread Lord", cls: "paladin", uses: () => 1, recharge: "long"},
 	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},
 	{feature: "Breath Weapon", origin: "species", ruleset: "2014", uses: () => 1, recharge: "short"},
 	{feature: "Breath Weapon", origin: "species", ruleset: "2024", uses: (l, c) => c.pb, recharge: "long"},
@@ -279,6 +280,8 @@ export const FLAT_EFFECTS = [
 	{feature: "Tactical Wit", origin: "class", initiative: c => c.mod.int},
 	{feature: "Medium Armor Master", origin: "feat", mediumArmorDexCap: 3},
 	{feature: "Aura of Protection", origin: "class", cls: "paladin", saveBonus: c => Math.max(1, c.mod.cha)},
+	// The text speaks of "the paladin" and its aura, so no reader takes it for the character.
+	{feature: "Aura of Hate", origin: "class", cls: "paladin", meleeWeaponDamage: c => Math.max(1, c.mod.cha)},
 	{feature: "Thaumaturge", origin: "class", cls: "cleric", ruleset: "2024", bonusCantrips: 1},
 	{feature: "Magician", origin: "class", cls: "druid", ruleset: "2024", bonusCantrips: 1},
 ];

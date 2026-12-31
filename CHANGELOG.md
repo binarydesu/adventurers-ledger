@@ -132,6 +132,12 @@
 - Static and hosted edition: when a connection to the table ends at the start of a sync, the next damage or loot comes at once with the new connection. Before, it could come up to 25 seconds late.
 - Static and hosted edition: when the DM moved to another browser and the first connection of a player fails, the page asks again. Before, the player did not read what to do until the join.
 - Static and hosted edition, in Safari: the line of the table says that there is no internet connection, also when the browser reports it late.
+- Builder, 2014 rules: a species with versions inside a subspecies shows them, such as the color of a dragonborn or the trait that a half-elf takes in the place of its skills. Before, the character had no such choice, and its resistance was missing. A character that you made before can have a new open choice.
+- Sheet: a species spell that the text allows once for each rest has a counter, also when the data has no limit for it. Two spells with a use each no longer share one use.
+- Sheet: Primal Champion, and other features that raise ability scores in their text, change the scores up to the maximum that the text names.
+- Sheet: more values from the text of features count, for example a second ability for Charisma checks, half the proficiency bonus for some abilities, the initiative of an aura, the armor class of a feat, the resistance for the kind of a genie, and languages.
+- Sheet: more states have a switch or all of their values, for example the wings of a draconic sorcerer or an aasimar, the shell of a tortle, and the shift of a wildhunt shifter.
+- Sheet: Aura of Hate adds to the damage of melee weapons, and Dread Lord has a counter.
 
 ## 0.11.0 (2026-12-29)
 

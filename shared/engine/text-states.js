@@ -52,17 +52,20 @@ const IN_STATE = [
 	"in (?:this|that) (?:form|shape|state)",
 	"for the duration(?: of [^,.]{3,40})?|(?:for|during) (?:the duration of )?(?:that|this) (?:time|duration|period)|during it|until then",
 	`for (?:the next |up to )?${COUNT} (?:minutes?|hours?|rounds?)|for the next (?:minute|hour|round)`,
-	"until [^,.]{3,60}? (?:ends?|fades?|expires?|disappears?|rest|dismiss it|turn|incapacitated)(?: \\(no action required\\))?",
+	"until [^,.]{3,60}? (?:ends?|fades?|expires?|disappears?|emerge|rest|dismiss it|turn|incapacitated)(?: \\(no action required\\))?",
+	`that lasts? for ${COUNT} (?:minutes?|hours?)(?:, during which you can hover)?`,
 ].join("|");
 const STARTS_IT = "as an? (?:bonus action|magic action|action|reaction)(?: on your turn)?";
 const BEFORE = new RegExp(`^(?:${IN_STATE}|${STARTS_IT}), (?=your?\\b)`, "i");
 const BEHIND = new RegExp(`,? (?:${IN_STATE})(?=\\.?$)`, "i");
 /** "you can use your action to gain", "you can expend one use of it to give yourself" */
 const TO_GAIN = /^you can (?:use|take|expend|spend) [^.;]{3,80}? to (?:gain|give yourself|grant yourself|have) /i;
-const CAN_GAIN = /^you can (?:gain|have) /i;
+/** "you gain the ability to sprout a pair of wings from your back, gaining" */
+const ABLE_TO_GAIN = /^(?:(?:starting )?at \d+(?:st|nd|rd|th) level, )?you (?:gain|have) the ability to (?:sprout|grow|manifest|create) [^.,;]{3,60}, gaining /i;
+const CAN_GAIN = /^you can (?:gain|have|(?:give|grant) yourself) /i;
 /** "This spectral cloak grants you", "granting you", "which gives you" */
 const GRANTING = /,? (?:and |which |that )?(?:grant(?:ing|s)?|giv(?:ing|es|e)) you (?=an? |the |resistance|immunity|advantage)/gi;
-const NEXT_PART = /(?:[,;] and |[,;] | and )(?=(?:you(?:'re| are| have| gain| can)?|have|gain|are immune|if|your (?:walking )?(?:speed|ac|reach|armor))\b)/i;
+const NEXT_PART = /(?:[,;] and |[,;] | and )(?=(?:you(?:'re| are| have| gain| can)?|have|gain|are immune|if|once (?:on each|per)|no creature|your (?:walking )?(?:speed|ac|reach|armor))\b)/i;
 /** The second part has a state of its own: "..., and while the Dragon is active, you have" */
 const OWN_STATE = /[,;] (?:and|but) (?=(?:while|until|during|for the duration)\b)/i;
 /** A part of a sentence that starts so depends on something that the player has to check for each roll. */
@@ -101,6 +104,7 @@ function withoutState (sentence) {
 	cut(BEFORE);
 	cut(BEHIND);
 	cut(TO_GAIN, "you gain ");
+	cut(ABLE_TO_GAIN, "you gain ");
 	text = text.replace(CAN_GAIN, "you gain ").replace(JOINED, "");
 	return {text: ITSELF.reduce((words, [form, by]) => words.replace(form, by), text), isInState};
 }
@@ -208,11 +212,12 @@ function readSentence (text) {
 	if (DEPENDS.test(text)) return null;
 	const options = pickedValues(text);
 	if (options) return {values: null, options};
-	const whole = valuesOf(text);
-	if (whole) return {values: whole, options: null};
 	const parts = text.replace(GRANTING, ", you gain ").split(NEXT_PART).map(part => part.trim())
 		.filter((part, i, all) => !isAboutOthers(part, all.slice(0, i).join(", ")))
 		.map(part => valuesOf(withYou(part))).filter(Boolean);
+	const whole = valuesOf(text);
+	// The values of a whole sentence leave out the rolls: "You gain a +4 bonus to AC, and you have advantage on ...".
+	if (whole) return {values: parts.filter(({changes}) => changes && !whole.changes).reduce(merge, {...whole}), options: null};
 	return parts.length ? {values: parts.reduce(merge, {}), options: null} : null;
 }
 

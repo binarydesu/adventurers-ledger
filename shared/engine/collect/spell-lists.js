@@ -10,9 +10,9 @@ function useCount (text) {
 	return by === "pb" || ABILITIES.includes(by) ? {count: 1, by} : {count: parseInt(text, 10) || 1};
 }
 
-/** The lists of `innate` for one level: [{uses, spells}]. */
+/** The lists of `innate` for one level: [{uses, spells, isOpen?}]. `isOpen`: the data has no word about a limit. */
 function innateLists (byUse, resourceName) {
-	if (Array.isArray(byUse)) return [{uses: {will: true}, spells: byUse}];
+	if (Array.isArray(byUse)) return [{uses: {will: true}, spells: byUse, isOpen: true}];
 	const lists = [];
 	for (const [per, value] of Object.entries(byUse || {})) {
 		if (per === "will" || per === "ritual") {
@@ -39,7 +39,7 @@ const USE_KEYS = {
 
 /** The lists of the other kinds for one level: [{part, spells, uses?}]. A level can have parts with a name. */
 function partsOf (kind, list, resourceName) {
-	if (Array.isArray(list)) return [{part: "_", spells: list}];
+	if (Array.isArray(list)) return [{part: "_", spells: list, isOpen: kind === "known"}];
 	return Object.entries(isObj(list) ? list : {}).flatMap(([part, spells]) => {
 		if (!USE_KEYS[kind].includes(part)) return [{part, spells}];
 		return innateLists({[part]: spells}, resourceName).map(limited => ({part, ...limited}));
@@ -47,7 +47,7 @@ function partsOf (kind, list, resourceName) {
 }
 
 /**
- * The lists of spells in a block that the character has, as [{kind, minLevel, spells, uses?}]. `kind` is "known",
+ * The lists of spells in a block that the character has, as [{kind, minLevel, spells, uses?, isOpen?}]. `kind` is "known",
  * "prepared", "expanded" or "innate". A prepared or known list with `uses` also gives free uses. `minLevel` is the key
  * of the level in the data. `isReached(minLevel, kind)` tells
  * whether the character has this level.

@@ -38,11 +38,22 @@ function variantLabel ({group, required}) {
 }
 
 /**
+ * What the versions belong to, and the versions: the ones of the subrace that the player picked, else the ones of the
+ * species. A subrace without a name has the key of its species.
+ */
+function versionsOf (base, race, idx) {
+	const all = ent => idx.versionsByBase.get(keyOf(ent)) || [];
+	const ofSubrace = race === base ? [] : all(race).filter(version => version._isOfSubrace);
+	return ofSubrace.length ? {parent: race, listed: ofSubrace} : {parent: base, listed: all(base).filter(version => !version._isOfSubrace)};
+}
+
+/**
  * The variant that the player picks, as {race, versions}. Without one, `race` is the given species. While the player must
  * still pick one, it is a copy without the options that the variant decides.
  */
-function chooseVariant (base, race, {rules, decisions}) {
-	const versions = (rules.idx.versionsByBase.get(keyOf(base)) || []).map(version => settleVariant(base, version));
+function chooseVariant (species, race, {rules, decisions}) {
+	const {parent: base, listed} = versionsOf(species, race, rules.idx);
+	const versions = listed.map(version => settleVariant(base, version));
 	const variants = speciesVariants(base, versions, keyOf);
 	if (!variants) return {race, versions};
 	const {group, required, level, options} = variants;

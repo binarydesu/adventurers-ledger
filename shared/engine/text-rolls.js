@@ -61,7 +61,9 @@ function readThings (text) {
 const HARMLESS = / (?:unless you (?:have the incapacitated condition|are incapacitated)|(?:while|if|as long as) you (?:aren't|are not) incapacitated)$/i;
 /** "Thanks to your athleticism, you have", "your instincts are so honed that you have" */
 const OPENING = /^(?:(?:thanks to|because of|due to|by|at|starting at|beginning at|also) [^,]{3,60}, )?(?:[^,.]{3,60} (?:is|are) so [a-z]+ that )?(?=you )/i;
-const toRule = sentence => sentence.replace(/\.$/, "").replace(HARMLESS, "").replace(OPENING, "");
+/** "Your innate defenses grant you advantage on" */
+const GRANTED = /^your [a-z' -]{3,60} grants? you (?=(?:dis)?advantage on\b)/i;
+const toRule = sentence => sentence.replace(/\.$/, "").replace(GRANTED, "you have ").replace(HARMLESS, "").replace(OPENING, "");
 /** ", and you have resistance to poison damage" is no part of the condition. */
 const NEXT_RULE = /,? and (?:you (?:have|are|gain|can|take)|take |they have|magic can't|spell attack|creatures? have|the [^,]{3,40} glow)\b.*$/i;
 

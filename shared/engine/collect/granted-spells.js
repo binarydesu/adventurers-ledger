@@ -2,6 +2,7 @@
 import {ABILITIES, entKey, lc} from "../../util.js";
 import {slotLevelOf} from "../class-table.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
+import {correctUses, spellUses} from "../spell-uses.js";
 import {spellLists} from "./spell-lists.js";
 import {findSpell, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
@@ -35,7 +36,7 @@ export class GrantedSpells {
 	 * `level` is the level that the blocks count by, else the character level. `inherited` is the ability for "inherit".
 	 * `classKey` is the class that has the spells always prepared. With `countsAsKnown`, its known spells count against
 	 * the number that the class can learn. `entries` is the text of the origin. It can allow spell slots for a spell with
-	 * a free use.
+	 * a free use, and it can limit a spell that the data gives without a limit.
 	 */
 	add (blocks, idPrefix, origin, {level = this.rules.totalLevel, inherited, classKey, countsAsKnown = false, entries = null} = {}) {
 		const block = this.#chooseBlock(blocks, idPrefix, origin);
@@ -51,7 +52,8 @@ export class GrantedSpells {
 			// limits the expanded lists, because a spell scroll needs the whole list.
 			return kind === "expanded" || slotLevel === null || Number(minLevel.slice(1)) <= slotLevel;
 		};
-		const shared = {idPrefix, slotLevel, countsAsKnown, withSlots: allowsSlots(entries), grant: {ability, origin, alwaysPreparedClass: classKey}};
+		const grant = {ability, origin, alwaysPreparedClass: classKey};
+		const shared = {idPrefix, slotLevel, countsAsKnown, withSlots: allowsSlots(entries), usesInText: spellUses(entries), grant};
 		for (const list of spellLists(block, isReached)) this.#addList(list, shared);
 		// The question for the ability names the spells that it is for.
 		const asked = this.decisions.find(abilityId);
@@ -94,7 +96,7 @@ export class GrantedSpells {
 	}
 
 	/** One list of a block, see `spellLists`. Its entries are names, Choices, or filters for all spells that match. */
-	#addList ({kind, minLevel, spells, uses}, {idPrefix, slotLevel, countsAsKnown, withSlots, grant: shared}) {
+	#addList ({kind, minLevel, spells, uses, isOpen}, {idPrefix, slotLevel, countsAsKnown, withSlots, usesInText, grant: shared}) {
 		const isLimited = Boolean(uses?.per) && uses.per !== "resource";
 		// "1e" gives one use for each spell. With "1", all spells of the list share the use.
 		const useList = isLimited && !uses.each ? `${idPrefix}:${minLevel}:${uses.per}:${uses.by || uses.count}` : null;
@@ -113,7 +115,7 @@ export class GrantedSpells {
 		};
 		spells.forEach((entry, i) => {
 			if (typeof entry === "string") {
-				if (this.#addNamed(entry, grant, isInReach)) reserve(1);
+				if (this.#addNamed(entry, grant, isInReach, {isOpen, usesInText, withSlots})) reserve(1);
 			} else if (entry?.choose != null) {
 				reserve(this.#addChosen(entry, `${idPrefix}:spells:${kind}:${minLevel}:${i}`, grant, isInReach));
 			} else if (entry?.all != null) this.#addAll(entry.all, grant, isInReach);
@@ -126,11 +128,13 @@ export class GrantedSpells {
 		this.list.push({...grant, ...spell});
 	}
 
-	/** Returns whether the character gets the spell. */
-	#addNamed (ref, grant, isInReach) {
+	/** Returns whether the character gets the spell. The text can have a limit for it that the data does not have. */
+	#addNamed (ref, listed, isInReach, {isOpen, usesInText, withSlots}) {
 		const {ent, key, name, source} = findSpell(this.rules, ref);
 		if (!isInReach(ent)) return false;
-		const {kind, uses, origin} = grant;
+		const uses = ent?.level ? correctUses(listed.uses, isOpen, usesInText.get(lc(name))) : listed.uses;
+		const grant = uses === listed.uses ? listed : {...listed, kind: "innate", uses, useList: uses.each ? null : listed.useList, slots: withSlots};
+		const {kind, origin} = grant;
 		if (!ent && kind !== "expanded") this.#noteMissing({key, name, source, origin, usage: grantUsage({kind, uses})});
 		this.#push(grant, {key, name, source, cantrip: ref.includes("#c")});
 		return true;

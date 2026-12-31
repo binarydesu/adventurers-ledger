@@ -2,6 +2,7 @@
 // leaves them empty and writes "You have proficiency in the Stealth skill", and the books do the same in the features of
 // classes. This module reads a small set of fixed sentences. A sentence with another form gives nothing: a missing bonus
 // is better than a wrong one. `textGrants` reads optional features, `fixedValues` the features of classes and subclasses.
+import {ABILITY as ABILITY_NAMES, abilityOf} from "./ability-words.js";
 import {allTexts, MAX_SENTENCE, sentences} from "./feature-text.js";
 import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
 import {effectOf} from "./text-effects.js";
@@ -144,9 +145,13 @@ export function textGrants (ent) {
 
 /** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
 const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you reach) (\d+)(?:st|nd|rd|th) level, /i;
+/** "The spores in your body alter you: you can't be blinded" */
+const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
+/** The player sees this in the text. It limits nothing that stands before it. */
+const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
 /** Not a state of the character: "you don't choose a separate species", how the feature starts, and a limit that belongs to its own sentence only. */
-const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bif you already have\b[^.]*/gi;
+const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bwhile you (?:aren['’]t|are not) incapacitated\b|\bif you already have\b[^.]*/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** The only condition is that the character wears no armor. */
@@ -202,7 +207,8 @@ const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)"
 const NO_ARMOR = "(?:(?:while|when|if) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
 const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:wielding|using) a|wield no) shield)?";
 /** "While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers" */
-const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes) (\\d+) (?:\\+|plus) `
+const CLASS_IS = "(?:your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes)|you can calculate your (?:ac|armor class) as)";
+const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, ${CLASS_IS} (\\d+) (?:\\+|plus) `
 	+ `your ${ABILITY}(?: modifier)?(?: (?:and|\\+ your|plus your) ${ABILITY})?(?: modifiers?)?$`, "i");
 
 /** "You can't use a shield and gain this benefit", behind the sentence with the armor class. */
@@ -364,7 +370,8 @@ function addressed (body, className) {
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
 function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
-	const body = line.slice(at?.[0].length || 0).replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
+	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(CRITICAL_IS_NORMAL, "");
+	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;
 	return {body: value ? `you ${value}` : addressed(body, className), fromLevel: at ? Number(at[1]) : 0};
@@ -431,6 +438,16 @@ function readEntries (entries, state, out, level, depth) {
 	});
 }
 
+/** "You now have resistance to a damage type determined by your patron's kind: bludgeoning (dao), thunder (djinni), ..." */
+const BY_KIND = /^you (?:now )?have resistance to a damage type determined by your patron's (?:genie )?kind: ((?:(?:, |,? or )?[a-z]+ \([a-z]+\))+)\.$/i;
+/** The resistance for each kind of patron that a feature names: Map of the kind to its damage type. Most features have none. */
+export function resistanceByKind ({entries}) {
+	const lines = (Array.isArray(entries) ? entries : []).flatMap(entry => (typeof entry === "string" ? sentences(entry) : []));
+	const list = lines.map(line => BY_KIND.exec(line)?.[1]).find(Boolean) || "";
+	const rows = [...lc(list).matchAll(/([a-z]+) \(([a-z]+)\)/g)];
+	return new Map(rows.filter(([, type]) => DAMAGE.has(type)).map(([, type, kind]) => [kind, type]));
+}
+
 const CHOOSES_TYPE = /^(?:you )?choose one of (?:the following|those|these)(?: damage)? types(?: of damage)?: ([a-z, ]{5,120})\.$/i;
 const HAS_CHOSEN_TYPE = /^you (?:have|gain) resistance to (?:that|the chosen) (?:damage type|type of damage)(?:\.|, and when(?:ever)? )/i;
 /** The player can choose another type later, or the choice depends on something. */
@@ -484,6 +501,34 @@ export function fixedValues (ent) {
 	delete hit.of;
 	fixedCache.set(ent, hit);
 	return hit;
+}
+
+const LEVEL_OF = "(?:(?:(?:starting|beginning) )?at (\\d+)(?:st|nd|rd|th) level,? )?";
+const SCORES = `your ((?:${ABILITY_NAMES})(?:(?:, | and |, and )(?:${ABILITY_NAMES}))*)(?: ability)? scores?(?: each| both)? increases? by (\\w+)`;
+const NEW_MAXIMUM = "your maximum for (?:(?:this|that|those|these)(?: ability)? scores?|[a-z]+) is now (\\d+)";
+/** "Your Strength and Constitution scores increase by 4, to a maximum of 25.", also with the maximum behind it. */
+const SCORES_AND_MAXIMUM = new RegExp(`^${LEVEL_OF}${SCORES}(?:,? (?:up )?to a maximum of (\\d+)|[,;]? and ${NEW_MAXIMUM})\\.$`, "i");
+const SCORES_ONLY = new RegExp(`^${LEVEL_OF}${SCORES}\\.$`, "i");
+const MAXIMUM_ONLY = new RegExp(`^${NEW_MAXIMUM.replace("your", "(?:your|the)")}\\.$`, "i");
+
+/**
+ * The increases of ability scores that a feature of a class gives for good in its own text, as [{amounts: {str: 4}, max}].
+ * An increase counts only with its maximum, and only outside of named blocks: those can be options, or end after a time.
+ */
+export function scoreIncreases ({ability, level, entries}) {
+	if (ability || !Array.isArray(entries)) return [];
+	return entries.filter(entry => typeof entry === "string").flatMap(text => {
+		const lines = sentences(text);
+		return lines.flatMap((line, i) => {
+			const whole = SCORES_AND_MAXIMUM.exec(line);
+			const [, from, names, number] = whole || SCORES_ONLY.exec(line) || [];
+			const max = Number(whole ? whole[4] || whole[5] : MAXIMUM_ONLY.exec(lines[i + 1] || "")?.[1]);
+			const amount = numberOf(number);
+			if (!amount || !max || (from && Number(from) !== level)) return [];
+			const named = names.match(new RegExp(ABILITY_NAMES, "gi")).map(abilityOf);
+			return [{amounts: Object.fromEntries(named.map(one => [one, amount])), max}];
+		});
+	});
 }
 
 const ABILITY_BONUS = /^(?:(?:while|when) [^,]{1,100}, )?your (strength|dexterity|constitution|intelligence|wisdom|charisma)(?: score)? increases by (\w+), to a maximum of (\d+)(?=[.,]| while |$)/i;

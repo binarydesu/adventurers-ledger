@@ -185,6 +185,12 @@ function addressed (text, className) {
 		.replace(new RegExp(`\\b(?:he or she|the ${name}) gains (?=proficiency )`, "g"), "you gain ");
 }
 
+/** The languages of ", and you learn to speak, read, and write Giant" behind a proficiency, as a list. */
+function languagesBehind (rest) {
+	const text = rest.replace(/^,? and /, "");
+	return (!BOUND.test(text) && readLanguages(text)) || [];
+}
+
 /** The proficiencies of a sentence as [{kind, grant}], or null. `text` has no words before "you". */
 function readSentence (text) {
 	const start = GIVES.exec(text);
@@ -196,7 +202,7 @@ function readSentence (text) {
 		const [, object] = OBJECT.exec(part.slice(0, part.length - rest.length)) || [];
 		const list = object ? readObject(object) : null;
 		if (!list) return null;
-		found.push(...list);
+		found.push(...list, ...languagesBehind(rest));
 	}
 	return found;
 }
@@ -226,6 +232,8 @@ const LANGUAGES = [
 
 /** "You know the Light cantrip" */
 const IS_MAGIC = /\b(?:cantrips?|spells?|how to)\b/;
+
+const SPEAKS = /^you can speak, read, and write [a-z]+(?: and [a-z]+)?$/;
 
 function readLanguages (text) {
 	for (const [form, read] of LANGUAGES) {
@@ -307,6 +315,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 	let last = [];
 	let picked = null; // what the sentence before lets the player choose
 	let anyExpertise = 0;
+	let isAfterChoice = false; // then only a language counts that the text gives to everybody
 	for (const line of lines) {
 		const words = addressed(usual(line), className);
 		if (isLater(words, level)) {
@@ -314,6 +323,11 @@ function readBlock ({lines, above}, {className, level}, out) {
 			continue;
 		}
 		const text = words.replace(LEAD, "").replace(LEAD, "").replace(ALREADY, "");
+		if (isAfterChoice) {
+			if (STARTS.test(words)) break;
+			if (SPEAKS.test(text)) grants.push(...readLanguages(text));
+			continue;
+		}
 		const before = picked;
 		picked = readPick(text);
 		if (picked) continue;
@@ -336,7 +350,8 @@ function readBlock ({lines, above}, {className, level}, out) {
 		const expert = readExpertise(text);
 		if (expert) expertise.push(...(expert === "same" ? namedSkills(last) : expert));
 		// What follows can depend on this sentence, and what stands before it does not.
-		else if (isStarted(line)) break;
+		else if (STARTS.test(lc(line))) break;
+		else if (isOption(line)) isAfterChoice = true;
 	}
 	out.grants.push(...grants);
 	out.expertise.push(...expertise);

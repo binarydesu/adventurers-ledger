@@ -56,6 +56,11 @@ const RULES = complete([
 		`once you cast ${ONE_SPELL} with ${THIS}, you can't do so in this way again until you finish ${REST}`,
 		m => ({times: "once", rest: m[1], isCast: true}),
 	],
+	// The sentence is about two spells, and each of them has one use.
+	[
+		`once you cast either (?:spell|of (?:these|the) spells) with ${THIS}, you can't cast that spell with it again until you finish ${REST}`,
+		m => ({times: "twice", rest: m[1], isCast: true}),
+	],
 	// "Once you use this feature, you can't use it again until you finish a long rest."
 	[
 		`(?:(?:once|after|when) you(?:'ve)? ${DO}, |once you(?:'ve| have) reached th(?:is|at) limit, )?${AGAIN}${PAY}`,
@@ -266,8 +271,8 @@ function readUses (entries) {
 	};
 	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.filter(isAboutThis)})));
 	const spells = new Set(parts.flatMap(part => part.raw).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1]))));
-	// With several spells, or with one that the player picks, the text does not say which spell has the free use.
-	const own = uses?.isCast && spells.size !== 1 ? false : uses;
+	// With more spells than uses, or with one that the player picks, the text does not say which spell has the free use.
+	const own = uses?.isCast && spells.size !== uses.count ? false : uses;
 	hit = {own, sooner, changes, spells};
 	cache.set(entries, hit);
 	return hit;

@@ -68,7 +68,8 @@ export function SpeciesStep ({ctx}) {
 	}, [opts]);
 	const filters = useMemo(() => originFilterDefs("species", items, t), [items, t]);
 	// The picture follows the chosen variant.
-	const variant = result.choices.find(c => c.id === "species:version" || c.id === "species:subrace")?.value;
+	const answerOf = id => result.choices.find(c => c.id === id)?.value;
+	const variant = answerOf("species:version") || answerOf("species:subrace");
 	const shown = idx.races.get(variant) || idx.subraces.get(variant) || idx.races.get(char.species?.key);
 	const chosenKey = char.species?.key || null;
 	const entityOf = key => ({kind: "race", entity: idx.races.get(key)});
