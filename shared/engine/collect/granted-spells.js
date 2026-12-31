@@ -3,7 +3,7 @@ import {ABILITIES, entKey, lc} from "../../util.js";
 import {slotLevelOf} from "../class-table.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
-import {spellLists} from "./spell-lists.js";
+import {followsSpellLevels, spellLists} from "./spell-lists.js";
 import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
 /** The spellcasting ability that belongs to the spell list of a class. */
@@ -53,7 +53,9 @@ export class GrantedSpells {
 			return kind === "expanded" || slotLevel === null || Number(minLevel.slice(1)) <= slotLevel;
 		};
 		const grant = {ability, origin, alwaysPreparedClass: classKey};
-		const shared = {idPrefix, slotLevel, countsAsKnown, withSlots: allowsSlots(entries), usesInText: spellUses(entries), grant};
+		const levelOf = ref => findSpell(this.rules, ref).ent?.level;
+		const bySlots = ["known", "prepared"].filter(kind => slotLevel !== null && followsSpellLevels(block[kind], levelOf));
+		const shared = {idPrefix, slotLevel, bySlots, countsAsKnown, withSlots: allowsSlots(entries), usesInText: spellUses(entries), grant};
 		for (const list of spellLists(block, isReached)) this.#addList(list, shared);
 		// The question for the ability names the spells that it is for.
 		const asked = this.decisions.find(abilityId);
@@ -111,7 +113,7 @@ export class GrantedSpells {
 	}
 
 	/** One list of a block, see `spellLists`. Its entries are names, Choices, or filters for all spells that match. */
-	#addList ({kind, minLevel, spells, uses, isOpen}, {idPrefix, slotLevel, countsAsKnown, withSlots, usesInText, grant: shared}) {
+	#addList ({kind, minLevel, spells, uses, isOpen}, {idPrefix, slotLevel, bySlots, countsAsKnown, withSlots, usesInText, grant: shared}) {
 		const isLimited = Boolean(uses?.per) && uses.per !== "resource";
 		// "1e" gives one use for each spell. With "1", all spells of the list share the use.
 		const useList = isLimited && !uses.each ? `${idPrefix}:${minLevel}:${uses.per}:${uses.by || uses.count}` : null;
@@ -121,8 +123,9 @@ export class GrantedSpells {
 		const grant = {
 			...shared, kind: uses ? "innate" : kind, minLevel, uses, useList, slots: withSlots && isLimited, listedAs: isListedToo ? kind : null,
 		};
-		// A list without class levels: a class has a spell only when its slots reach the level of the spell.
-		const needsSlots = minLevel.startsWith("_") && ["known", "prepared"].includes(kind) && slotLevel !== null;
+		// A list without class levels, or with levels of spells: a class has a spell only when its slots reach the level of the spell.
+		const hasNoLevels = minLevel.startsWith("_") && ["known", "prepared"].includes(kind) && slotLevel !== null;
+		const needsSlots = hasNoLevels || (bySlots.includes(kind) && !uses);
 		const isInReach = spell => !(needsSlots && spell?.level > slotLevel);
 		const reserve = count => {
 			const {alwaysPreparedClass: key} = grant;

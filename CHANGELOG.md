@@ -34,6 +34,8 @@
 - Sheet: more features of subclasses count: Stormborn, Holy Nimbus, Living Legend and Bond of Fang and Scale are switches, Saint of Forge and Fire counts in heavy armor, and the reach of Demiurgic Colossus is right. This works for both rules versions and for homebrew.
 - Sheet: Manifest Mind, Spell-Storing Item and Lunar Embodiment have counters.
 - Sheet: about 60 more features of homebrew have counters, with texts such as "regain all uses after a long rest".
+- Sheet and builder: about 100 more classes and subclasses of homebrew have their spell slots and a choice of spells. Their tables have the slots in plain columns, the pact slots in the table of the subclass, or only the highest level of a spell. This works for both rules versions.
+- Sheet: homebrew that lists the spells of a subclass by the level of the spells gives each spell when the slots of the class reach its level, and not before.
 - Sheet: the damage die of the unarmed strike counts for more homebrew, also when it stands in a table below the text or counts only without weapons and armor. This works for both rules versions.
 - Sheet: the actions of a trait with options, such as the one of the Simic Hybrid, are only the ones that you chose.
 - Builder: Elemental Adept asks for the damage type, and a feat or an option with a favored enemy asks for the enemy. The tab "Features" names what you chose. This works for both rules versions and for homebrew.
