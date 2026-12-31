@@ -1667,7 +1667,7 @@ html.night .clock--full { --clock-on: #eba75a; }
 .backup-table th[scope="row"] { font-weight: 400; color: var(--c-text); }
 .backup-table td { text-align: right; width: 5.5em; }
 .backup-table thead th:not(:first-child) { text-align: right; }
-/* --- Companions and Wild Shape (Companions.jsx) --- */
+/* --- Companions and Wild Shape (Companions.jsx, WildShape.jsx) --- */
 .mastery-rules summary { cursor: pointer; }
 .mastery-rules dl { margin: 6px 0 0; }
 .mastery-rules dl > div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--c-border-row); }

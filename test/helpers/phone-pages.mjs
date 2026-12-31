@@ -194,7 +194,7 @@ export const DIALOGS = {
 	"BrewSelection.jsx brew.delete.title": "delete homebrew files",
 	"CastDialog.jsx cast.title": "cast a spell",
 	"CastDialog.jsx cast.title 2": "cast a spell, the rolls",
-	"Companions.jsx comp.ws.choose": "wild shape, choose a form",
+	"WildShape.jsx comp.ws.choose": "wild shape, choose a form",
 	"Compare.jsx title": "compare two entries",
 	"Conditions.jsx init.conditionsOf": "initiative, conditions",
 	"DemoLine.jsx demo.sources.title": "demo, sources",
