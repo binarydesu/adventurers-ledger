@@ -37,7 +37,7 @@ In this page, `static/` stands for the folder `client/src/backend/static/`.
 | `assets/hosted-<hash>.js`, `.css` | The app with the roster and the sheet, and the styles | `client/src/main.jsx` and all that it imports |
 | `assets/<name>-<hash>.js` | The other pages and the rare dialogs (see below) | The places that call `part()` of `client/src/lib/parts.jsx` |
 | `assets/data-worker-<hash>.js` | The data build | `static/data-worker.js` |
-| `demo/` | The invented rules data and the start of the demo (see part 5) | `client/demo/rules.mjs`, `client/demo/start.mjs` |
+| `demo/` | The free rules and the start of the demo (see part 5). Only there when the build gets `WITH_DEMO=1` | `client/demo` |
 | `sw.js` | The service worker | `client/hosted-sw.js`, completed by `scripts/hosted-sw.mjs` |
 | `lib/peerjs.js` | The library for direct connections | The package `peerjs` |
 | `lib/LICENSES.txt`, `LICENSE`, `NOTICE.md` | Licenses of the shipped code | `client/vite.config.js` collects them |
@@ -155,14 +155,34 @@ its data until the next start.
 
 The demo is the same page with `?demo` in its address. The button "Try the demo" on the first page leads to it.
 
-- `client/demo/rules.mjs` has the rules data, in the format of 5etools. All of it is invented. Do not put content of a
-  rulebook there.
+- Only a build with `WITH_DEMO=1` has the demo, for example the public page of this project. `HAS_DEMO` in
+  `lib/edition.js` is then true. Without it, the page has no button and ignores `?demo`.
+- `client/demo/srd` has the free rules (SRD 5.1 and SRD 5.2, license CC BY 4.0) in the format of 5etools. Do not put other
+  content of a rulebook there. A script writes these files, see below.
+- `client/demo/extras.mjs` has what the free rules do not have: names, reasons for an adventure and treasure tables. All of
+  it is invented. `client/demo/rules.mjs` puts everything together.
 - `client/demo/start.mjs` makes the two characters and the party with the code of the app. It runs during the build.
 - `DEMO` in `lib/edition.js` is true in the demo. `static/hosted-source.js` then reads the folder `demo/data/`, and
   `DemoDb` in `static/db.js` holds the documents in memory. A reload starts the demo again.
 - `lib/test-page.js` puts `demo:` before each name in the storage. Thus the demo never changes the data of the user.
   `endDemo()` in `lib/demo.js` removes these names.
 - The browser loads the folder `demo/` only in the demo. It is not in the list of the service worker.
+- `components/DemoLine.jsx` has the button "Sources" with the two notices of the license. Do not change their words.
+
+The entries have the same names and the same sources as in 5etools (`PHB`, `XPHB`, `DMG`, `XDMG`, `MM`, `XMM`), so a
+character of the demo works with the full data. A few entries have another name in the free rules, such as "Acid Arrow".
+The 5etools data names it in the fields `srd` and `srd52`. When a user loads a character, `shared/engine/srd-names.js` puts
+the names of the books there. `test/realdata/demo-export.test.js` compares the sheets of all classes in both.
+
+To make the files again, get a copy of https://github.com/open5e/open5e-api and run:
+
+```sh
+node scripts/srd/build.mjs /path/to/open5e-api
+```
+
+The script names the commit that it was made for. The files `…-corrections.mjs` have the mistakes of the source, and the
+files `…-texts.mjs` have sentences of the free rules that the source does not have. After a change, run
+`node --test test/unit/demo.test.js` and `npm run test:realdata`.
 
 ## 6. The API without a server
 
@@ -389,7 +409,7 @@ The test page and the real page have the same origin, so they would share one st
 
 ## 13. The tests
 
-`npm run build:hosted && npm run test:hosted` runs the browser tests of this edition.
+`WITH_DEMO=1 npm run build:hosted && npm run test:hosted` runs the browser tests of this edition.
 
 | File | What it tests |
 |---|---|

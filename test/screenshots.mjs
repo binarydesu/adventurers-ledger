@@ -1,4 +1,4 @@
-// Makes the pictures in docs/screenshots with the hosted edition and synthetic data. Run: npm run build:hosted && node test/screenshots.mjs
+// Makes the pictures in docs/screenshots with the hosted edition and synthetic data. Run: WITH_DEMO=1 npm run build:hosted && node test/screenshots.mjs
 import {spawn} from "node:child_process";
 import path from "node:path";
 import {chromium} from "@playwright/test";
@@ -89,7 +89,7 @@ try {
 	if (await invite.getAttribute("aria-expanded") === "true") await invite.click();
 	await shot(dm, "3-party-table.png", {clip: {x: 0, y: 0, width: 1280, height: 550}});
 
-	// The picture in the preview of a link to the hosted edition: the demo, because its data is invented.
+	// The picture in the preview of a link to the hosted edition: the demo, because it has only the free rules.
 	const demo = await (await browser.newContext({viewport: {width: 1200, height: 630}})).newPage();
 	await demo.goto(`${PAGE}?demo#/c/demo-mara/sheet`);
 	await demo.locator(".sheet-name").waitFor();

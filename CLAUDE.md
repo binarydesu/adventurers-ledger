@@ -5,7 +5,7 @@ Three editions come from the same code: the server edition, a static edition tha
 
 ## Hard rules
 
-- The repository ships no game content. Game data comes only from the 5etools source that the operator sets at runtime. Tests use the synthetic data that `test/fixtures/make-fixtures.mjs` writes. The demo of the hosted edition uses the invented data in `client/demo/rules.mjs`. Keep every local 5etools copy outside the repository, the release packages and the fixtures.
+- The repository ships no game content, with one exception: `client/demo/srd` has the free rules (SRD 5.1 and SRD 5.2, CC BY 4.0) for the demo of the hosted edition. Only a hosted build with `WITH_DEMO=1` has the demo, and no other package has it. No other content of a book comes into the repository. Game data comes only from the 5etools source that the operator sets at runtime. Tests use the synthetic data that `test/fixtures/make-fixtures.mjs` writes. The script `scripts/srd/build.mjs` writes `client/demo/srd`. Change the script, not the files. Keep every local 5etools copy outside the repository, the release packages and the fixtures.
 - The server uses Node built-ins only. The client uses `react` and `react-dom`. The hosted edition also ships the file of `peerjs`. Ask the owner before you add a dependency.
 - `server/index.js` and `server/data/build-process.js` freeze `Object.prototype`. On a plain object, an assignment to an inherited name such as `toString` or `constructor` then fails. Use `Object.defineProperty`, `Object.create(null)` or a `Map`. Set `LEDGER_UNFROZEN=1` only to debug.
 - Send all outbound HTTP through `safeFetch` in `server/data/net-guard.js`.
@@ -36,7 +36,7 @@ Three editions come from the same code: the server edition, a static edition tha
 - `npm run test:sheet` loads the official character sheet from D&D Beyond into memory, checks its fields and fills it. `SHEET_PDF=/path/to/sheet.pdf` uses a local file. Never commit the sheet.
 - Run `npm run build` before `npm run test:e2e`, because the e2e server serves `client/dist`. `E2E_PORT` sets the port. `PW_CHANNEL=chrome` uses the installed Chrome.
 - `npm run build:static && npm run test:static` tests the static edition, with two browsers at one table. `node test/static/site-server.mjs` serves it with synthetic data on port 8098.
-- `npm run build:hosted && npm run test:hosted` tests the hosted edition. `node test/hosted/hosted-server.mjs` serves it on port 8096, with synthetic data on port 8097.
+- `WITH_DEMO=1 npm run build:hosted && npm run test:hosted` tests the hosted edition. `node test/hosted/hosted-server.mjs` serves it on port 8096, with synthetic data on port 8097.
 - `npm run build && node scripts/package-portable.mjs` writes the portable zip to `release/`.
 
 ## Agent skills

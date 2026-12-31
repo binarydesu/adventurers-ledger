@@ -98,7 +98,9 @@ jobs:
         # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
         # PAGE_ADDRESS is for the picture in the preview of a link. Only the job in Chromium builds the page that goes online.
         # The other two test the page of an operator who sets nothing.
+        # WITH_DEMO adds the demo with the free rules. A build without it has no demo, see test/unit/hosted-build.test.js.
         env:
+          WITH_DEMO: 1
           PAGE_ADDRESS: ${{ matrix.browser == 'chromium' && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || '' }}
           LEGAL_NAME: ${{ matrix.browser == 'chromium' && secrets.LEGAL_NAME || '' }}
           LEGAL_ADDRESS: ${{ matrix.browser == 'chromium' && secrets.LEGAL_ADDRESS || '' }}

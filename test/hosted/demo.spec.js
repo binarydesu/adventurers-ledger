@@ -1,4 +1,4 @@
-// The demo of the hosted edition: invented data that needs one click, and that never mixes with the data of the user.
+// The demo of the hosted edition: the free rules, which need one click, and that never mixes with the data of the user.
 import {test, expect} from "@playwright/test";
 
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;
@@ -35,11 +35,11 @@ test("one click leads from the first page to a sheet with values", async ({page}
 	await start.click();
 	await expect(page.locator(".sheet-name")).toHaveText("Mara Tidewell");
 	await expect(page.getByLabel("Current", {exact: true})).toHaveValue("31");
-	await expect(page.locator(".actions-panel")).toContainText("Broad Sword");
+	await expect(page.locator(".actions-panel")).toContainText("Greatsword");
 	expect(demo.length).toBeGreaterThan(5);
 	expect(demo.every(u => u.origin === new URL(page.url()).origin)).toBe(true);
 	await expect(page.getByTestId("data-format")).toHaveCount(0);
-	await expect(page.getByRole("region", {name: "Demo"})).toContainText("This is a demo with invented data.");
+	await expect(page.getByRole("region", {name: "Demo"})).toContainText("This is a demo with the free rules (SRD).");
 	// The parts that need data of the user, or another person, are not there.
 	await expect(page.locator(".app-nav").getByRole("link")).toHaveText([/Roster/, /Parties/, /Tools/]);
 	await page.goto("./?demo#/party/demo-party");

@@ -10,6 +10,7 @@ import {Confirm, Icon, PageWait} from "../components/ui.jsx";
 import {validateCharacter} from "@shared/character.js";
 import {levelIsReady} from "@shared/leveling.js";
 import {evaluate} from "@shared/engine/evaluate.js";
+import {withBookNames} from "@shared/engine/srd-names.js";
 import {loadEvaluated} from "../lib/character.js";
 import {computeSummary} from "../lib/summary.js";
 import {MoreMenu} from "../components/sheet/SheetTop.jsx";
@@ -56,7 +57,7 @@ export async function importCharacterFile (file, idx, t) {
 		return {...created, report};
 	}
 	if (file.size > 2 * 1024 * 1024) throw new Error(t("common.fileTooLarge"));
-	const data = validateCharacter(raw.data || raw);
+	const data = withBookNames(validateCharacter(raw.data || raw), idx);
 	const summary = computeSummary(evaluate(data, idx), data);
 	return post("/api/characters", {data, summary});
 }

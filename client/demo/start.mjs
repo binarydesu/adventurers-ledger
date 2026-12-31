@@ -22,11 +22,11 @@ function sameNumbers (seed) {
 
 const HEROES = [
 	{
-		id: "demo-mara", seed: 11, name: "Mara Tidewell", speciesKey: "fenfolk|demo24", classKey: "bulwark|demo24", backgroundKey: "ferry hand|demo24", hp: -13, magic: "coat of many pockets|demo",
+		id: "demo-mara", seed: 11, name: "Mara Tidewell", speciesKey: "human|xphb", classKey: "fighter|xphb", backgroundKey: "soldier|xphb", hp: -13, magic: {ref: "cloak of protection|xdmg", attuned: true},
 		details: {age: "34", appearance: "Broad shoulders, wet boots, and a scar from a rope across one hand.", personality: "Mara counts the people on each boat twice.", backstory: "The ferry at Lowbridge belonged to Mara's family for four generations. Then somebody put a chain across the river and asked for money."},
 	},
 	{
-		id: "demo-wick", seed: 5, name: "Wick Halfcandle", speciesKey: "emberling|demo24", classKey: "lampwright|demo24", backgroundKey: "map seller|demo24", hp: -4, slotsUsed: [2, 1, 0], magic: "lantern of last night|demo",
+		id: "demo-wick", seed: 5, name: "Wick Halfcandle", speciesKey: "gnome; rock gnome lineage|xphb", classKey: "wizard|xphb", backgroundKey: "sage|xphb", hp: -4, slotsUsed: [2, 1, 0], magic: {ref: "wand of magic missiles|xdmg", attuned: false},
 		details: {age: "27", appearance: "Small and quick, with soot on both sleeves.", personality: "Wick asks one more question than is polite.", backstory: "Wick bought an old map with a road that no other map has. Mara's ferry was the first step on it."},
 	},
 ];
@@ -46,7 +46,7 @@ function hero (idx, {seed, name, hp, slotsUsed = [], magic, details, id: _, ...k
 	char.name = name;
 	Object.assign(char.details, details);
 	char.currency.gp += 35;
-	char.inventory.push({id: newId(), ref: magic, qty: 1, equipped: true, attuned: true}, {id: newId(), ref: "potion of good soup|demo", qty: 2, equipped: false});
+	char.inventory.push({id: newId(), ...magic, qty: 1, equipped: true}, {id: newId(), ref: "potion of healing|xdmg", qty: 2, equipped: false});
 	const result = evaluate(char, idx);
 	char.state.hp.current = result.sheet.hp.max + hp;
 	char.state.slotsUsed = char.state.slotsUsed.map((n, i) => slotsUsed[i] ?? n);
@@ -70,21 +70,21 @@ export async function demoStart (rules = demoRules()) {
 	}
 	const add = (part, body) => send("POST", `/api/parties/${id}/${part}`, body);
 
-	const monster = name => monsterIndex.find(m => m.name === name);
+	const monster = name => monsterIndex.find(m => m.name === name && m.source === "XMM");
 	const row = (name, count, more = {}) => ({key: monster(name).k, name, cr: monster(name).cr, count, ...more});
-	await add("encounters", {name: "The toll at the old bridge", monsters: [row("Toll Captain", 1), row("Toll Thief", 3), row("Bog Wolf", 1, {arrives: 3})], note: "The captain talks first. For ten gold coins, everybody can pass. The wolf comes when it hears the fight."});
-	await add("encounters", {name: "What rings under the water", monsters: [row("Drowned Bell", 1), row("Marsh Rat", 4)], note: "The bell hangs in the drowned chapel. It rings when somebody touches the rope."});
+	await add("encounters", {name: "The toll at the old bridge", monsters: [row("Bandit Captain", 1), row("Bandit", 3), row("Dire Wolf", 1, {arrives: 3})], note: "The captain talks first. For ten gold coins, everybody can pass. The wolf comes when it hears the fight."});
+	await add("encounters", {name: "What rings under the water", monsters: [row("Merrow", 1), row("Giant Rat", 4)], note: "The bell hangs in the drowned chapel. The merrow rings it to call people into the water."});
 	const {clock} = await add("clocks", {name: "The river rises", steps: 6, visible: true});
 	for (let i = 0; i < 2; i++) await add(`clocks/${clock.id}/move`, {by: 1});
 	await add("notes", {title: "The story so far", text: "The ferry at Lowbridge has stopped. Someone put a chain across the river, and at night a bell rings under the water.", visible: true});
-	await add("notes", {title: "Only for the DM", text: "The toll captain works for Old Mother Fog and does not know it.", visible: false});
+	await add("notes", {title: "Only for the DM", text: "The bandit captain works for a night hag and does not know it.", visible: false});
 	await add("treasury/coins", {delta: {gp: 42, sp: 15}});
-	for (const item of ["Potion of Good Soup", "Whistle for Rain", "Empty Map"]) await add("treasury/items", {name: item, key: `${item.toLowerCase()}|demo`, qty: 1});
+	for (const item of ["Bag of Holding", "Boots of Elvenkind", "Rope of Climbing"]) await add("treasury/items", {name: item, key: `${item.toLowerCase()}|xdmg`, qty: 1});
 
 	const roll = sameNumbers(7);
 	let fight = {...EMPTY_INITIATIVE, combatants: []};
 	fight = addCombatants(fight, members.map(m => newPlayer({name: m.data.name, characterId: m.id, initBonus: m.summary.initiative}, newId)));
-	for (const [name, count] of [["Toll Captain", 1], ["Toll Thief", 2]]) fight = addCombatants(fight, newMonsters(fight.combatants, name, count, monsterFields(monster(name)), {roll: bonus => roll(20) + bonus, newId}));
+	for (const [name, count] of [["Bandit Captain", 1], ["Bandit", 2]]) fight = addCombatants(fight, newMonsters(fight.combatants, name, count, monsterFields(monster(name)), {roll: bonus => roll(20) + bonus, newId}));
 	fight = startFight(setInits(fight, {[fight.combatants[0].id]: 15, [fight.combatants[1].id]: 18}));
 	await send("PUT", `/api/parties/${id}/initiative`, {initiative: fight});
 	const text = JSON.stringify((await db.changes(0)).rows.map(({key, doc}) => ({key, doc})));

@@ -51,6 +51,9 @@
 
 **Changed**
 
+- The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.
+- A character of the demo works in the app with your own data: save it to a file and load it there.
+- Hosted edition: a build has the demo only with `WITH_DEMO=1`. The public page has it.
 - Settings of a party: there is no "Save" button. The page saves each change by itself, and a line at the bottom of the box says that it is saved. While the list of the books has no book, or the name is empty, the page does not save that value and says why.
 - "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
 - In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.

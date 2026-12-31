@@ -1,5 +1,5 @@
 // The hosted edition in a real browser: a plain web server with the page in a folder, and the data on another host.
-// Run: npm run build:hosted && npm run test:hosted
+// Run: WITH_DEMO=1 npm run build:hosted && npm run test:hosted
 import fs from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
