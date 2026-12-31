@@ -75,11 +75,13 @@ test("critical hits: a character without a party chooses the rule, and weapons, 
 	await tab("Modifiers");
 	const panel = page.getByTestId("critical-rule");
 	await expect(panel).toContainText("Standard rules. The DM chooses the rule");
-	await page.goto(`/#/party/${party.id}/settings`);
-	await page.getByLabel("Critical hits", {exact: true}).selectOption({label: "Perkins crits"});
-	await expect(page.getByText("Saved", {exact: true})).toBeVisible();
-	await shoot(page, "critical-party");
-	await page.goto(`/#/c/${id}/sheet`);
-	await tab("Modifiers");
+	// The DM changes the rule in another window. The open sheet follows, without a reload.
+	const window = await page.context().browser().newContext({storageState: await page.context().storageState()});
+	const settings = await window.newPage();
+	await settings.goto(`/#/party/${party.id}/settings`);
+	await settings.getByLabel("Critical hits", {exact: true}).selectOption({label: "Perkins crits"});
+	await expect(settings.getByText("Saved", {exact: true})).toBeVisible();
+	await shoot(settings, "critical-party");
 	await expect(panel).toContainText("Perkins crits. The DM chooses the rule");
+	await window.close();
 });
