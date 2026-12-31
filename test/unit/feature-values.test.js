@@ -214,3 +214,27 @@ test("an immunity that the sheet has already counts once, and a field of the dat
 	const field = sheet({features: [{entries: ["You have immunity to cold damage.", "You are immune to the prone condition."], immune: ["fire"]}]});
 	assert.deepEqual([field.immune, field.conditionImmune], [["fire"], ["prone"]]);
 });
+
+/* Defenses in armor */
+
+const mail = (type, extra) => ({name: `${type} mail`, type, armor: true, ac: 12, ...extra});
+test("a resistance for one kind of armor counts only in such armor, in both rules", () => {
+	const text = "While wearing heavy armor, you have resistance to bludgeoning and slashing damage from nonmagical attacks.";
+	const other = "Your weapons are bright, and while you are wearing medium or heavy armor, you have resistance to piercing damage caused by nonmagical weapons.";
+	for (const ruleset of ["2014", "2024"]) {
+		const resist = (feature, items) => sheet({features: [feature], items, ruleset}).resist;
+		const inList = ["You are strong:", {type: "list", items: ["You gain immunity to fire damage,", text]}];
+		assert.deepEqual([[], [mail("LA")], [mail("MA")], [mail("HA")]].map(items => resist(text, items).length), [0, 0, 0, 1]);
+		assert.deepEqual(resist(inList, [mail("HA")]), ["bludgeoning, slashing from nonmagical attacks"]);
+		assert.deepEqual([[mail("LA")], [mail("MA")]].map(items => resist(other, items)), [[], ["piercing from nonmagical weapons"]]);
+	}
+	const {state} = {state: {...newCharacter({ruleset: "2014", name: "x"}).state, wildShape: {key: "wolf|tst", hp: 1}}};
+	assert.deepEqual(sheet({features: [text], items: [mail("HA")], char: {state}}).resist, [], "a form does not wear the armor");
+});
+
+test("a resistance to what other creatures do keeps its words", () => {
+	const lines = ["You are calm:", {type: "list", items: ["You have resistance to all damage dealt by other creatures (their attacks, spells, and other effects)."]},
+		"If you attack a creature with anything but this feature, neither benefit works against that creature until you finish a long rest."];
+	assert.deepEqual(after(...lines), {resist: ["damage from other creatures"]});
+	assert.deepEqual(after(lines[1], "This benefit lasts until you finish a long rest."), {}, "another sentence with a limit still counts");
+});

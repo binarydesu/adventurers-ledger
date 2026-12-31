@@ -53,7 +53,7 @@ All editions have the features on this page. What only one edition has is in its
 - Armor without training, loud armor and heavy weapons give disadvantage by themselves, as the rules version says.
 - Damage with a type, such as "-8 fire", counts resistance, immunity and vulnerability, and a message names the source. A message says when the damage kills at once.
 - Death saves count bonuses, penalties and features that let a lower number count as a 20.
-- Effects of spells, such as Bless, Haste, Barkskin and Mage Armor, and own effects. The app reads the effect of other spells from their text. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
+- Effects of spells, such as Bless, Haste, Barkskin and Mage Armor, and own effects. A spell on a weapon, such as Magic Weapon or Shillelagh, asks for the weapon. The app reads the effect of other spells from their text. A spell that only gives a condition has no effect in this list, because the sheet has the conditions. The values show an active effect, and the rolls count it. An own spell effect ends with the concentration.
 - The line "On you" shows the effects, the conditions, the exhaustion and the concentration on every tab, with what each of them does.
 - "Choose actions" says which weapons, spells, features and items have a row in the list for the turn. The others are small buttons in the same group.
 - Resources and a dice roller. Click an ability, save, skill or initiative box to roll.

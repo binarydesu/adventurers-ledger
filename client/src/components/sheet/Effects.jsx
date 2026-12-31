@@ -18,7 +18,9 @@ import {stateRows} from "@shared/engine/state-values.js";
 import {lastingMasteries} from "@shared/engine/mastery-rules.js";
 import {addMark} from "@shared/mastery-marks.js";
 import {EFFECT_DICE_RE, isRollTarget} from "@shared/engine/roll-mods.js";
-import {endSpellEffect, offeredSpellEffects, putSpellEffect, spellEffect} from "@shared/engine/spell-effects.js";
+import {
+	endSpellEffect, helpfulOptions, isHarmful, offeredSpellEffects, putSpellEffect, spellEffect, usualValues, weaponsForSpell,
+} from "@shared/engine/spell-effects.js";
 
 /** What a bonus can change for a character, in groups for a list. */
 export const targetsOf = sheet => [
@@ -103,7 +105,7 @@ function readyText (t, {changes, values, options, choice}, sheet) {
 }
 
 /** The option for an effect such as Enlarge/Reduce, or the skill for one such as Guidance of the 2024 rules. The first entry is empty. */
-export function EffectChoice ({sheet, options = [], value, onChange, name}) {
+function EffectChoice ({sheet, options = [], value, onChange, name}) {
 	const t = useT();
 	if (options.length) return <select className="effect-choice" aria-label={t("effects.optionFor", {name})} value={value}
 		onChange={e => onChange(e.target.value)}>
@@ -117,24 +119,53 @@ export function EffectChoice ({sheet, options = [], value, onChange, name}) {
 	</select>;
 }
 
+/** The attack that a spell such as Magic Weapon makes better. The first entry is empty. */
+function WeaponChoice ({weapons, value, onChange, name}) {
+	const t = useT();
+	return <select className="effect-choice" aria-label={t("effects.weaponFor", {name})} value={value} onChange={e => onChange(e.target.value)}>
+		<option value="">{t("effects.pickWeapon")}</option>
+		{weapons.map(weapon => <option key={weapon.id} value={weapon.id}>{weapon.name}</option>)}
+	</select>;
+}
+
+/** What the player picks for an effect: {choice, weapon, isReady, fields, hint}. `effect` is {name, choice, options, onWeapon}. */
+function usePicks (effect, sheet) {
+	const t = useT();
+	const [choice, setChoice] = useState("");
+	const [weapon, setWeapon] = useState("");
+	const {name, options, onWeapon} = effect;
+	const weapons = onWeapon ? weaponsForSpell(sheet.attacks, onWeapon) : [];
+	const needsChoice = Boolean(effect.choice || options.length);
+	const hasNoWeapon = Boolean(onWeapon) && !weapons.length;
+	return {
+		choice: choice || null,
+		weapon: weapon || null,
+		isReady: Boolean((choice || !needsChoice) && (weapon || !onWeapon)),
+		fields: hasNoWeapon || !(onWeapon || needsChoice) ? null : <span className={`effect-picks${onWeapon && needsChoice ? " effect-picks--two" : ""}`}>
+			{onWeapon ? <WeaponChoice weapons={weapons} value={weapon} onChange={setWeapon} name={name} /> : null}
+			{needsChoice ? <EffectChoice sheet={sheet} options={options} value={choice} onChange={setChoice} name={name} /> : null}
+		</span>,
+		hint: hasNoWeapon ? t("effects.noWeapon") : null,
+	};
+}
+
 /** One ready-made effect in the dialog. */
 function ReadyRow ({effect, sheet, active, setState, onDone}) {
 	const t = useT();
-	const [choice, setChoice] = useState(active?.choice || "");
-	const text = active ? activeText(t, active) : readyText(t, effect, sheet);
-	const needsChoice = Boolean(effect.choice || effect.options.length);
+	const {choice, weapon, isReady, fields, hint} = usePicks(effect, sheet);
+	const text = active ? activeText(t, active, sheet) : [readyText(t, effect, sheet), hint].filter(Boolean).join(" · ");
 	return <li className="effect-row">
 		<span className="grow">
 			<b>{effect.name}</b>{" "}
 			{effect.concentration ? <ConcentrationMark /> : null}
 			<span className="small muted effect-row__text">{text}{effect.long ? ` · ${t("effects.ends.long")}` : ""}</span>
 		</span>
-		{needsChoice && !active ? <EffectChoice sheet={sheet} options={effect.options} value={choice} onChange={setChoice} name={effect.name} /> : null}
+		{active ? null : fields}
 		{active ? <button type="button" className="btn btn-sm" aria-label={t("effects.endOf", {name: effect.name})}
 			onClick={() => setState(s => endSpellEffect(s, active.key))}>{t("effects.end")}</button>
-			: <button type="button" className="btn btn-sm" disabled={needsChoice && !choice} aria-label={t("effects.addOf", {name: effect.name})}
+			: <button type="button" className="btn btn-sm" disabled={!isReady} aria-label={t("effects.addOf", {name: effect.name})}
 				onClick={() => {
-					setState(s => putSpellEffect(s, effect.key, choice || null));
+					setState(s => putSpellEffect(s, effect.key, choice, weapon));
 					onDone();
 				}}>{t("common.add")}</button>}
 	</li>;
@@ -206,17 +237,20 @@ const toggleOwn = (setState, effect) => setState(s => {
 	s.activeEffects = effect.on ? s.activeEffects.filter(id => id !== effect.id) : [...(s.activeEffects || []), effect.id];
 });
 
-/** What the effect of a spell that is on does, with the option that the player chose. */
-const activeText = (t, effect) => [effect.label, stateText(t, effect)].filter(Boolean).join(" · ");
+/** What the effect of a spell that is on does, with the weapon and the option that the player chose. */
+function activeText (t, effect, sheet) {
+	const weapon = effect.weapon && sheet.attacks.find(({id}) => id === effect.weapon)?.name;
+	return [weapon, effect.label, stateText(t, effect)].filter(Boolean).join(" · ");
+}
 
-/** The effects that are on: [{id, timer, name, changes, text, own, end}]. `own` is one of the own concentration. */
+/** The effects that are on: [{id, timer, name, changes, text, isHarmful, own, end}]. `own` is one of the own concentration. */
 export const activeEffects = (t, sheet, setState) => [
 	...sheet.effects.filter(e => e.on).map(e => ({
 		id: e.id, timer: `effect:${e.id}`, name: e.name, changes: e.changes, text: effectText(t, e.changes), end: () => toggleOwn(setState, e)
 	})),
 	...sheet.spellEffects.map(e => ({
-		id: e.key, timer: `spell:${e.key}`, name: e.name, changes: e.changes, text: activeText(t, e), own: e.own,
-		end: () => setState(s => endSpellEffect(s, e.key))
+		id: e.key, timer: `spell:${e.key}`, name: e.name, changes: e.changes, text: activeText(t, e, sheet), isHarmful: e.harmful, own: e.own,
+		end: () => setState(s => endSpellEffect(s, e.key)),
 	})),
 ];
 
@@ -240,17 +274,20 @@ export function EffectDialogs ({char, sheet, idx, policy, update, setState, onCl
 /** The button "Put it on me" after a cast. It shows only for a spell of the list that helps. */
 export function PutOnMe ({spellKey, name, sheet, idx, setState}) {
 	const t = useT();
-	const [choice, setChoice] = useState("");
 	const row = spellEffect(spellKey, idx);
-	if (!row || row.harmful || ownIsOn(sheet, name)) return null;
-	if (sheet.spellEffects.some(e => e.name === name)) return <p role="status" data-testid="on-me">{t("effects.onMe", {
-		name, change: activeText(t, sheet.spellEffects.find(e => e.name === name))
-	})}</p>;
-	const needsChoice = Boolean(row.choice || row.options.length);
+	if (!row || isHarmful(row) || ownIsOn(sheet, name)) return null;
+	const active = sheet.spellEffects.find(e => e.name === name);
+	if (active) return <p role="status" data-testid="on-me">{t("effects.onMe", {name, change: activeText(t, active, sheet)})}</p>;
+	return <PutOnMeRow spellKey={spellKey} effect={{...row, name, values: usualValues(row), options: helpfulOptions(row)}} sheet={sheet} setState={setState} />;
+}
+
+function PutOnMeRow ({spellKey, effect, sheet, setState}) {
+	const t = useT();
+	const {choice, weapon, isReady, fields, hint} = usePicks(effect, sheet);
 	return <div className="row put-on-me">
-		{needsChoice ? <EffectChoice sheet={sheet} options={row.options} value={choice} onChange={setChoice} name={name} /> : null}
-		<button type="button" className="btn" disabled={needsChoice && !choice}
-			onClick={() => setState(s => putSpellEffect(s, spellKey, choice || null))}>{t("effects.putOnMe")}</button>
-		<span className="small muted">{readyText(t, {...row, values: [row.values]}, sheet)}</span>
+		{fields}
+		<button type="button" className="btn" disabled={!isReady}
+			onClick={() => setState(s => putSpellEffect(s, spellKey, choice, weapon))}>{t("effects.putOnMe")}</button>
+		<span className="small muted">{[readyText(t, effect, sheet), hint].filter(Boolean).join(" · ")}</span>
 	</div>;
 }

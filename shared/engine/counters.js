@@ -347,16 +347,17 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 	const values = {mod, pb, totalLevel};
 	for (const feature of features) {
 		const {name, cls, origin, classKey} = feature;
-		const rule = FEATURE_RESOURCES.find(r => matchesRule(r, {name, cls, ruleset, origin}));
+		const rules = FEATURE_RESOURCES.filter(r => matchesRule(r, {name, cls, ruleset, origin}));
 		const uses = texts.get(feature);
-		if (rule) {
+		for (const rule of rules) {
 			const counter = ruleCounter(feature, rule, {classes, inventory, ...values});
 			// Several books have a trait with the same name and other uses. So the text of a trait wins over the rule, also
 			// when another trait changes the uses.
 			list.add(uses && !uses.parts && origin !== "class" ? {...counter, ...valuesOf(uses, values)} : counter);
 		}
 		// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-		else if (uses && !uses.isChanged && !(uses.parts && isOfMode(feature)) && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells)) {
+		const isWithoutCounter = () => !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells);
+		if (!rules.length && uses && !uses.isChanged && !(uses.parts && isOfMode(feature)) && isWithoutCounter()) {
 			for (const one of uses.parts || [uses]) list.add(textCounter(feature, one, {classes, ...values}, Boolean(uses.parts)));
 		}
 	}

@@ -95,7 +95,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `favored.js` reads the favored enemies and terrains of a ranger. `collect/favored-picks.js` makes the Decisions, and the
   notes for the rolls name what the player chose.
 - `spell-effects.js` has the effects of spells on a character. The table `SPELL_EFFECTS` in `curated.js` counts first.
-  `spell-values.js` reads any other spell with the reader of the states.
+  `spell-values.js` reads any other spell with the reader of the states. `spell-sentences.js` has the forms of a sentence that only
+  spells have, such as "your speed is halved".
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
   clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
   Each of these parts has a counter with its name at the end of the id.

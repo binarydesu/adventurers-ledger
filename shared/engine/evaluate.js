@@ -7,6 +7,7 @@
 import {ABILITIES, abilityMod} from "../util.js";
 import {AbilityScores, checkBaseScores, customParts} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
+import {addArmorDefenses} from "./collect/armor-defenses.js";
 import {addBackground, addCreationLanguages} from "./collect/background.js";
 import {ClassLevels} from "./collect/class-levels.js";
 import {createCollectors} from "./collect/collectors.js";
@@ -56,6 +57,18 @@ function readEffects ({char, idx}, stateEffects) {
 	const own = activeEffects(char);
 	const spellEffects = activeSpellEffects(char.state, idx, own.map(e => e.name));
 	return {spellEffects, activeEffects: [...own, ...spellEffects, ...stateEffects]};
+}
+
+/** What the effects of spells give besides numbers: proficiencies for a time, and notes for the rolls. */
+function proficienciesAndNotes (spellEffects) {
+	const all = spellEffects.flatMap(({name, values}) => values.map(more => ({name, ...more})));
+	const listOf = field => all.flatMap(more => more[field] || []);
+	return {
+		skills: listOf("skills"),
+		expertise: listOf("expertise"),
+		saves: listOf("saves"),
+		notes: all.flatMap(({name, notes = []}) => notes.map(note => ({name, ...note}))),
+	};
 }
 
 /** Expertise and Weapon Mastery. Their Pools come last, because they offer what the character is proficient in. */
@@ -167,12 +180,17 @@ export function evaluate (char, idx, opts = {}) {
 	const inventory = readInventory(rules, notes);
 	const form = enterForm(collectors, inventory);
 	// The items merge with the form.
-	if (!form) addItemValues(collectors, inventory, species);
+	if (!form) {
+		addItemValues(collectors, inventory, species);
+		addArmorDefenses(collectors, inventory);
+	}
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
 	const states = addStates(collectors, inventory);
 	const switchedOn = readEffects(rules, [...states.effects, ...(form?.effects || [])]);
 	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);
-	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes: favored.withNotes(states.notes)};
+	const ofSpells = proficienciesAndNotes(switchedOn.spellEffects);
+	const rollNotes = favored.withNotes([...states.notes, ...ofSpells.notes]);
+	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes};
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));
 	spells.setUses({pb: rules.pb, mod});
@@ -183,10 +201,12 @@ export function evaluate (char, idx, opts = {}) {
 	const effects = featureEffects(named, values.textEffects, classes, ruleset);
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
-	for (const ability of states.saves) proficiencies.saves.add(ability);
+	for (const ability of [...states.saves, ...ofSpells.saves]) proficiencies.saves.add(ability);
 	for (const ability of form?.saves.keys() || []) if (ABILITIES.includes(ability)) proficiencies.saves.add(ability);
 	const ofForm = [...(form?.skills.keys() || [])].map(skill => rules.skills.find(skill)).filter(Boolean);
-	for (const skill of [...states.skills, ...ofForm]) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
+	for (const skill of [...states.skills, ...ofSpells.skills, ...ofForm]) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
+	// Such a spell needs a skill that the character is proficient in.
+	for (const skill of ofSpells.expertise) if (proficiencies.has("skill", skill)) proficiencies.addSkill(skill, 2);
 
 	const found = {
 		species, background, size, hpLevelRolls: levels.hitPoints, scores: scores.current, mod, named, withUses, effects, mastery, form,

@@ -1,5 +1,6 @@
 // The changes of an effect or of a state in words, for the sheet and its dialogs.
 import {DEFENSE_KINDS} from "@shared/engine/own-defenses.js";
+import {COVER} from "@shared/engine/sheet/cover.js";
 import {displayName, fmtMod} from "@shared/util.js";
 
 /** The name of such a value for the player. */
@@ -40,29 +41,41 @@ export function effectText (t, changes) {
 	}).join(" · ");
 }
 
-const LISTS = [...DEFENSE_KINDS, "skills"];
+const LISTS = [...DEFENSE_KINDS, "skills", "expertise"];
 const SPEEDS = ["climb", "swim", "fly", "burrow"];
 
+/** What some attacks get: "+2 to the attack roll, +1d6 fire damage (melee weapons)". The option of the spell names another ability. */
+function boostText (t, {attack, damage, dice, type, of, words}) {
+	const more = [
+		attack ? t("states.attackRoll", {value: fmtMod(attack)}) : null,
+		damage ? t("states.damage", {value: fmtMod(damage)}) : null,
+		dice ? t("states.damage", {value: [`+${dice}`, type].filter(Boolean).join(" ")}) : null,
+	].filter(Boolean).join(", ");
+	const where = words || (of ? t(`states.weapons.${of}`) : null);
+	return more && where ? `${more} (${where})` : more;
+}
+
 /** One row of the values of a state in words. */
-function rowText (t, {kind, names, value, feet, times, of, attack, damage, words}) {
+function rowText (t, row) {
+	const {kind, names, value, feet, times, of} = row;
+	if (kind === "note") return rollNoteText(t, {...row, kind: row.roll});
 	if (kind === "saves") return t("states.saves", {names: names.map(name => t(`ability.${name}`)).join(", ")});
 	if (kind === "criticalFrom") return t("states.criticalFrom", {value});
 	if (times) return `${t(`states.${kind}`)} ${t("states.timesWalk", {times})}`;
-	if (kind === "attackBoost") {
-		const more = [t("states.attackRoll", {value: fmtMod(attack)}), ...(damage ? [t("states.damage", {value: fmtMod(damage)})] : [])].join(", ");
-		return words ? `${more} (${words})` : more;
-	}
+	if (kind === "attackBoost") return boostText(t, row);
 	if (LISTS.includes(kind)) return t(`states.${kind}`, {names: names.map(displayName).join(", ")});
 	if (kind === "sense") return `${displayName(names[0])} ${t("states.feet", {feet})}`;
 	if (SPEEDS.includes(kind)) return `${t(`states.${kind}`)} ${feet === null ? t("states.asWalk") : t("states.feet", {feet})}`;
-	if (kind === "acAtLeast" || kind === "armorClass" || kind === "speedTimes") return t(`states.${kind}`, {value});
+	if (kind === "acAtLeast" || kind === "armorClass" || kind === "speedTimes" || kind === "speedAtMost") return t(`states.${kind}`, {value});
+	if (kind === "cover") return `${t(`cover.${value}`)} +${COVER.get(value)}`;
+	if (["jumpTimes", "jump", "fall", "carry"].includes(kind)) return t(`states.${kind}`, {value});
 	if (kind === "reach" || kind === "strengthDamage") return t(`states.${kind}`, {value: fmtMod(value)});
 	return effectText(t, (of || [null]).map(one => ({target: one ? `${kind}.${one}` : kind, value})));
 }
 
 /** What a state or the effect of a spell changes, in a few words. `gives` is from @shared/engine/state-values.js. */
 export const stateText = (t, {gives, changes}) => [
-	...gives.map(row => rowText(t, row)), ...(changes.length ? [effectText(t, changes)] : []),
+	...gives.map(row => rowText(t, row)).filter(Boolean), ...(changes.length ? [effectText(t, changes)] : []),
 ].join(" · ");
 
 /** A note about rolls in words: "advantage on saves against being charmed". The condition comes from the text of the feature. */

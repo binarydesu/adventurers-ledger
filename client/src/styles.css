@@ -1745,6 +1745,7 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .effect-row > .grow { flex-basis: 150px; }
 .effect-row__text { display: block; }
 .effect-picker > input[type="search"] { width: 100%; }
+.effect-picks { display: flex; gap: 6px; min-width: 0; }
 .effect-choice { max-width: 170px; }
 .mark-picker { margin-top: 14px; }
 .mark-picker__from { margin-bottom: 8px; }
@@ -2202,7 +2203,11 @@ html.night .cast__time--reaction { color: #d58be0; }
 .loot-cols__act { width: 200px; }
 .treasury__actions input.treasury__claimqty { width: 64px; }
 @media (max-width: 520px) {
+	.effect-row > .grow { flex-basis: 110px; }
 	.effect-choice { max-width: 122px; }
+	/* The weapon and the option stand in one line with the button. */
+	.effect-picks--two { flex: 1 1 calc(100% - 70px); }
+	.effect-picks--two > .effect-choice { flex: 1 1 0; min-width: 0; max-width: none; }
 	.loot-cols__qty { width: 90px; }
 	.loot-cols__act { width: 156px; }
 	/* The field, "Claim" and the remove button must fit the column, or the table makes the column wider. */
@@ -2273,6 +2278,12 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.party-nav .tabs { padding: 0 2px; }
 	.party-nav .tabs a { padding: 6px 1px; font-size: 12px; }
 	.party-nav .tab-count { min-width: 14px; padding: 0 3px; }
+}
+/* An upright tablet: the skills give some room away, so that the tabs of the sheet stay in one line. */
+@media (min-width: 801px) and (max-width: 960px) {
+	.sheet-grid { grid-template-columns: 250px minmax(0, 1fr); }
+	.sheet-tabs:not(.party-nav) .tabs { gap: 0; }
+	.sheet-tabs:not(.party-nav) .tabs button { padding: 6px 5px; }
 }
 @media (min-width: 560px) and (max-width: 800px) {
 	.skill-list { columns: 2; column-gap: 20px; }

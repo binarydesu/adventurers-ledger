@@ -69,3 +69,11 @@ test("a list that comes at a later level says its level, so that two lists of on
 	const labels = asked(evaluate(hero(5), idx)).map(c => [c.labelKey, c.params.level]);
 	assert.deepEqual(labels, [["choice.featureOption", 1], ["choice.featureOptionLevel", 5]]);
 });
+
+test("the actions of the sheet have only the options that the player picked", () => {
+	const names = (choices, ruleset) => evaluate(hero(5, choices, [], {ruleset}), idx).sheet.actions.rows.map(({name}) => name);
+	for (const ruleset of ["2014", "2024"]) {
+		assert.equal(names({}, ruleset).includes("Spit"), false);
+		assert.equal(names({[ONE]: ["sail"], [FIVE]: ["spit"]}, ruleset).filter(name => name === "Spit").length, 1);
+	}
+});

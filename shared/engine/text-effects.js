@@ -146,6 +146,12 @@ const FORMS = [
 	[form(`your ${SPELL_DC} and ${SPELL_ATTACK} (?:each |both )?increase by (\\d+)`), ([bonus]) => spellRule(bonus)],
 	[form(BONUS_TO, SPELL_ATTACK), ([bonus]) => ({spellAttack: Number(bonus)})],
 	[form(BONUS_TO, SPELL_DC), ([bonus]) => ({spellDc: Number(bonus)})],
+	// "The armor's gauntlets turn unarmed strikes with your hands into magic weapons that deal slashing damage, with a +1 bonus to ..."
+	[
+		form("(?:the|this|these|your) [^.,;:]{3,60} turns? (?:your )?unarmed strikes? [^.,;:]{3,100}, ",
+			"with an? \\+(\\d+) bonus to ", ATTACK_AND_DAMAGE, "and [^.;]{3,60}"),
+		([bonus]) => strikeRule(Number(bonus)),
+	],
 	[form(BONUS_TO, ATTACK_AND_DAMAGE, ROLLS, UNARMED), ([bonus, andNatural]) => strikeRule(Number(bonus), andNatural)],
 	[
 		form(BONUS_TO, "damage rolls (?:on ranged attacks )?", ROLLS, "with (?:the )?([a-z]+) and (?:the )?([a-z]+)"),

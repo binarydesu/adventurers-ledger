@@ -31,6 +31,7 @@ Three editions come from the same code: the server edition, a static edition tha
 
 ## Commands that need setup
 
+- On your computer, run `npm run lint`, `npm test` and only the browser tests that your change touches. The CI runs all browser tests of all editions in Chromium, Firefox and WebKit. A change is ready only when the CI of its last commit is green: `gh api -X POST repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches -f ref=<branch>` starts it for a branch.
 - `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata` tests the rules against real data. Without `FIVETOOLS_DIR`, every test skips.
 - `npm run test:links` checks that the GitHub repositories in `client/src/lib/public-repos.js` are still there. It needs the network.
 - `npm run test:sheet` loads the official character sheet from D&D Beyond into memory, checks its fields and fills it. `SHEET_PDF=/path/to/sheet.pdf` uses a local file. Never commit the sheet.

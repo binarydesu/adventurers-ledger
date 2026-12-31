@@ -16,8 +16,8 @@ const byLabel = (a, b) => a.label.localeCompare(b.label);
 
 export class OptionalFeatures {
 	/** It opens Decisions and Pools, and it fills all other collectors. `featQueue` and `optionPools` are read later. */
-	constructor ({rules, notes, decisions, features, spells, increases, grants, values, featQueue, optionPools}) {
-		Object.assign(this, {rules, notes, decisions, features, spells, increases, grants, values, featQueue, optionPools});
+	constructor ({rules, notes, decisions, features, spells, increases, grants, favored, values, featQueue, optionPools}) {
+		Object.assign(this, {rules, notes, decisions, features, spells, increases, grants, favored, values, featQueue, optionPools});
 		this.taken = new Map(); // key of an optional feature -> how often the character has it
 		this.pools = []; // {decision, picks}: the Pools of the rules with the entries of the data that the player took
 	}
@@ -179,7 +179,7 @@ export class OptionalFeatures {
 		const fromText = isOnlyText ? text.again : text.first;
 		const ent = isOnlyText ? fromText : {...fromText, ...of};
 		const key = entKey(of.name, of.source);
-		if (pick === 1) this.features.add(of, origin, isMutagen(of) ? {...extra, isForATime: true} : extra);
+		if (pick === 1) this.favored.add(this.features.add(of, origin, isMutagen(of) ? {...extra, isForATime: true} : extra), idPrefix, origin);
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (fromText.listSpell && !of.additionalSpells) this.spells.addFromClassList(fromText.listSpell, key, idPrefix, origin);
 		if (!isOnlyText) this.increases.add(of.ability, idPrefix, origin);

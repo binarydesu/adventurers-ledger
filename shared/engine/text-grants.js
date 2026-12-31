@@ -149,6 +149,10 @@ const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you rea
 const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
 /** "While wearing or carrying an object that bears this rune": the character always has its object with it. */
 const HAS_ITS_OBJECT = /^while (?:wearing or carrying|carrying or wearing) an object (?:inscribed with|that bears) this [a-z]{3,20}, (?=you\b)/i;
+/** "You have no eyes, and cannot be blinded" */
+const HAS_NO_PART = /^you have no [a-z]{3,12},? and (?=(?:can['’]t|cannot|are immune)\b)/i;
+/** "all damage dealt by other creatures (their attacks, spells, and other effects)" */
+const WHO_DEALS = /(?<=\bdealt by other creatures) \([^()]{3,80}\)/i;
 /** The player sees this in the text. It limits nothing that stands before it. */
 const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
 /** "You are immune to poison and disease, no longer need food or water, ...": the player sees the rest in the text. */
@@ -188,10 +192,10 @@ export const isBrew = lines => lines.some(line => BREWS.test(line) || LEARNED.te
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
-const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
+const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons))$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
 /** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
-const RESISTS_SOME = /^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons))$/i;
+const RESISTS_SOME = /^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons|other creatures))$/i;
 const CANNOT_BE = /^you (?:can['’]t|cannot|can not) be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
@@ -227,6 +231,7 @@ const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?
 const AURA = new RegExp("^(?:[^.;]{1,200}; )?you and (?:your allies (.+) while in (?:your|the) aura(?: of [a-z]+)?"
 	+ "|(?:(?:any )?friendly creatures|(?:your )?allies) within \\d+ feet of you (.+?)(?: while (?:you are|you['’]re) conscious)?)$", "i");
 /** What happens to somebody else in the aura is no limit for the character. */
+const ENDS_FOR_ONE = /\b(?:neither benefit|this benefit doesn't) works? against that creature\b/i;
 const ALLY_ENTERS = /^if an? (?:[a-z]+ )?(?:ally|creature) enters the aura\b/i;
 
 /** The types of a list such as "fire, cold, and acid", or null when one of the words is no type. */
@@ -387,12 +392,28 @@ function addressed (body, className) {
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
 function bodyOf (line, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
-	const words = line.slice(at?.[0].length || 0).replace(HOW_IT_CHANGES, "").replace(HAS_ITS_OBJECT, "")
+	const words = line.slice(at?.[0].length || 0).replace(WHO_DEALS, "").replace(HOW_IT_CHANGES, "").replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "")
 		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;
 	return {body: value ? `you ${value}` : addressed(body, className), fromLevel: at ? Number(at[1]) : 0};
+}
+
+const ARMOR_KINDS = "((?:light|medium|heavy)(?:(?:, |,? or )(?:light|medium|heavy))*)";
+/** "While wearing heavy armor, you have", also behind a first part: "Your weapons are magic weapons, and while you are ..." */
+const IN_ARMOR = new RegExp(`^(?:[^,]{3,60}, and )?while (?:you(?: are|'re) )?wearing ${ARMOR_KINDS} armor, (?=you (?:have|gain) )`, "i");
+/**
+ * The defenses that a feature gives only to a character that wears such armor: [{kinds: ["heavy"], values}]. It reads the
+ * text and the lists without names. A named block can be an option.
+ */
+export function defensesInArmor ({entries}) {
+	const lists = (Array.isArray(entries) ? entries : []).flatMap(entry => (entry?.type === "list" ? entry.items || [] : [entry]));
+	return lists.filter(text => typeof text === "string").flatMap(sentences).flatMap(line => {
+		const [start, kinds] = IN_ARMOR.exec(line) || [];
+		const values = start && sentenceValues(line.slice(start.length));
+		return values ? [{kinds: lc(kinds).split(/,? or |, /), values}] : [];
+	});
 }
 
 /** What a sentence without a value starts. It changes `state`, which counts for all that comes after it. */
@@ -428,7 +449,7 @@ function readEntries (entries, state, out, level, depth) {
 	const now = {...state};
 	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
 	// A very long sentence has no known form, and it can say anything.
-	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line)))) now.time = true;
+	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line) && !ENDS_FOR_ONE.test(line)))) now.time = true;
 	if (texts.flat().some(line => BREWS.test(line))) now.time = true;
 	if (texts.flat().some(line => LEARNED.test(line))) now.choice = true;
 	entries.forEach((e, i) => {

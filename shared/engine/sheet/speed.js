@@ -101,6 +101,10 @@ function withMore (speeds, {baseSpeed, textSpeeds}, more) {
  */
 const forOtherSpeeds = ({ruleset}, forTime) => (ruleset === "2024" ? forTime : 0);
 
+/** The lowest speed that an effect leaves at most: {name, feet}. */
+const lowestLimit = effects => effects.filter(({rule}) => rule.speedAtMost).map(({rule, named: {name}}) => ({name, feet: rule.speedAtMost}))
+	.reduce((lowest, one) => (one.feet < lowest.feet ? one : lowest), {name: null, feet: Infinity});
+
 /** The speeds without exhaustion and without a condition: {speeds: {walk, climb?, fly?, ...}, parts}. `parts` are the ones of `walk`. */
 function wholeSpeeds (facts) {
 	const {baseSpeed, textSpeeds, inventory, effects} = facts;
@@ -121,8 +125,10 @@ function wholeSpeeds (facts) {
 	const changed = effects.map(({rule, named: {name}}) => ({name, times: rule.speedTimes || 1}));
 	const faster = changed.reduce((best, one) => (one.times > best.times ? one : best), {name: null, times: 1});
 	const slower = changed.reduce((worst, one) => (one.times < worst.times ? one : worst), {name: null, times: 1});
-	const now = feet => (slower.name ? Math.floor(feet * faster.times * slower.times) : feet * faster.times);
-	parts.push(part(faster.name, walk * (faster.times - 1)), part(slower.name, now(walk) - walk * faster.times));
+	const limit = lowestLimit(effects);
+	const slowed = feet => (slower.name ? Math.floor(feet * faster.times * slower.times) : feet * faster.times);
+	const now = feet => Math.min(limit.feet, slowed(feet));
+	parts.push(part(faster.name, walk * (faster.times - 1)), part(slower.name, slowed(walk) - walk * faster.times), part(limit.name, now(walk) - slowed(walk)));
 	const all = withMore(out, facts, totalOf(toAllSpeeds(effects)) + forOtherSpeeds(facts, forTime));
 	return {speeds: Object.fromEntries(Object.entries(all).map(([kind, feet]) => [kind, now(feet)])), parts};
 }

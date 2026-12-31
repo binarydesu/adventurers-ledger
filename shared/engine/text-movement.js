@@ -96,7 +96,7 @@ const LOAD_FORMS = [
 ];
 
 const COVER_FORMS = [
-	[form("you (?:have|gain) (half|three-quarters) cover(?: against (?:all )?attacks)?"), ([kind]) => ({cover: kind})],
+	[form("you (?:have|gain) (?:the benefits? of )?(half|three-quarters) cover(?: against (?:all )?attacks)?"), ([kind]) => ({cover: kind})],
 ];
 const TOOL_FORMS = [
 	[
