@@ -1384,6 +1384,7 @@ export default {
 	"why.part.custom": "added by hand",
 	"rollNotes.title": "Notes for rolls",
 	"rollNotes.advantage": "advantage on {what}",
+	"rollNotes.disadvantage": "disadvantage on {what}",
 	"rollNotes.bonus": "+{value} to {what}",
 	"rollNotes.lowest": "a d20 below {value} counts as {value} for {what}",
 	"rollNotes.lucky": "you can roll a 1 on the d20 again for {what}",

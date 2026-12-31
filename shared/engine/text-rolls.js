@@ -40,7 +40,11 @@ const targetsOf = thing => {
 	return null;
 };
 
-const GIVES = /^you(?: also| always)? (?:have|gain|make|gain the benefit of) advantage on (.{5,300})$/i;
+const GIVES = /^you(?: also| always)? (?:have|gain|make|suffer|gain the benefit of) ((?:dis)?advantage) on (.{5,300})$/i;
+/** "You have advantage on Strength checks, but disadvantage on Dexterity checks" has two rules. */
+const OTHER_MODE = /,? (?:but|and|although|though)(?: also)? (?=(?:you (?:also )?)?(?:(?:have|gain|suffer) )?(?:dis)?advantage on\b)/i;
+/** Such words at the end of a sentence are about both rules. */
+const FOR_ALL = /^(?:while|when|whenever|if|unless|as long as|within)\b/i;
 /** The words that start the condition of the roll. */
 const CONDITION = /,? (?=(?:against|to|that|made|when|while|if|unless|related|involving|you (?:make|are forced)|caused|imposed|from|of|on|in|provided|whenever|as long as|within)\b)/g;
 
@@ -62,18 +66,19 @@ const toRule = sentence => sentence.replace(/\.$/, "").replace(HARMLESS, "").rep
 const NEXT_RULE = /,? and (?:you (?:have|are|gain|can|take)|take |they have|magic can't|spell attack|creatures? have|the [^,]{3,40} glow)\b.*$/i;
 
 /**
- * What has advantage: {targets, condition}, or null. `targets` are the ones of an effect, and also "check.str" for the
+ * What has advantage or disadvantage: {mode, targets, condition}, or null. `targets` are the ones of an effect, and also "check.str" for the
  * checks with one ability and "deathSave". `condition` has the words of the text, or null for each such roll.
  */
 export function advantageOf (sentence) {
-	const [, text] = GIVES.exec(toRule(sentence)) || [];
+	const [, word, text] = GIVES.exec(toRule(sentence)) || [];
 	if (!text) return null;
+	const mode = lc(word);
 	const words = lc(text);
 	const whole = readThings(words);
-	if (whole) return {targets: whole, condition: null};
+	if (whole) return {mode, targets: whole, condition: null};
 	for (const match of words.matchAll(CONDITION)) {
 		const targets = readThings(words.slice(0, match.index));
-		if (targets) return {targets, condition: text.slice(match.index).replace(/^,? /, "").replace(NEXT_RULE, "")};
+		if (targets) return {mode, targets, condition: text.slice(match.index).replace(/^,? /, "").replace(NEXT_RULE, "")};
 	}
 	return null;
 }
@@ -101,29 +106,45 @@ function rollsIn (text) {
 	const words = lc(text);
 	const whole = readThings(words) || readThings(words.replace(/ or an? | or |, an? /g, " and ").replace(/^an? /, ""));
 	if (whole) return {targets: whole, condition: null};
-	return advantageOf(`You have advantage on ${text}`);
+	const found = advantageOf(`You have advantage on ${text}`);
+	return found && {targets: found.targets, condition: found.condition};
 }
 
 /** The note for a bonus that counts only for some rolls of a kind, in the form of `rollsOf`, or null. */
 function bonusOf (line) {
 	const [, value, about] = BONUS.exec(line) || [];
-	const rolls = about && advantageOf(`You have advantage on ${about}`);
-	return PURPOSE.test(rolls?.condition || "") ? {changes: [], notes: [{...rolls, kind: "bonus", value: Number(value)}]} : null;
+	const {targets, condition} = (about && advantageOf(`You have advantage on ${about}`)) || {};
+	return PURPOSE.test(condition || "") ? {changes: [], notes: [{targets, condition, kind: "bonus", value: Number(value)}]} : null;
+}
+
+/** The advantage and the disadvantage of a sentence with one or both, as a list, or null. */
+function modesOf (sentence) {
+	const [first, ...rest] = sentence.replace(/\.$/, "").split(OTHER_MODE);
+	const parts = [first, ...rest.map(part => `you have ${part.replace(/^(?:you )?(?:also )?(?:(?:have|gain|suffer) )?/i, "")}`)];
+	const found = parts.map(advantageOf);
+	if (!found[0]) return null;
+	const {condition: last} = found.at(-1) || {};
+	const forAll = FOR_ALL.test(last || "") ? last : null;
+	return found.filter(Boolean).map(one => ({...one, condition: one.condition || forAll}));
+}
+
+/** The modes as what `rollsOf` gives. */
+function fromModes (modes) {
+	return {
+		changes: modes.filter(({condition}) => !condition).flatMap(({mode, targets}) => targets.map(target => ({target, mode}))),
+		notes: modes.filter(({condition}) => condition).map(({mode, targets, condition}) => ({targets, kind: mode, condition})),
+	};
 }
 
 /**
- * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages that always
- * count, in the form of an effect. `notes` are for the player: {targets, kind, condition, value?}. `kind` is "advantage",
+ * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages and disadvantages that always
+ * count, in the form of an effect. `notes` are for the player: {targets, kind, condition, value?}. `kind` is "advantage", "disadvantage",
  * "lowest" (a lower roll counts as `value`), "lucky" (a 1 can be rolled again) or "failed" (a failed roll can be rolled
  * again) or "bonus" (`value` is added). The target "proficient" stands for the skills and tools with a proficiency.
  */
 export function rollsOf (sentence) {
-	const advantage = advantageOf(sentence);
-	if (advantage) {
-		const {targets, condition} = advantage;
-		if (condition) return {changes: [], notes: [{targets, kind: "advantage", condition}]};
-		return {changes: targets.map(target => ({target, mode: "advantage"})), notes: []};
-	}
+	const modes = modesOf(sentence);
+	if (modes) return fromModes(modes);
 	const line = sentence.replace(/\.$/, "");
 	const [, low, value] = LOWEST.exec(line) || [];
 	const [, one] = LUCKY.exec(line) || [];

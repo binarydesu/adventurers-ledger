@@ -2,6 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {criticalDiceOf, criticalExtras, deathSaveCritical} from "../../shared/engine/critical-rolls.js";
+import {d20Tags, rollReasons} from "../../shared/engine/roll-mods.js";
 import {stripTags} from "../../shared/util.js";
 import {keeperCase, runKeeper} from "../helpers/keeper.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
@@ -108,4 +109,81 @@ both("a bonus counts when the text says the use of the item behind the checks", 
 test("a quick reference shows its own text", () => {
 	assert.equal(stripTags("in {@quickref Vision and Light||2||dim light}"), "in dim light");
 	assert.equal(stripTags("{@quickref Cover||3}"), "Cover");
+});
+
+both("a lasting disadvantage of a text counts, and the roll names it", ruleset => {
+	const {rollMods, rollNotes} = sheetOf(ruleset, {features: [{name: "Stiff Joints", entries: ["You have disadvantage on Dexterity saving throws."]}]});
+	assert.deepEqual(rollReasons(rollMods, d20Tags.save("dex")).disadvantage.map(one => one.name), ["Stiff Joints"]);
+	assert.equal(rollNotes, undefined);
+});
+
+both("a disadvantage under a condition is a note", ruleset => {
+	const notesOf = text => sheetOf(ruleset, {features: [{name: "Pale Eyes", entries: [text]}]}).rollNotes;
+	assert.deepEqual(notesOf("When you stand in sunlight, you have disadvantage on attack rolls."),
+		[{name: "Pale Eyes", targets: ["attack", "spellAttack"], kind: "disadvantage", condition: "when you stand in sunlight"}]);
+	assert.equal(notesOf("When you roll the die, you have disadvantage on Dexterity saving throws until the end of your next turn."), undefined);
+});
+
+both("advantage and disadvantage in one sentence both count", ruleset => {
+	const sheet = text => sheetOf(ruleset, {items: [{name: "Bark Staff", entries: [text]}]});
+	const {rollNotes} = sheet("You have advantage on attack rolls against ghosts, but you have disadvantage on saving throws against spells from plants.");
+	assert.deepEqual(rollNotes.map(({kind, condition}) => [kind, condition]), [["advantage", "against ghosts"], ["disadvantage", "against spells from plants"]]);
+	const both2 = sheet("You have advantage on Strength checks and disadvantage on Dexterity checks when you stand in the rain.").rollNotes;
+	assert.deepEqual(both2.map(({kind, condition}) => [kind, condition]), [["advantage", "when you stand in the rain"], ["disadvantage", "when you stand in the rain"]]);
+});
+
+both("an effect for the next hour ends with its paragraph, and a brew gives no advantage", ruleset => {
+	const shroud = {name: "Gray Shroud", entries: ["For the next hour, you have disadvantage on all attack rolls.", block("Calm", "You have advantage on death saving throws.")]};
+	assert.deepEqual(sheetOf(ruleset, {items: [shroud]}).rollMods.map(({mode, name}) => [mode, name]), [["advantage", "Gray Shroud"]]);
+	const brews = {name: "Brews", entries: ["You can learn a brew when you meet its prerequisites.", block("Wit", "You have advantage on Intelligence checks.")]};
+	assert.deepEqual(sheetOf(ruleset, {features: [brews]}).rollMods, []);
+});
+
+const switchNames = sheet => (sheet.states || []).map(({name}) => name);
+
+both("what only others suffer is no switch of the character", ruleset => {
+	const sheet = text => sheetOf(ruleset, {features: [{name: "Loud Cry", entries: [text]}]});
+	assert.deepEqual(switchNames(sheet("Each creature near you that can hear you must succeed on a Wisdom saving throw or fall over and have disadvantage on attack rolls until the end of your next turn.")), []);
+	assert.deepEqual(switchNames(sheet("On a failed save they take 2d6 cold damage and have disadvantage on Wisdom saving throws for 1 minute.")), []);
+	assert.deepEqual(switchNames(sheet("For the duration, friendly creatures in the field feel quick and gain a +2 bonus to AC.")), []);
+	assert.deepEqual(switchNames(sheet("For 1 minute, you grow and have disadvantage on Dexterity saving throws.")), ["Loud Cry"]);
+	assert.deepEqual(switchNames(sheet("Both you, and friendly creatures near you, have advantage on Dexterity saving throws for the next minute.")), ["Loud Cry"]);
+});
+
+both("the list below an action does not count all the time", ruleset => {
+	const {rollMods} = sheetOf(ruleset, {features: [{name: "Stone Pose", entries: ["As an action, you stand still and gain the following effects:", list("You have disadvantage on Dexterity saving throws.")]}]});
+	assert.deepEqual(rollMods, []);
+});
+
+both("the words in front of an advantage are its condition", ruleset => {
+	const {rollNotes, rollMods} = sheetOf(ruleset, {features: [{name: "Old Feud", entries: ["Against giants, you gain advantage on Charisma checks and suffer disadvantage on Wisdom checks."]}]});
+	assert.deepEqual(rollMods, []);
+	assert.deepEqual(rollNotes.map(({kind, condition}) => [kind, condition]), [["advantage", "against giants"], ["disadvantage", "against giants"]]);
+});
+
+both("an effect for the next minute goes on in a paragraph that adds to it", ruleset => {
+	const grow = {name: "Grow", entries: ["For the next minute, your size doubles.", "Additionally, you have advantage on Strength checks."]};
+	const sheet = sheetOf(ruleset, {features: [grow]});
+	assert.deepEqual([sheet.rollMods, switchNames(sheet)], [[], ["Grow"]]);
+});
+
+both("a mutagen is a switch, with its side effect", ruleset => {
+	const {char, idx} = keeperCase({ruleset});
+	const brew = {name: "Keen Brew", source: "HB", featureType: ["Mutagen"], entries: ["You have advantage on Charisma checks. As a side effect, you gain disadvantage on Wisdom checks."]};
+	idx.optionalfeatures.set("keen brew|hb", brew);
+	char.pools = {"extra:options": ["keen brew|hb"]};
+	const {sheet} = evaluate(char, idx);
+	assert.deepEqual([sheet.rollMods, switchNames(sheet)], [[], ["Keen Brew"]]);
+	char.state.modes = {[sheet.states[0].id]: "on"};
+	assert.deepEqual(evaluate(char, idx).sheet.rollMods.map(({mode, name}) => [mode, name]), [["advantage", "Keen Brew"], ["disadvantage", "Keen Brew"]]);
+});
+
+both("advantage that counts only while something is so is a note", ruleset => {
+	const sheet = text => sheetOf(ruleset, {features: [{name: "Dusk Eyes", entries: [text]}]});
+	const notesOf = text => (sheet(text).rollNotes || []).map(({kind, condition}) => [kind, condition]);
+	assert.deepEqual(notesOf("You have advantage on Dexterity ({@skill Stealth}) checks while you are in dim light."), [["advantage", "while you are in dim light"]]);
+	assert.deepEqual(notesOf("You have disadvantage on attack rolls as long as you stand in sunlight."), [["disadvantage", "as long as you stand in sunlight"]]);
+	assert.deepEqual(notesOf("For 1 minute, you have advantage on attack rolls while you are in dim light."), []);
+	const bag = {name: "Bag", entries: ["You gain a +1 bonus to Dexterity ({@skill Sleight of Hand}) checks made while wearing this bag."]};
+	assert.equal(sheetOf(ruleset, {items: [bag]}).rollNotes, undefined, "a number that counts is no note too");
 });

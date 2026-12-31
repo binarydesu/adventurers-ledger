@@ -64,6 +64,9 @@
 **Fixed**
 
 - Partner content and homebrew that links its rule words to the quick reference, such as Tome of Heroes: many features now have a counter, and darkvision, speeds and advantage from the text count.
+- Disadvantage that stands only in the text of a trait, a feature or an item now counts, and the roll names the reason. Under a condition, such as Sunlight Sensitivity, it is in "Notes for rolls". This works for both rules versions, for partner content and for homebrew.
+- "Notes for rolls" also names advantage and disadvantage that count only while something is so, such as "while you are in dim light".
+- What a feature does only to other creatures is no longer a switch on the sheet of the character.
 - Homebrew: what a potion, a mutagen or an effect "for the next minute" gives no longer counts all the time. If the text allows it, the effect has a switch.
 - Conditions: an immunity stops the condition and its disadvantage. The line "On you" names the source of the immunity.
 - Magic ammunition adds its bonus to the attack and the damage.

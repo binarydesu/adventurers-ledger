@@ -171,6 +171,8 @@ const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|
 /** What the player takes for a time or learns: "Side effect: You gain ...", "when you meet its prerequisites" */
 const BREWS = /^(?:side effect:|as a side effect, )/i;
 const LEARNED = /\byou can learn\b[^.]*\bmeet (?:its|their) prerequisites?\b/i;
+/** Whether the sentences are about something that the player takes for a time or learns. */
+export const isBrew = lines => lines.some(line => BREWS.test(line) || LEARNED.test(line));
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */

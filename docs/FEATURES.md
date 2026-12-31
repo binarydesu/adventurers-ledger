@@ -43,7 +43,7 @@ All editions have the features on this page. What only one edition has is in its
 - The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
 - Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
-- Advantage that a feature or an item always gives counts in the rolls. "Notes for rolls" names advantage under a condition, the lowest roll and rolls that you can repeat.
+- Advantage and disadvantage that a feature or an item always gives count in the rolls. "Notes for rolls" names advantage and disadvantage under a condition, the lowest roll and rolls that you can repeat.
 - Each advantage and each disadvantage has its reason in the row of the skill or the attack, such as "Disadvantage: Plate Armor (no training)". If both cancel each other, the row says so.
 - "Why?" shows where each number comes from: the parts of the armor class, the speed, the attacks, the saving throws, the skills and the death saves, with the name of each part. It also names what has no effect, such as a condition that an immunity stops.
 - Armor without training, loud armor and heavy weapons give disadvantage by themselves, as the rules version says.

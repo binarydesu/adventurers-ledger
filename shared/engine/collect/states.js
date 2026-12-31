@@ -39,7 +39,7 @@ function collectStates (collectors, always) {
 	const byName = new Map();
 	for (const feature of own) {
 		const isClass = Boolean(feature.classKey);
-		const found = readLasting(feature, {names, isClass, inner: ref => innerText(inOther, ref)});
+		const found = readLasting(feature, {names, isClass, isActive: Boolean(feature.isForATime), inner: ref => innerText(inOther, ref)});
 		always.push({name: feature.name, ...found.always});
 		for (const state of found.states) {
 			const name = plainName(state.name);

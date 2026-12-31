@@ -12,6 +12,8 @@ const BREW = {
 		entries: [
 			{type: "entries", name: "Leaf Steps", entries: ["You have advantage on Dexterity (Stealth) checks."]},
 			{type: "entries", name: "Stubborn Roots", entries: ["When you roll 18–20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."]},
+			{type: "entries", name: "Brittle Twigs", entries: ["You have disadvantage on Dexterity (Acrobatics) checks."]},
+			{type: "entries", name: "Shade Eyes", entries: ["You have disadvantage on attack rolls and Wisdom (Perception) checks that rely on sight while you are in bright light."]},
 			{type: "entries", name: "Wild Blows", entries: ["When you score a critical hit with a melee weapon attack, you can roll one of the weapon's damage dice one additional time and add it to the extra damage of the critical hit."]},
 		],
 	}],
@@ -62,6 +64,18 @@ for (const ruleset of ["2014", "2024"]) {
 		await expect(save).toContainText(ruleset === "2024" ? "Dexterity +2, Leaf Ring +1, Exhaustion 1 −2" : "Dexterity +2, Leaf Ring +1");
 		await expect(save).toContainText("▼ Disadvantage: Slab Mail (no training)");
 		await numbers().getByRole("button", {name: "Done"}).click();
+	});
+
+	test(`a disadvantage from the text of a trait names the trait (${ruleset})`, async () => {
+		await page.setViewportSize({width: 390, height: 844});
+		await importCharacter({...barkling(ruleset), inventory: []});
+		await page.getByRole("tab", {name: "Skills"}).click();
+		await expect(page.locator(".skill-list li", {hasText: "Acrobatics"})).toContainText("▼ Disadvantage: Brittle Twigs");
+		const note = page.getByTestId("roll-notes").getByText("Shade Eyes");
+		await expect(page.getByTestId("roll-notes")).toContainText("Shade Eyes: disadvantage on attacks, Perception");
+		await expect(page.getByTestId("roll-notes")).toContainText("while you are in bright light");
+		await note.scrollIntoViewIfNeeded();
+		await noSideScrollNow();
 	});
 
 	test(`damage names what doubles it, and too much of it kills at once (${ruleset})`, async () => {
