@@ -23,8 +23,11 @@ const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|beco
 /** "You are immune to poison and disease, no longer need food or water, ...": the player sees the rest in the text. */
 const NEEDS_NO_FOOD = /(?<=^you are immune to [a-z, ]{4,40}), no longer need (?:food|to eat)\b[^.]*/i;
 const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
-/** Not a state of the character: "you don't choose a separate species", how the feature starts, and a limit that belongs to its own sentence only. */
-const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bwhile you (?:aren['’]t|are not) incapacitated\b|\bif you already have\b[^.]*/gi;
+/**
+ * Not a state of the character: "you don't choose a separate species", how the feature starts, more damage of a critical hit, and a
+ * limit that belongs to its own sentence only.
+ */
+const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bwhile you (?:aren['’]t|are not) incapacitated\b|\bif you already have\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** The only condition is that the character wears no armor. */

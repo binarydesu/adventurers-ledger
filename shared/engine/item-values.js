@@ -227,10 +227,12 @@ function readTexts (entries) {
 
 /** "Until the target finishes a long rest, attack rolls against it score a critical hit on a roll of 19 or 20" */
 const LIMITED_CRITICAL = /\b(?:until|against|during|while|for (?:the next|1|one))\b[^.]*\bcritical\b|\bcritical\b[^.]*\b(?:until|against|during|while)\b/i;
+/** ", and when you hit a creature, it can't regain hit points until ...": the number does not depend on it. */
+const NEXT_EFFECT = /(?<=\bcritical\b[^.]{0,60}\b20),? and when(?:ever)? you hit\b[^.]*/i;
 /** Whether the only sentences of an item about its lower number for a critical hit have a condition. */
 function isCriticalLimited (entries) {
 	const lines = allTexts(entries || []).flatMap(sentences).filter(line => /\bcritical/i.test(line) && /\b1\d\b/.test(line));
-	return lines.length > 0 && lines.every(line => LIMITED_CRITICAL.test(line));
+	return lines.length > 0 && lines.every(line => LIMITED_CRITICAL.test(line.replace(NEXT_EFFECT, "")));
 }
 
 /** The rules for the critical hits of a weapon that are only for its own attacks. The text counts before the field of the data. */

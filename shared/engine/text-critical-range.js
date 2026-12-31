@@ -36,16 +36,11 @@ const form = (...parts) => new RegExp(`^${parts.join("")}(?:,? (?:and|but) [^.]*
 
 /**
  * [form, groups => rule]. `criticalFrom` is the lowest number, and `criticalLess` how much lower it gets. `criticalFor` has the
- * attacks: {words, type?}, or {isOwn: true} for the item with the text. Without it, all attacks count.
+ * attacks: {words, type?}, or {isOwn: true} for the item with the text. Without it, all attacks count. "A 19 or 20 is now a
+ * critical hit" and "a critical hit occurs on a roll of 19 or 20" are no forms. They speak of the one attack before them.
  */
 const FORMS = [
 	[form(ATTACKS, " ", SCORES, " (?:an? )?", HIT, " ", ON_ROLL, REST), ([words, from]) => ({criticalFrom: Number(from), ...forAttacks(words)})],
-	[
-		form("(?:an? |attack rolls of |any (?:attack )?roll of )", NUMBERS, "(?: on an attack roll)? (?:is|are|counts?|becomes?) (?:now |also )?",
-			"(?:considered |treated )?(?:as )?(?:an? )?", HIT),
-		([from]) => ({criticalFrom: Number(from)}),
-	],
-	[form("an? critical hit (?:now )?occurs ", ON_ROLL), ([from]) => ({criticalFrom: Number(from)})],
 	[
 		form(START, "you (?:can |now |also )*(?:score|land|deal|make) (?:an? )?", HIT, WITH, " ", ON_ROLL, REST, WITH),
 		([before, middle, from, behind]) => ({criticalFrom: Number(from), ...forAttacks(before || middle || behind)}),

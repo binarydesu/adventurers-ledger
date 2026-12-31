@@ -26,7 +26,6 @@ test("the forms of a sentence, and which attacks they name", () => {
 	assert.deepEqual(criticalRangeOf("Your critical hit range increases by 1"), {criticalLess: 1});
 	assert.deepEqual(criticalRangeOf("The number needed to score a critical hit with this weapon is reduced by 1"), {criticalLess: 1, criticalFor: {isOwn: true}});
 	for (const text of [
-		"A 19 or 20 on an attack roll is now a critical hit", "Attack rolls of 19 and 20 are treated as critical hits", "A critical hit occurs on a roll of 19 or 20",
 		"You score a critical hit on an attack roll d20 result of 19 or 20", "Your attack rolls score a critical hit on a 19 or 20",
 	]) assert.deepEqual(criticalRangeOf(text), {criticalFrom: 19}, text);
 	const own = {criticalFrom: 19, criticalFor: {isOwn: true}};
@@ -40,6 +39,8 @@ test("the forms of a sentence, and which attacks they name", () => {
 	assert.deepEqual(criticalRangeOf("Your spell attack critical range increases by 1"), {criticalLess: 1, criticalFor: {words: "spell attack"}});
 	assert.deepEqual(criticalRangeOf("You also expand your critical hit range by 1 for all weapon attacks"), {criticalLess: 1, criticalFor: {words: "all weapon attacks"}});
 	for (const text of [`While raging, you have resistance to cold damage, and your weapon attacks ${ON_19}`, `The beast's attacks ${ON_19}`, `Your attack scores a critical hit on a roll of 18-20`, "Your weapon attacks score a critical hit on a roll of 7 or 20 on the d20"]) assert.equal(criticalRangeOf(text), null, text);
+	// In homebrew, each of these speaks of one attack or of a time that the sentences before it name.
+	for (const text of ["A 19 or 20 on an attack roll is now a critical hit", "Attack rolls of 19 and 20 are treated as critical hits", "A critical hit occurs on a roll of 19 or 20"]) assert.equal(criticalRangeOf(text), null, text);
 	for (const text of [`Attack rolls against it ${ON_19}`, `Your attacks with a longbow ${ON_19}`, `Your weapon attacks against undead ${ON_19}`, "You score a critical hit on a 20", `A ${"your ".repeat(4000)}`]) {
 		assert.equal(criticalRangeOf(text), null, text.slice(0, 80));
 	}
@@ -50,6 +51,12 @@ both("a feature counts for the attacks that its text names, and the attack says 
 	assert.deepEqual(numbersOf({ruleset, features: ["Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20."]}), {"Long Axe": 19, "Long Bow": 19, "Unarmed Strike": 19});
 	const {attacks, criticalFrom, spellCritical} = runKeeper({ruleset, items: [AXE], features: [{name: "Keen Eye", entries: [`Your weapon attacks ${ON_19}.`]}]}).sheet;
 	assert.deepEqual([attacks[0].critical, criticalFrom, spellCritical], [{from: 19, reasons: ["Keen Eye"]}, 19, undefined]);
+});
+
+both("more damage of a critical hit is no limit for the sentence after it", ruleset => {
+	const after = first => numbersOf({ruleset, features: [`${first} You score a critical hit on a die result 19 or 20.`]})["Long Bow"];
+	assert.equal(after("Beginning at the 17th level, when you land a critical hit, the damage is tripled."), 19);
+	assert.equal(after("When you land a critical hit, you enter a trance for 1 minute."), 20);
 });
 
 both("the better number counts, and what lowers the number comes on top", ruleset => {
@@ -66,6 +73,8 @@ both("a weapon counts only for itself, from its field or its text, and only in u
 	assert.deepEqual(numbersOf({ruleset, items: [field, text, lower, AXE]}), {"Keen Axe": 19, "Sure Bow": 19, "Thin Axe": 19, "Long Axe": 20, "Unarmed Strike": 20});
 	const limited = {...AXE, name: "Fate Axe", critThreshold: 19, entries: [`Until the target finishes a long rest, attack rolls against it ${ON_19} on the d20.`]};
 	assert.equal(numbersOf({ruleset, items: [limited]})["Fate Axe"], 20, "only against one target");
+	const oath = {...AXE, name: "Oath Axe", critThreshold: 19, entries: ["Each axe was once a gift.", `The weapon ${ON_19.replace("score", "scores")} and when you hit a creature with the weapon, the target can't regain hit points until the start of your next turn.`]};
+	assert.equal(numbersOf({ruleset, items: [oath]})["Oath Axe"], 19, "the time is for the hit points only");
 	const off = {...field, reqAttune: true};
 	assert.equal(numbersOf({ruleset, items: [off], char: {inventory: [{id: "i0", ref: "keen axe|hb", qty: 1, equipped: true, attuned: false}]}})["Keen Axe"], 20);
 });
