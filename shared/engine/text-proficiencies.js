@@ -5,6 +5,7 @@ import {READING, blocksOf} from "./feature-text.js";
 import {ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE} from "./pick-words.js";
 import {LIMITS} from "./fixed-values.js";
 import {numberOf} from "./number-words.js";
+import {asSentences, usualProficiencyWords} from "./proficiency-wording.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const COUNT = "(an?|one|another|two|three|four|five|a different|any one|any two)";
@@ -55,11 +56,11 @@ const SKILL_CHOICES = [
 		m => (isSkill(m[1]) ? {ofClass: m[3], count: countOf(m[2]), also: m[1]} : null),
 	],
 	[
-		new RegExp(`^(?:your choice of )?${COUNT} (?:of )?(?:the following|these) skills(?: of your choice)?:? (.{5,300})$`),
+		new RegExp(`^(?:your choice of )?${COUNT} (?:of )?(?:the following|these)(?: skills)?(?: of your choice)?:? (.{5,300})$`),
 		m => ofList(m[2], countOf(m[1])),
 	],
 	[
-		new RegExp(`^(?:your choice of )?${COUNT} skills?(?: of your choice)? from (?:among )?(?:the following(?: list| skills)?: )?(.{5,300})$`),
+		new RegExp(`^(?:your choice of )?${COUNT} skills?(?: of your choice)? from:? (?:among )?(?:the following(?: list| skills)?: )?(.{5,300})$`),
 		m => ofList(m[2], countOf(m[1])),
 	],
 ];
@@ -161,24 +162,9 @@ const GIVES = /^(?:you (?:also |now |instead |then )*(?:gain|have|choose to gain
 const NEXT = /,? and (?:you (?:also )?(?:gain|have) )?(?=(?:proficiency |training )?(?:in|with) )/;
 const OBJECT = /^(?:(?:proficiency|proficiencies|training) )?(?:in|with) (.+)$/;
 /** Something else that the sentence also gives. */
-const REST = /,? and (?:you|your)\b.*$/;
+const REST = new RegExp(",? (?:and (?:you|your|have|can(?:'t|not)?|may|add|learn|increase|immediately|gain (?!(?:saving throw )?proficiency\\b))\\b"
+	+ "|which\\b|along with the\\b).*$");
 const BOUND = /\b(?:while|until|unless|when|whenever|during|only|if|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/;
-/** "medium and heavy armor", "simple and martial weapons" */
-const SHORT_LIST = /\b(light|medium|simple|martial)(?:,| and|, and) (?=(?:(?:light|medium|heavy|simple|martial),? (?:and )?)*(?:light|medium|heavy|simple|martial) (armor|(?:ranged |melee )?weapons))/g;
-const SHORT_TOOLS = /\b(disguise|forgery|herbalism|poisoner's|land|water)(?: kit)?,? and (?=(?:disguise|forgery|herbalism|poisoner's|land|water) (kit|vehicles)\b)/g;
-const ONE_MORE_SAVE = /\b(you (?:also |now |instead )*(?:gain|have)) saving throw proficiency (?:in|with) one ability in which you lack it$/;
-/** The usual words for a sentence. Homebrew says "proficient" and "armour" and means the same. */
-const usual = line => lc(line)
-	.replace(/armour/g, "armor")
-	.replace(/\bkits\b/g, "kit")
-	.replace(/\b(?!thieves')([a-z]{2,20})s' (?=(?:tools|supplies|utensils)\b)/g, "$1's ")
-	.replace(SHORT_LIST, "$1 $2, ")
-	.replace(SHORT_TOOLS, "$1 $2, ")
-	.replace(/[.:]$/, "")
-	.replace(/^you (also |now )?(?:become|are) proficient (?=in |with )/, "you $1gain proficiency ")
-	.replace(/^you gain (an? [^,]{3,60}), and you have proficiency with (?:it|them)$/, "you gain proficiency with $1")
-	.replace(ONE_MORE_SAVE, "$1 proficiency in one saving throw of your choice");
-
 /** "When the cleric chooses this domain, he or she gains": old books speak of the character by its class. */
 function addressed (text, className) {
 	const name = lc(className).split(" ").at(-1);
@@ -212,6 +198,8 @@ function readSentence (text) {
 
 const LANGUAGE = "(?:the )?([a-z][a-z', -]{2,60}?)(?: languages?)?";
 const LEARN = "you (?:also )?(?:learn to|can(?: also)?|learn how to) speak, read, and write";
+/** "Elvish and Dwarvish" gives both, and "Elvish or Dwarvish" one of them. */
+const oneOrAll = text => (/ or /.test(text) ? choose(namesIn(text)) : named(namesIn(text)));
 /** [form, match => {grant, instead?}]. `Grants` asks the data whether a name is a language. */
 const LANGUAGES = [
 	[
@@ -228,7 +216,7 @@ const LANGUAGES = [
 		new RegExp(`^(?:${LEARN}|you know|you learn) ${LANGUAGE},? and ${COUNT} (?:other |additional |more )?languages? of your choice(?:, which .*)?$`),
 		m => ({grant: {...named(namesIn(m[1])), any: countOf(m[2])}}),
 	],
-	[new RegExp(`^(?:you know|${LEARN}) ${LANGUAGE}(?:, (?:the|a) secret [^.]*)?$`), m => ({grant: named(namesIn(m[1]))})],
+	[new RegExp(`^(?:you know|${LEARN}) ${LANGUAGE}(?:, (?:the|a) [^.]*)?$`), m => ({grant: oneOrAll(m[1])})],
 	[/^you learn ([a-z][a-z' -]{2,30}?) and (?:an?|one|two) cantrips?\b/, m => ({grant: {[m[1]]: true}})],
 	[/^you (?:also )?learn (?:the )?([a-z][a-z' -]{2,30}?) language$/, m => ({grant: {[m[1]]: true}})],
 ];
@@ -251,7 +239,7 @@ const HAS_PICKED_SKILL = /^you (?:gain|have) proficiency (?:in|with) (?:that|the
 const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} of your skill proficiencies(?: with which you lack expertise)?$`);
 const PICKED_SKILLS = "(?:that|(?:either of )?(?:the chosen|those)) (?:skills?|proficienc(?:y|ies))";
 const HAS_PICKED_EXPERTISE = new RegExp("^(?:you (?:gain|have) expertise (?:in|with)|your proficiency bonus is doubled for any"
-	+ ` ability checks? you make that uses?) ${PICKED_SKILLS}$`);
+	+ ` ability checks? you make (?:that uses?|using)) ${PICKED_SKILLS}$`);
 /** What a sentence lets the player choose, for the next sentence: {skills} or {expertise}, or null. */
 function readPick (text) {
 	const [, count, list] = PICKS_SKILL.exec(text) || [];
@@ -264,7 +252,7 @@ function readPick (text) {
 }
 
 /** "If you already have this proficiency, you gain ... instead" */
-const IF_KNOWN = /^if you (?:already have (?:it|(?:this|that|the|one of these|either of these|either|these)(?: [a-z]+)?(?: proficienc(?:y|ies))?)|are already proficient (?:in|with) (?:it|(?:this|that) (?:skill|tool)|either)), (?=you )/;
+const IF_KNOWN = /^if you (?:already have (?:it|(?:this|that|the|one of these|either of these|either|these)(?: [a-z]+)?(?: proficienc(?:y|ies))?)|(?:are|were) already proficient(?: (?:in|with) (?:it|(?:this|that|the) (?:skill|tool)|either))?),? (?=your? )/;
 /** "If you are already proficient with smith's tools, you ...": only for this one */
 const IF_KNOWN_NAME = /^if you(?:'re| are| were) already proficient (?:in|with) (?:the )?([a-z' ]{3,40}?)(?: skill| saving throws)?,? (?=you )/;
 /** What only counts for a character with both proficiencies. The number of the known ones says it already. */
@@ -283,13 +271,22 @@ function readInstead (text, last) {
 	return known.length > 0;
 }
 
+/** "If you are already proficient in it, your proficiency bonus is doubled": marks the grants before it. False for another sentence. */
+function readExpertiseInstead (text, last) {
+	const [start] = IF_KNOWN.exec(text) || [];
+	if (!start || readExpertise(text.slice(start.length).replace(/ instead$/, "")) !== "same") return false;
+	const named = last.filter(({kind, grant}) => ["skill", "tool"].includes(kind) && Object.keys(grant).every(hasExpertise));
+	for (const one of named) one.expertIfKnown = true;
+	return named.length > 0;
+}
+
 const hasExpertise = name => isSkill(name) || TOOL.test(name);
 const namedProficiencies = grants => grants.filter(({kind}) => ["skill", "tool"].includes(kind)).flatMap(({grant}) => Object.keys(grant))
 	.filter(hasExpertise);
 
-const DOUBLED = /^your proficiency bonus is doubled for (?:any|all|every) ability checks? (?:that )?you make (?:that uses?|using|with) (.{3,90})$/;
-const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{3,90}?)(?: checks)?$/;
-const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?|tools?|kit)$|^(?:it|them)$/;
+const DOUBLED = /^your proficiency bonus is doubled for (?:any|all|every) ability checks? (?:that )?you make (?:that uses?|using|with) (.{2,90})$/;
+const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{2,90}?)(?: checks)?$/;
+const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?|tools?|supplies|kit)$|^(?:it|them)$/;
 /** The skills and tools with Expertise: a list of names, or "same" for the ones of the sentence before. */
 function readExpertise (text) {
 	const [, object] = DOUBLED.exec(text) || EXPERT.exec(text) || [];
@@ -309,7 +306,7 @@ const startsSomething = line => STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""))
 const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line));
 const READ = {
 	...READING.uses,
-	wording: line => line.split(SECOND).map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part)),
+	wording: line => asSentences(line).flatMap(one => one.split(SECOND)).map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part)),
 	blockName: name => name,
 };
 
@@ -327,7 +324,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 	let anyExpertise = 0;
 	let isAfterChoice = false; // then only a language counts that the text gives to everybody
 	for (const line of lines) {
-		const words = addressed(usual(line), className);
+		const words = addressed(usualProficiencyWords(line), className);
 		if (isLater(words, level)) {
 			last = [];
 			continue;
@@ -354,7 +351,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 			last = found;
 			continue;
 		}
-		if (last.length && readInstead(text, last)) continue;
+		if (last.length && (readInstead(text, last) || readExpertiseInstead(text, last))) continue;
 		// "This benefit lasts until ..." limits all that stands before it.
 		if (LIMITS.test(line)) return;
 		const expert = readExpertise(text);
@@ -376,7 +373,8 @@ const cache = new WeakMap();
  * - {ofClass: "fighter", count, also?}: skills from the list of this class, or the skill `also`
  * - `weaponName` can be a weapon or another word, so the caller has to look for it in the data
  * `isPicked`: the sentence before has the choice.
- * `instead` is what the character gets for each named proficiency that it has already. `expertise` has names of skills,
+ * `instead` is what the character gets for each named proficiency that it has already, and with `expertIfKnown` it gets
+ * Expertise there. `expertise` has names of skills,
  * and `anyExpertise` is a number of skills that the player chooses for it.
  */
 export function textProficiencies (ent) {

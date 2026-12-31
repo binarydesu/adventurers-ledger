@@ -46,6 +46,7 @@ export class Feats {
 		const isResilient = lc(feat.name) === "resilient";
 		const saves = ability ? [{[ability]: true}] : null;
 		this.grants.add(isResilient ? {...feat, savingThrowProficiencies: saves} : feat, idPrefix, origin);
+		this.grants.addFromText(feat, idPrefix, origin);
 		this.values.addFromText(feat);
 		this.featQueue.chooseByLevel(feat, idPrefix, origin, entry.level, progression => progressionAt(progression, level));
 		this.spells.add(feat.additionalSpells, idPrefix, origin, {inherited: ability, entries: feat.entries});

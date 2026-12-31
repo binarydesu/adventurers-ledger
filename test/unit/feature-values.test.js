@@ -54,7 +54,7 @@ test("a condition, a time, a choice or another form gives nothing", () => {
 		"Your speed increases by 10 feet while you aren't wearing heavy armor.",
 		"As an action, your speed increases by 10 feet.",
 		"The target's speed increases by 10 feet.",
-		"You have a flying speed equal to twice your walking speed.",
+		"You have a flying speed equal to three times your walking speed.",
 		"You gain a flying speed of 60 feet until the end of the turn.",
 	]) assert.deepEqual(after(text), {}, text);
 });

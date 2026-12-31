@@ -166,9 +166,13 @@ export class LastingValues {
 		if (rules.length || armorClass) this.textEffects.push({name: trait.name, rules, armorClass, isSpecies: true});
 	}
 
-	/** `more` makes a sense wider that the character has, or that its species gives (`ofSpecies`). Else `feet` counts. */
-	#addTextSense ({sense, feet, more, ofSpecies}) {
+	/**
+	 * `more` makes a sense wider that the character has, or that its species gives (`ofSpecies`). Else `feet` counts. One with
+	 * `isRaise` gives nothing to a character without the sense.
+	 */
+	#addTextSense ({sense, feet, more, ofSpecies, isRaise}) {
 		const has = this.senses.get(sense) || 0;
+		if (isRaise && !has) return;
 		const isWider = more && has && (!ofSpecies || this.speciesSenses.has(sense));
 		if (isWider) this.senses.set(sense, has + more);
 		else this.addSense(sense, feet);

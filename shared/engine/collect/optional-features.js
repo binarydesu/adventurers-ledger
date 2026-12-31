@@ -186,7 +186,15 @@ export class OptionalFeatures {
 		this.grants.add(ent, idPrefix, origin);
 		for (const kind of fromText.speeds || []) this.values.addSpeedLikeWalking(kind);
 		this.values.addTextEffect(of.name, fromText);
+		if (!isOnlyText && !isMutagen(of)) this.#addText(of, idPrefix, origin, {pick, fields: ent});
 		if (!isOnlyText) this.#openMore(of, pickId(key, pick), idPrefix, origin);
+	}
+
+	/** The values and the proficiencies that a text gives for good, as with a feature of a class. `fields` count first. */
+	#addText (of, idPrefix, origin, {pick, fields}) {
+		this.grants.addFromText(of, idPrefix, origin, null, fields);
+		// The collector reads each entry once, so a further pick with the same effect needs an entry of its own.
+		this.values.addFromText(pick > 1 ? {...of} : of);
 	}
 
 	/** The Decisions about feats and the Pools that an optional feature opens. A later step reads both. `id` is its `pickId`. */

@@ -92,22 +92,40 @@ function read (lines) {
 	return out;
 }
 
-/** Adds the bonuses and the speeds that `fixedValues` reads. It knows whether they depend on a time or a choice. */
+const HIT_POINT_RULES = ["hpPerLevel", "hpPerClassLevel", "hpFlat"];
+const isAbout = (rule, fields) => fields.some(field => rule[field] !== undefined);
+
+/** What a further pick gives when it has the same effect as the first one, with the values of `fixedValues`. */
 function withFixedValues (first, ent) {
 	const {rules, speeds} = fixedValues(ent);
 	const hasInitiative = first.rules?.some(({initiative}) => initiative);
 	const bonuses = rules.filter(({initiative, saveBonus, ac}) => (initiative && !hasInitiative) || saveBonus || ac);
 	const likeWalking = speeds.filter(({mode, feet}) => feet === null && !first.speeds?.includes(mode)).map(({mode}) => mode);
-	if (bonuses.length) first.rules = [...(first.rules || []), ...bonuses];
-	if (likeWalking.length) first.speeds = [...(first.speeds || []), ...likeWalking];
-	return first;
+	return {
+		...first,
+		...(bonuses.length ? {rules: [...(first.rules || []), ...bonuses]} : {}),
+		...(likeWalking.length ? {speeds: [...(first.speeds || []), ...likeWalking]} : {}),
+	};
+}
+
+/** The first pick without the bonuses that `fixedValues` reads too. Its caller adds those, and each one counts once. */
+function withoutFixedValues (first, ent) {
+	const {rules, walk, armorClass} = fixedValues(ent);
+	const known = [
+		...(walk ? [["speed"]] : []), ...(rules.some(rule => rule.initiative) ? [["initiative"]] : []),
+		...(rules.some(rule => isAbout(rule, HIT_POINT_RULES)) ? [HIT_POINT_RULES] : []),
+	];
+	const left = first.rules?.filter(rule => !known.some(fields => isAbout(rule, fields)));
+	const {rules: _rules, armorClass: way, ...others} = first;
+	return {...others, ...(left?.length ? {rules: left} : {}), ...(way && !armorClass ? {armorClass: way} : {})};
 }
 
 const cache = new WeakMap();
 /**
  * {first, again, times}: what the first pick gives, what each further pick adds, and how often a player can take the
  * entry. `first` and `again` have the fields of 5etools, and `rules`, `speeds`, `armorClass`, `unarmed` and `listSpell`
- * (a spell from the list of any class, which also sets the spellcasting ability).
+ * (a spell from the list of any class, which also sets the spellcasting ability). `first` leaves out the bonuses that
+ * `fixedValues` reads from the same text.
  */
 export function textGrants (ent) {
 	if (!ent || typeof ent !== "object") return {first: {}, again: {}, times: 1};
@@ -125,11 +143,11 @@ export function textGrants (ent) {
 		more.push(rest.charAt(0).toUpperCase() + rest.slice(1), ...inner.slice(1));
 		times = /multiple|more/i.test(m[1]) ? 8 : 2;
 	}
-	const first = withFixedValues(read(own), ent);
+	const first = read(own);
 	const again = read(more);
 	// "a new tool each time", "its benefit for a new skill proficiency each time": the same as the first pick.
-	if (/\beach time\b/i.test(more[0] || "") && !Object.keys(again).length) Object.assign(again, first);
-	hit = {first, again, times};
+	if (/\beach time\b/i.test(more[0] || "") && !Object.keys(again).length) Object.assign(again, withFixedValues(first, ent));
+	hit = {first: withoutFixedValues(first, ent), again, times};
 	cache.set(ent, hit);
 	return hit;
 }

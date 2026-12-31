@@ -1,12 +1,14 @@
 // The values of one sentence: resistances, immunities, senses, speeds, hit points and the armor class. What the sentence
 // depends on is the question of its caller, fixed-values.js or text-states.js. A sentence with another form gives nothing.
+import {bindsNothing, clausesOf} from "./value-clauses.js";
 import {effectOf} from "./text-effects.js";
+import {usualWords} from "./value-wording.js";
 import {CONDITIONS, DAMAGE_TYPES, lc} from "../util.js";
 
 const DAMAGE = new Set(DAMAGE_TYPES);
 const IMMUNITIES = new Set([...CONDITIONS, "disease"]);
 /** What makes a second clause a condition of the first one. */
-const LIMITED_CLAUSE = /\b(?:while|until|if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
+const LIMITED_CLAUSE = /\b(?:while|until|(?<!\bas )if|unless|during|only|for (?:the next |up to )?(?:\d+|one|an?) (?:minute|hour|round|turn|day)s?)\b/i;
 
 const RANGE = "(darkvision|blindsight|tremorsense|truesight) (?:with a range of|out to(?: a range of)?|to a range of|of|within(?: a range of)?) (\\d+) feet";
 const SENSES = new RegExp(`^you (?:have|gain) ${RANGE}(?: and ${RANGE})?$`, "i");
@@ -16,6 +18,8 @@ const SENSE_OR_MORE = new RegExp(`^you (?:have|gain) ${RANGE.replace("with a ran
 	+ "(?: of \\1)? if you already have that sense$", "i");
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
 const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
+/** "The range of your darkvision increases to 90 feet", "Your darkvision increases by 30 feet": only for a character that has it. */
+const WIDER = /^(?:the (?:range|radius) of )?your (darkvision|blindsight|tremorsense|truesight)(?:['’]s)?(?: range| radius)? (?:increases|becomes) (?:(to )|(by ))?(?:an additional )?(\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage$/i;
 /** "You have vulnerability to fire damage", "you are vulnerable to cold damage" */
 const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|(?:are|become) (?:also )?vulnerable) to ([a-z, ]{1,120}?) damage"
@@ -24,19 +28,27 @@ const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
-const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons))$/i;
+const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons)(?: that aren't silvered)?)$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
 /** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
 const RESISTS_SOME = /^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons|other creatures))$/i;
 const CANNOT_BE = /^you (?:can['’]t|cannot|can not) be (?!.* by )([a-z, ]{1,60})$/i;
+const LIMITED_IMMUNITY = /^you (?:are immune|(?:have|gain) immunity) to ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons))$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
+/** "You no longer need to eat, drink, or sleep": the player sees it in the text. It does not bind the value behind it. */
+const NO_NEED = /^you (?:no longer|don['’]t|do not) (?:need|require|age)\b[^.]{0,80}$/i;
+const NOT_SURPRISED = /^you (?:can['’]t|cannot) be surprised(?: (?:while|as long as) you(?: are|['’]re) (?:conscious|not incapacitated))?$/i;
 /** The player sees this advantage in the text. It does not bind the value behind it. */
-const ALWAYS_ADVANTAGE = /^you have advantage on [a-z ]*saving throws(?: against [a-z ,]{1,60})?$/i;
+const ALWAYS_ADVANTAGE = /^you (?:have|gain) advantage on [a-z ]*(?:saving throws|saves|checks|initiative)(?: [a-z ,]{1,90})?$/i;
 const MODE = "(climb|swim|fly|burrow)(?:m?ing)?";
-const HOW_FAST = "(?:equal to your (?:current |base )?(?:walking |movement )?speed|of (\\d+) feet)";
-const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)? ${HOW_FAST}(?: and can hover)?$`, "i");
+const TIMES = new Map([["half", 0.5], ["twice", 2]]);
+const HOW_FAST = "(?:equal to (half |twice )?your walking speed|of (\\d+) feet)";
+const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: and an? ${MODE} speed)?(?: and an? ${MODE} speed)? ${HOW_FAST}`
+	+ "(?: and (?:you )?can (?:hover|breathe? (?:normally )?(?:underwater|air and water|in water)))?$", "i");
+/** "Your flying speed increases to 60 feet": only for a character that has this speed. */
+const FASTER = new RegExp(`^your ${MODE} speed (?:increases|becomes) (?:to )?(\\d+) feet$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
 
 const NAMED_LEVEL = "(?:an?|another) ([a-z' -]{2,30}) level|a level in the ([a-z' -]{2,30}) class";
@@ -50,11 +62,13 @@ const HIT_POINTS_OF_LEVEL = /^your hit points? maximum increases by an amount eq
 const HIT_POINTS_OF_ITEM = /^your hit points? maximum increases by (?:an amount equal to (\d+) (?:\+|plus) your level|(\d+) for each level you have attained)$/i;
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
 const NO_ARMOR = "(?:(?:while|when|if) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
-const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:wielding|using) a|wield no) shield)?";
+const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:(?:wielding|using|carrying) )?a|wield no) shield)?";
 /** "While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers" */
 const CLASS_IS = "(?:your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes)|you can calculate your (?:ac|armor class) as)";
 const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, ${CLASS_IS} (\\d+) (?:\\+|plus) `
 	+ `your ${ABILITY}(?: modifier)?(?: (?:and|\\+ your|plus your) ${ABILITY})?(?: modifiers?)?$`, "i");
+/** The same without "while you aren't wearing armor". Two modifiers never count in armor. */
+const ARMOR_CLASS_OF_TWO = new RegExp(`^${CLASS_IS} (\\d+) (?:\\+|plus) your ${ABILITY}(?: modifier)? (?:and|\\+|plus)(?: your)? ${ABILITY} modifiers?$`, "i");
 
 /** The types of a list such as "fire, cold, and acid", or null when one of the words is no type. */
 export function damageTypes (text) {
@@ -115,6 +129,11 @@ const VALUES = [
 		out.resist.push("damage from spells");
 		return true;
 	}],
+	[LIMITED_IMMUNITY, (m, out) => {
+		const types = damageTypes(m[1]);
+		if (types) out.immune.push(`${types.join(", ")} from ${lc(m[2])}`);
+		return Boolean(types);
+	}],
 	[IMMUNITY, readImmunity],
 	[CANNOT_BE, readImmunity],
 	[SENSE_OR_MORE, (m, out) => {
@@ -127,6 +146,11 @@ const VALUES = [
 		return true;
 	}],
 	[GRANTED_SENSE, readSenses],
+	[WIDER, (m, out) => {
+		const [, sense, , by, feet] = m;
+		out.senses.push({sense: lc(sense), ...(by ? {feet: 0, more: Number(feet)} : {feet: Number(feet)}), isRaise: true});
+		return true;
+	}],
 	[WIDER_SENSE, (m, out) => {
 		const same = out.senses.find(s => s.sense === lc(m[1]));
 		if (!same) return false;
@@ -135,7 +159,13 @@ const VALUES = [
 		return true;
 	}],
 	[SPEEDS, (m, out) => {
-		for (const mode of [m[1], m[2]].filter(Boolean)) out.speeds.push({mode: lc(mode), feet: Number(m[3]) || null});
+		const [, first, second, third, part, feet] = m;
+		const times = part && {times: TIMES.get(lc(part).trim())};
+		for (const mode of [first, second, third].filter(Boolean)) out.speeds.push({mode: lc(mode), feet: Number(feet) || null, ...times});
+		return true;
+	}],
+	[FASTER, (m, out) => {
+		out.speeds.push({mode: lc(m[1]), feet: Number(m[2]), isRaise: true});
 		return true;
 	}],
 	[WALK, (m, out) => {
@@ -150,6 +180,11 @@ const VALUES = [
 	[HIT_POINTS_OF_LEVEL, (m, out) => addHitPoints(out, {more: m[1] ? 2 : 1, className: m[2]})],
 	[HIT_POINTS_OF_ITEM, (m, out) => {
 		out.rules.push(m[1] ? {hpPerLevel: 1, hpFlat: Number(m[1])} : {hpPerLevel: Number(m[2])});
+		return true;
+	}],
+	[ARMOR_CLASS_OF_TWO, (m, out) => {
+		const [, base, ...abilities] = m;
+		out.armorClass = {base: Number(base), abilities: abilities.map(name => lc(name).slice(0, 3)), shield: true};
 		return true;
 	}],
 	[ARMOR_CLASS, (m, out) => {
@@ -192,17 +227,35 @@ function readEffect (sentence, out) {
 	return Boolean(effect);
 }
 
+const isHarmless = text => [PROTECTED, ALWAYS_ADVANTAGE, NO_NEED, NOT_SURPRISED].some(form => form.test(text));
+
+/** Reads a sentence with several values. Nothing counts when one of its parts can bind the others. */
+function readClauses (text, out) {
+	const clauses = clausesOf(text);
+	const isRead = clauses.map(clause => readForm(clause, {...noValues(), of: out.of}));
+	if (!clauses.every((clause, i) => isRead[i] || isHarmless(clause) || bindsNothing(clause))) return false;
+	clauses.filter((_, i) => isRead[i]).forEach(clause => readForm(clause, out));
+	return isRead.some(Boolean);
+}
+
+/** Reads a sentence with one value. */
+function readForm (text, out) {
+	const [form, read] = VALUES.find(([expr]) => expr.test(text)) || [];
+	return form ? read(form.exec(text), out, text) : readEffect(text, out);
+}
+
 /** Reads "you have ..., and you gain ...". True when the sentence gives a value. */
-export function readValue (text, out) {
+export function readValue (written, out) {
+	const text = usualWords(written);
 	const cut = text.search(/, and (?:you|your|when|whenever)\b/i);
 	const head = (cut < 0 ? text : text.slice(0, cut)).replace(/^you (?:also|now) /i, "you ");
 	const tail = cut < 0 ? "" : text.slice(cut + 6);
 	const hasOwnTail = /^your?\b/i.test(tail);
 	if (hasOwnTail && LIMITED_CLAUSE.test(tail)) return false;
-	const [form, read] = VALUES.find(([expr]) => expr.test(head)) || [];
-	const isValue = form ? read(form.exec(head), out, head) : readEffect(head, out) || (hasOwnTail && (PROTECTED.test(head) || ALWAYS_ADVANTAGE.test(head)));
-	if (isValue && hasOwnTail) readValue(tail, out);
-	return isValue;
+	const isValue = readForm(head, out) || (hasOwnTail && isHarmless(head));
+	if (!isValue) return readClauses(text, out);
+	if (hasOwnTail) readValue(tail, out);
+	return true;
 }
 
 /** Empty values in the form of `fixedValues`. */

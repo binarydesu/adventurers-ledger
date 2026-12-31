@@ -77,12 +77,14 @@ function walkingParts (facts, items) {
 
 /** Another speed with what items add to it. null when nothing gives it. */
 function speedWithItems (kind, {baseSpeed, textSpeeds}, items, walk) {
-	const texts = textSpeeds.filter(s => s.mode === kind);
+	const all = textSpeeds.filter(s => s.mode === kind);
+	const isKnown = baseSpeed[kind] || all.some(({isRaise}) => !isRaise) || items.fixed(kind).value || items.isAsWalk(kind);
+	const texts = isKnown ? all : [];
 	const own = Math.max(dataNumber(baseSpeed[kind]), items.fixed(kind).value, ...texts.map(s => s.feet || 0));
-	const isAsWalk = baseSpeed[kind] === "walk" || texts.some(s => s.feet == null) || items.isAsWalk(kind);
-	if (!own && !isAsWalk) return null;
+	const likeWalking = Math.max(baseSpeed[kind] === "walk" || items.isAsWalk(kind) ? 1 : 0, ...texts.filter(s => s.feet == null).map(({times = 1}) => times));
+	if (!own && !likeWalking) return null;
 	// `walk` has the bonus on all speeds already.
-	const best = Math.max(own && own + totalOf(items.plus("*")), isAsWalk ? walk : 0);
+	const best = Math.max(own && own + totalOf(items.plus("*")), Math.floor(walk * likeWalking));
 	return Math.max(0, best + totalOf(items.plus(kind)));
 }
 
@@ -104,6 +106,9 @@ const forOtherSpeeds = ({ruleset}, forTime) => (ruleFor(ruleset, "timedSpeedForA
 const lowestLimit = effects => effects.filter(({rule}) => rule.speedAtMost).map(({rule, named: {name}}) => ({name, feet: rule.speedAtMost}))
 	.reduce((lowest, one) => (one.feet < lowest.feet ? one : lowest), {name: null, feet: Infinity});
 
+/** "Your flying speed increases to 60 feet" counts only for a character that has the speed from another text. */
+const raisesLast = speeds => [...speeds.filter(({isRaise}) => !isRaise), ...speeds.filter(({isRaise}) => isRaise)];
+
 /** The speeds without exhaustion and without a condition: {speeds: {walk, climb?, fly?, ...}, parts}. `parts` are the ones of `walk`. */
 function wholeSpeeds (facts) {
 	const {baseSpeed, textSpeeds, inventory, effects} = facts;
@@ -114,7 +119,10 @@ function wholeSpeeds (facts) {
 	for (const [kind, value] of Object.entries(baseSpeed)) out[kind] = value === "walk" ? walk : value;
 	out.walk = walk;
 	// The text of a class feature: the higher speed counts.
-	for (const {mode, feet, times = 1} of textSpeeds) out[mode] = Math.max(dataNumber(out[mode]), feet ?? walk * times);
+	for (const {mode, feet, times = 1, isRaise} of raisesLast(textSpeeds)) {
+		if (isRaise && !out[mode]) continue;
+		out[mode] = Math.max(dataNumber(out[mode]), feet ?? Math.floor(walk * times));
+	}
 	if (items.any) {
 		for (const kind of OTHER_KINDS) {
 			const value = speedWithItems(kind, facts, items, walk);

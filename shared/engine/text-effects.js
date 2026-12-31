@@ -162,7 +162,8 @@ const FORMS = [
 	],
 	[form("(?:all (?:of )?)?your speeds increase by (\\d+) feet"), ([feet]) => ({speeds: Number(feet)})],
 	[
-		form("your (?:walking )?speed becomes (\\d+) feet,? unless your (?:walking )?speed is (?:already )?higher(?:, and your speed isn't reduced\\b.*)?"),
+		form("your (?:base )?(?:walking )?speed (?:becomes|increases to) (\\d+) feet"
+			+ "(?:,? unless your (?:walking )?speed is (?:already )?higher(?:, and your speed isn't reduced\\b.*)?)?"),
 		([feet]) => ({walkAtLeast: Number(feet)}),
 	],
 	[form(`your (${ABILITY})(?: score)? is (\\d+)(?: unless [^.]*)?`), ([ability, score]) => ({score: Number(score), scoreOf: abilityOf(ability)})],
