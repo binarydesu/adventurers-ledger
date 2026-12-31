@@ -138,17 +138,18 @@ export const keyOf = app => {
 	return {code, user, key};
 };
 
-/** A client that follows none of the rules of the app. `ask` gives the whole answer. */
+/** A client that follows none of the rules of the app. `ask` gives the whole answer, `events` has the live events. */
 export async function rawClient (net, code, hello) {
 	const channel = new Channel(await net.transport().connect(code));
 	await greetHost(channel, hello);
 	const asked = new Map();
-	const client = {channel, n: 0, onGone: null, ask: (method, path, body) => new Promise(resolve => {
+	const client = {channel, n: 0, onGone: null, events: [], ask: (method, path, body) => new Promise(resolve => {
 		asked.set(++client.n, resolve);
 		channel.send({t: "request", n: client.n, method, path, body});
 	})};
 	channel.listen(m => {
 		if (m.t === "answer") asked.get(m.n)?.(m);
+		else if (m.t === "event") client.events.push(m);
 		else if (m.t === "gone") client.onGone?.();
 	}, () => {
 		for (const resolve of asked.values()) resolve({status: 0});

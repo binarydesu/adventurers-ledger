@@ -126,7 +126,7 @@ console.log(result.choices.filter(c => c.missing).map(c => c.id));
 2. Add the name to a list in `shared/character-fields.js`. Without this step, the app never saves the field. The comments there explain the four kinds of lists.
 3. If only the owner may see it, add it to `PRIVATE` in the same file.
 4. Add the text `conflict.field.<name>` to `client/src/i18n/en.js`.
-5. Run `npm run test:unit`. `save-merge.test.js` fails when step 2 or 4 is missing.
+5. Run `npm run test:unit`. `field-lists.test.js` fails when step 2 is missing, and `save-merge.test.js` when step 4 is missing. Add the field to the example in `test/helpers/full-character.mjs`.
 6. If the field must survive an export to Foundry VTT, add it to the flag in `shared/foundry/export.js` and `shared/foundry/import.js`.
 
 Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes its meaning.
@@ -144,7 +144,7 @@ Increase `SCHEMA_VERSION` and use `migrate` only when an existing field changes 
 2. Answer "not found" when the user has no access to the object.
 3. Add a server test. Test also what a stranger, a player and the DM of another party get.
 4. The editions without a server serve only paths below `/api/data`, `/api/characters`, `/api/parties`, `/api/trash`, `/api/npcs` and `/api/roll-tables` (`ROUTES_RE` in `client/src/backend/static/ledger.js`).
-5. If a player at a table gets a new field or a new live event, add it to `client/src/backend/static/answers.js`. Without this step, the server edition works, and the other editions drop the field without a message.
+5. If a player at a table gets a new field or a new live event, add it to `client/src/backend/static/answers.js`. Without this step, the server edition works, and the other editions drop the field without a message. `field-lists-table.test.js` finds this when the test sends the field.
 
 ### A new page or a new text
 
