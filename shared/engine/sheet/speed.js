@@ -110,11 +110,13 @@ function wholeSpeeds (facts) {
 			if (value !== null) out[kind] = value;
 		}
 	}
-	const doubled = effects.map(({rule, named: {name}}) => ({name, times: rule.speedTimes || 1}));
-	const faster = doubled.reduce((best, one) => (one.times > best.times ? one : best), {name: null, times: 1});
-	parts.push(part(faster.name, walk * (faster.times - 1)));
+	const changed = effects.map(({rule, named: {name}}) => ({name, times: rule.speedTimes || 1}));
+	const faster = changed.reduce((best, one) => (one.times > best.times ? one : best), {name: null, times: 1});
+	const slower = changed.reduce((worst, one) => (one.times < worst.times ? one : worst), {name: null, times: 1});
+	const now = feet => (slower.name ? Math.floor(feet * faster.times * slower.times) : feet * faster.times);
+	parts.push(part(faster.name, walk * (faster.times - 1)), part(slower.name, now(walk) - walk * faster.times));
 	const all = withMore(out, facts, totalOf(toAllSpeeds(effects)) + forOtherSpeeds(facts, forTime));
-	return {speeds: Object.fromEntries(Object.entries(all).map(([kind, feet]) => [kind, feet * faster.times])), parts};
+	return {speeds: Object.fromEntries(Object.entries(all).map(([kind, feet]) => [kind, now(feet)])), parts};
 }
 
 /** What exhaustion leaves of a speed. In 2024 it takes a number of feet, and in 2014 the half or all of it. */

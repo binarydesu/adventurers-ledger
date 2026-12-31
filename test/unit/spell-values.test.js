@@ -91,3 +91,25 @@ test("the list has the numbers of spells such as Haste, Barkskin and Mage Armor 
 		assert.match(values(`stoneskin|${source}`, ruleset).resist.join(), /slashing/);
 	}
 });
+
+test("both versions of a spell in the list change the same kind of values", () => {
+	const book = {"2014": "PHB", "2024": "XPHB"};
+	for (const ruleset of ["2014", "2024"]) {
+		const on = (name, choice = null, more = {}) => {
+			const others = Object.keys(more).map(other => spell(other, ["Words."], {source: book[ruleset]}));
+			const keys = Object.fromEntries([[name, choice], ...Object.entries(more)].map(([one, pick]) => [`${one}|${book[ruleset]}`.toLowerCase(), pick]));
+			return sheetWith([spell(name, ["Words."], {source: book[ruleset]}), ...others], {ruleset, on: keys}).sheet;
+		};
+		const [plain, slow] = [sheetWith([], {ruleset}).sheet, on("Slow")];
+		assert.deepEqual([slow.ac.value, slow.speed.walk], [plain.ac.value - 2, plain.speed.walk / 2], ruleset);
+		assert.ok(slow.speedParts.some(({name}) => name === "Slow"), "the sheet says why");
+		assert.equal(on("Slow", null, {Haste: null}).speed.walk, plain.speed.walk);
+		assert.deepEqual(on("Aura of Purity").resist, ["poison"]);
+		const targets = sheet => sheet.rollMods.filter(({mode}) => mode === "disadvantage").flatMap(mod => mod.targets);
+		assert.deepEqual([targets(on("Hex", "wis")), targets(on("Bestow Curse", "str"))], [["check.wis"], ["check.str", "save.str"]]);
+		const feast = on("Heroes' Feast");
+		assert.deepEqual([feast.immune, feast.resist], ruleset === "2014" ? [["poison"], []] : [[], ["poison"]]);
+	}
+	const old = name => sheetWith([spell(name, ["Words."], {source: "PHB"})], {ruleset: "2014", on: {[`${name.toLowerCase()}|phb`]: null}}).sheet;
+	assert.deepEqual([old("Mind Blank").immune, old("Aura of Life").resist, old("True Seeing").senses.truesight], [["psychic"], ["necrotic"], 120]);
+});

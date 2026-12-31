@@ -187,7 +187,7 @@ const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damag
 const LIMITED_RESISTANCE = /^you (?:have|gain) resistance to ([a-z, ]{1,120}) damage from (nonmagical (?:attacks|weapons))$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
 /** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
-const RESISTS_SOME = /^you (?:have|gain) resistance to (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks))$/i;
+const RESISTS_SOME = /^you (?:have|gain) resistance to (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons))$/i;
 const CANNOT_BE = /^you can['’]t be (?!.* by )([a-z, ]{1,60})$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */

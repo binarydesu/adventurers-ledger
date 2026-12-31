@@ -17,11 +17,16 @@ const up = (...targets) => targets.map(target => ({target, mode: "advantage"}));
 const both = (name, row) => ({[`${name}|phb`]: row, [`${name}|xphb`]: row});
 const PHYSICAL = ["bludgeoning", "piercing", "slashing"];
 const typeOption = (type, label = displayName(type)) => ({value: type, label, values: {resist: [type]}});
+const down = (...targets) => targets.map(target => ({target, mode: "disadvantage"}));
+const ABILITIES = [["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]];
+const worseWith = (...rolls) => ({
+	harmful: true, options: ABILITIES.map(([value, label]) => ({value, label, changes: down(...rolls.map(roll => `${roll}.${value}`))})),
+});
 const checksWith = (ability, label) => ({value: ability, label, changes: up(`check.${ability}`)});
 const ENLARGE = {options: [
 	{value: "enlarge", label: "Enlarge", changes: [...up("check.str", "save.str"), ...die("1d4", "damage")]},
 	{value: "reduce", label: "Reduce", changes: [
-		...["check.str", "save.str"].map(target => ({target, mode: "disadvantage"})), ...die("-1d4", "damage"),
+		...down("check.str", "save.str"), ...die("-1d4", "damage"),
 	]},
 ]};
 /** The hit points for each level of the slot. */
@@ -44,13 +49,13 @@ export const SPELL_EFFECTS = {
 	...both("shield", {changes: plus(5, "ac")}),
 	...both("shield of faith", {changes: plus(2, "ac")}),
 	...both("aid", AID),
+	"aura of life|phb": {values: {resist: ["necrotic"]}},
+	...both("aura of purity", {values: {resist: ["poison"]}}),
 	"barkskin|phb": {values: {rules: [{acAtLeast: 16}]}},
 	"barkskin|xphb": {values: {rules: [{acAtLeast: 17}]}},
 	...both("beacon of hope", {changes: up("save.wis", "deathSave")}),
-	...both("enhance ability", {options: [
-		checksWith("str", "Strength"), checksWith("dex", "Dexterity"), checksWith("con", "Constitution"),
-		checksWith("int", "Intelligence"), checksWith("wis", "Wisdom"), checksWith("cha", "Charisma"),
-	]}),
+	...both("bestow curse", worseWith("check", "save")),
+	...both("enhance ability", {options: ABILITIES.map(([ability, label]) => checksWith(ability, label))}),
 	...both("enlarge/reduce", ENLARGE),
 	...both("fire shield", {options: [typeOption("cold", "Warm shield"), typeOption("fire", "Chill shield")]}),
 	"freedom of movement|xphb": {values: {speeds: [{mode: "swim", feet: null}]}},
@@ -62,14 +67,22 @@ export const SPELL_EFFECTS = {
 		{value: "great-tree", label: "Great Tree", changes: up("save.con")},
 	]},
 	...both("haste", {changes: [...plus(2, "ac"), ...up("save.dex")], values: {rules: [{speedTimes: 2}]}}),
+	"heroes' feast|phb": {long: true, changes: up("save.wis"), values: {immune: ["poison"], conditionImmune: ["frightened", "poisoned"]}},
+	"heroes' feast|xphb": {long: true, values: {resist: ["poison"], conditionImmune: ["frightened", "poisoned"]}},
 	...both("heroism", {values: {conditionImmune: ["frightened"]}}),
+	...both("hex", worseWith("check")),
 	"intellect fortress|tce": {changes: up("save.int", "save.wis", "save.cha"), values: {resist: ["psychic"]}},
 	"investiture of wind|xge": {values: {speeds: [{mode: "fly", feet: 60}]}},
+	"invulnerability|xge": {values: {immune: ["all damage"]}},
 	...both("mage armor", {long: true, values: {armorClass: {base: 13, abilities: ["dex"], shield: true}}}),
+	"mind blank|phb": {long: true, values: {immune: ["psychic"], conditionImmune: ["charmed"]}},
 	...both("protection from energy", {options: ["acid", "cold", "fire", "lightning", "thunder"].map(type => typeOption(type))}),
+	...both("slow", {harmful: true, changes: plus(-2, "ac", "save.dex"), values: {rules: [{speedTimes: 0.5}]}}),
 	...both("spider climb", {values: {speeds: [{mode: "climb", feet: null}]}}),
 	"stoneskin|phb": {values: {resist: [`${PHYSICAL.join(", ")} from nonmagical attacks`]}},
 	"stoneskin|xphb": {values: {resist: PHYSICAL}},
+	"tenser's transformation|xge": {changes: [...up("attack"), ...die("2d12", "damage")]},
+	"true seeing|phb": {values: {senses: [{sense: "truesight", feet: 120}]}},
 	...both("warding bond", {changes: plus(1, "ac", "save"), values: {resist: ["all damage"]}}),
 };
 
