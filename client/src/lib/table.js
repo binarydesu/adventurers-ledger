@@ -4,16 +4,23 @@ import {get} from "./api.js";
 import {STATIC} from "./edition.js";
 import {usePartyEvents} from "./live.js";
 
-/** What the backend knows of the table, and a function that sets it. The table is null without a party, and with a server. */
+/**
+ * What the backend knows of the table, a function that sets it, and whether the first answer is there. The table is null
+ * without a party, and with a server.
+ */
 export function useTable (partyId) {
 	const id = STATIC ? partyId || null : null;
 	const [table, setTable] = useState(null);
-	const load = useCallback(() => (id ? get(`/api/local/table/${id}`).then(setTable, () => {}) : setTable(null)), [id]); // the party can be gone
+	const [asked, setAsked] = useState(!id);
+	const load = useCallback(() => {
+		if (!id) setTable(null);
+		else get(`/api/local/table/${id}`).then(setTable, () => {}).finally(() => setAsked(true)); // the party can be gone
+	}, [id]);
 	useEffect(() => {
 		load();
 	}, [load]);
 	usePartyEvents(id, {table: load, hosting: load, party: load}); // the link has the settings of the party
-	return [table, setTable];
+	return [table, setTable, asked];
 }
 
 /** Whether a player waits for a table that is not open. */

@@ -56,6 +56,29 @@ test("the game master makes a party and opens the table", async () => {
 	expect(link).toMatch(/\/ledger\.html#\/join\/[A-Z2-7]{26}\.[A-Z2-7]{26}\?p=[A-Za-z0-9_-]+$/);
 });
 
+test("the buttons of the party have their final place from the first moment", async () => {
+	const party = gm.url();
+	await gm.goto("/ledger.html#/parties");
+	await expect(gm.locator("#player-name")).toBeVisible();
+	await gm.evaluate(() => {
+		window.places = [];
+		new MutationObserver(() => {
+			const bar = document.querySelector(".party-bar");
+			if (bar) window.places.push(Math.round(bar.offsetTop));
+		}).observe(document.body, {childList: true, subtree: true});
+	});
+	for (let i = 0; i < 3; i++) {
+		await gm.goto(party);
+		await expect(gm.getByTestId("table")).toContainText("The table is open.");
+		await gm.goto("/ledger.html#/parties");
+		await expect(gm.locator("#player-name")).toBeVisible();
+	}
+	await gm.goto(party);
+	const places = await gm.evaluate(() => window.places);
+	expect(places.length).toBeGreaterThan(0);
+	expect([...new Set(places)]).toHaveLength(1);
+});
+
 test("the player joins with the link, and makes the character on the way", async () => {
 	await player.goto(link);
 	await player.getByRole("link", {name: "New character"}).click();

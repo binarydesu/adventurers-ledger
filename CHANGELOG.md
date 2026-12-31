@@ -58,6 +58,7 @@
 
 **Fixed**
 
+- Page of a party: the buttons stay in their place while the page loads. Before, a click in the first moment could go wrong.
 - Companions: the armor class and the hit points come from the character when the stat block has a formula, such as "13 plus your Wisdom modifier" or "5 + five times your ranger level". They grow with the level. For a creature of a spell, you choose the level of the spell and the variant on its card. This works for both rules versions, for partner content and for homebrew. A formula that is not clear stays a text, and you type the value. A companion from before keeps its number, and a button takes the calculated one.
 - Companions: the attack bonus, the damage and the save DC of a companion come from the character too, such as "your spell attack modifier", "1d8 + PB" or "1d6 + 4 + the spell's level". You can roll these attacks from the card. An attack with a part that is not clear stays a text.
 - Attacks of companions and beast forms: extra damage under a condition, such as "if the target is prone", has its own line with the condition. Before, each hit added it. If the damage can have one of several types, the attack no longer names the first or the last of them only.

@@ -91,7 +91,7 @@ export function PartyPage ({id, view}) {
 	const [saving, setSaving] = useState(false);
 	const [levels, setLevels] = useState(false);
 	const settingsSeen = useRef(false); // the list of the books is large, so the settings load with the first visit
-	const [table, setTable] = useTable(id);
+	const [table, setTable, tableAsked] = useTable(id);
 	const {party, setParty, log, addRoll, treasury, showTreasury, fight, load, error, connected} = usePartyData(id);
 	const firstOwn = party?.myCharacters[0] || null;
 	useEffect(() => {
@@ -102,7 +102,8 @@ export function PartyPage ({id, view}) {
 	}, [party?.id, party?.role, party?.name, firstOwn, setRollTarget]);
 	const clocks = useClocks(id);
 	const sidekicks = useSidekicks(id);
-	if (!party) return <PageWait error={error} retry={load} />;
+	// The table and the clocks stand above the buttons. If they came later, a button would move away under the finger.
+	if (!party || !tableAsked || !clocks.list) return <PageWait error={error} retry={load} />;
 	const isDm = party.role === "dm";
 	if (view === "settings") settingsSeen.current = true;
 	const save = async list => {
