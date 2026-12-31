@@ -242,7 +242,7 @@ The workflows in `.github/workflows` run only on GitHub. GitLab does not read th
 
 If you use the workflows on GitHub, know these things:
 
-- `ci.yml` starts on a push to the branch `main` and on each pull request.
+- `ci.yml` starts on a push to the branch `main` and on each pull request. Each edition has a job of its own in each browser, and no job waits for another one. If one job fails, "Re-run failed jobs" repeats only this job.
 - A test can fail only now and then. Then start `ci.yml` by hand and type a part of the name of its file into the field `repeat`, for example `evening`. The run repeats only these tests of the static edition, 30 times in Firefox and 30 times in WebKit. When an evening fails, the message has the data of both browsers and the messages of their connection.
 - `release.yml` starts on a tag `v*`, or by hand on the branch `main`. By hand, it takes the version from `package.json` and stops when the tag exists. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
 - `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
