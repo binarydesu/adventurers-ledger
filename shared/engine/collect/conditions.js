@@ -1,10 +1,10 @@
 // What the conditions of a character do now. An immunity takes a condition's effect away, and a condition such as
 // Petrified gives defenses of its own.
 import {displayName, lc} from "../../util.js";
-import {CONDITION_RULES} from "../curated.js";
 import {clampInt} from "../numbers.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {conditionRules} from "../roll-mods.js";
+import {ruleFor} from "../rule-differences.js";
 
 const EXHAUSTION = "exhaustion";
 const idOf = key => lc(String(key).split("|")[0]);
@@ -19,7 +19,7 @@ export function readConditions ({char: {state}, idx, ruleset}, lasting) {
 	const nameOf = key => idx.conditions?.get(key)?.name || displayName(String(key).split("|")[0]);
 	const keys = Array.isArray(state?.conditions) ? state.conditions : [];
 	const isImmune = key => lasting.conditionImmune.has(idOf(key));
-	const table = CONDITION_RULES[ruleset] || CONDITION_RULES["2024"];
+	const table = ruleFor(ruleset, "conditions");
 	for (const key of keys.filter(one => !isImmune(one) && Object.hasOwn(table, idOf(one)))) {
 		const rule = table[idOf(key)];
 		for (const kind of DEFENSE_KINDS) for (const value of rule[kind] || []) lasting.addDefense(kind, value, nameOf(key));

@@ -1,4 +1,5 @@
 // The hit points of a character: what a level gives without a roll, the maximum and the hit dice.
+import {ruleFor} from "./rule-differences.js";
 
 /** The fixed value of the rules for a hit die: 5 for a d8. */
 export const averageHp = faces => Math.floor(faces / 2) + 1;
@@ -16,7 +17,7 @@ export function hitPoints ({hpLevelRolls, mod, effects, classes, totalLevel, rul
 	}
 	total += modifier("hp");
 	const atLeastOne = n => Math.max(totalLevel ? 1 : 0, n);
-	const halved = ruleset === "2014" && exhaustion >= 4;
+	const halved = exhaustion >= ruleFor(ruleset, "exhaustion").halfHitPoints;
 	return {max: atLeastOne(halved ? Math.floor(total / 2) : total), whole: atLeastOne(total), levels: hpLevelRolls};
 }
 

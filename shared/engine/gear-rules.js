@@ -3,6 +3,7 @@
 import {sentenceReader} from "./feature-text.js";
 import {isArmor, isShield, itemLabel, itemTypeCode, propertyCodes} from "./items.js";
 import {itemValues} from "./item-values.js";
+import {ruleFor} from "./rule-differences.js";
 
 export const ARMOR_KINDS = {__proto__: null, LA: "light", MA: "medium", HA: "heavy"};
 /** The score that a heavy weapon needs in the 2024 rules. */
@@ -47,7 +48,7 @@ export function armorMods ({inventory, prof, ruleset, named}) {
 	const ignored = [];
 	const add = ({item}, note, targets) => mods.push({name: itemLabel(item), source: "gear", note, targets, mode: "disadvantage"});
 	if (lacks.armor) add(armor, "untrained", ["str", "dex"].flatMap(withAbility));
-	if (lacks.shield && ruleset === "2014") add(shield, "untrained", ["str", "dex"].flatMap(withAbility));
+	if (lacks.shield && ruleFor(ruleset, "untrainedShield").givesDisadvantage) add(shield, "untrained", ["str", "dex"].flatMap(withAbility));
 	if (armor?.item.stealth === true && !quietLines(armor.item.entries).length) {
 		const by = quietFeature(named, ARMOR_KINDS[itemTypeCode(armor.item)]);
 		if (by) ignored.push({name: itemLabel(armor.item), note: "armorStealth", by: [by.name]});
@@ -58,7 +59,7 @@ export function armorMods ({inventory, prof, ruleset, named}) {
 
 /** Why a character is not fit for a heavy weapon: "heavySize", "heavyStr" or "heavyDex", or null. */
 function heavyReason ({ruleset, size, scores}, isRanged) {
-	if (ruleset !== "2024") return SMALL_SIZES.includes(size) ? "heavySize" : null;
+	if (ruleFor(ruleset, "heavyWeaponsNeed") === "size") return SMALL_SIZES.includes(size) ? "heavySize" : null;
 	const [ability, note] = isRanged ? ["dex", "heavyDex"] : ["str", "heavyStr"];
 	return (scores[ability] || 0) < HEAVY_SCORE ? note : null;
 }

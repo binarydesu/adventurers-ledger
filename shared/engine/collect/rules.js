@@ -6,6 +6,7 @@ import {moreAbilities, RAISED_BY_LEVELS} from "../more-abilities.js";
 import {entryFits, spellFitsRuleset} from "../rules-version.js";
 import {skillsOf} from "../skills.js";
 import {makeSourceFilter} from "../sources.js";
+import {ruleFor} from "../rule-differences.js";
 
 /**
  * The rules. Nothing changes them during an evaluation.
@@ -62,5 +63,5 @@ export function rulesOf (char, idx, {sourcePolicy, form = null} = {}) {
 	};
 }
 
-/** Whether a feature is of the species, which the form of the 2024 rules takes away. */
-export const isLostInForm = ({form, ruleset}, feature) => Boolean(form) && ruleset === "2024" && feature.origin?.type === "species";
+/** Whether a feature is of the species, which the form can take away. */
+export const isLostInForm = ({form, ruleset}, feature) => Boolean(form) && !ruleFor(ruleset, "wildShape").keepsSpecies && feature.origin?.type === "species";

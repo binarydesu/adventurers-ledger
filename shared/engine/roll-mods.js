@@ -1,8 +1,8 @@
 // What changes a roll besides the numbers of the sheet: effects that are on, such as "+1d4 on saves", and conditions,
 // such as disadvantage on attacks. `rollMods` lists them for a character, and `adjustRoll` applies them to one roll.
 import {DICE_LIMITS, criticalDice, parseDice} from "../dice.js";
-import {CONDITION_RULES, exhaustionRule} from "./curated.js";
 import {named} from "./parts.js";
+import {ruleFor} from "./rule-differences.js";
 
 /**
  * The targets of an effect that can take a die: rolls. All targets of the effects that a player makes are in MOD_TARGETS_RE of
@@ -46,13 +46,13 @@ export const exhaustionName = level => `Exhaustion ${level}`;
 
 /** The rules of the conditions that are on, each with its name: [{name, rule}]. A condition without a row is left out. */
 export function conditionRules (state, ruleset, nameOf = key => key) {
-	const table = CONDITION_RULES[ruleset] || CONDITION_RULES["2024"];
+	const table = ruleFor(ruleset, "conditions");
 	const out = [];
 	for (const key of Array.isArray(state?.conditions) ? state.conditions : []) {
 		const id = String(key).split("|")[0].toLowerCase();
 		if (Object.hasOwn(table, id)) out.push({name: nameOf(key), rule: table[id]});
 	}
-	const tired = exhaustionRule(ruleset, state?.exhaustion || 0);
+	const tired = state?.exhaustion >= 1 ? ruleFor(ruleset, "exhaustion").modes(state.exhaustion) : null;
 	if (tired) out.push({name: exhaustionName(state.exhaustion), rule: tired});
 	return out;
 }

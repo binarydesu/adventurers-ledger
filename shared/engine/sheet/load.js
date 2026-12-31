@@ -3,6 +3,7 @@
 import {clampInt, sum} from "../numbers.js";
 import {named as part} from "../parts.js";
 import {inventoryWeight} from "./inventory.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** How much a creature carries, by its size. The size comes from the data. `__proto__: null` keeps "constructor" and the like out. */
 const SIZE_LOADS = {__proto__: null, T: 0.5, S: 1, M: 1, L: 2, H: 4, G: 8};
@@ -49,7 +50,7 @@ const HEAVY_TARGETS = ["str", "dex", "con"].flatMap(ability => [`check.${ability
 
 /** What the load does with the variant of the 2014 rules: {name, slower, mods}, or null. The things of a form have no weight. */
 export function encumbrance (facts) {
-	if (facts.ruleset !== "2014" || facts.variants.encumbrance !== "on" || facts.form) return null;
+	if (!ruleFor(facts.ruleset, "hasEncumbrance") || facts.variants.encumbrance !== "on" || facts.form) return null;
 	const {weight, capacity} = carriedLoad(facts);
 	const step = ENCUMBRANCE.find(({share}) => weight > capacity * share);
 	if (!step) return null;

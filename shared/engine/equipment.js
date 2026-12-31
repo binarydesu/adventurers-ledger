@@ -8,6 +8,7 @@ import {newItemId} from "./item-id.js";
 import {removeEntries} from "./bags.js";
 import {MAX_ENTRIES, unpackNew} from "./packs.js";
 import {pay, walletCp} from "./shop.js";
+import {ruleFor} from "./rule-differences.js";
 
 /**
  * Normalise startingEquipment into "lines"; each line has options (A/B/C...), each option a list of grants.
@@ -126,7 +127,7 @@ export function toolPicks (idx, ruleset, source, choices, type) {
 			if (!own.length) return;
 			const isOneTool = new Set(own.map(toolName)).size === 1;
 			const item = own.find(key => key === tools.get(toolName(key))) || own[0];
-			out[`${line.id}:${oi}:${gi}`] = {item, fixed: ruleset === "2024" && isOneTool};
+			out[`${line.id}:${oi}:${gi}`] = {item, fixed: ruleFor(ruleset, "startingToolIsFixed") && isOneTool};
 		}));
 	}
 	return out;

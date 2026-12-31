@@ -2,6 +2,7 @@
 
 import {lc} from "../util.js";
 import {hasWords} from "./held.js";
+import {ruleFor} from "./rule-differences.js";
 
 const EPIC_BOON_LEVEL = 19;
 
@@ -36,7 +37,7 @@ const allAtLeast = (wanted, scores) => Object.entries(wanted).every(([ability, s
 /** 2014 "the ability to cast at least one spell" is also met by species or feat spells. */
 function castsSpells (sheet, {spellcasting}) {
 	if (sheet.spellcasting?.classes?.length) return true;
-	return Boolean(spellcasting) && sheet.ruleset === "2014" && sheet.spellcasting?.other?.length > 0;
+	return Boolean(spellcasting) && ruleFor(sheet.ruleset, "anySpellMakesCaster") && sheet.spellcasting?.other?.length > 0;
 }
 
 const listOf = value => (Array.isArray(value) ? value : [value]);

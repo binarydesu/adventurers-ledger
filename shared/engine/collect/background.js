@@ -3,6 +3,7 @@ import {ABILITIES, entKey, lc} from "../../util.js";
 import {backgroundSentences} from "../background-texts.js";
 import {flexibleAbility} from "../data-index.js";
 import {languageOptions} from "./language-options.js";
+import {ruleFor} from "../rule-differences.js";
 
 const isNamedFeature = ent => Boolean(ent?.name) && /^feature/i.test(ent.name);
 const isFeature = ent => Boolean(ent?.data?.isFeature) || isNamedFeature(ent);
@@ -47,7 +48,7 @@ export function addBackground ({rules, notes, decisions, features, increases, gr
 	const idPrefix = "bg";
 	// 2024 rules with a background from an older book: it gives the 2024 ability increases (any three
 	// abilities) and an Origin feat (PHB 2024, "Backgrounds and Species from Older Books").
-	const isOlder = ruleset === "2024" && !bg.ability && !bg._custom;
+	const isOlder = ruleFor(ruleset, "abilityIncreasesFrom") === "background" && !bg.ability && !bg._custom;
 	const originFeat = [{anyFromCategory: {category: ["O"], count: 1}}];
 	increases.add(isOlder ? flexibleAbility(ABILITIES) : bg.ability, idPrefix, origin);
 	notes.addChecked(bg);
@@ -57,20 +58,22 @@ export function addBackground ({rules, notes, decisions, features, increases, gr
 	if (!hasMixed) grants.addFromText({name: bg.name, entries: backgroundSentences(bg)}, idPrefix, origin);
 	featQueue.addGranted(isOlder && !bg.feats ? originFeat : bg.feats, idPrefix, origin, 1);
 	optionPools.open(bg, idPrefix, level, origin);
-	if (bg._custom && ruleset === "2014") chooseFeature(idPrefix, origin, {rules, decisions, features});
+	if (bg._custom && ruleFor(ruleset, "customBackgroundHasFeature")) chooseFeature(idPrefix, origin, {rules, decisions, features});
 	spells.add(bg.additionalSpells, idPrefix, origin, {level, entries: bg.entries});
 	if (!bg._custom) addFeatures((bg.entries || []).filter(isNamedFeature), bg.source, origin, features);
 	return bg;
 }
 
-/** 2024 rules: every character knows Common plus two standard languages (PHB 2024, step 2). */
+/** The languages that every character has: with the 2024 rules Common and two standard languages (PHB 2024, step 2). */
 export function addCreationLanguages ({rules, decisions, proficiencies}) {
-	if (rules.ruleset !== "2024") return;
-	proficiencies.grant("language", "common", {origin: {type: "rules"}});
+	const languages = ruleFor(rules.ruleset, "creationLanguages");
+	if (!languages) return;
+	const {known, kind, count} = languages;
+	proficiencies.grant("language", known, {origin: {type: "rules"}});
 	const id = "origin:languages";
 	const origin = {type: "background", name: "Languages"};
-	const options = languageOptions(rules, "standard");
-	const given = options.filter(o => o.value === "common").map(o => o.value);
-	const picked = decisions.choose({id, type: "pick", count: 2, params: {count: 2}, labelKey: "choice.language", origin, options, given});
+	const options = languageOptions(rules, kind);
+	const given = options.filter(o => o.value === known).map(o => o.value);
+	const picked = decisions.choose({id, type: "pick", count, params: {count}, labelKey: "choice.language", origin, options, given});
 	for (const language of picked) proficiencies.grant("language", language, {id, origin});
 }

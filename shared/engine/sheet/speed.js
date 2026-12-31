@@ -1,11 +1,11 @@
 // The speeds of a character: from the species, features, items and exhaustion.
 import {unarmoredMovement} from "../class-table.js";
-import {exhaustionLoss} from "../curated.js";
 import {isArmor, isShield, itemLabel, itemTypeCode} from "../items.js";
 import {dataNumber} from "../numbers.js";
 import {labeled, named as part, shownParts, totalOf} from "../parts.js";
 import {exhaustionName} from "../roll-mods.js";
 import {lc} from "../../util.js";
+import {exhaustionLoss, ruleFor} from "../rule-differences.js";
 
 const OTHER_KINDS = ["burrow", "climb", "fly", "swim"];
 const DEFAULT_WALK = 30;
@@ -45,8 +45,7 @@ function keepFromBelowZero (parts) {
 
 /** The armor that is too heavy for the character, as a part with what it takes from the speed, or a part without a value. */
 function heavyArmorPart ({ruleset, species, scores}, heavy) {
-	// A dwarf of the 2014 rules is never too weak for armor.
-	const isExempt = ruleset === "2014" && lc(species?.name).includes("dwarf");
+	const isExempt = ruleFor(ruleset, "neverSlowedByArmor")(lc(species?.name));
 	const isTooHeavy = heavy && Number(heavy.strength) > (scores.str || 0) && !isExempt;
 	return part(heavy ? itemLabel(heavy) : null, isTooHeavy ? -TOO_HEAVY : 0);
 }
@@ -99,7 +98,7 @@ function withMore (speeds, {baseSpeed, textSpeeds}, more) {
  * What changes the other speeds for a time. In the 2024 rules, an increase or a decrease of the speed for a time counts for
  * each special speed too. The 2014 rules have no such rule.
  */
-const forOtherSpeeds = ({ruleset}, forTime) => (ruleset === "2024" ? forTime : 0);
+const forOtherSpeeds = ({ruleset}, forTime) => (ruleFor(ruleset, "timedSpeedForAllKinds") ? forTime : 0);
 
 /** The lowest speed that an effect leaves at most: {name, feet}. */
 const lowestLimit = effects => effects.filter(({rule}) => rule.speedAtMost).map(({rule, named: {name}}) => ({name, feet: rule.speedAtMost}))
@@ -137,8 +136,9 @@ function wholeSpeeds (facts) {
 function tiredSpeed (value, ruleset, exhaustion) {
 	const less = exhaustionLoss(ruleset, exhaustion).speed;
 	if (less) return Math.max(0, value - less);
-	if (ruleset !== "2014" || exhaustion < 2) return value;
-	return exhaustion >= 5 ? 0 : Math.floor(value / 2);
+	const {halfSpeed, noSpeed} = ruleFor(ruleset, "exhaustion");
+	if (exhaustion >= noSpeed) return 0;
+	return exhaustion >= halfSpeed ? Math.floor(value / 2) : value;
 }
 
 /**

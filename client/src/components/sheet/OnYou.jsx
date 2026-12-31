@@ -15,7 +15,7 @@ import {activeStates} from "./States.jsx";
 import {endWildShape} from "@shared/engine/companions.js";
 import {setConcentration} from "@shared/engine/concentration.js";
 import {conditionName, conditionTone} from "@shared/engine/conditions.js";
-import {exhaustionLoss} from "@shared/engine/curated.js";
+import {exhaustionLoss} from "@shared/engine/rule-differences.js";
 import {masteryTone} from "@shared/engine/mastery-rules.js";
 import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {effectTone, exhaustionName} from "@shared/engine/roll-mods.js";

@@ -3,8 +3,8 @@
 import {crToNumber} from "../util.js";
 import {cryptoRandInt} from "../dice.js";
 import {isNewerBook} from "./rules-version.js";
+import {ruleFor} from "./rule-differences.js";
 
-export const DIFFICULTIES = {2024: ["low", "moderate", "high"], 2014: ["easy", "medium", "hard", "deadly"]};
 export const SHAPES = ["boss", "minions", "pair", "squad", "horde"];
 /** What a group of monsters without a treasure entry in the data does not carry. */
 const EMPTY_HANDED = new Set(["beast", "ooze", "plant"]);
@@ -33,7 +33,7 @@ export function groupFactor (tables, count, characters) {
 export function budgets (tables, ruleset, levels) {
 	const table = tables?.budget?.[ruleset];
 	if (!table || !levels.length) return null;
-	return DIFFICULTIES[ruleset].map((id, i) => ({id, xp: sum(levels.map(level => table[Math.max(1, Math.min(20, level)) - 1][i]))}));
+	return ruleFor(ruleset, "difficulties").map((id, i) => ({id, xp: sum(levels.map(level => table[Math.max(1, Math.min(20, level)) - 1][i]))}));
 }
 
 /** [average level of the group, share of the character levels], the highest level first. Below them, a quarter counts. */
@@ -63,13 +63,12 @@ export function assess ({levels, monsters, ruleset, tables}) {
 	const xpOf = xpTable(tables);
 	const count = sum(monsters.map(m => m.count));
 	const xp = sum(monsters.map(m => (xpOf(m.cr) ?? 0) * m.count));
-	const factor = ruleset === "2014" ? groupFactor(tables, count, levels.length) : 1;
+	const factor = ruleFor(ruleset, "crowdsCountMore") ? groupFactor(tables, count, levels.length) : 1;
 	const adjusted = Math.round(xp * factor);
 	const limits = tables?.xp ? budgets(tables, ruleset, levels) : null;
 	let rating = null;
 	if (limits && count) {
-		// 2024: a budget is the most that a difficulty can have. 2014: a threshold is where a difficulty starts.
-		if (ruleset === "2024") rating = limits.find(b => adjusted <= b.xp)?.id ?? "over";
+		if (ruleFor(ruleset, "budgetIs") === "end") rating = limits.find(b => adjusted <= b.xp)?.id ?? "over";
 		else rating = limits.findLast(b => adjusted >= b.xp)?.id ?? "trivial";
 	}
 	return {
@@ -155,7 +154,7 @@ function groupsOf (shape, size, rand) {
 function spanOf (limits, difficulty, ruleset) {
 	const at = limits.findIndex(b => b.id === difficulty);
 	if (at < 0) return null;
-	if (ruleset === "2024") return {min: at ? limits[at - 1].xp + 1 : 1, max: limits[at].xp, aim: limits[at].xp};
+	if (ruleFor(ruleset, "budgetIs") === "end") return {min: at ? limits[at - 1].xp + 1 : 1, max: limits[at].xp, aim: limits[at].xp};
 	const max = limits[at + 1] ? limits[at + 1].xp - 1 : Math.round(limits[at].xp * 1.3);
 	return {min: limits[at].xp, max, aim: Math.round((limits[at].xp + max) / 2)};
 }
@@ -181,7 +180,7 @@ export function suggestEncounters ({pool, levels, tables, ruleset, difficulty, s
 	for (let tries = 0; tries < 150 && out.length < n; tries++) {
 		const form = shape || pick(SHAPES);
 		const groups = groupsOf(form, levels.length, rand);
-		const factor = ruleset === "2014" ? groupFactor(tables, sum(groups.map(g => g.count)), levels.length) : 1;
+		const factor = ruleFor(ruleset, "crowdsCountMore") ? groupFactor(tables, sum(groups.map(g => g.count)), levels.length) : 1;
 		const monsters = [];
 		for (const g of groups) {
 			const lead = monsters[0];

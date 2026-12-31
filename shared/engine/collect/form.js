@@ -9,6 +9,7 @@ import {effectOf} from "../text-effects.js";
 import {castsInForm, formValues} from "../form-values.js";
 import {isLostInForm} from "./rules.js";
 import {giveValues} from "./states.js";
+import {ruleFor} from "../rule-differences.js";
 
 const SENSE = /\b(blindsight|darkvision|tremorsense|truesight)\s+(\d{1,4})/gi;
 const PHYSICAL = ["str", "dex", "con"];
@@ -64,7 +65,7 @@ export function enterForm (collectors, inventory) {
 	const {rules, values} = collectors;
 	const {form: stat, ruleset} = rules;
 	if (!stat) return null;
-	values.leaveBody({keepsSpecies: ruleset === "2014"});
+	values.leaveBody(ruleFor(ruleset, "wildShape"));
 	takeBody(values, stat);
 	const texts = textsAboutForms(collectors, inventory);
 	for (const {name, values: given} of texts) giveValues(values, name, given);

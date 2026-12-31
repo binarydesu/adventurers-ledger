@@ -1,6 +1,7 @@
 // The languages that a character can choose. `rules` is what `rulesOf` gives.
 import {displayName, lc} from "../../util.js";
 import {bookVersion, fitsRuleset, isNewerBook} from "../rules-version.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** The languages that only a feature of a class teaches. */
 const SECRET = ["druidic", "thieves' cant"];
@@ -62,7 +63,7 @@ function groupOf (rules, language) {
 	if (groupOfSource(rules, language) === "homebrew") return "homebrew";
 	if (language.type === "standard") return "standard";
 	if (!isSpecial(language)) return "other";
-	return rules.ruleset === "2024" ? "rare" : "exotic";
+	return ruleFor(rules.ruleset, "uncommonLanguages");
 }
 
 /** Whether the rules give a language of a group only with the permission of the DM. */

@@ -5,6 +5,7 @@ import {ABILITIES, displayName} from "../util.js";
 import {canRitual} from "./casting.js";
 import {chargeId} from "./counters.js";
 import {allTexts, plainTexts, READING, sentencesOf} from "./feature-text.js";
+import {ruleFor} from "./rule-differences.js";
 
 // -------------------------------------------------------------------------------------------------
 // Casting time
@@ -253,7 +254,7 @@ function namedEntry (node, name, depth = 0) {
  * text. The data has no field for either, so the names of the features and their texts say it.
  */
 export function ritualRule (ruleset, features) {
-	if (ruleset === "2024") return namedEntry(features, "Ritual Adept") ? "book" : "listed";
+	if (!ruleFor(ruleset, "ritualsNeedFeature")) return namedEntry(features, "Ritual Adept") ? "book" : "listed";
 	const text = namedEntry(features, "Ritual Casting");
 	if (!text) return null;
 	return /spellbook/i.test(plainTexts(text.entries).join(" ")) ? "book" : "listed";

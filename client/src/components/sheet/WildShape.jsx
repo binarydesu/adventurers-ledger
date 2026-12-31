@@ -18,6 +18,7 @@ import {wildShapeInfo, formProblems, startWildShape, endWildShape, damageWildSha
 import {MonsterBrowser} from "../MonsterBrowser.jsx";
 import {FavoriteMonsters} from "./FavoriteMonsters.jsx";
 import {MonsterActions} from "./MonsterActions.jsx";
+import {ruleFor} from "@shared/engine/rule-differences.js";
 
 const PROBLEM_KEYS = {type: "comp.ws.problem.type", cr: "comp.ws.problem.cr", fly: "comp.ws.problem.fly", swim: "comp.ws.problem.swim"};
 
@@ -31,11 +32,11 @@ function limitText (info, t) {
 }
 
 /**
- * Whether the hit points of a form are a pool of their own: the last choice of the player, for the next form and for the favorites. In
- * the 2014 rules they are, and in 2024 the character keeps its own hit points.
+ * Whether the hit points of a form are a pool of their own: the last choice of the player, for the next form and for the favorites. The
+ * first choice is the one of the rules version.
  */
 const poolKey = ruleset => (ruleset === "2024" ? "ledger.formPool.2024" : "ledger.formPool");
-const hasOwnPool = ruleset => storage.get(poolKey(ruleset), ruleset !== "2024") !== false;
+const hasOwnPool = ruleset => storage.get(poolKey(ruleset), ruleFor(ruleset, "wildShape").hasOwnHitPoints) !== false;
 const formHp = m => Math.max(0, Math.min(9999, m.hp ?? 1));
 /** The counter of Wild Shape, or undefined when the character can change without a limit. */
 const wildShapeUses = (result, info) => countersNamed(result.sheet.resources, info.name || "Wild Shape").find(r => !r.unlimited);

@@ -25,6 +25,7 @@ import {attackFacts} from "../turn-attacks.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
 import {abilityPart} from "./form.js";
 import {entKey, lc} from "../../util.js";
+import {ruleFor} from "../rule-differences.js";
 
 const MELEE_REACH = 5;
 
@@ -39,7 +40,7 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const isArmored = equipped.some(({item}) => isArmor(item) || isShield(item));
 	const partsOf = field => shownParts(effects.map(({rule, named: {name}}) => part(name, rule[field] || 0)));
-	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleset === "2024" || itemTypeCode(item) === "M");
+	const isLight = item => isWeapon(item) && propertyCodes(item).includes("L") && (ruleFor(ruleset, "lightRangedWeapons") || itemTypeCode(item) === "M");
 	return {
 		isArmored,
 		hasEmptyHands: !equipped.some(({item}) => isWeapon(item) || isShield(item)),
@@ -64,17 +65,19 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		changedDie: id => (boosts.get(id) || []).find(one => one.die)?.die,
 		/** What gives the weapon another ability or the proficiency: [{name, ability, canUse}]. */
 		abilities: id => (boosts.get(id) || []).filter(one => one.ability),
-		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
-		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
+		/** A bonus such as the one of a rage. */
+		ofStrength: (ability, isRanged = false) => (ability === "str" && (!isRanged || ruleFor(ruleset, "rageDamageAtRange")) ? partsOf("strengthDamage") : []),
 	};
 }
 
 
 function isMonkWeapon (item, properties, ruleset) {
 	if (itemTypeCode(item) !== "M") return false;
-	const [isSimple, isMartial] = [item.weaponCategory === "simple", item.weaponCategory === "martial"];
-	if (ruleset === "2024") return isSimple || (isMartial && properties.includes("L"));
-	return (isSimple && !properties.includes("2H") && !properties.includes("H")) || ruleNames(item).includes("shortsword");
+	return ruleFor(ruleset, "isMonkWeapon")({
+		isSimple: item.weaponCategory === "simple", isMartial: item.weaponCategory === "martial",
+		isLight: properties.includes("L"), isHeavy: properties.includes("H"), isTwoHanded: properties.includes("2H"),
+		isShortsword: ruleNames(item).includes("shortsword"),
+	});
 }
 
 /**

@@ -2,6 +2,7 @@
 // facts with the body of the form.
 import {labeled, named as part, totalOf} from "../parts.js";
 import {abilityMod} from "../../util.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** The custom modifiers of the player for these are about the own body and its armor. Effects count in a form too. */
 const OF_BODY = ["ac", "speed"];
@@ -13,7 +14,7 @@ const OF_BODY = ["ac", "speed"];
 export function factsInForm (facts) {
 	const {form, ruleset, scores, mod, modifierParts, effectParts} = facts;
 	if (!form) return facts;
-	const keeps = origin => ruleset === "2014" || origin !== "species";
+	const keeps = origin => ruleFor(ruleset, "wildShape").keepsSpecies || origin !== "species";
 	const body = Object.fromEntries(Object.entries(form.scores).map(([ability, score]) => [ability, abilityMod(score)]));
 	return {
 		...facts,

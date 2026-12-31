@@ -22,7 +22,6 @@ import {rulesOf} from "./collect/rules.js";
 import {addSpecies} from "./collect/species.js";
 import {addStates, giveValues} from "./collect/states.js";
 import {findSpell} from "./collect/spell-search.js";
-import {exhaustionLoss} from "./curated.js";
 import {pickExpertise} from "./expertise.js";
 import {armorMods} from "./gear-rules.js";
 import {isArmor} from "./items.js";
@@ -34,6 +33,7 @@ import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
+import {exhaustionLoss} from "./rule-differences.js";
 
 /** How many times the engine reads the Pools that late feats open. */
 const LATE_ROUNDS = 20;

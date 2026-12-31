@@ -227,9 +227,9 @@ The other tables work in the same way:
 | `AC_FORMULAS` | Other ways to compute the armor class |
 | `FEATURE_MODES` | A choice that the player changes during play |
 | `SPELL_EFFECTS` | Effects such as Bless |
-| `CONDITION_RULES` | What a condition does to rolls |
 
-If a rule is different in 2014 and 2024, set `ruleset`, and write a test for each of the two.
+If a feature is different in 2014 and 2024, set `ruleset`. If a rule is different, add a question with both answers to
+`shared/engine/rule-differences.js`, and ask it with `ruleFor`. It has the conditions and exhaustion too. Write a test for each of the two.
 
 If the engine must read a new field of the data, look at `evaluate` in `evaluate.js`. This function calls all parts in their order. The parts are in `shared/engine/collect`, and
 `grants.js` there reads the fields that all kinds of entries share.

@@ -26,6 +26,7 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 
 | You want to change | Look here |
 |---|---|
+| A rule that is different in 2014 and 2024 | `shared/engine/rule-differences.js` |
 | Which entries and books belong to the 2014 or the 2024 rules | `shared/engine/rules-version.js` and `core-books.js` |
 | A rule or a number on the sheet | `shared/engine`, entry point `evaluate.js` |
 | A page | `client/src/pages` and `client/src/components` |

@@ -12,6 +12,7 @@ import {fillPlaceholders} from "./item-text.js";
 import {isCoreBook} from "./core-books.js";
 import {fitsRuleset} from "./rules-version.js";
 import {makeSourceFilter} from "./sources.js";
+import {ruleFor} from "./rule-differences.js";
 
 /** "M|XPHB" -> "M" */
 export function itemTypeCode (item) {
@@ -260,13 +261,8 @@ export function weaponKinds (weapons) {
 
 /** Weapons a character could use with Weapon Mastery (base weapons that have a mastery property). */
 export function masteryWeapons (idx, ruleset) {
-	const out = [];
-	for (const it of idx.baseitems.values()) {
-		if (!Array.isArray(it.mastery) || !it.mastery.length) continue;
-		if (ruleset === "2014") continue;
-		out.push(it);
-	}
-	return out.sort((a, b) => a.name.localeCompare(b.name));
+	if (!ruleFor(ruleset, "hasWeaponMasteries")) return [];
+	return [...idx.baseitems.values()].filter(it => Array.isArray(it.mastery) && it.mastery.length).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Tool items by category for proficiency choices: [{name (lower case), item}], sorted by name. */

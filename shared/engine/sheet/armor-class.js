@@ -8,6 +8,7 @@ import {coverParts} from "./cover.js";
 import {formArmor} from "./form.js";
 import {labeled, named as part, shownParts, totalOf} from "../parts.js";
 import {lc} from "../../util.js";
+import {ruleFor} from "../rule-differences.js";
 
 /** The most that Dexterity adds to medium armor. */
 const MEDIUM_DEX = 2;
@@ -22,7 +23,7 @@ function wornGear ({inventory, prof, ruleset}) {
 	const shield = equipped.find(i => isShield(i.item));
 	const others = equipped.filter(i => i !== armor && i !== shield && i.active)
 		.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)));
-	const canUse = ruleset !== "2024" || prof.armor.has("shield");
+	const canUse = ruleFor(ruleset, "untrainedShield").givesArmorClass || prof.armor.has("shield");
 	const shieldBonus = shield ? (canUse ? Number(shield.item.ac) || 2 : 0) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
 	const parts = [part(shield ? itemLabel(shield.item) : null, shieldBonus), ...others.map(({item}) => part(itemLabel(item), itemBonus(item, "bonusAc")))];
 	return {armor, shield, parts};
@@ -87,7 +88,7 @@ function armorWarnings (gear, forbiddenBy, {prof, ruleset}) {
 	const warnings = [];
 	if (forbiddenBy) warnings.push({key: "warn.armorForbidden", params: {name: forbiddenBy.name, item: armor.item.name}});
 	if (lacks.armor) warnings.push({key: "warn.armorProficiency", params: {item: armor.item.name}});
-	if (lacks.shield) warnings.push({key: ruleset === "2024" ? "warn.shieldNoTraining" : "warn.shieldProficiency", params: {}});
+	if (lacks.shield) warnings.push({key: ruleFor(ruleset, "untrainedShield").warning, params: {}});
 	return warnings;
 }
 
