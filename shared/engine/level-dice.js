@@ -69,6 +69,7 @@ export function laterDice (lines, base = null) {
 /** A sentence about the damage of the weapon in a later paragraph, such as "This increases to 1d6 at 5th level". */
 const OF_THE_DAMAGE = new RegExp([
 	"\\b(?:this|the|your) (?:unarmed strike )?(?:damage|die|d\\d{1,3})\\b", "\\bdamage die\\b",
+	"\\bthe damage your unarmed strikes (?:do|deal)\\b", "^, increasing to\\b",
 	"\\b(?:this|it) (?:increases|becomes|changes) (?:to )?(?:an? )?\\d{0,2}d\\d", IN_PLACE.source,
 ].join("|"), "i");
 /** What shows that a paragraph is about another thing. */
@@ -91,11 +92,15 @@ const EMPTY_HANDS = new RegExp([
 	// "If you aren't wielding any weapons or a shield when you make the attack roll, the d6 becomes a d8."
 	"^(?:if|when) you (?:(?:aren't|are not) (?:holding|wielding) any weapons or a shield when you make the attack roll",
 	// "If you strike with two free hands, the d6 becomes a d8", "If you have two free hands, the d4 damage die becomes a d6"
-	"|(?:strike with|have) two free hands), (?:the|their|its|your) d\\d{1,3} (?:damage die )?becomes an? (?<die>d\\d{1,3})\\b",
+	"|(?:strike with|have) two free hands(?: when making an unarmed strike)?), "
+	+ "(?:the|their|its|your|this) 1?d\\d{1,3} (?:damage die )?becomes an? (?<die>d\\d{1,3})\\b",
 ].join(""), "i");
 
 /** "At 6th level, the die increases to a d6, or a d8 when you aren't wielding any weapons or a shield" */
-const OR_EMPTY_HANDS = /\bor (?:an? )?(?<die>\d{0,2}d\d{1,3}) when you (?:aren't|are not) (?:holding|wielding) any weapons(?: or a shield)?\b/i;
+const OR_EMPTY_HANDS = /\bor (?:an? )?(?<die>\d{0,2}d\d{1,3}) (?:when|if) you (?:aren't|are not) (?:holding|wielding) any weapons(?: or a shield)?\b/i;
+
+/** The words behind a damage without "or a d10 if you aren't wielding any weapons or a shield", because this is no limit of the damage. */
+export const withoutEmptyHands = words => words.replace(OR_EMPTY_HANDS, "");
 
 /** The larger die of a strike with empty hands at a level, or null. */
 export function emptyHandsDie (lines, level) {

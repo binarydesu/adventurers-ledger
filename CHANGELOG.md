@@ -34,6 +34,7 @@
 - Sheet: more features of subclasses count: Stormborn, Holy Nimbus, Living Legend and Bond of Fang and Scale are switches, Saint of Forge and Fire counts in heavy armor, and the reach of Demiurgic Colossus is right. This works for both rules versions and for homebrew.
 - Sheet: Manifest Mind, Spell-Storing Item and Lunar Embodiment have counters.
 - Sheet: about 60 more features of homebrew have counters, with texts such as "regain all uses after a long rest".
+- Sheet: the damage die of the unarmed strike counts for more homebrew, also when it stands in a table below the text or counts only without weapons and armor. This works for both rules versions.
 - Sheet: the actions of a trait with options, such as the one of the Simic Hybrid, are only the ones that you chose.
 - Builder: Elemental Adept asks for the damage type, and a feat or an option with a favored enemy asks for the enemy. The tab "Features" names what you chose. This works for both rules versions and for homebrew.
 - Sheet: an item with a limit in its text, such as "until the next dawn", has a counter in the inventory, in the box "Resources" and in the box "Actions". This also counts for several uses that come back at dawn, and for a time such as "for 7 days". You set the uses of such a time back by hand. A spell of an item with a number of uses for each day has a counter too, and "Cast" pays with it.
