@@ -174,7 +174,7 @@ const reader = {
 	species: {key: "testling|tst"},
 	abilities: {method: "manual", base: {str: 8, dex: 14, con: 14, int: 16, wis: 12, cha: 10}},
 	levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
-	pools: {"spells:wizard|tst:book": ["shield wall|tst"], "spells:wizard|tst:prepared": ["shield wall|tst"]},
+	pools: {"spells:wizard|tst:cantrips": ["spark|tst"], "spells:wizard|tst:book": ["shield wall|tst"], "spells:wizard|tst:prepared": ["shield wall|tst"]},
 	currency: {cp: 0, sp: 0, ep: 0, gp: 60, pp: 0},
 	inventory: [{id: "case", custom: {name: `Case ${LONG}`}, bag: true, qty: 1}, scroll("blank"), scroll("bolt", "bolt|tst"), {id: "knives", ref: "dagger|tst", qty: 40}],
 };
@@ -233,7 +233,7 @@ export const DIALOGS = {
 	"SourcePicker.jsx party.sources 2": "sources dialog",
 	"SpellScroll.jsx scroll.copyTitle": "copy a scroll into the spellbook",
 	"SpellScroll.jsx scroll.pickTitle": "scroll, choose the spell",
-	"SpellsTab.jsx sheet.spellbookTitle": "spellbook",
+	"SpellsTab.jsx bookTitle(book, t)": "spellbook",
 	"Treasury.jsx treasury.split": "split the coins",
 	"InitDialogs.jsx init.clear": "the end of a fight",
 	"InitDialogs.jsx init.start": "initiative, start the fight",
@@ -306,14 +306,15 @@ export async function walkDialogs (page, check, app) {
 	await seen("copy a scroll into the spellbook");
 	await close();
 	await page.getByRole("tab", {name: "Spells"}).click();
-	await page.getByRole("button", {name: /^Spellbook/}).first().click();
+	await page.getByRole("button", {name: /^(Spellbook|Spell list): /}).first().click();
 	await expect(dialog.locator("tbody tr").first()).toBeVisible();
 	await seen("spellbook");
 	await close();
-	await page.getByRole("button", {name: /^Cast/}).first().click();
+	await page.getByRole("button", {name: "Cast Shield Wall", exact: true}).click();
 	await seen("cast a spell");
-	await dialog.getByRole("button", {name: /^(Cast|Show the dice)/}).click();
-	await expect(dialog.getByRole("status")).toBeVisible();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
+	await expect(page.getByRole("dialog")).toHaveCount(0); // this cast leaves nothing to do
+	await page.getByRole("button", {name: "Cast Spark", exact: true}).click(); // a cantrip has no choice, so its dice show at once
 	await seen("cast a spell, the rolls");
 	await close();
 	await page.getByRole("button", {name: "More", exact: true}).click();
@@ -522,7 +523,8 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.getByRole("button", {name: "Allowed sources"}).click();
 	await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("whitelist");
 	await check("sources dialog");
-	await page.getByRole("button", {name: "Cancel", exact: true}).click();
+	await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("all"); // each choice counts at once
+	await page.getByRole("dialog").getByRole("button", {name: "Close", exact: true}).last().click();
 
 	await page.getByRole("button", {name: "More", exact: true}).click();
 	await page.getByRole("button", {name: "Export for Foundry…"}).click();
@@ -771,7 +773,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		await expect(npc.getByLabel("Name", {exact: true})).toHaveValue(monster);
 		await npc.getByLabel("Name for players").fill("A stranger in the long gray cloak of the northern road wardens");
 		await check("NPC, form");
-		await npc.getByRole("button", {name: "Choose a monster"}).click();
+		await npc.getByRole("button", {name: "Take it from a monster"}).click();
 		const pictures = page.getByRole("dialog", {name: /^Picture: choose/});
 		await expect(pictures.locator("tbody tr").first()).toBeVisible();
 		await check("NPC, choose a picture");

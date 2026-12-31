@@ -12,7 +12,8 @@ import {Token} from "../Token.jsx";
 import {missingFrom, monsterOptions, partyCombatants, rollInit} from "./init-helpers.js";
 
 /** The NPCs of the DM and the monsters of the data whose name has the text `q`, after a short pause. */
-function useMonsterSearch (q) {
+function useMonsterSearch (q, ruleset) {
+	const {idx} = useApp();
 	const [results, setResults] = useState([]);
 	useEffect(() => {
 		if (q.trim().length < 2) return setResults([]);
@@ -23,13 +24,15 @@ function useMonsterSearch (q) {
 				get("/api/npcs").then(r => r.npcs.filter(x => x.name.toLowerCase().includes(word)), () => []),
 				get(`/api/data/monsters?q=${encodeURIComponent(q.trim())}`).then(r => r.results, () => []),
 			]);
-			if (!gone) setResults([...npcs, ...monsters]);
+			// The same monster can stand in an old and a new book. The one for the rules of the party comes first.
+			const fits = m => idx?.sourceById.get(m.source?.toLowerCase())?.edition === ruleset;
+			if (!gone) setResults([...npcs, ...monsters.filter(fits), ...monsters.filter(m => !fits(m))]);
 		}, 250);
 		return () => {
 			gone = true;
 			clearTimeout(timer);
 		};
-	}, [q]);
+	}, [q, idx, ruleset]);
 	return results;
 }
 
@@ -57,7 +60,7 @@ export function AddPanels ({party, sidekicks, init, change}) {
 	const {toast} = useApp();
 	const [names, setNames] = useState("");
 	const [q, setQ] = useState("");
-	const results = useMonsterSearch(q);
+	const results = useMonsterSearch(q, party.ruleset);
 	const [count, setCount] = useState("1");
 	const [group, setGroup] = useState(monsterOptions.group);
 	const [auto, setAuto] = useState(monsterOptions.auto);

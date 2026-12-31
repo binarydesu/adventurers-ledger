@@ -67,7 +67,7 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 			</button>
 		</div>
 		{adding ? <div className="panel__body">
-			<FilterList rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
+			<FilterList waitText={t("sheet.addItemWait")} rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
 				onShow={r => setPopover(r.entity)}
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
 				header={added ? <span className="small text-success" role="status">{t("sheet.itemAdded", {name: added})}</span> : null}

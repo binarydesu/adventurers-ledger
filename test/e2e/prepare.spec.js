@@ -1,6 +1,7 @@
 // What the DM prepares: encounters and roll tables.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
+import {shoot} from "../helpers/shots.mjs";
 import {flow, heroJoins, page, partyPage} from "../helpers/flows.mjs";
 
 flow({hero: true, party: true});
@@ -11,7 +12,18 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	await partyPage("Prepare").click();
 	const panel = page.getByRole("region", {name: "Encounters", exact: true});
-	await panel.getByLabel("Name of the new encounter").fill("Bridge fight");
+	// A form without a name says so itself, in the words of the app and not in those of the browser.
+	const nameField = panel.getByLabel("Name of the new encounter");
+	await panel.getByRole("button", {name: "New encounter"}).click();
+	await expect(panel.getByRole("alert")).toHaveText("Fill in this field.");
+	await expect(nameField).toBeFocused();
+	await expect(nameField).toHaveAccessibleDescription("Fill in this field.");
+	await shoot(page, "field-message");
+	await nameField.fill("   ");
+	await expect(panel.getByRole("alert")).toHaveCount(0);
+	await panel.getByRole("button", {name: "New encounter"}).click();
+	await expect(panel.getByRole("alert")).toHaveText("Fill in this field.");
+	await nameField.fill("Bridge fight");
 	await panel.getByRole("button", {name: "New encounter"}).click();
 	const card = panel.getByRole("region", {name: "Bridge fight"});
 	await expect(card.getByText("Low: up to")).toBeVisible();
@@ -147,6 +159,14 @@ test("encounters: monsters that arrive in a later round wait, and the DM adds th
 		await next.click();
 		await expect(page.getByText("Round 3", {exact: true})).toBeVisible();
 		await expect(message).toHaveCount(0);
+		// A fight runs, so the planner asks before the players see more monsters.
+		await page.goto(`/#/party/${party.id}/prepare`);
+		await card.getByRole("button", {name: "Show to players in initiative"}).click();
+		const question = page.getByRole("dialog");
+		await expect(question).toContainText("A fight is running. Add Ford to it?");
+		await question.getByRole("button", {name: "Cancel"}).click();
+		await page.goto(`/#/party/${party.id}/initiative`);
+		await expect.poll(names).toEqual(["Anna", "Test Goblin"]);
 		await later.getByLabel("Arrives in round: 2× Mock Bear").fill("4");
 		await page.keyboard.press("Enter");
 		await next.click();

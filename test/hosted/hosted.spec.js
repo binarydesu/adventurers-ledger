@@ -509,7 +509,7 @@ test("a character without a party has its own allowed sources", async ({browser}
 	await page.goto(`${address}/build/class`);
 	await page.getByRole("button", {name: "Sources: 1 selected"}).click();
 	await expect(source("TST")).toBeChecked();
-	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Close"}).last().click();
 
 	// On the sheet, a source that is off switches off its parts. They come back with the source.
 	const choose = async value => {
@@ -517,11 +517,12 @@ test("a character without a party has its own allowed sources", async ({browser}
 		await page.getByRole("button", {name: "Allowed sources"}).click();
 		await mode.selectOption(value);
 	};
-	const save = () => page.getByRole("dialog").getByRole("button", {name: "Save", exact: true});
+	// Each choice counts at once, so the dialog has no button to save.
+	const close = () => page.getByRole("dialog").getByRole("button", {name: "Close", exact: true}).last().click();
 	await page.goto(`${address}/sheet`);
 	await choose("blacklist");
 	await expect(source("TST")).toBeChecked();
-	await save().click();
+	await close();
 	const off = page.getByTestId("blocked-parts");
 	await off.getByRole("button", {name: "Details"}).click();
 	await expect(off).toContainText("Your allowed sources switch off some parts of this character");
@@ -539,7 +540,7 @@ test("a character without a party has its own allowed sources", async ({browser}
 	await page.reload();
 	await expect(off).toBeVisible();
 	await choose("all");
-	await save().click();
+	await close();
 	await expect(off).toHaveCount(0);
 
 	// In a party, the sources of the party count.

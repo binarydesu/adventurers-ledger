@@ -83,7 +83,7 @@ test("the PDFs have the code itself, or nothing", async () => {
 		assert.doesNotMatch(Buffer.from(buildSheetPdf(parts)).toString("latin1"), NO_WORD, code);
 		const {values} = officialSheetValues({...parts, form});
 		for (const [field, value] of Object.entries(values)) assert.doesNotMatch(String(value?.text ?? value), NO_WORD, `${code}: ${field}`);
-		assert.equal(values[FIELDS.size].text, code.slice(0, 10));
+		assert.equal(values[FIELDS.size].text, code.length > 10 ? `${code.slice(0, 9)}…` : code);
 	}
 });
 

@@ -39,6 +39,13 @@ export function byteOf (ch) {
 	return CP1252.get(cp) ?? 63;
 }
 
+const ELLIPSIS = "…";
+/** The same for a name in a box: a text that is longer than `max` ends with "…", so that the reader sees the cut. */
+export function cutText (value, max) {
+	const whole = winAnsi(value, max + 1);
+	return whole.length > max ? `${whole.slice(0, max - 1).trimEnd()}${ELLIPSIS}` : whole;
+}
+
 /**
  * Convert any value to a string that WinAnsi can show, and cut it at `max` characters. The result holds only
  * the characters 0x20 to 0x7E, 0xA1 to 0xFF, the Windows-1252 extras (for example the euro sign and curly

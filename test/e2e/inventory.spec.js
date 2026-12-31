@@ -27,13 +27,14 @@ test("inventory: 5etools-style list with filters adds items", async () => {
 
 test("inventory: the money comes first, with a coin picture for each currency", async () => {
 	await page.getByRole("tab", {name: "Inventory"}).click();
-	const first = page.locator(".sheet-tabs ~ .panel").first();
+	const first = page.locator("[role=tabpanel] > .panel").first();
 	await expect(first).toHaveAttribute("data-testid", "money-panel");
 	for (const coin of ["cp", "sp", "ep", "gp", "pp"]) await expect(first.locator(`label .coin--${coin}`)).toHaveCount(1);
 	// The pictures are decoration: the fields keep their names, and the amounts keep their text.
 	await expect(first.locator(".coin").first()).toHaveAttribute("aria-hidden", "true");
 	await expect(first.locator("label", {hasText: "GP"}).locator("input")).toHaveCount(1);
 	await page.getByRole("button", {name: "+ Add item"}).click();
+	await page.locator(".flist").getByRole("searchbox").fill("Longsword");
 	await expect(page.locator(".flist__table tbody tr", {hasText: "Longsword"}).first().locator(".coin--gp")).toHaveCount(1);
 	await page.getByRole("button", {name: "Close", exact: true}).click();
 	await page.getByRole("tab", {name: "Main"}).click();
@@ -477,7 +478,7 @@ test("item charges: each item has a counter, a new day gives charges back, and a
 	await page.getByRole("button", {name: "Cast Fireflies", exact: true}).click();
 	await expect(dialog.getByLabel(/Wand of Test Sparks: uses 3 \(7 of 7 left\)/)).toBeChecked();
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+	await expect(dialog).toHaveCount(0); // the cast leaves nothing to do
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect(wand.locator(".inv-charges")).toContainText("Charges: 4 of 7");
 
@@ -531,8 +532,8 @@ test("item charges: with two equal wands, the player chooses which one pays", as
 	await expect(choice(1)).toBeChecked();
 	await choice(2).check();
 	await dialog.getByRole("button", {name: "Cast", exact: true}).click();
-	await expect(dialog.getByRole("status")).toContainText("Wand of Test Sparks (2)");
-	await dialog.locator(".modal__foot").getByRole("button", {name: "Close"}).click();
+	await expect(page.locator(".toast").last()).toContainText("Wand of Test Sparks (2)");
+	await expect(dialog).toHaveCount(0);
 
 	// A row of a spell in the Actions box has a named counter for each wand. A spell without a value is a button with the uses.
 	await page.getByRole("tab", {name: "Main"}).click();

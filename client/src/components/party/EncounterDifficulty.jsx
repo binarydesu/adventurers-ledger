@@ -1,6 +1,6 @@
 // How hard a fight of the planner is: the word, the scale of experience points and the hints.
 
-const TONE = {trivial: "ok", low: "ok", easy: "ok", moderate: "warn", medium: "ok", high: "bad", hard: "warn", deadly: "bad", over: "bad"};
+const TONE = {trivial: "ok", low: "ok", easy: "ok", moderate: "warn", medium: "warn", high: "bad", hard: "bad", deadly: "bad", over: "bad"};
 const short = n => String(Math.round(n * 100) / 100);
 
 /** The difficulty in one word. Without the tables of the books, the benchmark decides. */
@@ -22,13 +22,16 @@ function Scale ({result, ruleset, t}) {
 	const share = xp => `${Math.min(100, (xp / top) * 100)}%`;
 	return <div className="enc-scale">
 		<div className="enc-scale__track" aria-hidden="true">
-			{marks.map((from, i) => <span key={from} className={`enc-scale__zone enc-scale__zone--${ruleset === "2024" ? i + 1 : i}`}
+			{marks.map((from, i) => <span key={from} className={`enc-scale__zone enc-scale__zone--${i + 1}`}
 				style={{left: share(from), right: `calc(100% - ${share(marks[i + 1] ?? top)})`}} />)}
 			{adjusted ? <span className="enc-scale__at" style={{left: share(adjusted)}} /> : null}
 		</div>
 		<div className="small muted row wrap">{budgets.map(b => <span key={b.id} className={result.rating === b.id ? "enc-scale__now" : ""}>
 			{t(ruleset === "2024" ? "enc.upTo" : "enc.from", {name: t(`enc.rating.${b.id}`), xp: b.xp.toLocaleString()})}
-		</span>)}</div>
+		</span>)}
+		{ruleset === "2024" ? <span className={result.rating === "over" ? "enc-scale__now" : ""}>
+			{t("enc.above", {name: t("enc.rating.over"), xp: budgets.at(-1).xp.toLocaleString()})}
+		</span> : null}</div>
 	</div>;
 }
 
@@ -38,11 +41,15 @@ function Sum ({result, t}) {
 	return <><b>{t("enc.xp", {xp: result.xp.toLocaleString()})}</b> · {t("enc.xpEach", {xp: result.each.toLocaleString()})}{adjusted}</>;
 }
 
-/** What the benchmark of the challenge ratings says about the fight. */
-function benchmarkText (b, t) {
+/** The ratings that sound harmless next to a benchmark that warns. */
+const MILD = new Set(["trivial", "low", "easy", "moderate", "medium"]);
+
+/** What the benchmark of the challenge ratings says about the fight. If the rating of the rules is milder, one sentence has both. */
+function benchmarkText ({benchmark: b, rating}, t) {
 	const single = () => (b.deadly ? "enc.bench.single" : "enc.bench.fine");
 	const key = b.total > b.limit ? "enc.bench.over" : single();
-	return t(key, {total: short(b.total), limit: short(b.limit), top: short(b.top), single: short(b.single)});
+	const text = t(key, {total: short(b.total), limit: short(b.limit), top: short(b.top), single: short(b.single)});
+	return b.deadly && MILD.has(rating) ? t("enc.bench.but", {rating: t(`enc.rating.${rating}`), text}) : text;
 }
 
 export function Difficulty ({result, later, ruleset, t}) {
@@ -54,7 +61,7 @@ export function Difficulty ({result, later, ruleset, t}) {
 			<p className="enc-sum">{result.budgets ? <Sum result={result} t={t} /> : null}</p>
 			<ul className="enc-hints small">
 				{later ? <li>{t("enc.later", {n: later})}</li> : null}
-				<li className={b.deadly ? "enc-hints__hot" : ""}>{benchmarkText(b, t)}</li>
+				<li className={b.deadly ? "enc-hints__hot" : ""}>{benchmarkText(result, t)}</li>
 				{result.hints.map(h => <li key={h}>{t(`enc.hint.${h}`)}</li>)}
 				{result.unknown ? <li>{t("enc.hint.unknown", {n: result.unknown})}</li> : null}
 			</ul>

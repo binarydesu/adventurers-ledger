@@ -54,7 +54,7 @@ const fighter = {
 	species: {key: "testling|tst"},
 	abilities: {method: "manual", base: {str: 14, dex: 14, con: 14, int: 16, wis: 12, cha: 10}},
 	levels: [1, 2, 3].map(() => ({class: "wizard|tst", hp: null})),
-	pools: {"spells:wizard|tst:book": ["shield wall|tst"], "spells:wizard|tst:prepared": ["shield wall|tst"]},
+	pools: {"spells:wizard|tst:cantrips": ["spark|tst"], "spells:wizard|tst:book": ["shield wall|tst"], "spells:wizard|tst:prepared": ["shield wall|tst"]},
 	inventory: [{id: "case", custom: {name: "Case"}, bag: true, qty: 1}, {id: "knife", ref: "dagger|tst", qty: 1}],
 };
 
@@ -88,10 +88,12 @@ test("playing on a tablet with a finger only", async ({browser}) => {
 	await expect(hp).toHaveValue(String(full - 3));
 
 	await page.getByRole("tab", {name: "Spells"}).tap();
-	await page.getByRole("button", {name: /^Cast/}).first().tap();
 	const dialog = page.getByRole("dialog");
-	await dialog.getByRole("button", {name: /^(Cast|Show the dice)/}).tap();
-	await expect(dialog.getByRole("status")).toBeVisible();
+	await page.getByRole("button", {name: "Cast Shield Wall", exact: true}).tap();
+	await dialog.getByRole("button", {name: "Cast", exact: true}).tap();
+	await expect(dialog).toHaveCount(0); // this cast leaves nothing to do
+	await page.getByRole("button", {name: "Cast Spark", exact: true}).tap(); // it has dice, so the dialog stays
+	await expect(dialog.getByRole("button", {name: "Close"}).first()).toBeVisible();
 	// A tap beside the dialog closes it, as a finger has no Escape key.
 	await page.touchscreen.tap(5, UPRIGHT.height - 5);
 	await expect(dialog).toHaveCount(0);

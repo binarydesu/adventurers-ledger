@@ -29,8 +29,11 @@ function ViewRow ({c, current, member}) {
 	</div>;
 }
 
-/** The own value of a player: typed after a roll at the table, or rolled in the app. `who` is the character or the sidekick for the server. */
-function OwnValue ({party, name, bonus, who, value, closed}) {
+/**
+ * The own value of a player: typed after a roll at the table, or rolled in the app. In a running fight, the form of a player
+ * who has a value is folded: it is rarely of use then. `who` is the character or the sidekick for the server.
+ */
+function OwnValue ({party, name, bonus, who, value, closed, running}) {
 	const t = useT();
 	const {toast, roll} = useApp();
 	const [text, setText] = useState("");
@@ -52,7 +55,7 @@ function OwnValue ({party, name, bonus, who, value, closed}) {
 		const e = await roll({expression: d20Expr(bonus), label: `${name}: initiative`, kind: "initiative"});
 		if (e) await send(e.result.total);
 	};
-	return <form className="init-mine" onSubmit={submit}>
+	const form = <form className="init-mine" onSubmit={submit}>
 		<b className="grow">{name}{value != null ? <span className="small muted"> {t("init.mine", {n: value})}</span> : null}</b>
 		<label className="init-field"><span>{t("init.total", {bonus: fmtMod(bonus)})}</span>
 			<input type="number" inputMode="numeric" min={-20} max={60} value={text} onChange={e => setText(e.target.value)} /></label>
@@ -62,6 +65,7 @@ function OwnValue ({party, name, bonus, who, value, closed}) {
 			<button type="button" className="btn" disabled={closed} onClick={rollMine}><DieIcon /> {t("init.rollInit")} ({fmtMod(bonus)})</button>
 		</span>
 	</form>;
+	return running && value != null ? <details className="init-mine-fold"><summary>{t("init.changeMine", {name, n: value})}</summary>{form}</details> : form;
 }
 
 export function PlayerView ({party, sidekicks, init}) {
@@ -76,9 +80,9 @@ export function PlayerView ({party, sidekicks, init}) {
 			<span className="init-bar__state"><b>{running ? t("init.round", {n: init.round || 1}) : t("init.before")}</b>{turn}</span>
 		</div>
 		{mine.map(m => <OwnValue key={m.characterId} party={party} name={m.name} bonus={memberInitiative(party, m)} who={{characterId: m.characterId}}
-			value={init.combatants.find(c => c.characterId === m.characterId)?.init} closed={isAway(table)} />)}
+			value={init.combatants.find(c => c.characterId === m.characterId)?.init} closed={isAway(table)} running={running} />)}
 		{sidekicks.map(x => <OwnValue key={x.id} party={party} name={x.name} bonus={x.init || 0} who={{sidekickId: x.id}}
-			value={init.combatants.find(c => c.sidekickId === x.id)?.init} closed={isAway(table)} />)}
+			value={init.combatants.find(c => c.sidekickId === x.id)?.init} closed={isAway(table)} running={running} />)}
 		<div className="panel init-list"><div className="panel__body" style={{padding: 0}}>
 			{init.combatants.length
 				? init.combatants.map(c => <ViewRow key={c.id} c={c} current={c.id === init.currentId}

@@ -14,7 +14,7 @@ All editions have the features on this page. What only one edition has is in its
 
 - Four ways to start: guided steps, quick build, random character, or import of an exported character. You can discard a character in the guided steps.
 - A trash keeps a deleted character for 30 days.
-- Guided steps: class, background, species, ability scores, equipment, spells and options, details, review.
+- Guided steps: class, background, species, ability scores, equipment, spells and options, details, review. The step "Review" shows the whole character.
 - Any start level from 1 to 20, and characters with more than one class. The step "Class" has a level for each class.
 - 2014 rules: another skill or tool, when two of species, background and start class give the same one.
 - The text of the rule at each decision, if the data has one.

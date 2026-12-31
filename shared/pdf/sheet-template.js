@@ -6,7 +6,7 @@
 import {ABILITIES, fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
 import {readPdfForm, fillPdfForm} from "./pdf-form.js";
-import {winAnsi, wrap} from "./pdf.js";
+import {cutText, winAnsi, wrap} from "./pdf.js";
 import {EDITIONS, FIELDS, editionOf, isOfficialSheet} from "./sheet-fields.js";
 import {WEAPON_TEXT, pointsText} from "./sheet-pdf.js";
 import {sheetSpells} from "../engine/spell-list.js";
@@ -20,7 +20,7 @@ export const OFFICIAL_SHEET_URL = "https://media.dndbeyond.com/compendium-images
 const isNum = v => typeof v === "number" && Number.isFinite(v);
 const list = v => (Array.isArray(v) ? v : []);
 const object = v => (v && typeof v === "object" ? v : {});
-const cut = (v, n = 80) => winAnsi(typeof v === "string" ? stripTags(v) : v, n).trim();
+const cut = (v, n = 80) => cutText(typeof v === "string" ? stripTags(v) : v, n).trim();
 /** A bonus, or its text with proficiency dice such as "+3+1d4". */
 const signed = v => (isNum(v) || typeof v === "string" ? fmtMod(v) : "");
 const numberText = v => (isNum(v) ? String(v) : "");

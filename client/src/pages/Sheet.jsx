@@ -20,7 +20,7 @@ import {FavoritesProvider} from "../components/sheet/Favorites.jsx";
 import {ActionsPanel} from "../components/sheet/ActionsPanel.jsx";
 import {newState} from "@shared/character.js";
 import {useNarrow} from "../lib/narrow.js";
-import {AbilityCards, SheetTabs} from "../components/sheet/SheetTop.jsx";
+import {AbilityCards, SheetTabs, TabPanel} from "../components/sheet/SheetTop.jsx";
 import {ConcentrationCheck} from "../components/sheet/ConcentrationCheck.jsx";
 import {RestDialog} from "../components/sheet/RestDialog.jsx";
 import {FightLine} from "../components/sheet/FightLine.jsx";
@@ -232,7 +232,7 @@ export function SheetPage ({id}) {
 			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill} roll={roll} modeOf={modeOf}>{cards}</SkillsPanel>}
 			<div>
 				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} ac={sheet.ac.value} hp={hp} />
-				{tabContent()}
+				<TabPanel tab={tab}>{tabContent()}</TabPanel>
 			</div>
 		</div>
 		{ownPartyId ? <FightLine partyId={ownPartyId} characterId={id} fight={fight} /> : null}

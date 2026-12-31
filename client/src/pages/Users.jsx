@@ -36,6 +36,13 @@ export function UsersPage () {
 			toast(e.message, "error");
 		}
 	};
+	/** A choice saves itself. When the server refuses it, the page loads the stored values. */
+	const saveSettings = async part => {
+		setReg(r => ({...r, ...part}));
+		if (!await act(() => put("/api/admin/settings", part), t("common.saved"))) load();
+	};
+	// "With a code" counts only with the code, so it waits for the button beside it.
+	const chooseRegistration = registration => (registration === "code" ? setReg({...reg, registration}) : saveSettings({registration}));
 	const hide = name => setTemp(current => {
 		const next = {...current};
 		delete next[name];
@@ -47,23 +54,23 @@ export function UsersPage () {
 			<div className="panel__head"><h3 className="panel__title">{t("admin.registration")}</h3></div>
 			<form className="panel__body row" onSubmit={e => {
 				e.preventDefault();
-				const code = reg.registration === "code" ? reg.registrationCode : undefined;
-				const settings = {registration: reg.registration, registrationCode: code, homebrewUploads: reg.homebrewUploads};
-				act(() => put("/api/admin/settings", settings), t("common.saved"));
+				saveSettings({registration: "code", registrationCode: reg.registrationCode});
 			}}>
 				<label className="row small">{t("admin.registration")}
-					<select value={reg.registration} onChange={e => setReg({...reg, registration: e.target.value})}>
+					<select value={reg.registration} onChange={e => chooseRegistration(e.target.value)}>
 						{["closed", "code", "open"].map(r => <option key={r} value={r}>{t(`admin.registration.${r}`)}</option>)}
 					</select>
 				</label>
-				{reg.registration === "code" ? <input type="text" placeholder={t("admin.registrationCode")} value={reg.registrationCode}
-					onChange={e => setReg({...reg, registrationCode: e.target.value})} minLength={8} /> : null}
+				{reg.registration === "code" ? <>
+					<input type="text" placeholder={t("admin.registrationCode")} aria-label={t("admin.registrationCode")} value={reg.registrationCode}
+						onChange={e => setReg({...reg, registrationCode: e.target.value})} minLength={8} required />
+					<button className="btn btn-primary btn-sm">{t("admin.saveCode")}</button>
+				</> : null}
 				<label className="row small">{t("admin.homebrewUploads")}
-					<select value={reg.homebrewUploads} onChange={e => setReg({...reg, homebrewUploads: e.target.value})}>
+					<select value={reg.homebrewUploads} onChange={e => saveSettings({homebrewUploads: e.target.value})}>
 						{["admins", "users"].map(r => <option key={r} value={r}>{t(`admin.homebrewUploads.${r}`)}</option>)}
 					</select>
 				</label>
-				<button className="btn btn-primary btn-sm">{t("common.save")}</button>
 			</form>
 		</div>
 		<div className="panel">

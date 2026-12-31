@@ -103,6 +103,15 @@ function hintsFor (levels, monsters, count) {
 /** Does the monster live there? "any" in the data fits every place. */
 export const livesIn = (m, place) => !place || (m.places || []).some(p => p === place || p === "any" || p.startsWith(`${place},`));
 
+/**
+ * The monsters of the core books that fit the rules version. The 2024 rules can use the older monsters, but a group of the
+ * 2014 rules does not have the ones that stand only in a newer book. `bookOf(source)` gives {group, edition}.
+ */
+export const coreMonsters = (entries, {ruleset, bookOf}) => entries.filter(m => {
+	const book = bookOf(m.source);
+	return book?.group === "core" && !(ruleset === "2014" && book.edition === "2024");
+});
+
 /** Monsters that a suggestion can use: with a rating above 0, no single persons, and no old print when a new one is there. */
 export function suggestionPool (entries, {ruleset, yearOf, xpOf}) {
 	const best = new Map();

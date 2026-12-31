@@ -12,7 +12,7 @@ import {useTokens} from "../Token.jsx";
 import {EncounterCard} from "./EncounterCard.jsx";
 import {AddMonsters} from "./EncounterMonsters.jsx";
 import {withFacts} from "./encounter-monsters.js";
-import {sendToInitiative} from "./encounter-to-initiative.js";
+import {fightRuns, sendToInitiative} from "./encounter-to-initiative.js";
 import {useEncounters} from "./useEncounters.js";
 import {MAX_COMBATANTS} from "@shared/initiative.js";
 
@@ -36,6 +36,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 	const [adding, setAdding] = useState(null);
 	const [reading, setReading] = useState(null);
 	const [removing, setRemoving] = useState(null);
+	const [joining, setJoining] = useState(null); // the encounter that waits for a yes, because a fight runs
 	const [sending, setSending] = useState(false);
 	const [award, setAward] = useState(null);
 
@@ -66,9 +67,10 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 		setOpen(o => ({...o, [made.id]: true}));
 	};
 	/** Put the characters and the monsters on the initiative list, next to what is there. */
-	const toInitiative = async encounter => {
+	const toInitiative = async (encounter, {asked = false} = {}) => {
 		setSending(true);
 		try {
+			if (!asked && await fightRuns(party)) return setJoining(encounter);
 			const result = await sendToInitiative({party, sidekicks, encounter});
 			if (result === "sent") navigate(`/party/${party.id}/initiative`);
 			else toast(result === "full" ? t("init.full", {n: MAX_COMBATANTS}) : t("enc.busy"), "error");
@@ -115,7 +117,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 			{tablesFailed ? <NoList retry={retryTables} message={t("enc.tablesNotLoaded")} /> : null}
 			{npcsFailed ? <NoList retry={reloadNpcs} message={t("enc.npcsNotLoaded")} /> : null}
 			<form className="row mb" onSubmit={create}>
-				<input type="text" maxLength={80} required placeholder={t("loot.newPlaceholder")} aria-label={t("enc.newName")} value={name}
+				<input type="text" maxLength={80} required placeholder={t("enc.newPlaceholder")} aria-label={t("enc.newName")} value={name}
 					onChange={e => setName(e.target.value)} className="grow" />
 				<button className="btn btn-sm btn-primary">{t("enc.create")}</button>
 			</form>
@@ -126,6 +128,10 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 			onAdd={m => data.addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
 		{reading ? <MonsterModal k={reading.k} npcId={reading.npcId} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}
+		{joining ? <Confirm action={t("enc.toInitiative")} message={t("enc.fightRuns", {name: joining.name})} onNo={() => setJoining(null)} onYes={() => {
+			setJoining(null);
+			toInitiative(joining, {asked: true});
+		}} /> : null}
 		{removing ? <Confirm message={t("enc.deleteConfirm", {name: removing.name})} onNo={() => setRemoving(null)} onYes={remove} /> : null}
 	</section>;
 }

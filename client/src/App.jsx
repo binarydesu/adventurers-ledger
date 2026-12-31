@@ -1,4 +1,6 @@
+import {useRef} from "react";
 import {useApp} from "./lib/app.jsx";
+import {useOwnMessages} from "./lib/own-messages.js";
 import {PARTY_VIEWS, inviteOf, useRoute, navigate} from "./lib/router.js";
 import {post} from "./lib/api.js";
 import {DEMO, HOSTED, IN_SITE, STATIC, TEST_PAGE} from "./lib/edition.js";
@@ -53,6 +55,7 @@ function Nav ({route}) {
 	};
 	const admin = session?.user?.role === "admin" ? <>{link("/users", "users", t("nav.users"))}{link("/admin", "admin", t("nav.admin"))}</> : null;
 	const nightLabel = night ? t("nav.day") : t("nav.night");
+	const tools = IN_SITE ? null : link("/tools", "tools", t("nav.tools"));
 	const data = HOSTED && !DEMO ? link("/data", "data", t("nav.data")) : null;
 	// A phone has no room for all entries, so the rare ones stand in a menu there. The demo has only one of them.
 	const inMenu = phone && !IN_SITE && !DEMO;
@@ -72,7 +75,7 @@ function Nav ({route}) {
 	return <nav className="page__nav app-nav no-print">
 		{link("/", "roster", t("nav.roster"))}
 		{link("/parties", "parties", t("nav.parties"))}
-		{IN_SITE ? null : link("/tools", "tools", t("nav.tools"))}
+		{inMenu ? null : tools}
 		{STATIC ? null : link("/homebrew", "homebrew", t("nav.homebrew"))}
 		{inMenu ? null : <>{data}{admin}</>}
 		<span className="spacer" />
@@ -80,7 +83,7 @@ function Nav ({route}) {
 			<DieIcon /> {t("nav.dice")}
 			{allSecret ? <span role="img" aria-label={t("dice.secretOn")} title={t("dice.secretOn")}><Icon name="eyeoff" size={15} /></span> : null}
 		</button>
-		{inMenu ? <MoreMenu name={t("nav.more")}>{data}{admin}{rest}</MoreMenu> : rest}
+		{inMenu ? <MoreMenu name={t("nav.more")}>{tools}{data}{admin}{rest}</MoreMenu> : rest}
 	</nav>;
 }
 
@@ -133,10 +136,15 @@ function DataError ({message, onRetry}) {
 	</div>;
 }
 
+/** The way past the menu for the keyboard. The sheet has much above its tabs, so there it leads to the open tab. */
+const toContent = main => (main.querySelector("[role=tab][aria-selected=true]") || main).focus();
+
 export function App () {
 	const t = useT();
 	const route = useRoute();
 	const {session, idx, dataError, loadData, reloadSession} = useApp();
+	const main = useRef(null);
+	useOwnMessages(t);
 
 	let content;
 	if (!session) content = <Spinner label={t("common.loading")} />;
@@ -166,8 +174,9 @@ export function App () {
 	else content = <Page route={route} />;
 
 	return <>
+		<button type="button" className="skip-link no-print" onClick={() => toContent(main.current)}>{t("app.skip")}</button>
 		{IN_SITE ? null : <header className="page__header no-print">
-			<h1 className="page__title" onClick={() => navigate("/")}>{t("app.name")}</h1>
+			<h1 className="page__title"><a href="#/">{t("app.name")}</a></h1>
 			{TEST_PAGE
 				? <span className="page__test">{t("app.testPage", {state: TEST_PAGE})}</span>
 				: <span className="page__subtitle">{t("app.tagline")}</span>}
@@ -175,7 +184,7 @@ export function App () {
 		{DEMO ? <DemoLine /> : null}
 		{session?.user && !session.user.mustChangePassword && !(HOSTED && session.data === "unconfigured") ? <Nav route={route} /> : null}
 		{/* A page that fails must not take the menu with it. Another page starts anew. */}
-		<main>
+		<main ref={main} tabIndex={-1}>
 			{session?.user ? <><DataFormatNotice /><NewDataNotice /></> : null}
 			<ErrorBoundary key={pageKey(route)} where={JSON.stringify(route)}>{content}</ErrorBoundary>
 			{session?.user ? <AppFoot /> : null}

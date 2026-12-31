@@ -204,6 +204,12 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 	})}</div>;
 }
 
+const TAB_PANEL = "sheet-tab-panel";
+const tabId = key => `sheet-tab-${key}`;
+
+/** What the open tab shows. */
+export const TabPanel = ({tab, children}) => <div id={TAB_PANEL} role="tabpanel" aria-labelledby={tabId(tab)}>{children}</div>;
+
 /**
  * The tabs of the sheet. On a phone they are one line that stays at the top. The line starts with the hit points and the
  * armor class, because the values above are soon out of view. They are always there: tabs that move while the page
@@ -223,6 +229,16 @@ export function SheetTabs ({tabs, tab, onTab, narrow, hp, ac}) {
 		const top = bar.current.parentElement.getBoundingClientRect().top;
 		if (narrow && top < 0) pageScroller().scrollBy(0, top);
 	};
+	/** The arrow keys go to the tab beside it, as in the tabs of other programs. Only the open tab is a stop of the Tab key. */
+	const onKey = e => {
+		const at = tabs.indexOf(tab);
+		const next = {ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1}[e.key];
+		if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+		e.preventDefault();
+		const key = tabs[(next + tabs.length) % tabs.length];
+		choose(key);
+		document.getElementById(tabId(key))?.focus({preventScroll: true});
+	};
 	return <div className="sheet-tabs no-print" ref={bar}>
 		{narrow ? <button type="button" className="mini-vitals" aria-label={t("sheet.miniVitals", {cur: hp.cur, max: hp.max, ac})}
 			onClick={() => window.scrollTo(0, 0)}>
@@ -233,7 +249,8 @@ export function SheetTabs ({tabs, tab, onTab, narrow, hp, ac}) {
 			</span>
 			<span><Icon name="shield" size={14} /> {ac}</span>
 		</button> : null}
-		<div className="tabs" role="tablist">{tabs.map(k => <button key={k} type="button" role="tab" aria-selected={tab === k}
+		<div className="tabs" role="tablist" aria-label={t("sheet.tabs")} onKeyDown={onKey}>{tabs.map(k => <button key={k} id={tabId(k)}
+			type="button" role="tab" aria-selected={tab === k} aria-controls={tab === k ? TAB_PANEL : undefined} tabIndex={tab === k ? 0 : -1}
 			className={tab === k ? "active" : ""} onClick={() => choose(k)}>{t(`sheet.tab.${k}`)}</button>)}</div>
 	</div>;
 }

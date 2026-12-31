@@ -68,6 +68,8 @@
 - Static and hosted edition: the page of an invite says who invites you, to which party, and which rules and books it uses. In the server edition, the form does this for a complete code.
 - Joining a party: your only free character is selected already, and "New character for this party" stands beside the list. The list has only the characters of the rules version of the party.
 - Builder: "Randomize" asks before it replaces a choice that you made. It does not ask about its own result.
+- Builder: the last step "Review" shows the whole character: hit points, armor class, ability scores, attacks, and what each step gave. A click on a step opens it again.
+- Keyboard: the arrow keys change the tab of the sheet. The first stop of each page is "Skip to the content", which leads past the menu.
 
 **Changed**
 
@@ -93,6 +95,16 @@
 - Sheet on a phone: the tabs are on the first screen, also in a party. The symbols of the Hit Dice show from a tablet on.
 - The same thing has the same name on all pages: "Only these books" and "All but these books" for the allowed books, "Save as a file" and "Load from a file" for characters, and "Show list" and "Hide list" in the builder.
 - Books and lists: when several entries have the same name, the one of the core book comes first. "Quick build" and "Random" take subclasses and subspecies from the core books, if these have one.
+- Sheet: a cast that leaves nothing to roll, to read or to put on you closes its dialog. A message says what it cost and whether you concentrate.
+- Forms: a field that is empty or wrong has its message in the words of the app, not in a bubble of the browser.
+- Builder: the button "Finish" has the name "Review" as long as decisions are open, because it leads there. "Discard" is a small button with a trash can.
+- Builder, 2014 rules: the step is called "Race", as in the books. The Pact Boon stands before the invocations. The hint for an own background names only what the 2014 rules have.
+- Allowed sources of a character: each choice counts at once, and the dialog has no "Save" button. Server edition: the settings for the registration and for the links to your website save themselves too. A registration code and the content settings keep their button.
+- Encounters: a suggestion names the book of each monster. If the rules call a fight mild and the benchmark warns, one sentence says both. If a fight runs, the app asks before it adds monsters. Easy and Medium have different colors.
+- Initiative: the search for monsters shows the ones for the rules version of the party first. In a running fight, the field for the own value of a player is folded.
+- Inventory: "+ Add item" shows the list after the first word, a filter, or a click on "Show all".
+- The list of the spells that a class can prepare is called "Spellbook" only for a class with a book. The others have a "Spell list".
+- On a phone, the page "Tools" stands in the menu "More pages".
 
 **Fixed**
 
@@ -191,6 +203,11 @@
 - The notice about parts that the party does not allow also names the feature of an own background and the optional features of a class.
 - Feats with several spell lists, such as Spell Sniper of 2014, do not offer a list without a fitting spell. "Random" could take one, and the character then had no spell.
 - Colors and targets: links, warnings and dangerous buttons have more contrast on gray and marked rows, by day and by night. Dice in a text, spell slots and spell names are easier to tap.
+- Sheet: the list of "+ Effect" has only effects of the allowed books and of the rules version of the character.
+- Builder: one click on "Randomize" at an ability score increase answers all of it. Before, it needed two.
+- Builder, 2014 rules: the choice of a language does not offer the new languages of the 2024 books.
+- Encounters, 2014 rules: the suggestions from the core books have no monsters that stand only in a book of 2025.
+- PDF: a name that is too long for its place ends with "…".
 
 ## 0.11.0 (2026-12-29)
 

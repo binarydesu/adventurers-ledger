@@ -122,9 +122,8 @@ export function BuilderPage ({id, step: rawStep}) {
 				{C.party ? <span className="pill">{t("sheet.party", {name: C.party.name})}</span> : null}
 				<button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setSources(true)}>{sourcesText(t, C.policy)}</button>
 				<SourceBadge source={C.char.ruleset} />
-				{newCharacterId.is(id) ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" onClick={() => setDiscarding(true)}>
-					<Icon name="trash" size={16} /> {t("builder.discard")}
-				</button> : null}
+				{newCharacterId.is(id) ? <button type="button" className="btn btn-sm" aria-haspopup="dialog" aria-label={t("builder.discard")}
+					title={t("builder.discard")} onClick={() => setDiscarding(true)}><Icon name="trash" size={16} /></button> : null}
 			</div>
 			{discarding
 				? <Confirm action={t("builder.discard")} message={t("builder.discardConfirm", {name: C.char.name})} onNo={() => setDiscarding(false)}

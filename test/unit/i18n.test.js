@@ -39,6 +39,36 @@ test("every literal translation key used in the code exists in en.js", async () 
 	assert.deepEqual([...missing], []);
 });
 
+/**
+ * What the code can ask for: `texts` has each string of it, and `forms` a pattern for each template such as `size.${size}`.
+ * A template needs a first part with a dot, or each key would fit.
+ */
+function askedKeys (sources) {
+	const texts = new Set();
+	const forms = [];
+	const walk = n => {
+		if (Array.isArray(n)) return n.forEach(walk);
+		if (!n || typeof n !== "object") return undefined;
+		if (n.type === "Literal" && typeof n.value === "string") texts.add(n.value);
+		if (n.type === "TemplateLiteral" && n.quasis.length > 1) {
+			const parts = n.quasis.map(q => q.value.cooked);
+			if (/^[a-zA-Z]\w*\./.test(parts[0]) && parts.every(x => /^[\w.-]*$/.test(x))) forms.push(new RegExp(`^${parts.map(x => x.replaceAll(".", "\\.")).join("[\\w. -]+")}$`));
+		}
+		return Object.values(n).forEach(walk);
+	};
+	for (const [file, src] of sources) walk(parseSync(file, src).program);
+	return {texts, forms};
+}
+const isAsked = ({texts, forms}, key) => texts.has(key) || forms.some(form => form.test(key));
+
+test("the code uses every text of en.js, so nobody translates a text that no page shows", async () => {
+	const small = askedKeys([["a.js", "t(\"one.word\"); t(`size.${s}`); x(`${a}.b`);"]]);
+	assert.deepEqual(["one.word", "size.T", "other.b", "one"].filter(key => isAsked(small, key)), ["one.word", "size.T"], "the check finds what is not used");
+	const files = (await Promise.all(["client/src", "shared", "server"].map(dir => sourceFiles(path.join(root, dir))))).flat().filter(f => !f.includes(`${path.sep}i18n${path.sep}`));
+	const asked = askedKeys(await Promise.all(files.map(async f => [f, await fs.readFile(f, "utf8")])));
+	assert.deepEqual(Object.keys(en).filter(key => !isAsked(asked, key)), []);
+});
+
 /** The names of attributes whose text a person reads or hears. */
 const TEXT_ATTRIBUTES = new Set(["title", "aria-label", "placeholder", "alt", "label", "hint", "text", "message", "action"]);
 /** Texts that are the same in each language. */
