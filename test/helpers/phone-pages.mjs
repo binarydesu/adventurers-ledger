@@ -584,7 +584,6 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	}
 	// A new party allows only the core books. This page is still open. The homebrew has a condition with a long name.
 	await page.getByRole("combobox", {name: "Allowed sources"}).selectOption("all");
-	await page.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(page.getByText("Saved", {exact: true}).first()).toBeVisible();
 	// The clocks: with the controls of the DM, with the fields of a change, and as the players see them.
 	await page.goto(`${party}/notes`);

@@ -10,7 +10,6 @@ test("party with live dashboard and initiative tracker", async () => {
 	await page.fill("#pc-name", "Friday Group");
 	await page.locator("form", {has: page.locator("#pc-name")}).getByRole("button", {name: "Create party"}).click();
 	await expect(page.getByText("Allowed sources")).toBeVisible();
-	await page.getByRole("button", {name: "Save"}).click();
 	await page.goto("/#/parties");
 	await page.getByRole("link", {name: "Friday Group"}).click();
 	await expect(page.getByTestId("invite-code")).toHaveText(/^[A-Z0-9]{8}$/);

@@ -640,9 +640,8 @@ test("loot drops and the shop: a player sees neither, and a dropped bag opens in
 	const setSwitch = async on => {
 		await page.goto(`/#/party/${partyId}/settings`);
 		await expect(addSwitch).toBeChecked({checked: !on});
-		await addSwitch.setChecked(on);
 		const saved = page.waitForResponse(r => r.request().method() === "PUT" && r.ok());
-		await page.getByRole("button", {name: "Save", exact: true}).click();
+		await addSwitch.setChecked(on);
 		await saved;
 	};
 	await setSwitch(false);

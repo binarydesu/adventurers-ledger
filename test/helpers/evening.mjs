@@ -87,7 +87,7 @@ export async function startParty (dm, rules, name) {
 	await expect(dm.locator(".party-head__name")).toHaveText(name);
 	await partyPage(dm, "Settings");
 	await dm.getByLabel("Allowed sources").selectOption("all");
-	await dm.getByRole("button", {name: "Save", exact: true}).click();
+	await dm.getByText("Saved", {exact: true}).first().waitFor();
 	await partyPage(dm, "Group");
 	return {id: dm.url().split("#/party/")[1].split("/")[0], link: await openTable(dm)};
 }

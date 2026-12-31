@@ -1,22 +1,22 @@
-// The settings of a party, for the DM: name, rules, variants, sources and the end of the party.
-import {useRef, useState} from "react";
-import {put, del} from "../../lib/api.js";
+// The settings of a party, for the DM: name, rules, variants, sources and the end of the party. Each change saves itself.
+import {useState} from "react";
+import {del} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {navigateFrom} from "../../lib/router.js";
-import {refreshSummary} from "../../lib/character.js";
 import {Confirm} from "../ui.jsx";
 import {SourcePicker} from "../sources/SourcePicker.jsx";
 import {VariantFields} from "./Variants.jsx";
+import {useSettingsSave} from "./settings-save.js";
 
 /** The values that the DM changes. A live change of the party keeps what the DM typed. */
-function SettingsFields ({party, change}) {
+function SettingsFields ({party, change, onNameDone}) {
 	const t = useT();
 	return <>
 		<div className="row">
 			<div className="field grow">
 				<label htmlFor="ps-name">{t("party.name")}</label>
-				<input id="ps-name" type="text" maxLength={80} value={party.name} onChange={e => change({name: e.target.value})} />
+				<input id="ps-name" type="text" maxLength={80} value={party.name} onChange={e => change({name: e.target.value})} onBlur={onNameDone} />
 			</div>
 			<div className="field">
 				<label htmlFor="ps-rules">{t("party.ruleset")}</label>
@@ -37,34 +37,30 @@ function SettingsFields ({party, change}) {
 	</>;
 }
 
+/** Says whether the changes are stored. It stays in view while the DM scrolls through the list of the books. */
+function SaveState ({state, problem, onRetry}) {
+	const t = useT();
+	const reason = problem || (state?.status === "error" ? state.message : null);
+	let text = t("party.autosave");
+	if (reason) text = t("party.notSaved", {reason});
+	else if (state) text = t(state.status === "saving" ? "common.saving" : "common.saved");
+	// A refused value is gone from the form, so there is nothing to send again.
+	const retry = !problem && state?.status === "error" && !state.dropped.length;
+	return <div className="action-bar">
+		<span className={`action-bar__status${reason ? " text-danger" : ""}`} role="status">{text}</span>
+		{retry ? <button type="button" className="btn btn-primary" onClick={onRetry}>{t("common.retry")}</button> : null}
+	</div>;
+}
+
 export function PartySettings ({saved, onParty}) {
 	const t = useT();
-	const {toast, idx} = useApp();
+	const {toast} = useApp();
 	const {id} = saved;
-	const [edits, setEdits] = useState({}); // a live change of the party keeps what the DM typed
-	const party = {...saved, ...edits};
-	const change = part => setEdits(cur => ({...cur, ...part}));
+	const {party, change, state, problem, flush, nameDone, cancel} = useSettingsSave(saved, onParty);
 	const [confirm, setConfirm] = useState(false);
-	const counted = useRef(JSON.stringify(saved.variants || null)); // the variants that the values in the list of the party have
-	const save = async e => {
-		e.preventDefault();
-		try {
-			const {name, sourcePolicy, ruleset, playersAddItems, variants} = party;
-			const res = await put(`/api/parties/${id}`, {name, sourcePolicy, ruleset, playersAddItems, variants});
-			onParty(cur => ({...cur, ...res.party}));
-			setEdits({});
-			toast(t("common.saved"), "success");
-			const now = JSON.stringify(res.party.variants || null);
-			if (now === counted.current || !idx) return;
-			counted.current = now;
-			// The list of the party shows the values with the new rules before the players open their sheets. A failure costs only that.
-			for (const m of res.party.members) await refreshSummary(m.characterId, res.party, idx).catch(() => {});
-		} catch (err) {
-			toast(err.message, "error");
-		}
-	};
 	const remove = async () => {
 		setConfirm(false);
+		cancel();
 		const from = window.location.hash;
 		try {
 			await del(`/api/parties/${id}`);
@@ -73,16 +69,20 @@ export function PartySettings ({saved, onParty}) {
 			toast(e.message, "error");
 		}
 	};
+	const submit = e => {
+		e.preventDefault(); // Enter in the name saves at once.
+		flush();
+	};
 	return <div>
 		<h3 className="section-title">{t("party.settings")}</h3>
-		<form className="panel" onSubmit={save}>
+		<form className="panel" onSubmit={submit}>
 			<div className="panel__body">
-				<SettingsFields party={party} change={change} />
+				<SettingsFields party={party} change={change} onNameDone={nameDone} />
 				<div className="row mt">
-					<button className="btn btn-primary">{t("common.save")}</button>
 					<span className="grow" />
 					<button type="button" className="btn btn-danger" onClick={() => setConfirm(true)}>{t("party.deleteParty")}</button>
 				</div>
+				<SaveState state={state} problem={problem} onRetry={flush} />
 			</div>
 		</form>
 		{confirm ? <Confirm message={t("party.deleteConfirm", {name: saved.name})} onNo={() => setConfirm(false)} onYes={remove} /> : null}

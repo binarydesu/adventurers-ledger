@@ -38,7 +38,7 @@ for (const [name, viewport] of Object.entries(DEVICES)) test(`a player prepares 
 	// The party allows all books and the homebrew.
 	await gm.goto(`${gm.url()}/settings`);
 	await gm.getByLabel("Allowed sources").first().selectOption("all");
-	await gm.getByRole("button", {name: "Save", exact: true}).first().click();
+	await expect(gm.getByText("Saved", {exact: true}).first()).toBeVisible();
 	await gm.locator(".party-nav").getByRole("link", {name: /^Group/}).click();
 	await expect(gm.getByTestId("table")).toContainText("The table is closed.");
 	await gm.getByRole("button", {name: "Invite link"}).click();
