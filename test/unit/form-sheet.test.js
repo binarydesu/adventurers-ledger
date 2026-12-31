@@ -39,7 +39,7 @@ test("saves and skills: the own proficiencies stay, the ones of the form come on
 	for (const ruleset of RULESETS) {
 		const {saves, skills} = sheets([], {ruleset}).inForm;
 		assert.deepEqual(partsOf(saves.str), [["ability.str", 3], ["proficiency", 3]], "own proficiency with the Strength of the form");
-		assert.equal(saves.str.parts[0].of, "Mock Boar", "the reason names the form");
+		assert.equal(saves.str.parts[0].from, "Mock Boar", "the reason names the form");
 		assert.deepEqual([saves.con.total, partsOf(saves.con)], [9, [["Mock Boar", 9]]], "the stat block is higher than 2 + 3");
 		assert.deepEqual([saves.dex.total, saves.dex.prof], [-1, false]);
 		assert.deepEqual([skills.perception.total, skills.perception.prof], [7, 1], "a skill of the form with the own Wisdom");

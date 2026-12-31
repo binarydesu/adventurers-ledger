@@ -10,9 +10,15 @@ import {newCharacter} from "../character.js";
 import {randomName} from "./generators.js";
 import {availableOptions, assignArray, classAbilityPriority, pickOne, rollAbilityScores} from "./randomize.js";
 import {fill} from "./decisions.js";
+import {onlyCore} from "./sources.js";
 
-/** Starting equipment for class (first level) and background, chosen randomly. The builder can replace it later. */
-export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {
+const sourceOfKey = key => key.slice(key.lastIndexOf("|") + 1);
+
+/**
+ * Starting equipment for class (first level) and background, chosen randomly. A free choice of a weapon or a tool takes
+ * one of the core books, so that nobody starts with a rare thing of a setting. The builder can replace it later.
+ */
+export function randomStartingEquipment (char, idx, {rand = cryptoRandInt, sourcePolicy = char.sourcePolicy} = {}) {
 	const parts = [];
 	const cls = idx.classes.get(char.levels?.[0]?.class);
 	const bg = idx.backgrounds.get(char.background?.key);
@@ -30,9 +36,9 @@ export function randomStartingEquipment (char, idx, rand = cryptoRandInt) {
 			selection.lines[line.id] = oi;
 			line.options[oi]?.grants.forEach((g, gi) => {
 				const key = `${line.id}:${oi}:${gi}`;
-				const opts = grantChoices(idx, char.ruleset, g);
+				const opts = grantChoices(idx, char.ruleset, g, sourcePolicy);
 				if (own[key]) selection.picks[key] = own[key].item;
-				else if (opts.length) selection.picks[key] = pickOne(opts, rand);
+				else if (opts.length) selection.picks[key] = pickOne(onlyCore(opts, char.ruleset, sourceOfKey), rand);
 			});
 		});
 		parts.push([src, selection]);
@@ -67,7 +73,7 @@ export function randomCharacter (idx, opts = {}) {
 	}
 	char.abilities.base = assignArray(values, classAbilityPriority(cls));
 	let filled = fill(char, idx, {rand, sourcePolicy}).char;
-	filled = randomStartingEquipment(filled, idx, rand);
+	filled = randomStartingEquipment(filled, idx, {rand, sourcePolicy});
 	filled.name = randomName(idx, {species: species.name, rand}) || `${species.name} ${cls.name}`;
 	return filled;
 }

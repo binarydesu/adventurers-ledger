@@ -1,7 +1,7 @@
 # Features
 
 Adventurer's Ledger is a character builder and party tracker for D&D 5e, for the 2014 and the 2024
-rules. It is a web app: players need only a browser. The project ships no game content. It reads data in the
+rules. It is a web app: players need only a browser. The app ships no content of the rulebooks. It reads data in the
 5etools format. The code has the MIT license.
 
 The goal is full support for both versions of the rules, also with partner content and homebrew. The tests at each change
@@ -46,7 +46,7 @@ All editions have the features on this page. What only one edition has is in its
 - Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
 - A switch spends what the state costs, such as one use of a rage, and "Take back" gives it back.
 - Effects, conditions and states with a time of up to 1 minute end by themselves. The initiative of the party counts the turns, or "New turn" does. "On again" brings back what is over.
-- Switches for a lower attack roll with more damage, such as Great Weapon Master of 2014, and for one better weapon, such as Sacred Weapon. They change only the attacks that the text names.
+- Switches for a lower attack roll with more damage, such as Great Weapon Master of 2014, and for one better weapon, such as Sacred Weapon or the weapon of Hex Warrior. They change only the attacks that the text names.
 - Advantage and disadvantage that a feature or an item always gives count in the rolls. "Notes for rolls" names advantage and disadvantage under a condition, the lowest roll and rolls that you can repeat.
 - Each advantage and each disadvantage has its reason in the row of the skill or the attack, such as "Disadvantage: Plate Armor (no training)". If both cancel each other, the row says so.
 - "Why?" shows where each number comes from: the parts of the armor class, the speed, the attacks, the saving throws, the skills and the death saves, with the name of each part. It also names what has no effect, such as a condition that an immunity stops.

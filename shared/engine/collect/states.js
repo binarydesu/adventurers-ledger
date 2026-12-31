@@ -5,11 +5,12 @@ import {attackTrade, imbuedWeapon} from "../attack-boosts.js";
 import {tableValues} from "../class-dice.js";
 import {canGoOn, featureDuration} from "../durations.js";
 import {itemValues} from "../item-values.js";
-import {isWeapon, itemLabel, itemTypeCode} from "../items.js";
+import {isMagicWeapon, isWeapon, itemLabel, itemTypeCode, propertyCodes} from "../items.js";
 import {pickedMode} from "../modes.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {readLasting} from "../text-states.js";
 import {isLostInForm} from "./rules.js";
+import {pickedWeaponAbility} from "../weapon-ability.js";
 import {lc, slug} from "../../util.js";
 
 const ON = "on";
@@ -38,18 +39,35 @@ function weaponsOf ({rows}) {
 	return inHand.length ? inHand : weapons;
 }
 
-/** The states of a feature that change some attacks only: a lower attack roll for more damage, and one better weapon. */
-function attackStates (feature, inventory) {
+/** One option of a switch for each weapon. `boost` is what the weapon gets, in the form of attack-boosts.js. */
+const weaponOptions = (weapons, boost) => weapons.map(({entry: {id}, item}) => (
+	{value: slug(id), label: itemLabel(item), values: {rules: [{attackBoost: {on: {id}, ...boost}}]}}
+));
+
+/** What the choice of a weapon can depend on. */
+const kindOfWeapon = item => ({
+	isMelee: itemTypeCode(item) === "M", isMagic: isMagicWeapon(item), isTwoHanded: propertyCodes(item).includes("2H"),
+});
+
+/**
+ * The states of a feature that change some attacks only: a lower attack roll for more damage, and one better weapon.
+ * `names` are the ones of all features.
+ */
+function attackStates (feature, inventory, names) {
 	const state = {name: feature.name, values: {}, options: [], ends: null, rests: null, lasts: null};
 	const states = [];
 	const trade = attackTrade(feature);
 	if (trade) states.push({...state, values: {rules: [{attackBoost: trade}]}});
 	const {isMelee, attack} = imbuedWeapon(feature) || {};
 	if (attack) {
-		const options = weaponsOf(inventory).filter(({item}) => !isMelee || itemTypeCode(item) === "M").map(({entry: {id}, item}) => (
-			{value: slug(id), label: itemLabel(item), values: {rules: [{attackBoost: {on: {id}, attack}}]}}
-		));
+		const options = weaponOptions(weaponsOf(inventory).filter(({item}) => !isMelee || itemTypeCode(item) === "M"), {attack});
 		if (options.length) states.push({...state, options, ends: "short"});
+	}
+	const {ability, canUse, fits} = pickedWeaponAbility(feature) || {};
+	if (ability) {
+		// The player renews such a bond at each rest, or it lasts until there is another one. So no rest ends the switch.
+		const options = weaponOptions(weaponsOf(inventory).filter(({item}) => fits(kindOfWeapon(item), names.map(lc))), {ability, canUse});
+		if (options.length) states.push({...state, options});
 	}
 	return states;
 }
@@ -68,7 +86,7 @@ function collectStates (collectors, inventory, always) {
 		const isClass = Boolean(feature.classKey);
 		const found = readLasting(feature, {names, isClass, isActive: Boolean(feature.isForATime), inner: ref => innerText(inOther, ref)});
 		always.push({name: feature.name, ...found.always});
-		for (const state of [...found.states, ...attackStates(feature, inventory)]) {
+		for (const state of [...found.states, ...attackStates(feature, inventory, names)]) {
 			const name = plainName(state.name);
 			byName.set(name, [...(byName.get(name) || []), {feature, state}]);
 		}

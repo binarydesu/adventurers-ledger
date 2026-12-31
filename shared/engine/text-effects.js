@@ -3,6 +3,7 @@
 // feats, traits and options use the same sentences, so all their readers ask this module. A sentence with another form
 // gives nothing: a missing bonus is better than a wrong one.
 import {MOVEMENT_FORMS} from "./text-movement.js";
+import {weaponAbility} from "./weapon-ability.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
@@ -176,5 +177,6 @@ export function effectOf (sentence) {
 		const match = expr.exec(sentence);
 		if (match) return read(match.slice(1).map(group => group && lc(group)));
 	}
-	return null;
+	const boost = weaponAbility(sentence);
+	return boost && {attackBoost: boost};
 }

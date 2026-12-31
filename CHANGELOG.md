@@ -24,7 +24,7 @@
 - 2024 rules: the row of an attack shows the rule of its weapon mastery. A click on the name, such as Graze, opens the rule below the row. For a mastery with a value, the row also has the damage on a miss or the saving throw with its DC. This works for homebrew masteries too, if their text is clear.
 - 2024 rules: marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow. A mark names the attacker and its end. Players set marks on their sheet with "+ Effect", and the DM sets them in the initiative with "Conditions". A mark is a reminder: it changes no numbers and does not end by itself at a turn. A rest or the end of the fight removes it.
 - 2024 rules: the DM can switch off weapon mastery for a whole party, in the settings of the party under "Variants of the rules". The sheets and the builder then show no masteries, and Nick has no effect. The choices of the players stay stored.
-- Builder: a warning when a feat or an option needs something that the character does not have: another feat, a class feature, a background, a pact, another option, or a level in a class. The lists mark such entries before you choose. You can still choose them. This works for both rules versions, for partner content and for homebrew. What the app cannot check, for example a spell or a campaign, gives no warning.
+- Builder: a warning when a feat or an option needs something that the character does not have: another feat, a class feature, a background, a pact, another option, a spell, or a level in a class. The lists mark such entries before you choose. You can still choose them. This works for both rules versions, for partner content and for homebrew. What the app cannot check, for example a campaign, gives no warning.
 - Sheet: in the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a value that depends on the enemy. The open feature names these values. This works for both rules versions, for partner content and for homebrew.
 - Sheet: formulas in the texts of features and items show the number of your character, such as a save DC, a healing or temporary hit points. Dice in such a formula roll with a click. The rows of the actions show these numbers too. This works for both rules versions, for partner content and for homebrew.
 - Sheet: more features have a counter for their uses: features that also cost something, such as Hand of Ultimate Mercy, feats whose uses come back at the start of a fight, such as Boon of Fate, free uses of a spell that stand only in the text, such as Paladin's Smite, and Signature Spells. The treats of Chef, the poison of Poisoner and other things that a feature makes count too, and so does the second use of each rune with Master of Runes.
@@ -34,6 +34,7 @@
 - Sheet: more features of subclasses count: Stormborn, Holy Nimbus, Living Legend and Bond of Fang and Scale are switches, Saint of Forge and Fire counts in heavy armor, and the reach of Demiurgic Colossus is right. This works for both rules versions and for homebrew.
 - Sheet: Manifest Mind, Spell-Storing Item and Lunar Embodiment have counters.
 - Sheet: about 60 more features of homebrew have counters, with texts such as "regain all uses after a long rest".
+- Sheet: the damage die of the unarmed strike counts for more homebrew, also when it stands in a table below the text or counts only without weapons and armor. This works for both rules versions.
 - Sheet: the actions of a trait with options, such as the one of the Simic Hybrid, are only the ones that you chose.
 - Builder: Elemental Adept asks for the damage type, and a feat or an option with a favored enemy asks for the enemy. The tab "Features" names what you chose. This works for both rules versions and for homebrew.
 - Sheet: an item with a limit in its text, such as "until the next dawn", has a counter in the inventory, in the box "Resources" and in the box "Actions". This also counts for several uses that come back at dawn, and for a time such as "for 7 days". You set the uses of such a time back by hand. A spell of an item with a number of uses for each day has a counter too, and "Cast" pays with it.
@@ -47,11 +48,13 @@
 - 2014 rules: a party can use the variant "Encumbrance". A heavy load then takes 10 or 20 feet of speed and gives disadvantage, with its reason.
 - Sheet: a switch for features that take a lower attack roll for more damage, such as Great Weapon Master and Sharpshooter of 2014 (-5 and +10). It changes only the attacks that the text names. "Why?" names the switch behind the numbers. This also works for homebrew with such a text.
 - Sheet: a switch for features that make one of your weapons better for a time, such as Sacred Weapon. You choose the weapon.
+- Sheet: features that let a weapon attack with another ability count, such as Hex Warrior, Pact of the Blade of 2024, Battle Ready and Bladesong of 2024. For Hex Warrior and Pact of the Blade, a switch in the tab "Features" has the weapon. This works for both rules versions, for partner content and for homebrew. If the app cannot read such a text, "see text" marks the feature.
 - Sheet: more states have their values: Hexblade's Curse, Bestial Soul, Revelation in Flesh and the Transmuter's Stone. They count damage by your proficiency bonus, critical hits on 19, speeds and saving throw proficiencies.
 - 2014 rules: the ranger chooses the favored enemies and the favored terrains, and can add the language of an enemy. The tab "Features" and "Notes for rolls" name them. This also works for homebrew. A ranger that you made before has these choices open.
 - Sheet: a list for what you choose again at a rest or inside a state, such as the damage type of Fiendish Resilience, the skill of Whispers of the Dead or the animal of a rage.
 - Sheet: "+ Effect" has many more spells, such as Haste, Barkskin, Mage Armor, Stoneskin, Fly, Aid and Enlarge/Reduce. They change the armor class, the speeds, the senses, the resistances and the hit points. For a spell of partner content or homebrew, the app reads the effect from the text.
 - Sheet: "+ Effect" and "Put it on me" know more than 100 spells of the books for each rules version, also those that weaken the character. New are, for example, Magic Weapon, Elemental Weapon, Holy Weapon and Shillelagh, which ask for the weapon, and Hunter's Mark, Hex, Spirit Shroud, Protection from Evil and Good, Skill Empowerment, Contagion and the penalty after Raise Dead, which each long rest makes smaller. The app also reads more from the texts of partner content and homebrew: extra damage dice, a lower speed, penalties, cover and notes for rolls. This works for both rules versions.
+- Sheet: the row of an attack names the effects that add damage dice, such as "+1d6 damage: Hex (only against the marked target)". "Why?" and the line "On you" say it too. The roll always has these dice, so end the effect before you attack another target.
 - Sheet: advantage that a feature, a species, a feat or an item always gives counts in the roll, such as advantage on Initiative. It also adds 5 to a passive value, and disadvantage, for example from "Poisoned", takes 5 away.
 - Sheet: "Notes for rolls" below the skills names what you decide at the roll: advantage under a condition, such as "against being charmed", the lowest roll of Reliable Talent, and rolls that you can repeat, such as with Luck. The app does not change these rolls by itself.
 - Inventory: the carrying capacity counts features such as Powerful Build.
@@ -64,10 +67,16 @@
 - Damage: vulnerabilities double the damage, also the ones that stand only in the text of a species, a feature or an item. The sheet, the PDF and the Foundry export name them. A message says what changed the damage, and when the damage kills at once.
 - Sheet: Petrified gives its resistance and its immunity.
 - Attacks: a critical hit adds the dice of features and items, such as Brutal Critical. This works for both rules versions, for partner content and for homebrew.
+- Static and hosted edition: the page of an invite says who invites you, to which party, and which rules and books it uses. In the server edition, the form does this for a complete code.
+- Joining a party: your only free character is selected already, and "New character for this party" stands beside the list. The list has only the characters of the rules version of the party.
+- Builder: "Randomize" asks before it replaces a choice that you made. It does not ask about its own result.
 
 **Changed**
 
 - Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
+- The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.
+- A character of the demo works in the app with your own data: save it to a file and load it there.
+- Hosted edition: a build has the demo only with `WITH_DEMO=1`. The public page has it.
 - Settings of a party: there is no "Save" button. The page saves each change by itself, and a line at the bottom of the box says that it is saved. While the list of the books has no book, or the name is empty, the page does not save that value and says why.
 - "Randomize", "Quick build" and "Random" pick only feats and options that the character qualifies for. If nothing fits, the decision stays open.
 - In Safari without an app icon, the page "Roster" asks for a new file one day after the first change that no file has.
@@ -84,6 +93,11 @@
 - Hosted edition: "Try the demo" on the first page has the color of a main action.
 - Hosted edition: a link to the page has a preview with a text and a picture in a chat.
 - Server edition: `docker-compose.yml` takes the finished image of the newest release, so Docker does not need the source code. If you build the image yourself, change the two lines that the file names. The data in the volume stays.
+- Builder, step "Spells & Options": the decisions of your class come first, and only the first open list is unfolded. A choice of spells names what gives it, such as "Cantrip from Magic Initiate".
+- Sheet and builder: the notices about open decisions and about parts that the party does not allow are one line. "Details" shows the rest. A notice that you close comes back only when it has something new.
+- Sheet on a phone: the tabs are on the first screen, also in a party. The symbols of the Hit Dice show from a tablet on.
+- The same thing has the same name on all pages: "Only these books" and "All but these books" for the allowed books, "Save as a file" and "Load from a file" for characters, and "Show list" and "Hide list" in the builder.
+- Books and lists: when several entries have the same name, the one of the core book comes first. "Quick build" and "Random" take subclasses and subspecies from the core books, if these have one.
 
 **Fixed**
 
@@ -174,6 +188,14 @@
 - "+ Effect": 2014 rules: Aura of Life, Mind Blank, True Seeing, Invulnerability and Tenser's Transformation. Both rules: Aura of Purity, Bestow Curse, Heroes' Feast, Hex and Slow.
 - Sheet: more wordings of partner content and homebrew count, for example "a climbing speed equal to your base walking speed", "you cannot be charmed", "advantage on initiative checks" and "Expertise in Arcana checks".
 - Sheet: a created weapon does not get the range of a property that the player only can choose. Its damage can use the higher of two abilities.
+- Level-up: the current hit points grow as much as the maximum, also when a decision of the new level raises it.
+- Sheet: the tabs no longer move sideways while you scroll. Before, a click on a tab could go wrong.
+- Sheet, builder and the page "Prepare": the content no longer moves down after the page shows.
+- Starting equipment: "any martial weapon" and similar choices offer only weapons of the allowed books, and no firearms of later ages. This also counts for "Quick build" and "Random".
+- Builder on a phone: the list of the steps shows the current step in the middle.
+- The notice about parts that the party does not allow also names the feature of an own background and the optional features of a class.
+- Feats with several spell lists, such as Spell Sniper of 2014, do not offer a list without a fitting spell. "Random" could take one, and the character then had no spell.
+- Colors and targets: links, warnings and dangerous buttons have more contrast on gray and marked rows, by day and by night. Dice in a text, spell slots and spell names are easier to tap.
 
 ## 0.11.0 (2026-12-29)
 

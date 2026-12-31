@@ -1,6 +1,6 @@
 // The encounter planner of the DM: monsters against the group, how hard the fight is, suggestions, a note and
 // loot. Only the DM sees it. The rules are in shared/engine/encounter.js.
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {post} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
@@ -16,6 +16,7 @@ import {sendToInitiative} from "./encounter-to-initiative.js";
 import {useEncounters} from "./useEncounters.js";
 import {MAX_COMBATANTS} from "@shared/initiative.js";
 
+/** `onReady()` says that the box has its place on the page: with its encounters, or with the reason why they are not there. */
 export function Encounters ({active, ...props}) {
 	// The monsters and the tables load when the DM opens the tab for the first time.
 	const [seen, setSeen] = useState(active);
@@ -23,7 +24,7 @@ export function Encounters ({active, ...props}) {
 	return seen || active ? <Planner {...props} /> : null;
 }
 
-function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
+function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 	const t = useT();
 	const {toast} = useApp();
 	const tokenOf = useTokens();
@@ -38,6 +39,11 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 	const [sending, setSending] = useState(false);
 	const [award, setAward] = useState(null);
 
+	const loading = !failed && !error && (!list || !tables || !entries);
+	useEffect(() => {
+		if (!loading) onReady();
+	}, [loading, onReady]);
+
 	const head = <div className="panel__head">
 		<h3 className="panel__title">{t("enc.title")}</h3><span className="grow" /><span className="pill">{t("loot.private")}</span>
 	</div>;
@@ -49,7 +55,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop}) {
 			{error} <button type="button" className="btn btn-sm" onClick={retry}>{t("common.retry")}</button>
 		</div>;
 	}
-	if (!list || !tables || !entries) return <p><Spinner label={t("common.loading")} /></p>;
+	if (loading) return <p><Spinner label={t("common.loading")} /></p>;
 
 	const create = async e => {
 		e.preventDefault();

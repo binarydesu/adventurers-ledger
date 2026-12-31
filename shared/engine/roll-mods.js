@@ -59,14 +59,15 @@ export function conditionRules (state, ruleset, nameOf = key => key) {
 
 /**
  * What changes the rolls: {name, source, targets, dice?, value?, mode?, fails?, note?}. `source` is "effect",
- * "condition" or "gear". `note` says why the gear changes the roll, see gear-rules.js.
+ * "condition" or "gear". `note` says why the gear changes the roll, see gear-rules.js, or that dice are only for the "marked"
+ * target of a spell such as Hex, or for one that is "near".
  * `value` is only for a plain ability check, because the sheet shows the ability modifier there.
  */
 export function rollMods (effects, conditions) {
 	const out = [];
 	for (const e of effects) {
 		for (const c of Array.isArray(e.changes) ? e.changes : []) {
-			if (c.dice) out.push({name: e.name, source: "effect", targets: [c.target], dice: c.dice});
+			if (c.dice) out.push({name: e.name, source: "effect", targets: [c.target], dice: c.dice, ...(c.note ? {note: c.note} : {})});
 			else if (c.mode) out.push({name: e.name, source: "effect", targets: [c.target], mode: c.mode});
 			else if (c.target === "check" && c.value) out.push({name: e.name, source: "effect", targets: ["ability"], value: c.value});
 		}
@@ -91,6 +92,7 @@ export const d20Tags = {
 	spellAttack: ["spellAttack"],
 	deathSave: ["save", "deathSave"],
 	attack: ability => ["attack", `attack.${ability}`],
+	damage: ["damage"],
 	save: ability => ["save", `save.${ability}`],
 	check: ability => ["check", "ability", `check.${ability}`],
 	tool: ability => ["check", `check.${ability}`, "tool"],
@@ -112,6 +114,10 @@ export function shownEffects (mods, tags) {
 		names: [...new Set(fit.map(m => m.name))],
 	};
 }
+
+/** The dice that effects add to a roll, each with what gives it: [{name, dice, note?}]. */
+export const addedDice = (mods, tags) => mods.filter(m => m.dice && m.targets.some(target => tags.includes(target)))
+	.map(({name, dice, note}) => ({name, dice: signed(dice), ...(note ? {note} : {})}));
 
 /** Why a roll has its mode: {mode, advantage, disadvantage, fails}. The lists have the reasons of `adjustRoll`. */
 export function rollReasons (mods, tags) {

@@ -5,11 +5,11 @@ import {displayName, fmtMod} from "@shared/util.js";
 export const reasonName = (t, {name, note}) => (note ? `${name} (${t(`why.note.${note}`)})` : name);
 
 /** The name of a part of a value, see shared/engine/parts.js. */
-export function partName (t, {name, label, of: owner}) {
+export function partName (t, {name, label, from}) {
 	if (name) return name;
 	const [kind, of] = label.split(".");
 	const word = of ? t(`${kind}.${of}`) : t(`why.part.${kind}`);
-	return owner ? `${word} (${owner})` : word;
+	return from ? `${word} (${from})` : word;
 }
 
 /** The parts of a value: "Dexterity +3, Proficiency +2". The first part of a value like the armor class has no sign. */

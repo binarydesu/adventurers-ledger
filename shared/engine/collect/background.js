@@ -7,9 +7,11 @@ import {languageOptions} from "./language-options.js";
 const isNamedFeature = ent => Boolean(ent?.name) && /^feature/i.test(ent.name);
 const isFeature = ent => Boolean(ent?.data?.isFeature) || isNamedFeature(ent);
 
+const featureName = ({name}) => String(name || "").replace(/^Feature:\s*/i, "");
+
 /** The features in the text of a background: "Feature: Shelter of the Faithful". */
 function addFeatures (ents, source, origin, features) {
-	for (const {name, entries} of ents) features.add({name: name.replace(/^Feature:\s*/i, ""), source, entries}, origin);
+	for (const ent of ents) features.add({name: featureName(ent), source, entries: ent.entries}, origin);
 }
 
 /** 2014 custom background: the feature of any background. */
@@ -19,7 +21,8 @@ function chooseFeature (idPrefix, origin, {rules, decisions, features}) {
 		.filter(bg => !bg._custom && allowsSource(bg.source) && fits(bg, "background") && (bg.entries || []).some(isFeature));
 	const options = backgrounds.map(bg => {
 		const key = entKey(bg.name, bg.source);
-		return {value: key, label: bg.name, source: bg.source, entity: {kind: "background", key}};
+		const gives = {name: bg.entries.filter(isFeature).map(featureName).join(", "), source: bg.source};
+		return {value: key, label: bg.name, source: bg.source, gives, entity: {kind: "background", key}};
 	});
 	options.sort((a, b) => a.label.localeCompare(b.label));
 	const id = `${idPrefix}:featureFrom`;

@@ -1,5 +1,5 @@
 // Guided character builder: steps in 2024-PHB order, freely navigable, with a live preview.
-import {useEffect, useMemo, useState} from "react";
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {navigate} from "../lib/router.js";
@@ -54,9 +54,16 @@ const STEP_PARTS = {
 /** The list of the steps, with the number of open decisions of each. */
 function StepNav ({id, step, counts}) {
 	const t = useT();
+	const list = useRef(null);
+	// On a narrow window, the list is wider than the window. The current step goes to the middle, so the steps beside it show too.
+	useLayoutEffect(() => {
+		const frame = list.current.getBoundingClientRect();
+		const active = list.current.querySelector(".active").getBoundingClientRect();
+		list.current.scrollLeft += active.left - frame.left - (frame.width - active.width) / 2;
+	}, [step]);
 	const badge = s => (counts[s] ? <span className="badge-open">{counts[s]}</span> : <span className="badge-done">{"✓"}</span>);
-	return <nav className="steps" aria-label={t("builder.steps")}>
-		{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""}>
+	return <nav className="steps" ref={list} aria-label={t("builder.steps")}>
+		{STEPS.map((s, i) => <a key={s} href={`#/c/${id}/build/${s}`} className={s === step ? "active" : ""} aria-current={s === step ? "step" : undefined}>
 			<span>{i + 1}. {t(`builder.step.${s}`)}</span>
 			{s === "review" ? null : badge(s)}
 		</a>)}
@@ -123,7 +130,7 @@ export function BuilderPage ({id, step: rawStep}) {
 				: null}
 			{sources ? <SourcesDialog char={C.char} party={C.party} update={C.update} onClose={() => setSources(false)} /> : null}
 			<SaveConflicts C={C} />
-			<BlockedParts char={C.char} party={C.party} />
+			<BlockedParts key={id} id={id} char={C.char} party={C.party} />
 			{/* Narrow screens have no side column: the summary folds open here instead. */}
 			<details className="preview-fold">
 				<summary>{t("builder.summary")}: {summary || "—"}</summary>

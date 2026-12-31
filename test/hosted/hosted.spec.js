@@ -1,5 +1,5 @@
 // The hosted edition in a real browser: a plain web server with the page in a folder, and the data on another host.
-// Run: npm run build:hosted && npm run test:hosted
+// Run: WITH_DEMO=1 npm run build:hosted && npm run test:hosted
 import fs from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
@@ -523,6 +523,7 @@ test("a character without a party has its own allowed sources", async ({browser}
 	await expect(source("TST")).toBeChecked();
 	await save().click();
 	const off = page.getByTestId("blocked-parts");
+	await off.getByRole("button", {name: "Details"}).click();
 	await expect(off).toContainText("Your allowed sources switch off some parts of this character");
 	// The app saves a moment after the change. A reload before that would lose it.
 	await expect.poll(() => page.evaluate(() => new Promise(resolve => {

@@ -1,13 +1,13 @@
 // Generic renderers for the engine's choices and selection pools.
 import {MasteryPicker} from "./MasteryPicker.jsx";
 import {RuleFold} from "./RuleText.jsx";
-import {Fragment, useId, useMemo, useState} from "react";
+import {Fragment, useId, useMemo, useRef, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {useApp} from "../../lib/app.jsx";
-import {DiceButton, SourceBadge} from "../ui.jsx";
+import {Confirm, DiceButton, SourceBadge} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {CompareButton} from "../Compare.jsx";
-import {fitsCaps, answer, fill} from "@shared/engine/decisions.js";
+import {fitsCaps, answer, fill, rootOf} from "@shared/engine/decisions.js";
 import {ruleOf} from "@shared/engine/rule-text.js";
 import {prerequisiteText} from "@shared/prerequisite.js";
 import {ABILITIES, summarizeEntries} from "@shared/util.js";
@@ -21,6 +21,7 @@ import {
 
 // Lists with more options than this use the 5etools-style filter list instead of buttons.
 const LIST_THRESHOLD = 12;
+const LIST_KINDS = new Set(["spell", "feat", "optionalfeature"]);
 
 function lookupEntity (idx, kind, key) {
 	if (kind === "spell") return idx.spells.get(key);
@@ -130,7 +131,7 @@ function originLabel (t, o) {
 	}
 }
 
-function EntityChoice ({choice, onSet}) {
+function EntityChoice ({choice, folded, onSet}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const kindMap = {feat: "feat", subclass: "subclass", subrace: "subrace", race: "race"};
@@ -139,7 +140,7 @@ function EntityChoice ({choice, onSet}) {
 	const lookup = key => (lists[choice.kind] || idx.feats).get(key);
 	if (choice.kind === "feat" && choice.options.length > LIST_THRESHOLD) {
 		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={current ? [current] : []} limit={1} kind="feat"
-			startOpen={!current} onToggle={v => onSet(v === current ? null : v)} />;
+			startOpen={!current && !folded} onToggle={v => onSet(v === current ? null : v)} />;
 	}
 	const variants = (choice.kind === "race" || choice.kind === "subrace") && choice.options.length <= LIST_THRESHOLD;
 	const label = t(choice.labelKey, choice.params);
@@ -190,7 +191,7 @@ function optionGroups (options, t) {
 	}));
 }
 
-function PickChoice ({choice, onSet}) {
+function PickChoice ({choice, folded, onSet}) {
 	const t = useT();
 	const {idx} = useApp();
 	const value = choice.value || [];
@@ -199,9 +200,9 @@ function PickChoice ({choice, onSet}) {
 	const known = new Set((choice.known || []).map(k => k.value)); // The character has these from somewhere else.
 	const groups = optionGroups(choice.options, t);
 	const homebrew = choice.options.filter(o => o.group === "homebrew").length;
-	if ((choice.kind === "spell" || choice.kind === "feat" || choice.kind === "optionalfeature") && choice.options.length > LIST_THRESHOLD) {
-		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={value} limit={count} kind={choice.kind} startOpen={value.length < count}
-			onToggle={v => {
+	if (LIST_KINDS.has(choice.kind) && choice.options.length > LIST_THRESHOLD) {
+		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={value} limit={count} kind={choice.kind} 
+			startOpen={value.length < count && !folded} onToggle={v => {
 				if (value.includes(v)) onSet(value.filter(x => x !== v));
 				else if (count === 1) onSet([v]);
 				else if (value.length < count) onSet([...value, v]);
@@ -386,11 +387,38 @@ function AltChoice ({choice, onSet}) {
 	</div>;
 }
 
+/** The picks of an answer as texts, such as each spell of a pool. An answer without a pick has none. */
+function partsOf (value) {
+	if (value == null) return [];
+	if (Array.isArray(value)) return value.map(String);
+	return typeof value === "object" ? Object.entries(value).map(entry => JSON.stringify(entry)) : [String(value)];
+}
+
+/** Answers the decisions `ids` at random. A choice that the player made is replaced only after a question. */
+function RandomButton ({decision, ids, char, onChange, sourcePolicy}) {
+	const t = useT();
+	const {idx} = useApp();
+	const [asking, setAsking] = useState(false);
+	const lastRandom = useRef([]); // the parts of the last random answer: they are no choice of the player
+	const isOwn = partsOf(decision.value).some(part => !lastRandom.current.includes(part));
+	const randomize = () => {
+		const {char: next, result} = fill(char, idx, {ids, sourcePolicy});
+		lastRandom.current = partsOf([...result.choices, ...result.pools].find(d => d.id === decision.id)?.value);
+		setAsking(false);
+		onChange(next);
+	};
+	return <>
+		<DiceButton onClick={() => (isOwn ? setAsking(true) : randomize())} />
+		{asking ? <Confirm action={t("common.random")} message={t("common.randomConfirm", {name: t(decision.labelKey, decision.params)})}
+			onNo={() => setAsking(false)} onYes={randomize} /> : null}
+	</>;
+}
+
 /**
  * `way` is the decision that comes before this one, when both show in one box: the way to increase the ability scores.
- * `rule` is the text behind the decision, see `ruleOf`.
+ * `rule` is the text behind the decision, see `ruleOf`. `folded` starts with a closed list, although the decision is open.
  */
-export function ChoiceCard ({choice, way = null, rule = null, char, onChange, sourcePolicy}) {
+export function ChoiceCard ({choice, way = null, rule = null, folded = false, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx} = useApp();
 	const onSet = v => onChange(answer(char, idx, choice.id, v, {sourcePolicy}).char);
@@ -399,9 +427,9 @@ export function ChoiceCard ({choice, way = null, rule = null, char, onChange, so
 	const count = choice.count || 1;
 	const fromCompare = key => onSet(choice.type === "entity" ? key : count === 1 ? [key] : [...chosen, key]);
 	let body;
-	if (choice.type === "pick") body = <PickChoice choice={choice} onSet={onSet} />;
+	if (choice.type === "pick") body = <PickChoice choice={choice} folded={folded} onSet={onSet} />;
 	else if (choice.type === "alt") body = <AltChoice choice={choice} onSet={onSet} />;
-	else if (choice.type === "entity") body = <EntityChoice choice={choice} onSet={onSet} />;
+	else if (choice.type === "entity") body = <EntityChoice choice={choice} folded={folded} onSet={onSet} />;
 	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
 	else return null;
@@ -417,8 +445,8 @@ export function ChoiceCard ({choice, way = null, rule = null, char, onChange, so
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen}
 			entityOf={comparable.entityOf} onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
-			{choice.optional ? null : <DiceButton
-				onClick={() => onChange(fill(char, idx, {ids: way ? [way.id, choice.id] : [choice.id], sourcePolicy}).char)} />}
+			{choice.optional ? null : <RandomButton decision={choice} ids={way ? [way.id, choice.id] : [choice.id]} char={char} onChange={onChange}
+				sourcePolicy={sourcePolicy} />}
 		</div>
 		<ChoiceHelp help={choice.help} />
 		{choice.replaces ? <p className="choice__help muted">
@@ -459,11 +487,11 @@ function EntitySummary ({choice}) {
 	return text ? <p className="choice__help muted">{text}</p> : null;
 }
 
-export function PoolCard ({pool, rule = null, char, onChange, sourcePolicy}) {
+export function PoolCard ({pool, rule = null, folded = false, char, onChange, sourcePolicy}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const [q, setQ] = useState("");
-	const [open, setOpen] = useState(pool.missing);
+	const [open, setOpen] = useState(pool.missing && !folded);
 	const value = pool.value;
 	const full = value.length >= pool.limit;
 	const isSpell = pool.kind === "spell";
@@ -489,7 +517,8 @@ export function PoolCard ({pool, rule = null, char, onChange, sourcePolicy}) {
 	const missing = pool.missing;
 	// The usual traits of a species, as long as the player has others.
 	const suggestion = pool.suggested?.length && pool.suggested.some(v => !value.includes(v)) ? pool.suggested : null;
-	const toggleText = open ? t("common.close") : t(pool.optional ? "common.add" : "common.edit");
+	const openText = value.length ? "filter.change" : pool.optional ? "common.add" : "filter.showList";
+	const toggleText = t(open ? "filter.hideList" : openText);
 	const emptyHint = () => {
 		if (pool.kind === "spell" && !pool.options.length) return <span className="small muted">{t("pool.selectFromBook")}</span>;
 		return value.length ? null : <span className="small muted">{t("filter.nothingChosen")}</span>;
@@ -500,7 +529,7 @@ export function PoolCard ({pool, rule = null, char, onChange, sourcePolicy}) {
 			{pool.optional ? value.length ? <span className="pill">{value.length}</span> : null
 				: <span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>}
 			{suggestion ? <button type="button" className="btn btn-xs" onClick={() => set(suggestion)}>{t("pool.usualTraits")}</button> : null}
-			{pool.optional ? null : <DiceButton onClick={() => onChange(fill(char, idx, {ids: [pool.id], sourcePolicy}).char)} />}
+			{pool.optional ? null : <RandomButton decision={pool} ids={[pool.id]} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />}
 			<button type="button" className="btn btn-xs" aria-expanded={open} aria-label={`${toggleText}: ${t(pool.labelKey, pool.params)}`}
 			onClick={() => setOpen(!open)}>{toggleText}</button>
 		</div>
@@ -549,7 +578,17 @@ export function optLabel (o, t) {
 	return o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
 }
 
-export function ChoiceList ({result, char, onChange, filter, poolFilter, sourcePolicy, emptyText}) {
+/** The decisions that show a list with search and filters. */
+const hasList = d => d.limit !== undefined || (d.type !== "alt" && LIST_KINDS.has(d.kind) && d.options.length > LIST_THRESHOLD);
+
+/** False for a decision that comes from the species, the background or a feat. A pool of the class has no origin. */
+const isOfClass = d => [undefined, "class", "subclass"].includes(rootOf(d)?.type);
+
+/**
+ * The decisions that `filter` and `poolFilter` let through. With `classFirst`, those of the class stand above the others,
+ * and only the first open list starts unfolded. Without it, a character with a few feats gets a page of several long lists.
+ */
+export function ChoiceList ({result, char, onChange, filter, poolFilter, sourcePolicy, emptyText, classFirst = false}) {
 	const t = useT();
 	const {idx} = useApp();
 	const choices = result.choices.filter(c => !["species", "background", "class", "abilities"].includes(c.id) && (!filter || filter(c)));
@@ -558,12 +597,15 @@ export function ChoiceList ({result, char, onChange, filter, poolFilter, sourceP
 	const inBox = new Set(choices.map(c => wayOf(c)?.id));
 	const pools = result.pools.filter(p => (poolFilter ? poolFilter(p) : false));
 	if (!choices.length && !pools.length) return <p className="muted">{emptyText ?? t("builder.noDecisions")}</p>;
-	return <div className="choices">
-		{choices.filter(c => !inBox.has(c.id)).map(c => <ChoiceCard key={c.type === "alt" && c.id.endsWith(":ability:alt") ? c.id.slice(0, -4) : c.id}
-			choice={c} way={wayOf(c)} rule={ruleOf(c, result, idx)} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />)}
-		{pools.map(p => <PoolCard key={p.id} pool={p} rule={ruleOf(p, result, idx)} char={char} onChange={onChange}
-			sourcePolicy={sourcePolicy} />)}
-	</div>;
+	const all = [...choices.filter(c => !inBox.has(c.id)), ...pools];
+	const shown = classFirst ? [...all.filter(isOfClass), ...all.filter(d => !isOfClass(d))] : all;
+	const unfolded = classFirst ? shown.find(d => d.missing && hasList(d)) : null;
+	return <div className="choices">{shown.map(d => {
+		const shared = {rule: ruleOf(d, result, idx), folded: classFirst && d !== unfolded, char, onChange, sourcePolicy};
+		if (pools.includes(d)) return <PoolCard key={d.id} pool={d} {...shared} />;
+		const key = d.type === "alt" && d.id.endsWith(":ability:alt") ? d.id.slice(0, -4) : d.id;
+		return <ChoiceCard key={key} choice={d} way={wayOf(d)} {...shared} />;
+	})}</div>;
 }
 
 export {EntityView, SourceBadge};

@@ -316,7 +316,7 @@ test("fill: two lists do not give the same spell, and prepared spells still come
 test("random starting equipment counts as starting equipment, so the builder can replace it", () => {
 	const none = {...fighter5(), inventory: [], currency: {}};
 	assert.equal(equipmentMissing(none, idx), true);
-	const some = randomStartingEquipment(none, idx, seededRand(2));
+	const some = randomStartingEquipment(none, idx, {rand: seededRand(2)});
 	assert.equal(equipmentMissing(some, idx), false);
 	assert.deepEqual(some.startingGear.ids, some.inventory.map(e => e.id));
 	const again = replaceStartingEquipment(some, idx, []).char;

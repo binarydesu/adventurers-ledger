@@ -81,14 +81,17 @@ test("the buttons of the party have their final place from the first moment", as
 
 test("the player joins with the link, and makes the character on the way", async () => {
 	await player.goto(link);
-	await player.getByRole("link", {name: "New character"}).click();
+	await expect(player.getByTestId("invite-line")).toHaveText(/^\S.* invites you to the party The Testers\. 2024 rules, \d+ books\.$/);
+	await player.getByRole("link", {name: "New character for this party"}).click();
 	// The party allows only the core books. This player wants another one, and joins later.
 	await expect(player.getByTestId("invited")).toContainText("The new character joins the party \"The Testers\" right away.");
 	await player.selectOption("#nc-party", "");
 	await quickBuild(player, "Ser Remote", {fresh: false});
 	await player.goto("/ledger.html#/parties");
 	await expect(player.locator("#pj-code")).toHaveValue(link.split("/join/")[1]);
-	await player.selectOption("#pj-char", {index: 1});
+	// The only character in no party is selected already.
+	await expect(player.locator("#pj-char")).not.toHaveValue("");
+	await expect(player.getByRole("link", {name: "New character for this party"})).toBeVisible();
 	await player.getByRole("button", {name: "Join party"}).click();
 	await expect(player.getByText("Enter the name that the others see.")).toBeVisible();
 	await player.fill("#player-name", "Paul");
@@ -112,7 +115,9 @@ test("the player joins with the link, and makes the character on the way", async
 	await expect(player.locator(".party-head__name")).toHaveText("The Testers");
 	await player.goto("/ledger.html#/");
 	await player.locator(".card__name").click();
-	await expect(player.getByTestId("blocked-parts")).toContainText("(TST)");
+	const off = player.getByTestId("blocked-parts");
+	await off.getByRole("button", {name: "Details"}).click();
+	await expect(off).toContainText("(TST)");
 	// The DM sees the values without these parts.
 	await expect(gm.locator(".crew-hp__text")).toContainText((await player.locator(".hp-max").textContent()).replace(/\s/g, ""));
 });

@@ -33,10 +33,12 @@ export function effectText (t, changes) {
 	const byAmount = new Map();
 	for (const c of changes) {
 		const key = c.mode || (c.dice ? amount(t, c) : fmtMod(c.value));
-		byAmount.set(key, [...(byAmount.get(key) || []), c.target]);
+		const {targets = []} = byAmount.get(key) || {};
+		byAmount.set(key, {targets: [...targets, c.target], note: c.note});
 	}
-	return [...byAmount.entries()].map(([key, targets]) => {
-		const what = targetList(t, targets);
+	return [...byAmount.entries()].map(([key, {targets, note}]) => {
+		const list = targetList(t, targets);
+		const what = note ? `${list} (${t(`why.note.${note}`)})` : list;
 		return MODES.includes(key) ? t(`effects.short.${key}`, {what}) : `${key} ${what}`;
 	}).join(" · ");
 }
@@ -44,9 +46,10 @@ export function effectText (t, changes) {
 const LISTS = [...DEFENSE_KINDS, "skills", "expertise"];
 const SPEEDS = ["climb", "swim", "fly", "burrow"];
 
-/** What some attacks get: "+2 to the attack roll, +1d6 fire damage (melee weapons)". The option of the spell names another ability. */
-function boostText (t, {attack, damage, dice, type, of, words}) {
+/** What some attacks get: "+2 to the attack roll, +1d6 fire damage (melee weapons)" or "Charisma for the attack and damage rolls". */
+function boostText (t, {attack, damage, dice, type, of, words, ability}) {
 	const more = [
+		ability ? t("states.attackAbility", {ability: t(`ability.${ability}`)}) : null,
 		attack ? t("states.attackRoll", {value: fmtMod(attack)}) : null,
 		damage ? t("states.damage", {value: fmtMod(damage)}) : null,
 		dice ? t("states.damage", {value: [`+${dice}`, type].filter(Boolean).join(" ")}) : null,

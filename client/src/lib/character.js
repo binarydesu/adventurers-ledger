@@ -81,6 +81,13 @@ export async function loadEvaluated (id, idx) {
 	return {char, result: evaluate(char, idx, {sourcePolicy: effectivePolicy(char, party)})};
 }
 
+/** So long does a new page wait for the party of its character. A party that comes later moves what is already there. */
+const PARTY_WAIT_MS = 1500;
+const LATE = Symbol("late");
+const lateIn = ms => new Promise(resolve => {
+	setTimeout(() => resolve(LATE), ms);
+});
+
 /** The changes that wait for the server, for each character of this tab. A page takes over what the last page left. */
 const queues = new Map();
 
@@ -112,13 +119,14 @@ export function useCharacter (id) {
 		try {
 			const {answers} = queue;
 			const res = await get(`/api/characters/${encodeURIComponent(id)}`);
+			const {partyId} = res.character;
+			const asked = partyId ? get(`/api/parties/${partyId}`).then(p => p.party).catch(() => null) : Promise.resolve(null);
+			// The party decides what the page shows above the values, so both come together.
+			const early = current.current?.id === id ? LATE : await Promise.race([asked, lateIn(PARTY_WAIT_MS)]);
 			// A save was confirmed in between, and its answer is newer: read again.
 			if (!queue.loaded(res.character.version, answers)) return void load();
 			show({...res.character, data: queue.overlay(res.character.data)});
-			if (res.character.partyId) {
-				const p = await get(`/api/parties/${res.character.partyId}`).catch(() => null);
-				setParty(p?.party || null);
-			} else setParty(null);
+			setParty(early === LATE ? await asked : early);
 			setPartyKnown(true);
 		} catch (e) {
 			setError(e.message);

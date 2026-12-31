@@ -6,6 +6,7 @@ import {originFilterDefs, originValues} from "../../lib/origin-filters.js";
 import {stepOf} from "../../lib/builder-steps.js";
 import {pick} from "@shared/engine/decisions.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
+import {coreFirst} from "@shared/engine/sources.js";
 import {entKey} from "@shared/util.js";
 import {ListDetail} from "../ListDetail.jsx";
 import {EntityImage, EntityView} from "../EntityView.jsx";
@@ -27,8 +28,8 @@ export function BackgroundStep ({ctx}) {
 			key: entKey(b.name, b.source), name: b.name, source: b.source, values: originValues("background", b),
 			custom: Boolean(b._custom), meta: b._custom ? t("bg.customMeta") : null,
 		}));
-		return rows.sort((a, b) => (b.custom - a.custom) || a.name.localeCompare(b.name));
-	}, [opts, t]);
+		return rows.sort((a, b) => (b.custom - a.custom) || coreFirst(char.ruleset)(a, b));
+	}, [opts, char.ruleset, t]);
 	const filters = useMemo(() => originFilterDefs("background", items, t), [items, t]);
 	const chosenKey = char.background?.key || null;
 	const entityOf = key => ({kind: "background", entity: idx.backgrounds.get(key)});
@@ -64,8 +65,8 @@ export function SpeciesStep ({ctx}) {
 			key: entKey(r.name, r.source), name: r.name, source: r.source, values: originValues("species", r),
 			meta: r._hasSubraces ? "…" : null, older: opts.olderSpecies.has(r),
 		}));
-		return rows.sort((a, b) => a.name.localeCompare(b.name));
-	}, [opts]);
+		return rows.sort(coreFirst(char.ruleset));
+	}, [opts, char.ruleset]);
 	const filters = useMemo(() => originFilterDefs("species", items, t), [items, t]);
 	// The picture follows the chosen variant.
 	const answerOf = id => result.choices.find(c => c.id === id)?.value;

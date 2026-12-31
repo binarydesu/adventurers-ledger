@@ -74,7 +74,7 @@ shared/          code for the server and the browser
   pdf/           PDF files and the official sheet
 server/          the API, the storage, the accounts
   data/          reads 5etools files and builds the rules data
-client/demo/     the invented data of the demo in the hosted edition
+client/demo/     the demo of the hosted edition: the free rules (srd/) and invented characters
 client/src/      the React app
   pages/         one file for each page
   components/    parts of pages, in folders by area
@@ -83,6 +83,7 @@ client/src/      the React app
   i18n/en.js     all texts
 test/            unit, server, browser and real-data tests
 scripts/         start, build and packages
+  srd/           makes the free rules of the demo
 ```
 
 The imports go in one direction. `shared` imports nothing from `server` or `client`. `server` imports only from
@@ -370,7 +371,7 @@ function is not possible in all editions, use the switches in `client/src/lib/ed
 | One test by its name | `node --test --test-name-pattern "text of the name" test/unit/<name>.test.js` |
 | A route | `node --test test/server/*.test.js` |
 | A page | `npm run build:static && npm run test:static`, and `npm run build && npm run test:e2e` |
-| Something in `client/src/backend/static` | `npm run build:static && npm run test:static`, and `npm run build:hosted && npm run test:hosted` |
+| Something in `client/src/backend/static` | `npm run build:static && npm run test:static`, and `WITH_DEMO=1 npm run build:hosted && npm run test:hosted` |
 | One subject of the server edition | `npm run build && npm run test:e2e -- inventory` |
 | One browser test of a party | `npm run test:static -- table.spec.js` |
 | The stored documents, or the messages between the browsers | `node scripts/build-older.mjs <commit> <folder>`, and `OLDER_LEDGER=<folder> npm run test:static -- update` |

@@ -10,8 +10,13 @@ on:
         description: "Also test the update of a site from this older version: a full commit id or a tag"
         default: ""
       repeat:
-        description: "Only run these tests of the static edition 30 times in Firefox and WebKit, for example: evening"
+        description: "Only run these browser tests 30 times in Firefox and WebKit, for example: evening"
         default: ""
+      repeat_edition:
+        description: "The edition for the field above"
+        type: choice
+        options: [static, hosted, e2e]
+        default: static
 
 permissions:
   contents: read
@@ -98,7 +103,9 @@ jobs:
         # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
         # PAGE_ADDRESS is for the picture in the preview of a link. Only the job in Chromium builds the page that goes online.
         # The other two test the page of an operator who sets nothing.
+        # WITH_DEMO adds the demo with the free rules. A build without it has no demo, see test/unit/hosted-build.test.js.
         env:
+          WITH_DEMO: 1
           PAGE_ADDRESS: ${{ matrix.browser == 'chromium' && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || '' }}
           LEGAL_NAME: ${{ matrix.browser == 'chromium' && secrets.LEGAL_NAME || '' }}
           LEGAL_ADDRESS: ${{ matrix.browser == 'chromium' && secrets.LEGAL_ADDRESS || '' }}
@@ -131,6 +138,7 @@ jobs:
     env:
       PW_BROWSER: ${{ matrix.browser }}
       REPEAT: ${{ inputs.repeat }}
+      EDITION: ${{ inputs.repeat_edition }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,8 +149,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps "$PW_BROWSER"
-      - run: npm run build:static
-      - run: npm run test:static -- "$REPEAT" --repeat-each 10 --trace off
+      # "e2e" is the server edition. Its build has no name of its own.
+      - run: if [ "$EDITION" = e2e ]; then npm run build; else npm run "build:$EDITION"; fi
+      - run: npm run "test:$EDITION" -- "$REPEAT" --repeat-each 10 --trace off
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: repeat-${{ matrix.browser }}-${{ matrix.part }}
+          path: test-results
+          retention-days: 7
 
   docker:
     name: Docker image

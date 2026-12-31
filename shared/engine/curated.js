@@ -46,9 +46,11 @@ const ENLARGE = {options: [
 ]};
 /** The hit points for each level of the slot. */
 const AID = {long: true, options: slots(2, 9).map(([value, label, more]) => ({value, label, changes: plus(5 * (more + 1), "hp")}))};
-const HEX = {options: [{value: "hits", label: "You hit the cursed target", changes: die("1d6", "damage")}, ...worseWith("check")]};
+/** More damage only to some targets: to the "marked" one, or to one that is "near". The attack names this. */
+const moreAt = (note, dice) => die(dice, "damage").map(change => ({...change, note}));
+const HEX = {options: [{value: "hits", label: "You hit the cursed target", changes: moreAt("marked", "1d6")}, ...worseWith("check")]};
 const HUNTERS_MARK = {
-	changes: die("1d6", "damage"),
+	changes: moreAt("marked", "1d6"),
 	values: {notes: [note("advantage", ["skill.perception", "skill.survival"], "to find the marked creature")]},
 };
 /** A bonus to the attack and the damage rolls with one weapon. */
@@ -136,7 +138,7 @@ export const SPELL_EFFECTS = {
 	]},
 	"cacophonic shield|frhof": {values: {resist: ["thunder"]}},
 	"compelled duel|phb": {harmful: true, values: {notes: [note("disadvantage", ["attack", "spellAttack"], "against anyone but the caster")]}},
-	"conjure minor elementals|xphb": {options: slots(4, 9).map(([value, label, more]) => ({value, label, changes: die(`${2 + more}d8`, "damage")}))},
+	"conjure minor elementals|xphb": {options: slots(4, 9).map(([value, label, more]) => ({value, label, changes: moreAt("near", `${2 + more}d8`)}))},
 	"contagion|phb": DISEASES,
 	"contagion|xphb": {long: true, options: forDays(worseWith("save"))},
 	"divine shield|wow": {values: {immune: ["all damage"]}},
@@ -196,7 +198,7 @@ export const SPELL_EFFECTS = {
 	...both("spider climb", {values: {speeds: [{mode: "climb", feet: null}]}}),
 	...both("spirit guardians", {harmful: true, values: HALF_SPEED}),
 	"spirit shroud|tce": {options: [["3", "Level 3 or 4"], ["5", "Level 5 or 6"], ["7", "Level 7 or 8"], ["9", "Level 9"]].map(([level, label], i) => (
-		{value: `level-${level}`, label, changes: die(`${i + 1}d8`, "damage")}
+		{value: `level-${level}`, label, changes: moreAt("near", `${i + 1}d8`)}
 	))},
 	"stoneskin|phb": {values: {resist: [`${PHYSICAL.join(", ")} from nonmagical attacks`]}},
 	"stoneskin|xphb": {values: {resist: PHYSICAL}},

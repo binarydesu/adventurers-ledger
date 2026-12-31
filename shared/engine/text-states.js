@@ -7,6 +7,7 @@ import {isBrew, sentenceValues} from "./text-grants.js";
 import {advantageOf, rollsOf} from "./text-rolls.js";
 import {canGoOn, durationIn, featureDuration} from "./durations.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
+import {weaponAbility} from "./weapon-ability.js";
 import {DAMAGE_TYPES, SKILLS, displayName, lc, slug, stripTags} from "../util.js";
 
 // ---------- The time that a sentence names ----------
@@ -35,6 +36,7 @@ const NO_STATE = [
 	/\bonce you (?:use|have used)\b/gi,
 	/\buntil they\b[^.,]*/gi,
 	/\buntil you suffer level \d exhaustion\b/gi,
+	/\bfor (?:the |its |both (?:the )?)?attack and damage rolls\b/gi,
 	/\b(?:while|as long as|if|even (?:while|when|if)) [^.,]{0,30}\b(?:wearing|wielding|isn't active|incapacitated|conscious)\b[^.,]*/gi,
 ];
 const withoutLimits = line => NO_STATE.reduce((words, form) => words.replace(form, ""), line);
@@ -278,6 +280,8 @@ function readSentence (text, readMore) {
 		const values = valuesOf(text.replace(NO_ARMOR, ""), readMore);
 		return values?.speeds?.length ? {values: {speeds: values.speeds.map(speed => ({...speed, noArmor: true}))}, options: null} : null;
 	}
+	const attackBoost = weaponAbility(text);
+	if (attackBoost) return {values: {rules: [{attackBoost}]}, options: null};
 	if (DEPENDS.test(text)) return null;
 	const options = pickedValues(text);
 	if (options) return {values: null, options};

@@ -15,7 +15,7 @@ It runs in the browser. The goal is that every page works well and looks right o
 |---|---|
 | ![The builder with its steps on the left, a list of classes with a description in the middle, and the live preview of the character on the right](docs/screenshots/1-builder.png) | ![The page of a party with two characters, their hit points, armor class, passive values, spell slots and resources](docs/screenshots/3-party-table.png) |
 
-The pictures show synthetic test data. The demo has invented data too, so it needs no 5etools copy.
+The pictures show synthetic test data. The demo has the free rules (SRD) of 2014 and 2024, so it needs no 5etools copy. [NOTICE.md](NOTICE.md) names their license.
 
 ## Start
 

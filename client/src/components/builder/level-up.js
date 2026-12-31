@@ -1,6 +1,7 @@
 // What the level-up page works out: the class of the new level, the preview of it and the character after it.
 import {evaluate} from "@shared/engine/evaluate.js";
 import {answer, openByAge} from "@shared/engine/decisions.js";
+import {withSameDamage} from "@shared/engine/damage.js";
 import {swapped} from "@shared/engine/level-changes.js";
 import {hasPlan, planOf, takePlan, tidyPlan} from "@shared/engine/plan.js";
 import {classKey} from "@shared/engine/data-index.js";
@@ -75,5 +76,10 @@ export function applyLevel ({idx, result, preview, swaps, values, withPlan, poli
 	for (const s of swaps) next = answer(next.char, idx, s.id, swapped(next.result, s, values[s.id].from, values[s.id].to), {sourcePolicy: policy});
 	const ages = openByAge(result, next.result);
 	const planned = withPlan ? takePlan(next.char, idx, result, {sourcePolicy: policy}) : {char: tidyPlan(next.char), lost: []};
-	return {char: planned.char, lost: planned.lost, ages};
+	return {char: withLevelHp({char: planned.char, idx, result, policy}), lost: planned.lost, ages};
+}
+
+/** `char` with the hit points that a new level or its decisions bring. `result` is the one before the change. */
+export function withLevelHp ({char, idx, result, policy}) {
+	return withSameDamage(char, result.sheet.hp.max, evaluate(char, idx, {sourcePolicy: policy}).sheet.hp.max);
 }

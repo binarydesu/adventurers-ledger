@@ -4,7 +4,7 @@ import {slotLevelOf} from "../class-table.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
 import {spellLists} from "./spell-lists.js";
-import {findSpell, spellsOfFilter, spellsOfList} from "./spell-search.js";
+import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
 /** The spellcasting ability that belongs to the spell list of a class. */
 const LIST_ABILITY = new Map([
@@ -63,9 +63,24 @@ export class GrantedSpells {
 	#chooseBlock (blocks, idPrefix, origin) {
 		if (!Array.isArray(blocks) || !blocks.length) return null;
 		if (blocks.length === 1) return blocks[0];
-		const options = this.#blockOptions(blocks);
+		const all = this.#blockOptions(blocks);
+		const useful = all.filter(({value}) => !this.#isDeadEnd(blocks[value]));
+		const options = useful.length ? useful : all;
 		const index = this.decisions.choose({id: `${idPrefix}:spells:alt`, type: "alt", labelKey: "choice.spellOption", origin, options});
 		return index === null ? null : blocks[index];
+	}
+
+	/**
+	 * Whether a block only lets the player choose, and no spell fits. For example, the bard of the 2014 core book has no
+	 * cantrip with an attack roll for Spell Sniper.
+	 */
+	#isDeadEnd (block) {
+		const entries = spellLists(block, () => true).flatMap(({spells}) => (Array.isArray(spells) ? spells : [{}]));
+		const isEmpty = ({choose} = {}) => {
+			if (Array.isArray(choose?.from)) return !spellsOfList(this.rules, choose.from).length;
+			return typeof choose === "string" && !hasSpellOfFilter(this.rules, choose);
+		};
+		return entries.length > 0 && entries.every(entry => typeof entry !== "string" && isEmpty(entry ?? {}));
 	}
 
 	/** The alternatives of `additionalSpells`. One without a name says which spells it gives. */
@@ -152,7 +167,7 @@ export class GrantedSpells {
 		const options = found.filter(o => isInReach(spells.get(o.value)));
 		const count = ownCount || choose.count || 1;
 		const picked = this.decisions.choose({
-			id, type: "pick", kind: "spell", count, params: {count}, labelKey: "choice.spell", origin: grant.origin, options,
+			id, type: "pick", kind: "spell", count, ...this.#spellLabel(count, grant.origin, options), origin: grant.origin, options,
 		});
 		// Ritual Caster: the spells can only be cast as rituals, so they have no daily uses.
 		const onlyRitual = isFilter && /components & miscellaneous=[^|]*ritual/i.test(choose);
@@ -161,6 +176,15 @@ export class GrantedSpells {
 			this.#push(grant, {key, name, source, ...(onlyRitual ? {uses: {ritual: true}, slots: false} : {})});
 		}
 		return count;
+	}
+
+	/** The name of a Choice of spells: what the player picks, and what gives it, such as "Cantrip from High Elf". */
+	#spellLabel (count, origin, options) {
+		if (!origin?.name) return {labelKey: "choice.spell", params: {count}};
+		const levels = new Set(options.map(o => this.rules.idx.spells.get(o.value)?.level));
+		const [level] = levels.size === 1 ? levels : [];
+		const kind = level === undefined ? "spell" : level === 0 ? "cantrip" : "level";
+		return {labelKey: `choice.spellFrom.${kind}${count === 1 ? "" : "s"}`, params: {count, level, name: origin.name}};
 	}
 
 	/** Every spell matching the filter (e.g. Divine Soul: all cleric spells join the sorcerer list). */
@@ -186,7 +210,7 @@ export class GrantedSpells {
 			return !before.includes(spell) && (spell.level === 0 || classesOf(spell).some(c => known.has(c)));
 		});
 		const [key] = this.decisions.choose({
-			id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, params: {count: 1}, labelKey: "choice.spell", origin, options,
+			id: `${idPrefix}:spells:known:_:0`, type: "pick", kind: "spell", count: 1, ...this.#spellLabel(1, origin, options), origin, options,
 		});
 		if (!key) return;
 		const spell = spells.get(key);

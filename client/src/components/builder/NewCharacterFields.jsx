@@ -4,6 +4,7 @@ import {STATIC} from "../../lib/edition.js";
 import {sourceText} from "../../lib/source-text.js";
 import {entKey} from "@shared/util.js";
 import {classKey} from "@shared/engine/data-index.js";
+import {coreFirst} from "@shared/engine/sources.js";
 import {IntField} from "../ui.jsx";
 import {INVITE, NOTHING} from "./new-party.js";
 
@@ -51,22 +52,22 @@ function PickField ({id, label, value, onChange, empty, entries, idx}) {
 	</div>;
 }
 
-const byName = arr => [...arr].sort((a, b) => a.name.localeCompare(b.name));
 const entryOf = e => [entKey(e.name, e.source), e.name, e.source];
 
 /** Class, species and background. "Random" can leave each one open. `options` are the ones that are allowed. */
 export function LockFields ({method, options, lock, setLock, idx}) {
 	const t = useT();
 	const random = method === "random";
+	const sorted = list => [...list].sort(coreFirst(options.ev.ruleset));
 	return <div className="new-fields">
 		<PickField id="nc-cls" label={t("builder.step.class")} value={lock.cls} onChange={cls => setLock({...lock, cls})} idx={idx}
 			empty={random ? t("new.anyClass") : t("new.choose")}
-			entries={byName(options.classes).map(c => [classKey(c), c.name, c.source])} />
+			entries={sorted(options.classes).map(c => [classKey(c), c.name, c.source])} />
 		<PickField id="nc-species" label={t("builder.step.species")} value={lock.species} onChange={species => setLock({...lock, species})} idx={idx}
 			empty={random ? t("new.anySpecies") : t("new.choose")}
-			entries={byName(options.species.filter(r => !options.olderSpecies.has(r))).map(entryOf)} />
+			entries={sorted(options.species.filter(r => !options.olderSpecies.has(r))).map(entryOf)} />
 		<PickField id="nc-bg" label={t("builder.step.background")} value={lock.bg} onChange={bg => setLock({...lock, bg})} idx={idx}
 			empty={random ? t("new.anyBackground") : t("new.choose")}
-			entries={byName(options.backgrounds).map(entryOf)} />
+			entries={sorted(options.backgrounds).map(entryOf)} />
 	</div>;
 }

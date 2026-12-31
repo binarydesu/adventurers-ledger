@@ -87,3 +87,24 @@ for (const width of WIDTHS) {
 		await done();
 	});
 }
+
+test("the tabs of the sheet stay at their place while the page scrolls", async ({browser}) => {
+	const {page, done} = await openPhone(browser, 360);
+	await page.goto(`${PAGE}?demo#/c/demo-mara/sheet`);
+	const tabs = page.getByRole("tab");
+	await expect(tabs.first()).toBeVisible();
+	const places = () => tabs.evaluateAll(all => all.map(tab => Math.round(tab.getBoundingClientRect().left)));
+	const before = await places();
+	const scrollTo = async y => {
+		await page.evaluate(top => window.scrollTo(0, top), y);
+		await page.waitForTimeout(100); // time for what the page does after it scrolled
+	};
+	// First only the hit points leave the window. Then the bar stays at the top of the window.
+	const {y, height} = await page.locator(".sheet-vitals").boundingBox();
+	await scrollTo(y + height + 20);
+	expect(await places()).toEqual(before);
+	await scrollTo(100_000);
+	expect(await places()).toEqual(before);
+	expect((await page.locator(".sheet-tabs").boundingBox()).y).toBe(0);
+	await done();
+});
