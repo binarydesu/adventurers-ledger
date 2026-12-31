@@ -5,18 +5,18 @@ import assert from "node:assert/strict";
 import {createTransport} from "../../client/src/backend/static/peer.js";
 
 /** A broker that `peer` describes: whether it answers, and whether the browser of the DM answers after that. */
-function withPeers (t, {broker = true, dm = false, lost = false, error = null} = {}) {
+function withPeers (t, {broker = true, dm = false, failsAfter = 0, lost = false, error = null} = {}) {
 	t.mock.timers.enable({apis: ["setTimeout"]});
 	const made = [];
 	class Emitter {
 		handlers = {};
 
 		on (name, fn) {
-			this.handlers[name] = fn;
+			(this.handlers[name] ||= []).push(fn);
 		}
 
 		emit (name, value) {
-			this.handlers[name]?.(value);
+			for (const fn of this.handlers[name] || []) fn(value);
 		}
 	}
 	class Connection extends Emitter {
@@ -53,8 +53,14 @@ function withPeers (t, {broker = true, dm = false, lost = false, error = null} =
 		}
 
 		connect () {
-			this.connection = new Connection();
-			return this.connection;
+			const connection = this.connection = new Connection();
+			// The browser gives up. PeerJS says it, and then it lets go of the WebRTC connection.
+			if (failsAfter) setTimeout(() => {
+				if (this.destroyed) return;
+				connection.emit("error", Object.assign(new Error("Negotiation failed."), {type: "negotiation-failed"}));
+				connection.close();
+			}, failsAfter * 1000);
+			return connection;
 		}
 
 		destroy () {
@@ -85,6 +91,17 @@ async function reasonOf (t, options) {
 
 test("the DM answers and no direct way opens: the reason is the network", async t => {
 	assert.equal(await reasonOf(t, {dm: true}), "blocked");
+});
+test("the browser gives up before the time is over: the reason is the network too", async t => {
+	assert.equal(await reasonOf(t, {dm: true, failsAfter: 15}), "blocked");
+});
+test("the browser gives up at once: there is a second try, and the reason is the network", async t => {
+	const made = withPeers(t, {dm: true, failsAfter: 1});
+	const failed = createTransport("https://site.example/").connect("table").catch(e => e);
+	await pass(t, 4);
+	const {reason, type} = await failed;
+	assert.deepEqual([reason, made.length], ["blocked", 2]);
+	assert.equal(type, undefined, "a type is an answer of the broker, and the player could not join later");
 });
 test("the broker does not answer: the reason is the broker", async t => {
 	assert.equal(await reasonOf(t, {broker: false}), "broker");

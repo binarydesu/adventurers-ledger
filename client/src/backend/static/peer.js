@@ -49,6 +49,9 @@ function lineOf (conn) {
 	return line;
 }
 
+/** The error of PeerJS when the browser found no way. PeerJS then lets go of the WebRTC connection. */
+const GAVE_UP = "negotiation-failed";
+
 /**
  * Why no connection came: "broker" when the broker does not answer, and "blocked" when the browser of the DM answered
  * over the broker, but no direct way between the two opened. Undefined when there is no table, or nobody knows.
@@ -69,7 +72,7 @@ function connectOnce (id, ms) {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
-			e.reason = reasonOf(e, hasBroker, conn);
+			e.reason ||= reasonOf(e, hasBroker, conn);
 			peer.destroy();
 			reject(e);
 		};
@@ -84,6 +87,8 @@ function connectOnce (id, ms) {
 				close();
 				peer.destroy();
 			};
+			// The callers know only the types of the broker, so this error has no type.
+			conn.on("error", e => e.type === GAVE_UP && fail(Object.assign(new Error("No direct way"), {reason: "blocked"})));
 			conn.on("open", () => {
 				settled = true;
 				clearTimeout(timer);
