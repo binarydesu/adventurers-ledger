@@ -317,6 +317,8 @@ test("the planner of encounters has its tables after \"Try again\"", async () =>
 	await page.reload();
 	await expect(plan.getByRole("alert")).toContainText("The tables of the books did not load");
 	await expect(plan.getByRole("region", {name: "Bridge"})).toBeVisible();
+	// Each box that comes later asks for the tables again. Only after the last of them does the button wait for the click.
+	await page.waitForLoadState("networkidle");
 	await endTables();
 	await plan.getByRole("button", {name: "Try again"}).click();
 	await expect(plan.getByRole("alert")).toHaveCount(0);
