@@ -31,7 +31,7 @@ function entries () {
 
 /** The names of the tests of one file, as its code writes them. */
 function namesIn (file) {
-	const names = read(`test/${file}`).matchAll(/^\s*(?:test|it)\(\s*(["'`])((?:\\.|(?!\1).)*)\1/gm);
+	const names = read(`test/${file}`).matchAll(/^\s*(?:test|it|both)\(\s*(["'`])((?:\\.|(?!\1).)*)\1/gm);
 	return new Set([...names].map(m => m[2]));
 }
 

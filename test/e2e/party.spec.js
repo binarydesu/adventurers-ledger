@@ -278,6 +278,11 @@ test("party page: one row for each character, and tabs that hold the group too o
 	await expect(item).toHaveValue("Half a na");
 	await page.reload();
 	await expect(item).toBeVisible();
+	// Each page of the party has the same row of links.
+	for (const name of ["Group", "Initiative", "Treasury", "Notes", "Prepare", "Settings"]) {
+		await partyPage(name).click();
+		await expect(page.locator(".party-nav a"), name).toHaveText(["Group", "Initiative", "Treasury", "Notes", "Prepare", "Settings"]);
+	}
 	// A phone shows every page of the party without scrolling.
 	const size = page.viewportSize();
 	for (const width of [320, 390]) {

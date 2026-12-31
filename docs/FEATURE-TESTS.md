@@ -16,10 +16,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Four ways to start
   - e2e/builder.spec.js: guided builder shows steps and open decisions
   - e2e/start.spec.js: quick build produces a ready-to-play character
-  - unit/demo.test.js: demo: every class gives a complete character in both rules versions
   - e2e/roster.spec.js: foundry: export an actor file, import it again as a new character, then delete the copy
   - e2e/roster.spec.js: a new character: Discard deletes it, and after the sheet the button is gone
-  - GAP: No test clicks the button for a random character. The unit test calls its function.
+  - e2e/feature-gaps.spec.js: random character: one click makes a complete one
 - A trash keeps a deleted character
   - server/trash.test.js: after 30 days, a character is gone, also from the disk
   - e2e/roster.spec.js: trash: a deleted character comes back with one click, or goes for good
@@ -44,19 +43,20 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/decisions.test.js: open: lists the open Choices and Pools of a result
   - unit/feat-prerequisite.test.js: an increase counts from its level on
   - unit/missing-prerequisites.test.js: the warning says what the feat or the option needs
-  - GAP: No test checks what the live preview shows for each change.
+  - e2e/builder.spec.js: background: the custom background comes first
 - A dice button on every decision
   - e2e/builder.spec.js: builder: the dice button fills one decision and rolls it again
   - unit/decisions.test.js: fill: a blank character gets every Decision answered, with a fresh result
-  - GAP: No test clicks the button that fills all open decisions.
+  - e2e/builder.spec.js: guided builder shows steps and open decisions
 - Ability scores
   - e2e/builder.spec.js: abilities: own roll formula, and the class suggestion closes the step
   - unit/character.test.js: the roll formula only allows dice notation
   - unit/rules-for-pages.test.js: the point buy of a class costs 27 points and favors its main abilities
-  - GAP: No test checks the standard array and the manual way in the builder.
+  - e2e/feature-gaps.spec.js: ability scores: the standard array swaps two values, and the manual way takes any score
 - Custom background
   - e2e/builder.spec.js: background: the custom background comes first
-  - GAP: No test checks the values of a custom background by the 2014 rules and by the 2024 rules.
+  - unit/custom-background.test.js: custom background: 2014 gives two skills and two tools or languages, and no ability increase
+  - unit/custom-background.test.js: custom background: 2024 gives two skills, one tool, an ability increase and an origin feat
 - Optional class features
   - unit/class-levels.test.js: an optional feature counts when the player uses it, and it takes the place of the other one
 - Lists like the 5etools list pages
@@ -73,7 +73,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/builder.spec.js: equipment: an item group (arcane focus) lets the player pick the item
 - Name generator and backstory generator
   - unit/engine.test.js: generators use the data tables
-  - GAP: No test uses the two generators on a page.
+  - e2e/feature-gaps.spec.js: details: the dice give a name, and the generator a backstory, from the tables of the data
 - A character editor in pixel art
   - unit/avatar.test.js: avatar: any mix of parts has a drawing
   - unit/avatar.test.js: picture: the choice of the player counts, and an old crest stays
@@ -82,7 +82,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - A window compares species
   - unit/compare.test.js: compare: subclasses and classes line up by level, in the order of the levels
   - e2e/lists.spec.js: species: one decision for the variant, large pictures, and a comparison
-  - GAP: No test opens the window for feats or other options.
+  - e2e/feature-gaps.spec.js: compare: the feats of a decision stand side by side
 - Species that you build
   - e2e/builder.spec.js: builder: a species from a list of traits, and options from the game master
   - unit/species-traits.test.js: species traits: the player picks from the whole list, and the usual traits are a suggestion
@@ -96,7 +96,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - GAP: No test checks the large pictures of classes and backgrounds on a page.
 - Weapon mastery is a list
   - unit/mastery.test.js: the kinds of two classes add up, and each class counts with its own level
-  - GAP: No test checks the list with its filters and the rule of each property.
+  - e2e/feature-gaps.spec.js: weapon mastery: a list with filters and the rule of each property
 
 ## Character sheet
 
@@ -108,6 +108,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - A Constitution saving throw after damage
   - unit/concentration.test.js: a hit while concentrating asks for a save. Without concentration or damage it does not
   - unit/concentration.test.js: correcting the damage moves the hit points with it, also through temporary hit points
+  - e2e/spells.spec.js: spells: C starts and ends concentration with feedback, and the properties have their own column
 - Switches for the action, the bonus action
   - e2e/actions.spec.js: actions: the switches for this turn clear with the button and with the own turn of a fight
 - A line at the lower edge of the sheet
@@ -133,6 +134,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - A switch spends what the state costs
   - unit/state-cost.test.js: a state costs one use of its feature, in both rules
   - unit/state-cost.test.js: switching on spends the use once, taking it back leaves the state on, and switching off gives nothing back
+  - e2e/states.spec.js: states: a switch and the effect of a spell change the sheet, and ✕ ends the state (${ruleset})
 - Effects, conditions and states with a time
   - e2e/durations.spec.js: by hand: New turn counts down, what is over goes off, and it can come back
   - e2e/durations.spec.js: at the table: the initiative counts the own turns, also after a reload
@@ -147,16 +149,16 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Each advantage and each disadvantage has its reason
   - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
   - e2e/reasons.spec.js: a disadvantage from the text of a trait names the trait (${ruleset})
-  - GAP: No test checks the row when advantage and disadvantage cancel each other.
 - "Why?" shows where each number comes from
   - e2e/wild-shape.spec.js: the sheet follows the form, says why, and comes back (${ruleset})
-  - unit/movement.test.js: features change the jumps, and each one is a reason
-  - GAP: No test checks the "Why?" text for attacks, saving throws, skills and death saves, or what has no effect.
+  - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
+  - e2e/feature-gaps.spec.js: why: the attacks, the skills and the death saves name their parts
+  - GAP: No test checks the parts of the death saves in "Why?", only that the line is there.
 - Armor without training, loud armor
   - unit/gear-rolls.test.js: a shield without training gives the disadvantage only in the 2014 rules
   - unit/gear-rolls.test.js: 2014: a heavy weapon is too large for a small character, and the scores do not count
   - unit/gear-rolls.test.js: 2024: a heavy weapon needs a score of 13, and the size does not count
-  - GAP: No test checks loud armor and armor without training.
+  - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
 - Damage with a type
   - unit/damage-rules.test.js: a vulnerability doubles the damage, after a resistance has halved it
   - unit/damage-rules.test.js: damage that is left as high as the maximum kills at once
@@ -164,6 +166,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Death saves count bonuses
   - e2e/play.spec.js: effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count
   - unit/homebrew-wordings.test.js: other words for a lower number that counts as a 20 on a death save
+  - e2e/reasons.spec.js: damage names what doubles it, and too much of it kills at once (${ruleset})
 - Effects of spells
   - e2e/play.spec.js: ready-made effects: a cast puts Bless on the caster, the concentration ends it, and the DM switches an effect of a player
   - unit/spell-effects.test.js: an own effect ends with the concentration, and the one of another character stays
@@ -172,7 +175,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - The line "On you"
   - e2e/play.spec.js: effects and conditions: the numbers and rolls follow, a critical hit doubles the dice, and death saves count
   - e2e/play.spec.js: ready-made effects: a cast puts Bless on the caster, the concentration ends it, and the DM switches an effect of a player
-  - GAP: No test checks that the line stands on every tab, or what it shows for exhaustion.
+  - e2e/feature-gaps.spec.js: on you: the line stands on every tab, with the exhaustion and what it does
 - "Choose actions" says which
   - e2e/actions.spec.js: actions: the main tab lists what the features give, and the player hides rows and adds them by hand
   - unit/actions.test.js: the dialog: one list of everything, and a line goes in, out and to another group
@@ -180,6 +183,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/sheet.spec.js: dice rolls appear in the log
   - e2e/sheet.spec.js: sheet: whole boxes roll, and the roll mode works without modifier keys
   - unit/counters.test.js: an own counter keeps its values inside the limits
+  - e2e/feature-gaps.spec.js: boxes: a click on a saving throw rolls it
 - Roll on a table of the books
   - e2e/play.spec.js: roll tables: the die in the head rolls, marks the line, and the log has its text
 - Spells in tables by level
@@ -206,7 +210,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Values and limits that stand only in the text of an item
   - unit/item-uses.test.js: the usual sentences give a counter (${ruleset})
   - unit/item-uses.test.js: a limit for a creature or for something else gives no counter (${ruleset})
-  - GAP: No test checks senses, speeds, bonuses and proficiencies from the text of an item.
+  - unit/item-values.test.js: senses and speeds count while the item is in use
+  - unit/item-values.test.js: bonuses to checks, initiative and spells
+  - unit/item-values.test.js: proficiencies, also with a bonus for a known skill and with the item itself
 - Packs of the starting equipment
   - unit/own-items.test.js: the contents of a pack come one by one, where the pack was, and its container stays empty
   - unit/own-items.test.js: a claimed pack comes unpacked, and the packs that were there stay whole
@@ -254,7 +260,8 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/companion-values.test.js: variants: one of two numbers needs a choice, an extra for one variant does not
 - A star marks favorite forms
   - unit/consumables.test.js: favorite forms and companions stay with the character
-  - GAP: No test clicks the star or assumes a favorite form.
+  - e2e/feature-gaps.spec.js: favorites: the star keeps a form, and one click assumes it
+  - GAP: No test clicks the star of a companion.
 - The box "Actions" has a button "Use"
   - e2e/inventory.spec.js: potions and ammunition: a use changes the quantity, in the inventory and in the box \"Actions\"
   - unit/consumables.test.js: a healing potion has its dice, and a drink heals and takes one
@@ -265,12 +272,11 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 ## Party
 
 - Each party uses the 2014 or the 2024 rules
-  - e2e/initiative.spec.js: party with live dashboard and initiative tracker
   - e2e/party.spec.js: party page: one row for each character, and tabs that hold the group too on a phone
   - unit/summary.test.js: the summary has the values of the sheet
+  - e2e/feature-gaps.spec.js: party: a row has the values of a character, and a change shows without a reload
 - The pages of a party are
   - e2e/party.spec.js: party page: one row for each character, and tabs that hold the group too on a phone
-  - GAP: No test checks the same row of links on each page of a party.
 - Shared and private notes
   - e2e/party.spec.js: party notes: the DM adds a note, hides it and shows it
   - e2e/initiative.spec.js: secret rolls: the switch of the DM, the stat blocks, and the log of the party
@@ -300,7 +306,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - A trash keeps a deleted party
   - server/trash.test.js: a deleted party is in the trash of its DM, and comes back with its content, but without members, fight and log
   - unit/static-trash.test.js: a deleted party comes back without its players, and only the new invite link works
-  - GAP: No test checks that a party is gone after 30 days.
+  - server/trash.test.js: after 30 days, a party is gone too
 - A setting for each party keeps players
   - server/treasury.test.js: party switch: only the DM turns off that players add items, and the sheet says who may
 - Loot drops
@@ -316,7 +322,6 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/prepare.spec.js: encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative
   - e2e/prepare.spec.js: encounters: monsters that arrive in a later round wait, and the DM adds them
   - unit/encounter.test.js: suggestions keep the difficulty, the theme and the size of the group
-  - GAP: No test checks the favorite monsters of the planner.
 - An encounter has notes and loot
   - e2e/prepare.spec.js: encounters: suggest monsters, read the difficulty, keep loot, and send the fight to the initiative
 - NPCs for the DM
@@ -331,7 +336,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/npcs.spec.js: NPCs: a spell goes into a text at the place of the cursor, and the stat block opens it
   - unit/npc-form.test.js: an attack has fields, and each wrong field has its own message
   - unit/npc-form.test.js: an attack becomes free text with the same sentence, and free text becomes an attack
-  - GAP: No test checks the form of the sentence for the 2014 and the 2024 rules.
+  - unit/npc-attack.test.js: both forms of the sentence have the same facts
 - An NPC goes into an encounter
   - e2e/npcs.spec.js: NPCs in a fight: the DM plans one and runs it, and the player sees only what the DM shows
   - server/npc-fight.test.js: the player gets the real name of an NPC only after the DM shows it, and no longer after the DM takes it back
@@ -352,6 +357,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/static-sidekicks.test.js: at the table, a player gets a sidekick only while the DM shares it, and without anything hidden
 - A sidekick is on the side of the group
   - unit/encounter.test.js: a sidekick counts as a character of its level, until the DM leaves it out
+  - e2e/npcs.spec.js: sidekicks: the DM shares one on the page of the group, and a player on a phone reads it and changes its hit points
 - "Show to players in initiative"
   - server/sidekicks.test.js: a player with access sends the initiative of a sidekick, and others learn nothing
   - server/sidekicks.test.js: in the fight, a player with access sees the hit points of the card, and the others see a monster
@@ -387,6 +393,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/skills.test.js: a skill of a homebrew book counts when the character has it, with the ability of the book
 - The DM can choose variants
   - e2e/variants.spec.js: party settings: the DM chooses a variant of the rules, and every sheet of the party follows
+  - e2e/variants.spec.js: party settings: Honor and Sanity are abilities of each character, from the builder to the list of the DM
 - Skills of a book
   - e2e/variants.spec.js: party settings: a book adds its skills to every sheet, and a new character takes one in the place of another
   - unit/skills.test.js: the variant of the party counts for every character, also for one of another book
@@ -394,7 +401,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/skills.test.js: Crystalpunk: one skill takes the place of one other, and an answer fits in both directions
   - unit/skills.test.js: Dark Matter: a class can choose its new skills at level 1
   - unit/skills.test.js: Arcadia: a new character takes Cooking in the place of a skill of its class or background, or of cook's utensils
-  - GAP: No test has Neon Odyssey or Obojima by name.
+  - unit/skills.test.js: a book that only adds skills: every sheet and every free choice has them, and nothing else changes (${book})
 - Spell points
   - e2e/variants.spec.js: party settings: with spell points, a cast spends points, and without them the spell slots are back
   - unit/spell-points.test.js: the cost of each level, and the pool from the slots of the class
@@ -413,17 +420,18 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - In the tab "Features"
   - unit/only-text.test.js: a value that no reader applies is only text
   - unit/only-text.test.js: a value that a switch of a state gives is not only text, also while the switch is off
-  - GAP: No test checks the words "see text" on the tab "Features".
+  - e2e/feature-gaps.spec.js: features: see text marks a value that is not on the sheet, and dice in a formula roll
 - Formulas in the texts of features
   - unit/text-numbers.test.js: a row names what its numbers are, ${ruleset}
   - unit/text-numbers.test.js: the save DC that a feature names counts for the other features, ${ruleset}
-  - GAP: No test checks the number in the text of a feature and a roll of dice in a formula.
+  - e2e/feature-gaps.spec.js: features: see text marks a value that is not on the sheet, and dice in a formula roll
 - The app reads files in the 5etools homebrew format
   - e2e/homebrew.spec.js: homebrew: browse the repository and load a file (repository mocked)
   - server/api.test.js: homebrew uploads are validated and cannot shadow official sources
   - unit/brew-sources.test.js: a magic variant of homebrew never replaces an official one
 - The goal is that partner content
-  - GAP: A goal, not a feature. The real data test reads real homebrew files only for the spell slots.
+  - unit/homebrew-character.test.js: homebrew only: class, subclass, species, background, feat, spell and item work (${ruleset})
+  - GAP: The line is a goal. The test has one invented homebrew file, not the books that players use.
 - A data check finds
   - e2e/homebrew.spec.js: homebrew: the data check tells the uploader and the player what the app cannot apply
   - unit/data-check.test.js: what the app cannot read is taken out with a note, and the rest stays

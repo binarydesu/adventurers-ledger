@@ -139,6 +139,19 @@ test("after 30 days, a character is gone, also from the disk", async () => {
 	assert.deepEqual(app.store.trash.all(), []);
 });
 
+test("after 30 days, a party is gone too", async () => {
+	const {party} = await alice.ok("POST", "/api/parties", {name: "Short Campaign", ruleset: "2024"});
+	await alice.ok("DELETE", `/api/parties/${party.id}`);
+	const [item] = app.store.trash.all().filter(x => JSON.stringify(x).includes("Short Campaign"));
+	const age = days => app.store.trash.put({...item, deletedAt: new Date(Date.now() - days * DAY).toISOString()});
+	const names = async () => (await alice.ok("GET", "/api/trash")).parties.map(p => p.name);
+	await age(TRASH_DAYS - 0.1);
+	assert.ok((await names()).includes("Short Campaign"));
+	await age(TRASH_DAYS + 0.1);
+	assert.ok(!(await names()).includes("Short Campaign"));
+	assert.equal((await alice.req("POST", `/api/trash/${item.id}/restore`)).status, 404);
+});
+
 test("a full trash drops its oldest character, and no trash of somebody else", async () => {
 	const {id} = await bob.create("Of Bob");
 	await bob.ok("DELETE", `/api/characters/${id}`);
