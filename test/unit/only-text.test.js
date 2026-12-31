@@ -87,3 +87,13 @@ test("a value that a switch of a state gives is not only text, also while the sw
 	const feature = evaluate(char, idx).features.find(({name}) => name === "Hardened");
 	assert.deepEqual(createTextCheck(char, idx).kindsOf(feature), []);
 });
+
+test("another ability for attacks is on the sheet, or the note names it", () => {
+	const uses = "you can use your Charisma modifier, instead of Strength or Dexterity, for the attack and damage rolls.";
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(ofFeature(`When you attack with a weapon, ${uses}`, {ruleset}), []);
+		assert.deepEqual(ofFeature(`You can touch one weapon. When you attack with that weapon, ${uses}`, {ruleset}), []);
+		assert.deepEqual(ofFeature(`When you attack with a weapon that you made in a dream, ${uses}`, {ruleset}), ["attackAbility"]);
+		assert.deepEqual(ofFeature("You can use your Charisma modifier instead of your Strength modifier for the check.", {ruleset}), []);
+	}
+});

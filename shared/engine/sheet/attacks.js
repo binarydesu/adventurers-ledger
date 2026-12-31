@@ -56,6 +56,8 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		damage: modifierParts("damage"),
 		/** What the player switched on for this attack only, see attack-boosts.js. `kind` is "attack" or "damage". */
 		boost: (id, kind) => (boosts.get(id) || []).map(one => part(one.name, one[kind])),
+		/** What gives the weapon another ability or the proficiency: [{name, ability, canUse}]. */
+		abilities: id => (boosts.get(id) || []).filter(one => one.ability),
 		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
 		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
 	};
@@ -127,7 +129,12 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 
 	if (own && (!own.optional || mod[own.ability] > mod[ability])) ({ability} = own);
 
-	const proficient = isKnown || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
+	const others = style.abilities(entry.id);
+	const better = others.filter(one => mod[one.ability] > mod[ability]).sort((a, b) => mod[b.ability] - mod[a.ability])[0];
+	if (better) ({ability} = better);
+	const ofAbility = {...abilityPart(facts, ability), ...(better ? {from: better.name} : {})};
+
+	const proficient = isKnown || others.some(one => one.canUse) || isProficientWeapon(prof, item) || (active && itemValues(item).canUse);
 	const ammo = weaponAmmo(entry, item, inventory);
 	const magicParts = prop => [
 		part(itemLabel(item), active ? weaponBonus(item, prop) : 0), ...(ammo?.item ? [part(itemLabel(ammo.item), weaponBonus(ammo.item, prop))] : []),
@@ -135,14 +142,14 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const [magicAttack, magicDamage] = [magicParts("bonusWeaponAttack"), magicParts("bonusWeaponDamage")];
 	const magic = {attack: totalOf(magicAttack), damage: totalOf(magicDamage)};
 	const toHitParts = [
-		abilityPart(facts, ability), proficiencyPart(proficient ? pb : 0), ...magicAttack, ...(isRanged ? style.ranged : []), ...style.toHit,
+		ofAbility, proficiencyPart(proficient ? pb : 0), ...magicAttack, ...(isRanged ? style.ranged : []), ...style.toHit,
 		...style.boost(entry.id, "attack"),
 	];
 	const toHit = totalOf(toHitParts);
 	const ofTexts = facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name)))
 		.map(({rule, named: {name}}) => part(name, rule.weaponDamage));
 	const damageParts = [
-		abilityPart(facts, ability), ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
+		ofAbility, ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
 		...(isThrown && isRanged ? style.thrown : []), ...style.boost(entry.id, "damage"),
 	];
 	const bonus = totalOf(damageParts);

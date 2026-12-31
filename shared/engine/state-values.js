@@ -30,7 +30,11 @@ function rowsOfRule (rule, given) {
 	add("strengthDamage", rule.strengthDamage);
 	add("damage", rule.strikeDamage);
 	const {attackBoost: boost} = rule;
-	if (boost) rows.push({kind: "attackBoost", attack: boost.attack(given), damage: boost.damage?.(given) || 0, words: boost.words || null});
+	if (boost) {
+		const {ability, words = null} = boost;
+		const [attack, damage] = [boost.attack, boost.damage].map(bonus => bonus?.(given) || 0);
+		rows.push({kind: "attackBoost", attack, damage, words, ...(ability ? {ability} : {})});
+	}
 	return rows;
 }
 

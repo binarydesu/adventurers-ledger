@@ -32,6 +32,13 @@ export function isWeapon (item) {
 	return Boolean(item?.weapon) || ["M", "R"].includes(itemTypeCode(item)) || item?.weaponCategory != null;
 }
 
+const NOT_MAGIC = [undefined, null, "none", "unknown"];
+/** A plain weapon has no rarity. */
+export function isMagicWeapon (item) {
+	const hasBonus = ["bonusWeapon", "bonusWeaponAttack", "bonusWeaponDamage"].some(field => item[field]);
+	return isWeapon(item) && (hasBonus || !NOT_MAGIC.includes(item.rarity));
+}
+
 function parseBonus (v) {
 	if (v == null) return 0;
 	const n = Number(String(v).replace(/\s+/g, ""));

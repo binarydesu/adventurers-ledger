@@ -1,8 +1,9 @@
 // What the player switches on for some attacks only: a lower attack roll for more damage ("take a -5 penalty to the attack
 // roll. If the attack hits, you add +10 to the attack's damage"), and a weapon that a feature makes better for a time. A
-// boost is {on, words, attack, damage}: `on` says which attacks have it, in the form of `allowedAttacks`, or as {id} for
-// one weapon. `words` are the ones of the text. `attack` and `damage` are functions of {mod, pb}. A text in another form
-// gives nothing.
+// boost is {on, words, attack, damage, ability, canUse}: `on` says which attacks have it, in the form of `allowedAttacks`, or as
+// {id} for one weapon. `words` are the ones of the text. `attack` and `damage` are functions of {mod, pb}. `ability` is one
+// that a weapon can use instead of its own, see weapon-ability.js, and `canUse` gives the proficiency with the weapon. A text
+// in another form gives nothing.
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {allowedAttacks} from "./attack-weapon.js";
 import {allTexts, sentences} from "./feature-text.js";
@@ -71,8 +72,11 @@ export function imbuedWeapon ({entries}) {
 	return null;
 }
 
+/** Whether an attack has what the boost asks for, besides the words for the weapon. */
+const hasNeeds = ({isProficient, isMagic}, facts) => attack => (!isProficient || attack.proficient) && (!isMagic || facts.isMagic(attack));
+
 /**
- * Which attacks have which boosts: id -> [{name, attack, damage}] with numbers. `effects` are the ones of featureEffects,
+ * Which attacks have which boosts: id -> [{name, attack, damage, ability, canUse}] with numbers. `effects` are the ones of featureEffects,
  * and `facts` are the ones of `attackFacts` with the rows without a boost.
  */
 export function boostsOf (effects, facts, given) {
@@ -80,8 +84,10 @@ export function boostsOf (effects, facts, given) {
 	for (const {rule: {attackBoost: boost}, named: {name}} of effects.filter(({rule}) => rule.attackBoost)) {
 		const {on} = boost;
 		const fitting = on.id ? facts.known.filter(({id}) => id === on.id) : allowedAttacks({line: "", ...on}, facts);
-		for (const {id} of fitting.filter(attack => !on.isProficient || attack.proficient)) {
-			found.set(id, [...(found.get(id) || []), {name, attack: boost.attack(given), damage: boost.damage?.(given) || 0}]);
+		const {ability = null, canUse = false} = boost;
+		const values = {name, attack: boost.attack?.(given) || 0, damage: boost.damage?.(given) || 0, ability, canUse};
+		for (const {id} of fitting.filter(hasNeeds(on, facts))) {
+			found.set(id, [...(found.get(id) || []), values]);
 		}
 	}
 	return found;

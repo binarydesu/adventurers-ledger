@@ -4,6 +4,7 @@
 import {evaluate} from "./evaluate.js";
 import {unarmoredMovement} from "./class-table.js";
 import {classFeatureId, subclassFeatureId} from "./data-index.js";
+import {isMagicWeapon} from "./items.js";
 import {PROMISES, promisesIn} from "./promises.js";
 import {entKey, lc} from "../util.js";
 
@@ -57,9 +58,16 @@ const ofType = type => item => String(item.type || "").split("|")[0] === type;
 const isThrown = item => ofType("M")(item) && (item.property || []).some(p => String(p?.uid ?? p).split("|")[0] === "T");
 const [heavy, medium, shield, melee, ranged] = ["HA", "MA", "S", "M", "R"].map(ofType);
 const attunable = item => Boolean(item.reqAttune) && !item.type;
-const PROBE_GEAR = [[heavy, shield, melee, ranged, attunable], [medium, melee, isThrown, ranged], [melee, ranged]];
+const magicMelee = item => melee(item) && isMagicWeapon(item);
 /** A modifier of 0 would hide a value that depends on it. */
 const PROBE_SCORES = {str: 16, dex: 16, con: 16, int: 16, wis: 16, cha: 16};
+/** With the same modifier for all, nobody sees which ability an attack uses. */
+const WEAK_BODY = {...PROBE_SCORES, str: 12, dex: 12};
+const PROBES = [
+	{kinds: [heavy, shield, melee, ranged, attunable], base: PROBE_SCORES},
+	{kinds: [medium, melee, isThrown, ranged], base: PROBE_SCORES},
+	{kinds: [magicMelee, ranged], base: WEAK_BODY},
+];
 
 /** Some values count only in armor, without it, or with a weapon. So each probe has other equipment. */
 function probesOf (char, idx) {
@@ -69,8 +77,7 @@ function probesOf (char, idx) {
 	const pick = fits => items.find(item => fits(item) && isRightBook(item)) || items.find(fits);
 	const gear = kinds => kinds.map(pick).filter(Boolean)
 		.map((item, i) => ({id: `probe${i}`, ref: entKey(item.name, item.source), qty: 1, equipped: true, attuned: true}));
-	const abilities = {method: "manual", base: PROBE_SCORES};
-	return [char, ...PROBE_GEAR.map(kinds => ({...char, abilities, inventory: gear(kinds)}))];
+	return [char, ...PROBES.map(({kinds, base}) => ({...char, abilities: {method: "manual", base}, inventory: gear(kinds)}))];
 }
 
 // ---------- The data without one feature ----------
