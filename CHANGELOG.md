@@ -210,6 +210,7 @@
 - Colors and targets: links, warnings and dangerous buttons have more contrast on gray and marked rows, by day and by night. Dice in a text, spell slots and spell names are easier to tap.
 - Sheet: the list of "+ Effect" has only effects of the allowed books and of the rules version of the character.
 - Builder: one click on "Randomize" at an ability score increase answers all of it. Before, it needed two.
+- Sheet on a phone: the text "Saving..." does not move the page any more. Before, a tap in this moment could get lost.
 - "Randomize", "Quick build" and "Random" do not take a feat twice, unless the data or the text of the feat allows it. This works for both rules versions, for partner content and for homebrew.
 - Builder, 2014 rules: the choice of a language does not offer the new languages of the 2024 books.
 - Encounters, 2014 rules: the suggestions from the core books have no monsters that stand only in a book of 2025.

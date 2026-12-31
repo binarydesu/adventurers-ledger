@@ -417,8 +417,9 @@ html.night .chips--one > .chip:not(.on, .chip--granted):not(:hover, :focus-visib
 }
 
 /* ---------- Sheet ---------- */
-.sheet-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.sheet-head { position: relative; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .sheet-head .card__portrait { width: 84px; height: 84px; }
+.sheet-saving { position: absolute; right: 0; bottom: 100%; font-size: 10px; line-height: 12px; }
 .sheet-name { font-family: var(--font-name); font-variant: small-caps; font-size: 28px; color: var(--c-name); line-height: 1.1; }
 .sheet-grid { display: grid; grid-template-columns: 300px 1fr; gap: 12px; align-items: start; }
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin-bottom: 10px; }
