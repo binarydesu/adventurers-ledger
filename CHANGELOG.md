@@ -116,6 +116,7 @@
 
 **Fixed**
 
+- Initiative: a change that the DM made without a connection keeps the temporary hit points of the monsters after a reload.
 - Static and hosted edition: when the two browsers of a table get no direct connection, the player reads this and what helps, for example the same Wi-Fi. Before, the page said that the table was not open.
 - Static and hosted edition: when the public service that joins the browsers does not answer, the DM reads this after about 10 seconds, and the player reads it too. Before, the page of the DM said "The table opens..." without an end.
 - On a phone, a short message such as the result of a roll covered the button that closes a dialog. A tap now goes through the message.

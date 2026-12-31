@@ -203,7 +203,7 @@ This separation makes the engine a candidate for reuse in other tools that read 
   edge from it, and `client/src/lib/used-actions.js` the start of the own turn.
 - `client/src/lib/init-sync.js` keeps the initiative of the DM and the one of the server in step. An open change stays in the
   session storage (`client/src/lib/init-draft.js`), which builds it again field by field. A new field of a figure needs an
-  entry there. `shared/initiative-clash.js` says when an open change would overwrite a newer value of the server.
+  entry there. `test/unit/field-lists.test.js` fails when this entry is missing. `shared/initiative-clash.js` says when an open change would overwrite a newer value of the server.
 - The image proxy fetches 5etools images on demand and caches them. Players never need credentials for the
   data source.
 - [SECURITY.md](../SECURITY.md) describes the protections.
