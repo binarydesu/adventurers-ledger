@@ -108,22 +108,25 @@ test("Crystalpunk: one skill takes the place of one other, and an answer fits in
 	assert.deepEqual(proficient(evaluate({...hero, choices: {[CLASS_SKILLS]: ["navigation", "athletics"]}}, idx)), ["animal handling", "athletics", "survival"]);
 });
 
-test("a book that only adds skills: every sheet and every free choice has them, and nothing else changes", async () => {
-	const idx = await bookData("NeonOdyssey", [["Computers", "int"], ["Technology", "int"]], {race: [{...race("OtherBook", "x"), skillProficiencies: [{any: 1}]}, race("NeonOdyssey", "stealth")]});
-	assert.deepEqual(variantsIn(idx.skills), ["neonodyssey"]);
-	for (const ruleset of ["2014", "2024"]) {
-		const hero = walker("OtherBook", {ruleset});
-		const [off, on] = [evaluate(hero, idx), evaluate(hero, idx, playing("neonodyssey"))];
-		assert.deepEqual(skillsOf(off.sheet), Object.keys(SKILLS));
-		assert.deepEqual(skillsOf(on.sheet), [...Object.keys(SKILLS), "computers", "technology"].sort());
-		assert.deepEqual(optionsOf(on, "species:skill:0"), skillsOf(on.sheet));
-		assert.deepEqual(optionsOf(on, CLASS_SKILLS), optionsOf(off, CLASS_SKILLS));
-	}
-	// A character of the book has them without the variant too.
-	assert.ok(skillsOf(evaluate(walker("NeonOdyssey"), idx).sheet).includes("computers"));
-	// A book of the list without its skills in the data is not offered.
-	assert.deepEqual(variantsIn((await bookData("DarkMatter", [])).skills), []);
-});
+for (const book of ["NeonOdyssey", "ObojimaTallGrass"]) {
+	test(`a book that only adds skills: every sheet and every free choice has them, and nothing else changes (${book})`, async () => {
+		const variant = book.toLowerCase();
+		const idx = await bookData(book, [["Computers", "int"], ["Technology", "int"]], {race: [{...race("OtherBook", "x"), skillProficiencies: [{any: 1}]}, race(book, "stealth")]});
+		assert.deepEqual(variantsIn(idx.skills), [variant]);
+		for (const ruleset of ["2014", "2024"]) {
+			const hero = walker("OtherBook", {ruleset});
+			const [off, on] = [evaluate(hero, idx), evaluate(hero, idx, playing(variant))];
+			assert.deepEqual(skillsOf(off.sheet), Object.keys(SKILLS));
+			assert.deepEqual(skillsOf(on.sheet), [...Object.keys(SKILLS), "computers", "technology"].sort());
+			assert.deepEqual(optionsOf(on, "species:skill:0"), skillsOf(on.sheet));
+			assert.deepEqual(optionsOf(on, CLASS_SKILLS), optionsOf(off, CLASS_SKILLS));
+		}
+		// A character of the book has them without the variant too.
+		assert.ok(skillsOf(evaluate(walker(book), idx).sheet).includes("computers"));
+		// A book of the list without its skills in the data is not offered.
+		assert.deepEqual(variantsIn((await bookData("DarkMatter", [])).skills), []);
+	});
+}
 
 test("Dark Matter: a class can choose its new skills at level 1", async () => {
 	const skills = [["Data", "int"], ["Piloting", "dex"], ["Technology", "int"]];
