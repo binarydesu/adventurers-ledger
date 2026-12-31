@@ -77,7 +77,6 @@ export function SheetPage ({id}) {
 	const C = useCharacter(id);
 	useEffect(() => newCharacterId.done(id), [id]);
 	const narrow = useNarrow();
-	const vitals = useRef(null);
 	const [chosenTab, setTab] = useState("main");
 	const [restKind, setRestKind] = useState(null); // "short" or "long" while the dialog of a rest is open
 	const [restUndo, setRestUndo] = useRestUndo(id);
@@ -209,14 +208,14 @@ export function SheetPage ({id}) {
 			</div>
 			: null}
 		<SheetVitals char={char} st={st} cur={cur} sheet={sheet} form={form} setState={setState} canEdit={C.canEditState} roll={roll} modeOf={modeOf}
-			onShortRest={() => setRestKind("short")} boxRef={vitals} />
+			onShortRest={() => setRestKind("short")} />
 		<OnYou char={playChar} sheet={sheet} idx={idx} policy={C.policy} update={ownUpdate} setState={playState} />
 		<ConcentrationCheck char={playChar} sheet={sheet} features={result.features} form={form} setState={setState} roll={roll} modeOf={modeOf} idx={idx}
 			canEdit={C.canEditState} />
 		<div className="sheet-grid">
 			{narrow ? cards : <SkillsPanel sheet={sheet} rollSkill={rollSkill}>{cards}</SkillsPanel>}
 			<div>
-				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} vitals={vitals} ac={acOf(sheet, form)} hp={hp} />
+				<SheetTabs tabs={tabs} tab={tab} onTab={setTab} narrow={narrow} ac={acOf(sheet, form)} hp={hp} />
 				{tabContent()}
 			</div>
 		</div>

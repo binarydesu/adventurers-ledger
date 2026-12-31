@@ -209,26 +209,14 @@ export function AbilityCards ({sheet, roll, modeOf, scoreChange, setState}) {
 	})}</div>;
 }
 
-/** True while the element of `ref` is above the visible part of the page. */
-function useScrolledPast (ref) {
-	const [past, setPast] = useState(false);
-	useEffect(() => {
-		if (!ref.current) return undefined;
-		const observer = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting && entry.boundingClientRect.top < 0));
-		observer.observe(ref.current);
-		return () => observer.disconnect();
-	}, [ref]);
-	return past;
-}
-
 /**
- * The tabs of the sheet. On a phone they are one line that stays at the top. While the values above are out of view, the
- * line starts with the hit points and the armor class. A click on them goes back up.
+ * The tabs of the sheet. On a phone they are one line that stays at the top. The line starts with the hit points and the
+ * armor class, because the values above are soon out of view. They are always there: tabs that move while the page
+ * scrolls get the taps for their neighbor. A click on the values goes back up.
  */
-export function SheetTabs ({tabs, tab, onTab, narrow, vitals, hp, ac}) {
+export function SheetTabs ({tabs, tab, onTab, narrow, hp, ac}) {
 	const t = useT();
 	const bar = useRef(null);
-	const past = useScrolledPast(vitals);
 	useEffect(() => {
 		const list = bar.current.querySelector(".tabs");
 		const active = list.querySelector("[aria-selected=true]");
@@ -241,7 +229,7 @@ export function SheetTabs ({tabs, tab, onTab, narrow, vitals, hp, ac}) {
 		if (narrow && top < 0) pageScroller().scrollBy(0, top);
 	};
 	return <div className="sheet-tabs no-print" ref={bar}>
-		{narrow && past ? <button type="button" className="mini-vitals" aria-label={t("sheet.miniVitals", {cur: hp.cur, max: hp.max, ac})}
+		{narrow ? <button type="button" className="mini-vitals" aria-label={t("sheet.miniVitals", {cur: hp.cur, max: hp.max, ac})}
 			onClick={() => window.scrollTo(0, 0)}>
 			<span className={hp.cur * 4 <= hp.max ? "crit" : ""}>
 				<Icon name="heart" size={14} />{" "}
