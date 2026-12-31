@@ -141,3 +141,49 @@ test("a trait of a species and a feat have states too, and the play state keeps 
 	setMode(state, "state-shifting", "on");
 	assert.deepEqual(validateState(state).modes, {"state-shifting": "on"});
 });
+
+// ---------- What counts against one target, for a kept object, and in lists without names ----------
+const asList = (...items) => ({type: "list", items});
+const CLUB = {type: "M", weapon: true, weaponCategory: "simple", dmg1: "1d6", dmgType: "B"};
+
+test("a mark on one creature gives damage by the proficiency bonus and critical hits on 19, in both rules", () => {
+	const mark = named("Moth Mark", "As a bonus action, you mark a creature for 1 minute. Until the mark ends, you gain the following benefits:", asList(
+		"You gain a bonus to damage rolls against the marked target. The bonus equals your proficiency bonus.",
+		"Any attack roll you make against the marked target is a critical hit on a roll of 19 or 20 on the d20.",
+	));
+	for (const ruleset of RULESETS) {
+		const [off, on] = [{}, {"state-moth-mark": "on"}].map(modes => sheet([mark], modes, {ruleset, items: [CLUB]}));
+		assert.deepEqual([off, on].map(({criticalFrom, attacks}) => [criticalFrom, attacks[0].damage]), [[20, "1d6"], [19, "1d6+3"]]);
+		assert.deepEqual(on.attacks[0].damageParts, [{name: "Moth Mark", value: 3}], "the row names the reason");
+	}
+});
+
+test("each benefit of a list without names is a switch of its own when points pay for several, in both rules", () => {
+	const moth = named("Moth Flesh", "You can spend 1 or more points to change for 10 minutes. For each point you spend, you can gain one of the following benefits:", asList(
+		"You gain a flying speed equal to your walking speed.",
+		"You gain a swimming speed equal to twice your walking speed.",
+	));
+	for (const ruleset of RULESETS) {
+		const {states} = sheet([moth], {}, {ruleset});
+		assert.deepEqual(states.map(({name}) => name), ["Moth Flesh: Flying speed equal to your walking speed", "Moth Flesh: Swimming speed equal to twice your walking speed"]);
+		const {speed} = sheet([moth], Object.fromEntries(states.map(({id}) => [id, "on"])), {ruleset});
+		assert.deepEqual([speed.walk, speed.fly, speed.swim], [30, 30, 60]);
+		assert.equal(sheet([moth], {[states[0].id]: "on"}, {ruleset}).speed.swim, undefined);
+	}
+});
+
+test("an object that the character keeps gives one picked benefit, and no rest ends it, in both rules", () => {
+	const pebble = named("Moth Pebble", "You can make a pebble. A creature gains a benefit of your choice as long as the pebble is in the creature's possession. When you create the pebble, choose the benefit from the following options:", asList(
+		"Darkvision out to a range of 60 feet",
+		"An increase to speed of 10 feet while the creature is unencumbered",
+		"Proficiency in Constitution saving throws",
+	));
+	for (const ruleset of RULESETS) {
+		const {states: [state], speed: before, saves} = sheet([pebble], {}, {ruleset});
+		assert.deepEqual([state.options.length, saves.con.prof], [3, false]);
+		const [, fast, tough] = state.options.map(({value}) => sheet([pebble], {[state.id]: value}, {ruleset}));
+		assert.deepEqual([fast.speed.walk - before.walk, fast.saves.con.prof, tough.speed.walk - before.walk, tough.saves.con.prof], [10, false, 0, true]);
+		const char = {ruleset, ...withPicks({[state.id]: state.options[2].value})};
+		for (const kind of ["short", "long"]) assert.deepEqual(restState(char, sheet([pebble], char.state.modes, {ruleset}), kind).modes, char.state.modes, kind);
+	}
+});

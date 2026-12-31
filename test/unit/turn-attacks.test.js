@@ -192,6 +192,8 @@ test("another attack uses the special weapon of the first one, and other conditi
 	assert.deepEqual(bonus("When you make an attack with your dagger, you can use your bonus action to turn and make another attack against a target."), ["i5"]);
 	assert.deepEqual(bonus("After you attack with a mace-like weapon, you can make one attack with that weapon as a bonus action."), [], "nobody knows this group of weapons");
 	assert.deepEqual(bonus("You can make one extra attack as a Bonus Action. That extra attack must be made with a Light weapon."), ["i5"]);
+	const quick = "For one minute, you can make two ranged or melee weapon attacks as a bonus action on each of your turns.";
+	assert.deepEqual(bonus(`${quick} Melee attacks made in this way must be done using a weapon with the light property.`), ["i4", "i5"], "the ranged weapon stays");
 	assert.deepEqual(bonus("You can make a single weapon attack as a bonus action, but it has disadvantage unless made with a weapon with the light property."), ["i1", "i2", "i3", "i4", "i5", "feature:mind blades"].concat(BODY));
 	assert.deepEqual(bonus("You can make a single weapon attack with a one-handed ranged weapon as a bonus action."), ["i4"], "a thrown dagger is a melee weapon");
 	assert.deepEqual(bonus("You can make a reckless attack with a melee weapon as a bonus action."), ["i1", "i2", "i3", "i5", "feature:mind blades"]);

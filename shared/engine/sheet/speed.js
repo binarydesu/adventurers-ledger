@@ -103,11 +103,11 @@ function wholeSpeeds (facts) {
 	for (const [kind, value] of Object.entries(baseSpeed)) out[kind] = value === "walk" ? walk : value;
 	out.walk = walk;
 	// The text of a class feature: the higher speed counts.
-	for (const {mode, feet} of textSpeeds) out[mode] = Math.max(dataNumber(out[mode]), feet ?? walk);
+	for (const {mode, feet, times = 1} of textSpeeds) out[mode] = Math.max(dataNumber(out[mode]), feet ?? walk * times);
 	if (items.any) {
 		for (const kind of OTHER_KINDS) {
 			const value = speedWithItems(kind, facts, items, walk);
-			if (value !== null) out[kind] = value;
+			if (value !== null) out[kind] = Math.max(value, dataNumber(out[kind]));
 		}
 	}
 	const changed = effects.map(({rule, named: {name}}) => ({name, times: rule.speedTimes || 1}));

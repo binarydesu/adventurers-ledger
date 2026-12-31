@@ -391,7 +391,7 @@ test("two weapons in one sentence and in two paragraphs, and a later sentence ab
 test("a second damage counts, and one in unclear words gives no weapon", () => {
 	const extra = text => read(`Your maw is a natural weapon. ${text}`).map(w => [w.die, w.extra]);
 	assert.deepEqual(extra("When making a melee attack with your maw, you have a reach of 5 feet and deal {@damage 1d8} piercing damage plus {@damage 1d6} fire damage on a hit."), [["1d8", [{dice: "1d6", type: "fire"}]]]);
-	assert.deepEqual(extra("If you hit with it, you deal piercing damage equal to {@damage 1d8} + your Strength modifier + {@damage 1d4} elemental damage."), []);
+	assert.deepEqual(extra("If you hit with it, you deal piercing damage equal to {@damage 1d8} + your Strength modifier + {@damage 1d4} damage of its own kind."), []);
 });
 
 test("the reach, the action and the owner of a natural weapon", () => {
@@ -459,4 +459,26 @@ test("the reach of another paragraph, and a weapon that the text does not descri
 	assert.equal(thorn.ability, "con");
 	const [maw] = read("Your maw is a natural weapon. Choose whether the damage is piercing or slashing. It deals {@damage 1d6} + your Strength modifier damage.");
 	assert.equal(maw?.type, "piercing");
+});
+
+test("a form gives claws for hands and a bite with a bonus action", () => {
+	const list = {type: "list", items: [
+		"Your hands transform into claws that deal {@damage 1d6} + Strength modifier points of slashing damage.",
+		"As a bonus action, you can make a bite attack that deals {@damage 1d8} + Strength modifier points of piercing damage.",
+		"Your hands transform into smoke.",
+	]};
+	const found = read("As an action, you can spend 1 point to take a beast shape for 1 minute and gain the following benefits:", list);
+	assert.deepEqual(found.map(w => [w.name, w.die, w.type, w.ability, w.when, w.action]), [
+		["Claws", "1d6", "slashing", "str", {feature: "Barbs"}, undefined],
+		["Bite", "1d8", "piercing", "str", {feature: "Barbs"}, "bonus"],
+	]);
+});
+
+test("a second damage of a type that the player chose elsewhere counts, and grows with the weapon", () => {
+	const bite = "Your maw is a natural weapon, which you can use to make unarmed strikes. If you hit with it, you deal piercing damage equal to {@damage 1d8} + your Strength modifier + {@damage 1d4} elemental damage.";
+	assert.deepEqual(read(bite)[0].extra, [{dice: "1d4", type: "elemental"}]);
+	const later = "The power of your natural weapons increases. Your bite now deals piercing damage equal to {@damage 1d12} + your Strength modifier + {@damage 1d12} elemental damage.";
+	const ofClass = (name, text) => ({name, classKey: "wyrm|hb", entries: [text]});
+	const [grown, ...others] = naturalWeapons([ofClass("Wyrm Bite", bite), ofClass("Wyrm Growth", later)]);
+	assert.deepEqual([grown.name, grown.die, grown.extra, others], ["Wyrm Bite", "1d12", [{dice: "1d12", type: "elemental"}], []]);
 });

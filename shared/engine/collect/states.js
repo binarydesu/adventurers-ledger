@@ -1,8 +1,10 @@
 // The states of a character, such as a rage or a transformation (GLOSSARY.md): what the player can switch on, and what the
 // states that are on give. The switch is play state and stands with the Modes: `state.modes` has "on" or the picked
 // option. text-states.js reads the texts.
+import {attackTrade, imbuedWeapon} from "../attack-boosts.js";
 import {tableValues} from "../class-dice.js";
 import {itemValues} from "../item-values.js";
+import {isWeapon, itemLabel, itemTypeCode} from "../items.js";
 import {pickedMode} from "../modes.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {readLasting} from "../text-states.js";
@@ -27,11 +29,34 @@ function innerText (inOther, ref) {
 	return inOther.find(feature => lc(feature.name) === lc(name))?.entries || null;
 }
 
+/** The weapons in the hand, or all of them when none is, as in the rows of the attacks. */
+function weaponsOf ({rows}) {
+	const weapons = rows.filter(({item}) => isWeapon(item));
+	const inHand = weapons.filter(({entry}) => entry.equipped);
+	return inHand.length ? inHand : weapons;
+}
+
+/** The states of a feature that change some attacks only: a lower attack roll for more damage, and one better weapon. */
+function attackStates (feature, inventory) {
+	const state = {name: feature.name, values: {}, options: [], ends: null, rests: null};
+	const states = [];
+	const trade = attackTrade(feature);
+	if (trade) states.push({...state, values: {rules: [{attackBoost: trade}]}});
+	const {isMelee, attack} = imbuedWeapon(feature) || {};
+	if (attack) {
+		const options = weaponsOf(inventory).filter(({item}) => !isMelee || itemTypeCode(item) === "M").map(({entry: {id}, item}) => (
+			{value: slug(id), label: itemLabel(item), values: {rules: [{attackBoost: {on: {id}, attack}}]}}
+		));
+		if (options.length) states.push({...state, options, ends: "short"});
+	}
+	return states;
+}
+
 /**
  * Each state with all that the features say about it: name -> [{feature, state}]. `always` gets what counts without a state,
  * as {name, changes, notes}.
  */
-function collectStates (collectors, always) {
+function collectStates (collectors, inventory, always) {
 	const {classes} = collectors;
 	const {inOther, own} = splitFeatures(collectors);
 	const classNames = classes.keys.map(key => classes.of(key)).flatMap(({cls, subclass}) => [cls?.name, subclass?.name, subclass?.shortName]);
@@ -41,7 +66,7 @@ function collectStates (collectors, always) {
 		const isClass = Boolean(feature.classKey);
 		const found = readLasting(feature, {names, isClass, isActive: Boolean(feature.isForATime), inner: ref => innerText(inOther, ref)});
 		always.push({name: feature.name, ...found.always});
-		for (const state of found.states) {
+		for (const state of [...found.states, ...attackStates(feature, inventory)]) {
 			const name = plainName(state.name);
 			byName.set(name, [...(byName.get(name) || []), {feature, state}]);
 		}
@@ -114,27 +139,32 @@ function withoutTwins (notes) {
 	return notes.filter((note, i) => !notes.some((other, n) => n > i && textOf(other) === textOf(note)));
 }
 
+/** A change whose number comes from the character, such as the proficiency bonus. */
+const withNumber = ({by, ...change}, rules) => (by ? {...change, value: rules[by]} : change);
+const withNumbers = (values, rules) => values.map(more => (more.changes ? {...more, changes: more.changes.map(change => withNumber(change, rules))} : more));
+
 /**
- * Reads the states and gives the values of the ones that are on to the collectors: {switches, effects, skills, notes}. `effects`
+ * Reads the states and gives the values of the ones that are on to the collectors: {switches, effects, skills, saves, notes}. `effects`
  * have the changed rolls in the form of the effects of the character, also the ones that count without a state. `skills`
- * are proficiencies for a time. `notes` are what the player has to know at a roll: {name, targets, kind, condition, value?}.
- * `items` are the active items.
+ * and `saves` are proficiencies for a time. `notes` are what the player has to know at a roll: {name, targets, kind, condition, value?}.
  */
-export function addStates (collectors, items) {
+export function addStates (collectors, inventory) {
 	const {values: lasting} = collectors;
-	const always = items.map(item => ({name: item.name, ...itemValues(item).rolls}));
-	const switches = [...collectStates(collectors, always)].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
+	const always = inventory.active.map(item => ({name: item.name, ...itemValues(item).rolls}));
+	const switches = [...collectStates(collectors, inventory, always)].flatMap(([name, parts]) => switchesOf(name, parts, collectors))
 		.map(one => ({...one, values: [...(one.of ? [] : [{rules: tableRules(one.name, collectors)}]), ...one.values]}))
-		.map((one, _, all) => ({...one, isOn: isOn(one, all), values: givenBy(one)}));
+		.map((one, _, all) => ({...one, isOn: isOn(one, all), values: withNumbers(givenBy(one), collectors.rules)}));
 	const effects = always.filter(({changes}) => changes.length).map(({name, changes}) => ({name, changes}));
 	const skills = [];
+	const saves = [];
 	for (const {name, values} of switches.filter(one => one.isOn)) {
 		giveValues(lasting, name, values);
 		for (const more of values) {
 			skills.push(...(more.skills || []));
+			saves.push(...(more.saves || []));
 			if (more.changes?.length) effects.push({name, changes: more.changes});
 		}
 	}
 	const notes = always.flatMap(one => one.notes.map(note => ({name: one.name, ...note})));
-	return {switches, effects, skills, notes: withoutTwins(notes)};
+	return {switches, effects, skills, saves, notes: withoutTwins(notes)};
 }

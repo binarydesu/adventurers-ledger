@@ -10,14 +10,16 @@ const DIE = `${PLAIN_DIE}(?: points of)?`;
 const TYPE = `(?<type>${TYPES})(?:(?:, or |, | or )(?:${TYPES}))*`;
 const MODIFIER = `(?:\\+|plus) (?:your )?(?<ability>${ABILITY})(?: modifier)?(?: or (?:your )?(?<other>${ABILITY}))?(?: modifier)?\\b(?! modifier\\b)`;
 /** "plus 1d6 fire damage". A second part in other words is not clear, and then the first part would be too little. */
-const SECOND_DAMAGE = `(?: (?:\\+|plus|and) (?:an (?:extra|additional) )?(?<extraDie>${DICE}) (?<extraType>${TYPES}) damage\\b)?`
+// "Elemental" stands for the type that the player chose elsewhere.
+const SECOND_DAMAGE = `(?: (?:\\+|plus|and) (?:an (?:extra|additional) )?(?<extraDie>${DICE}) (?<extraType>${TYPES}|elemental) damage\\b)?`
 	+ "(?! (?:\\+|plus|and) (?:an (?:extra|additional) )?\\d)";
 /** "Piercing damage equal to 1d6 + your Strength modifier", and the other orders of these words. */
 const DAMAGE = [
 	`${TYPE} damage equal to ${DIE} ${MODIFIER}${SECOND_DAMAGE}`,
 	// "1 + your Strength modifier": the strike keeps its own damage.
 	`${TYPE} damage equal to 1 ${MODIFIER}${SECOND_DAMAGE}`,
-	`${DIE} ${MODIFIER} (?:(?:as|in) )?${TYPE} damage\\b${SECOND_DAMAGE}`,
+	// "1d6 + Strength modifier points of slashing damage"
+	`${DIE} ${MODIFIER} (?:(?:as|in|points of) )?${TYPE} damage\\b${SECOND_DAMAGE}`,
 	`damage equal to ${DIE} ${MODIFIER} as ${TYPE} damage\\b${SECOND_DAMAGE}`,
 	// Without a modifier the rules for attacks add Strength. Poison and the like would be more damage, and no weapon.
 	`${DIE} (?<type>bludgeoning|piercing|slashing)(?:(?:, or |, | or )(?:bludgeoning|piercing|slashing))* damage\\b`
@@ -87,7 +89,11 @@ export const NAMED_ATTACK = new RegExp(
 );
 
 /** A weapon that is no unarmed strike: "a natural weapon", "a Bite attack that you may use in place of any weapon attack" */
-export const IS_WEAPON = /(?<!\bits )\bnatural (?:melee )?weapons?\b|\battack that you (?:may|can) use in place of any weapon attack\b/i;
+export const IS_WEAPON = new RegExp([
+	"(?<!\\bits )\\bnatural (?:melee )?weapons?\\b",
+	"\\byour hands (?:transform|turn|change) into (?:claws|talons) that deal\\b",
+	"\\battack that you (?:may|can) use in place of any weapon attack\\b",
+].join("|"), "i");
 const FOR_ROLLS = "for (?:(?:the|their|your|its) )?attack and damage rolls";
 /** The weapon always uses this ability. */
 const OWN_ABILITY = [
@@ -101,14 +107,17 @@ const OWN_ABILITY = [
 const REACH = "a reach of (?<reach>\\d{1,2}) feet";
 const WEAPON = `(?:(?<weapon>your ${WORDS})|it|they|th(?:is|ese) (?:(?:manifested )?attacks?|natural weapons?))`;
 export const WEAPON_DAMAGE = [
+	// "Your hands transform into claws that deal"
+	...DAMAGE.map(damage => `^your hands (?:transform|turn|change) into (?<weapon>claws|talons) that deal ${damage}`),
 	// "Your claws deal", "This attack has a reach of 10 feet and deals"
 	...DAMAGE.map(damage => `^${WEAPON}(?: has ${REACH} and)? (?:can )?deals? ${damage}`),
 	// "When making a melee attack with your beak, you have a reach of 5 feet and deal"
 	...DAMAGE.map(damage => `^when making a melee attack with (?<weapon>your ${WORDS}), you have ${REACH} and deal ${damage}`),
 	// "They are natural weapons with the light property that deal", "a natural weapon, dealing", "natural weapons and deal"
 	...DAMAGE.map(damage => `(?<!\\bits )\\bnatural (?:melee )?weapons?\\b[^.,]{0,80}(?:,? (?:that|which|and|and that|and which)|,)? deal(?:s|ing)? ${damage}`),
-	// "You gain a bite attack that deals"
-	...DAMAGE.map(damage => `^you (?:gain|have|possess) an? (?:natural |melee )?(?<weapon>${BODY_PART}) attack,? (?:that|which) deals ${damage}`),
+	// "You gain a bite attack that deals", "As a bonus action, you can make a bite attack that deals"
+	...DAMAGE.map(damage => "^(?:as a bonus action, )?you (?:gain|have|possess|can make) an? (?:natural |melee )?"
+		+ `(?<weapon>${BODY_PART}) attack,? (?:that|which) deals ${damage}`),
 	// "If you hit with it, you deal", "On a hit, it deals"
 	...HITS.flatMap(start => DAMAGE.map(damage => `^${start} ${damage}`)),
 ].map(form => new RegExp(form, "i"));
@@ -138,6 +147,8 @@ const WITH_DEXTERITY = /\bstrength or (?:your )?dexterity\b|\bdexterity (?:modif
 /** A trait with this name says nothing about its weapon, so the name comes from the text. */
 export const PLAIN_NAME = /^natural (?:melee )?(?:weapon|attack|weaponry)s?$/i;
 const NOUN = [
+	// "Your hands transform into claws"
+	/^your hands (?:transform|turn|change) into (?<weapon>claws|talons)\b/i,
 	// "When you hit with your claws, ..."
 	new RegExp(`\\bhit with (?:an unarmed strike using )?your (?<weapon>${WORDS}), `, "i"),
 	// "Your claws are natural weapons"

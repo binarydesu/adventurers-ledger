@@ -34,8 +34,10 @@ const OPEN = "open";
 
 /** The parts that the switches of the states change: each one has its values also while it is off. */
 const OF_STATES = {
-	ac: ["ac", "acAtLeast", "armorClass"], speed: ["speed", "speedTimes", "climb", "swim", "fly", "burrow"], initiative: ["initiative"], saves: ["save"],
-	skills: ["skills"], resist: ["resist"], immune: ["immune", "conditionImmune"], senses: ["sense"], attacks: ["reach", "strengthDamage", "damage"],
+	ac: ["ac", "acAtLeast", "armorClass"], speed: ["speed", "speedTimes", "climb", "swim", "fly", "burrow"],
+	initiative: ["initiative"], saves: ["save", "saves"],
+	skills: ["skills"], resist: ["resist"], immune: ["immune", "conditionImmune"], senses: ["sense"],
+	attacks: ["reach", "strengthDamage", "damage", "attackBoost"], critical: ["criticalFrom"],
 };
 const inStates = (sheet, name) => (sheet.states || []).flatMap(({gives}) => gives.filter(({kind}) => OF_STATES[name]?.includes(kind)));
 

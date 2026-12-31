@@ -76,6 +76,8 @@ const UNREAD_DIE = new RegExp([
 ].join("|"));
 /** "That extra attack must be made with a light weapon" */
 const MUST_USE = /\b(?:attack|it) must be made with (?<words>an? [a-z' -]{1,60}weapon)\b/;
+/** "Melee attacks made in this way must be done using a weapon with the finesse property": the ranged ones stay free. */
+const MELEE_MUST_USE = /\bmelee attacks (?:made )?(?:in )?this way must be (?:done|made) (?:using|with) (?<words>an? [a-z' -]{1,60}?)(?=[.,;]|$)/;
 /** A sentence behind the action that makes the attack: "If you do, make one attack", "Make one melee attack against it." */
 const GOES_ON = /^(?:(?:if|when) (?:you do|(?:the|that|this) (?:triggering )?attack misses(?: you)?), )?(?:then )?(?:you can (?:then |also |immediately )?)?make\b/;
 /** The sentence before is about the action of another creature, or this one is about a later attack. */
@@ -117,6 +119,13 @@ function strikesWithDie (strikes, {die}, type) {
 	return strikes.map(attack => (isBetter(attack) ? attack : withDie(attack, die, type)));
 }
 
+/** The attacks without the melee weapons that the text does not allow. `words` name the ones that it allows, if it has a limit. */
+function withMeleeLimit (attacks, words, facts) {
+	if (!words) return attacks;
+	const fitting = allowedAttacks({line: "", kind: "melee", words}, facts);
+	return attacks.filter(attack => attack.reach == null || fitting.includes(attack));
+}
+
 /** The attacks for the first attack of a text. `about` has its sentence and the two behind it, which can change the damage. */
 function attacksFor (attack, about, row, facts) {
 	// The special attack is the one that the feature itself gives.
@@ -130,7 +139,8 @@ function attacksFor (attack, about, row, facts) {
 	if (isUnclear) return [];
 	const must = findForm(about, [MUST_USE])?.groups.words;
 	const ofFeature = OWN_WEAPON.test(attack.words) ? facts.known.filter(a => a.feature === row.name) : [];
-	const found = ofFeature.length ? ofFeature : allowedAttacks({...attack, words: must || attack.words}, facts);
+	const allowed = ofFeature.length ? ofFeature : allowedAttacks({...attack, words: must || attack.words}, facts);
+	const found = withMeleeLimit(allowed, findForm(about, [MELEE_MUST_USE])?.groups.words, facts);
 	const withOwnDie = own ? found.map(a => withDie(a, own.groups.die, typeIn(own.input))) : found;
 	const hasDie = attack => /d\d/.test(attack.damage || "");
 	const isUnread = facts.texts.flat().some(text => UNREAD_DIE.test(text));

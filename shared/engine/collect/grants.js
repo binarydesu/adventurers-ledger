@@ -47,9 +47,9 @@ export class Grants {
 	/**
 	 * Adds one field with proficiencies: a list of alternatives, of which the player takes one.
 	 * `kind`: skill | language | tool | weapon | armor | save. `isFirstClass`: the skills are the ones of a new character
-	 * from its class.
+	 * from its class. `optional`: the Decision is never open.
 	 */
-	addProficiencies (kind, alternatives, idPrefix, origin, {isFirstClass = false} = {}) {
+	addProficiencies (kind, alternatives, idPrefix, origin, {isFirstClass = false, optional = false} = {}) {
 		const grant = this.decisions.chooseOneOf(alternatives, {id: `${idPrefix}:${kind}:alt`, labelKey: `choice.${kind}.alt`, origin},
 			alternative => describeProfObject(alternative, kind));
 		if (!grant || typeof grant !== "object") return;
@@ -63,7 +63,7 @@ export class Grants {
 			const choice = grantChoice(this.rules, kind, [key, value], {added, chosen: this.decisions.stored(id)});
 			if (choice) {
 				number++;
-				this.#choose(kind, {id, origin, ...choice});
+				this.#choose(kind, {id, origin, ...choice, ...(optional ? {optional} : {})});
 			} else if (kind === "weapon" && key === "all" && value?.fromFilter) this.#addWeapons(value.fromFilter, origin);
 			else if (!NO_NAMES.includes(key) && (value === true || typeof value === "number")) {
 				this.#addNamed(kind, key, `${idPrefix}:${kind}`, origin, swaps);

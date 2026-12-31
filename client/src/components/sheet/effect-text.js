@@ -44,7 +44,14 @@ const LISTS = [...DEFENSE_KINDS, "skills"];
 const SPEEDS = ["climb", "swim", "fly", "burrow"];
 
 /** One row of the values of a state in words. */
-function rowText (t, {kind, names, value, feet, of}) {
+function rowText (t, {kind, names, value, feet, times, of, attack, damage, words}) {
+	if (kind === "saves") return t("states.saves", {names: names.map(name => t(`ability.${name}`)).join(", ")});
+	if (kind === "criticalFrom") return t("states.criticalFrom", {value});
+	if (times) return `${t(`states.${kind}`)} ${t("states.timesWalk", {times})}`;
+	if (kind === "attackBoost") {
+		const more = [t("states.attackRoll", {value: fmtMod(attack)}), ...(damage ? [t("states.damage", {value: fmtMod(damage)})] : [])].join(", ");
+		return words ? `${more} (${words})` : more;
+	}
 	if (LISTS.includes(kind)) return t(`states.${kind}`, {names: names.map(displayName).join(", ")});
 	if (kind === "sense") return `${displayName(names[0])} ${t("states.feet", {feet})}`;
 	if (SPEEDS.includes(kind)) return `${t(`states.${kind}`)} ${feet === null ? t("states.asWalk") : t("states.feet", {feet})}`;

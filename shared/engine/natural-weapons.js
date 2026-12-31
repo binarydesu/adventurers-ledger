@@ -25,7 +25,7 @@ const TIME_FIRST = /^(?:while|during|for|in) [^,.]{1,80}(?:, | (?=your unarmed s
 const isShort = line => line.length <= MAX_SENTENCE;
 
 /** Texts without these words have no natural weapon, so nobody needs to read their sentences. */
-const IS_ABOUT_WEAPON = new RegExp(`\\bunarmed (?:strike|attack)|\\bnatural (?:melee )?weapon|${NAMED_ATTACK.source}`, "i");
+const IS_ABOUT_WEAPON = new RegExp(`\\bunarmed (?:strike|attack)|\\bnatural (?:melee )?weapon|\\bhands [a-z]+ into |${NAMED_ATTACK.source}`, "i");
 
 const linesOf = text => sentencesOf(text, READING.naturalWeapons);
 
@@ -204,7 +204,10 @@ function withUpgrades (weapons) {
 		if (!first) kept.set(key, weapon);
 		// Two weapons of one feature both stay, so the second one gets a key of its own.
 		else if (first.feature === weapon.feature) kept.set(`${key}|${kept.size}`, weapon);
-		else if (averageOf(weapon.die || "1d1") > averageOf(first.die || "1d1")) kept.set(key, {...first, die: weapon.die});
+		else if (averageOf(weapon.die || "1d1") > averageOf(first.die || "1d1")) {
+			const {die, extra = first.extra} = weapon;
+			kept.set(key, {...first, die, ...(extra ? {extra} : {})});
+		}
 	}
 	return [...kept.values()];
 }

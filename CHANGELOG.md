@@ -30,6 +30,10 @@
 - Sheet: values that stand only in the text of an item count while you use the item, such as darkvision, a speed, a bonus to a skill or to unarmed strikes, an armor class without armor, and proficiencies. This works for both rules versions, for partner content and for homebrew.
 - Sheet: an item with a limit in its text, such as "until the next dawn", has a counter in the inventory, in the box "Resources" and in the box "Actions". A spell of an item with a number of uses for each day has a counter too, and "Cast" pays with it.
 - Sheet: a switch for a state that a feature gives for a time, such as Rage, Bladesong, Large Form or a transformation. While it is on, the sheet counts its values: armor class, speeds, senses, resistances, advantage on checks and saving throws, and the damage of a rage. The switches are in the tab "Features" and in the dialog "+ Effect", and the line "On you" shows what is on. A rest ends a state. This works for both rules versions, for partner content and for homebrew.
+- Sheet: a switch for features that take a lower attack roll for more damage, such as Great Weapon Master and Sharpshooter of 2014 (-5 and +10). It changes only the attacks that the text names. "Why?" names the switch behind the numbers. This also works for homebrew with such a text.
+- Sheet: a switch for features that make one of your weapons better for a time, such as Sacred Weapon. You choose the weapon.
+- Sheet: more states have their values: Hexblade's Curse, Bestial Soul, Revelation in Flesh and the Transmuter's Stone. They count damage by your proficiency bonus, critical hits on 19, speeds and saving throw proficiencies.
+- 2014 rules: the ranger chooses the favored enemies and the favored terrains, and can add the language of an enemy. The tab "Features" and "Notes for rolls" name them. This also works for homebrew. A ranger that you made before has these choices open.
 - Sheet: a list for what you choose again at a rest or inside a state, such as the damage type of Fiendish Resilience, the skill of Whispers of the Dead or the animal of a rage.
 - Sheet: "+ Effect" has many more spells, such as Haste, Barkskin, Mage Armor, Stoneskin, Fly, Aid and Enlarge/Reduce. They change the armor class, the speeds, the senses, the resistances and the hit points. For a spell of partner content or homebrew, the app reads the effect from the text.
 - Sheet: advantage that a feature, a species, a feat or an item always gives counts in the roll, such as advantage on Initiative. It also adds 5 to a passive value, and disadvantage, for example from "Poisoned", takes 5 away.
@@ -65,6 +69,10 @@
 
 **Fixed**
 
+- 2014 rules: "Deft Explorer" asks for the skill with Expertise and for two languages. Other features with these words ask too.
+- Homebrew: a bite with a second damage of an "elemental" type, claws that hands turn into, and a bite attack with a bonus action are attacks on the sheet. A later feature also raises the second damage.
+- Homebrew: when a text allows only some melee weapons for an attack with a bonus action, the row offers no others.
+- A speed that an item gives no longer lowers a higher speed of the same kind.
 - Sheet on a phone: with nothing on the character, "On you" and its two buttons are in one line.
 - Sheet on a phone or a tablet: a row no longer stays gray after you tap it. With a mouse, the row under the pointer is still marked.
 - Partner content and homebrew that links its rule words to the quick reference, such as Tome of Heroes: many features now have a counter, and darkvision, speeds and advantage from the text count.

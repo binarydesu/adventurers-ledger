@@ -210,7 +210,7 @@ function readSentence (text) {
 }
 
 const LANGUAGE = "(?:the )?([a-z][a-z', -]{2,60}?)(?: languages?)?";
-const LEARN = "you (?:also )?(?:learn to|can|learn how to) speak, read, and write";
+const LEARN = "you (?:also )?(?:learn to|can(?: also)?|learn how to) speak, read, and write";
 /** [form, match => {grant, instead?}]. `Grants` asks the data whether a name is a language. */
 const LANGUAGES = [
 	[
@@ -248,7 +248,9 @@ function readLanguages (text) {
 const PICKS_SKILL = new RegExp(`^choose ${COUNT} of the following skills: (.{5,300})$`);
 const HAS_PICKED_SKILL = /^you (?:gain|have) proficiency (?:in|with) (?:that|the chosen) skill$/;
 const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} of your skill proficiencies(?: with which you lack expertise)?$`);
-const HAS_PICKED_EXPERTISE = /^you (?:gain|have) expertise (?:in|with) (?:that|the chosen|those) skills?$/;
+const PICKED_SKILLS = "(?:that|(?:either of )?(?:the chosen|those)) (?:skills?|proficienc(?:y|ies))";
+const HAS_PICKED_EXPERTISE = new RegExp("^(?:you (?:gain|have) expertise (?:in|with)|your proficiency bonus is doubled for any"
+	+ ` ability checks? you make that uses?) ${PICKED_SKILLS}$`);
 /** What a sentence lets the player choose, for the next sentence: {skills} or {expertise}, or null. */
 function readPick (text) {
 	const [, count, list] = PICKS_SKILL.exec(text) || [];

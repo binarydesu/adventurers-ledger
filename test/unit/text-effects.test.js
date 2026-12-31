@@ -195,6 +195,9 @@ test("a skill, and Expertise, that one sentence lets the player choose and the n
 		assert.deepEqual(pool(languages(expert, {ruleset})), [1]);
 		assert.deepEqual(pool(languages([{type: "entries", name: "Expertise", entries: [expert]}], {ruleset})), [1]);
 		assert.deepEqual(pool(runKeeper({features: [{name: "Expertise", entries: [expert]}], ruleset})), [2], "the row of the table counts once");
+		const doubled = "Choose one of your skill proficiencies. Your proficiency bonus is doubled for any ability check you make that uses the chosen skill.";
+		const canny = languages([{type: "entries", name: "Clever", entries: [doubled, "You can also speak, read, and write two additional languages of your choice."]}], {ruleset});
+		assert.deepEqual([pool(canny), canny.choices.filter(({id}) => id.includes(":textLanguage")).map(({count}) => count)], [[1], [2]]);
 	}
 });
 

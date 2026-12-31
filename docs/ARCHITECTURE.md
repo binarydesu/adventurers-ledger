@@ -90,6 +90,10 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   Advantage without a condition goes to `sheet.rollMods`, and the rest goes to `sheet.rollNotes` for the player. `collect/states.js` makes one switch for each state, and the
   play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
   with a condition that the app cannot check gives no value.
+- `attack-boosts.js` reads what changes only some attacks: a lower attack roll for more damage, and one better weapon.
+  `sheet/attacks.js` computes the rows once, finds the rows that fit the words, and then computes these rows again.
+- `favored.js` reads the favored enemies and terrains of a ranger. `collect/favored-picks.js` makes the Decisions, and the
+  notes for the rolls name what the player chose.
 - `spell-effects.js` has the effects of spells on a character. The table `SPELL_EFFECTS` in `curated.js` counts first.
   `spell-values.js` reads any other spell with the reader of the states.
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not

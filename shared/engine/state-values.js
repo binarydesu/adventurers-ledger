@@ -3,7 +3,7 @@
 import {DEFENSE_KINDS} from "./own-defenses.js";
 import {lc} from "../util.js";
 
-const LISTS = [...DEFENSE_KINDS, "skills"];
+const LISTS = [...DEFENSE_KINDS, "skills", "saves"];
 
 /** The number of a bonus for a character. `given` is {mod, pb, attuned}. */
 const numberOf = (bonus, given) => (typeof bonus === "function" ? bonus(given) : bonus);
@@ -26,8 +26,11 @@ function rowsOfRule (rule, given) {
 	add("reach", rule.reach);
 	add("spellAttack", rule.spellAttack);
 	add("spellDc", rule.spellDc);
+	add("criticalFrom", rule.criticalFrom);
 	add("strengthDamage", rule.strengthDamage);
 	add("damage", rule.strikeDamage);
+	const {attackBoost: boost} = rule;
+	if (boost) rows.push({kind: "attackBoost", attack: boost.attack(given), damage: boost.damage?.(given) || 0, words: boost.words || null});
 	return rows;
 }
 
@@ -43,7 +46,7 @@ export function stateRows (values, given) {
 	for (const {senses = [], speeds = [], rules = [], armorClass} of values) {
 		if (armorClass) rows.push({kind: "armorClass", value: armorClass.base + armorClass.abilities.reduce((all, ab) => all + (given.mod?.[ab] || 0), 0)});
 		rows.push(...senses.map(({sense, feet}) => ({kind: "sense", names: [sense], feet})));
-		rows.push(...speeds.map(({mode, feet}) => ({kind: mode, feet})));
+		rows.push(...speeds.map(({mode, feet, times}) => ({kind: mode, feet, ...(times ? {times} : {})})));
 		rows.push(...rules.flatMap(rule => rowsOfRule(rule, given)));
 	}
 	return rows;

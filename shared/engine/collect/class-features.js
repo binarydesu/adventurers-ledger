@@ -15,8 +15,8 @@ function hasLastingDefense ({entries}) {
 
 export class ClassFeatures {
 	/** The collectors that it fills, see collectors.js. */
-	constructor ({rules, notes, decisions, features, increases, grants, values}) {
-		Object.assign(this, {rules, notes, decisions, features, increases, grants, values});
+	constructor ({rules, notes, decisions, features, increases, grants, favored, values}) {
+		Object.assign(this, {rules, notes, decisions, features, increases, grants, favored, values});
 	}
 
 	/**
@@ -34,6 +34,7 @@ export class ClassFeatures {
 			this.values.addFromText(ent, extra.classKey);
 			this.grants.addResistanceFromText(ent, id, origin);
 			this.grants.addFromText(ent, id, origin, this.rules.idx.classes.get(extra.classKey));
+			this.favored.add(feature, id, origin);
 		}
 		return feature;
 	}

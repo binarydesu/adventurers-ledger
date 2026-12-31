@@ -2,6 +2,7 @@
 // others that it uses. The modules for species, classes and so on get the ones that they fill by name.
 import {ClassProgress} from "./class-progress.js";
 import {DecisionList} from "./decision-list.js";
+import {FavoredPicks} from "./favored-picks.js";
 import {FeatQueue} from "./feat-queue.js";
 import {Feats} from "./feats.js";
 import {FeatureList} from "./feature-list.js";
@@ -30,10 +31,13 @@ export function createCollectors (rules) {
 	const spells = new GrantedSpells({rules, decisions, notes, classes});
 	// What reads the fields of the data and fills the ones above.
 	const grants = new Grants({rules, decisions, proficiencies, values});
+	const favored = new FavoredPicks({decisions, grants});
 	const featQueue = new FeatQueue({rules, decisions, classes});
 	const optionPools = new OptionPools();
-	const filled = {rules, notes, decisions, features, increases, grants, values, spells, featQueue, optionPools};
+	const filled = {rules, notes, decisions, features, increases, grants, favored, values, spells, featQueue, optionPools};
 	const options = new OptionalFeatures(filled);
 	const feats = new Feats(filled);
-	return {rules, notes, decisions, classes, features, modes, values, proficiencies, increases, spells, grants, featQueue, optionPools, options, feats};
+	return {
+		rules, notes, decisions, classes, features, modes, values, proficiencies, increases, spells, grants, favored, featQueue, optionPools, options, feats,
+	};
 }

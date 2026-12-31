@@ -1,5 +1,6 @@
 // The attacks: one row for each weapon in hand, for each weapon that a feature creates and for each natural weapon, and
 // the unarmed strike.
+import {boostsOf} from "../attack-boosts.js";
 import {betterStrikes, limitedStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
 import {martialArtsDie} from "../class-table.js";
@@ -19,6 +20,7 @@ import {rollField} from "../proficiency.js";
 import {itemValues} from "../item-values.js";
 import {areMasteriesOff, masteryRules} from "../mastery-rules.js";
 import {masteryNames} from "../weapon-mastery.js";
+import {attackFacts} from "../turn-attacks.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
 import {entKey, lc} from "../../util.js";
 
@@ -31,7 +33,7 @@ function strikeColumnDie (classes, equipped) {
 }
 
 /** What the character has for all attacks: the features, and the numbers that add to each roll. */
-function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierParts, d20Parts}) {
+function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierParts, d20Parts}, boosts = new Map()) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const isArmored = equipped.some(({item}) => isArmor(item) || isShield(item));
 	const partsOf = field => shownParts(effects.map(({rule, named: {name}}) => part(name, rule[field] || 0)));
@@ -52,6 +54,8 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		natural: {attack: partsOf("naturalAttack"), damage: partsOf("naturalDamage")},
 		toHit: [...modifierParts("attack"), ...d20Parts],
 		damage: modifierParts("damage"),
+		/** What the player switched on for this attack only, see attack-boosts.js. `kind` is "attack" or "damage". */
+		boost: (id, kind) => (boosts.get(id) || []).map(one => part(one.name, one[kind])),
 		/** A bonus such as the one of a rage. In 2014 it needs a melee weapon. */
 		ofStrength: (ability, isRanged = false) => (ability === "str" && !(isRanged && ruleset === "2014") ? partsOf("strengthDamage") : []),
 	};
@@ -132,13 +136,14 @@ function weaponAttack (facts, style, {entry, item, active, own = null, isKnown =
 	const magic = {attack: totalOf(magicAttack), damage: totalOf(magicDamage)};
 	const toHitParts = [
 		abilityPart(facts, ability), proficiencyPart(proficient ? pb : 0), ...magicAttack, ...(isRanged ? style.ranged : []), ...style.toHit,
+		...style.boost(entry.id, "attack"),
 	];
 	const toHit = totalOf(toHitParts);
 	const ofTexts = facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name)))
 		.map(({rule, named: {name}}) => part(name, rule.weaponDamage));
 	const damageParts = [
 		abilityPart(facts, ability), ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
-		...(isThrown && isRanged ? style.thrown : []),
+		...(isThrown && isRanged ? style.thrown : []), ...style.boost(entry.id, "damage"),
 	];
 	const bonus = totalOf(damageParts);
 	const mods = heavyMods(facts, item);
@@ -230,11 +235,12 @@ function naturalAttack (facts, style, weapon) {
 	const {ability, die} = naturalValues(facts, style, weapon);
 	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, {ability, isForDamage: weapon.isForDamage});
 	const more = weapon.unarmed ? style.strike : style.natural;
-	const damageParts = [abilityPart(facts, ability), ...style.damage, ...style.ofStrength(ability), ...more.damage];
+	const id = `natural:${lc(weapon.name)}`;
+	const damageParts = [abilityPart(facts, ability), ...style.damage, ...style.ofStrength(ability), ...more.damage, ...style.boost(id, "damage")];
 	return {
-		...bodyAttack(facts, style, forAttack, more.attack),
+		...bodyAttack(facts, style, forAttack, [...more.attack, ...style.boost(id, "attack")]),
 		...ofDamage,
-		id: `natural:${lc(weapon.name)}`,
+		id,
 		name: weapon.name,
 		damage: strikeDamage(die, totalOf(damageParts)),
 		damageParts: shownParts(damageParts),
@@ -273,11 +279,12 @@ function unarmedStrike (facts, style) {
 	const {ability, die, type, reach = 0, hasProficiency} = strike;
 	const damageParts = [
 		abilityPart(facts, ability), ...style.damage, ...style.ofStrength(ability), ...style.strike.damage, proficiencyPart(hasProficiency ? facts.pb : 0),
+		...style.boost("unarmed", "damage"),
 	];
 	const bonus = totalOf(damageParts);
 	const {forAttack, ofDamage} = abilitiesOfRoll(facts, style, strike);
 	return {
-		...bodyAttack(facts, style, forAttack, style.strike.attack),
+		...bodyAttack(facts, style, forAttack, [...style.strike.attack, ...style.boost("unarmed", "attack")]),
 		...ofDamage,
 		id: "unarmed",
 		name: "Unarmed Strike",
@@ -418,12 +425,7 @@ export function attacksWithLimit (facts) {
 	return [...new Set([...limitedWeapons(named, facts.totalLevel), ...limitedCreations(named), ...limitedStrikes(withLevels(facts, facts.withUses))])];
 }
 
-/**
- * The rows of all attacks: weapons, weapons of features, natural weapons, unarmed strike, and last what exists only for
- * a time. Without a weapon in hand, each weapon of the inventory has a row.
- */
-export function attackRows (facts) {
-	const style = fightingStyle(facts);
+function rowsOf (facts, style) {
 	const weapons = facts.inventory.filter(i => isWeapon(i.item));
 	const inHand = weapons.filter(i => i.entry.equipped);
 	const ofItems = (inHand.length ? inHand : weapons).map(weapon => weaponAttack(facts, style, weapon));
@@ -435,4 +437,14 @@ export function attackRows (facts) {
 		return criticalDice.length ? {...row, criticalDice} : row;
 	};
 	return [...ofItems, ...ofFeatures.filter(a => !a.when), unarmedStrike(facts, style), ...ofFeatures.filter(a => a.when)].map(withExtras);
+}
+
+/**
+ * The rows of all attacks: weapons, weapons of features, natural weapons, unarmed strike, and last what exists only for
+ * a time. Without a weapon in hand, each weapon of the inventory has a row.
+ */
+export function attackRows (facts) {
+	const rows = rowsOf(facts, fightingStyle(facts));
+	const boosts = boostsOf(facts.effects, attackFacts(rows, facts.inventory, facts.idx, facts), facts);
+	return boosts.size ? rowsOf(facts, fightingStyle(facts, boosts)) : rows;
 }

@@ -68,6 +68,7 @@ export function FeaturesTab ({char, idx, result, setState}) {
 				{features.map((f, i) => <details key={`${needle ? "found" : ""}${f.name}${i}`} className="feature" open={Boolean(needle)}>
 					<summary>
 						<span className="name">{f.name}</span>
+						{f.picked?.length ? <span className="small">{f.picked.join(", ")}</span> : null}
 						{f.origin?.level ? <span className="small muted">{t("common.level")} {f.origin.level}</span> : null}
 						{onlyText.has(f) ? <span className="small muted feature__only-text">{t("sheet.onlyText.tag")}</span> : null}
 						<SourceBadge source={f.source} />

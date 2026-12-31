@@ -220,7 +220,7 @@ export function buildSheet (facts, {choose, addPool, warn, noteMissing}) {
 		...speeds(facts),
 		...effectFields(facts),
 		...stateFields(facts),
-		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named)),
+		criticalFrom: Math.min(20, ...valuesOf(CRITICAL_FEATURES, named), ...facts.effects.map(({rule}) => rule.criticalFrom || 20)),
 		senses: Object.fromEntries(facts.senses),
 		resist: [...facts.resist].sort(),
 		immune: [...facts.immune].sort(),

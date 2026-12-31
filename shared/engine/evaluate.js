@@ -150,7 +150,7 @@ export function evaluate (char, idx, opts = {}) {
 	const rules = rulesOf(char || {}, idx, opts);
 	const {ruleset} = rules;
 	const collectors = createCollectors(rules);
-	const {notes, decisions, classes, features, modes, values, proficiencies, increases, spells} = collectors;
+	const {notes, decisions, classes, features, modes, values, proficiencies, increases, spells, favored} = collectors;
 
 	const {species, size} = addSpecies(collectors);
 	values.closeSpecies();
@@ -165,10 +165,10 @@ export function evaluate (char, idx, opts = {}) {
 	const inventory = readInventory(rules, notes);
 	addItemValues(collectors, inventory, species);
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
-	const states = addStates(collectors, inventory.active);
+	const states = addStates(collectors, inventory);
 	const switchedOn = readEffects(rules, states.effects);
 	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);
-	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes: states.notes};
+	const state = {...switchedOn, ...readConditions(rules, values), states: states.switches, rollNotes: favored.withNotes(states.notes)};
 	const scores = new AbilityScores({rules, increases: increases.all, items: inventory.active, effects: state.activeEffects});
 	const mod = Object.fromEntries(rules.abilities.map(ability => [ability, abilityMod(scores.current[ability])]));
 	spells.setUses({pb: rules.pb, mod});
@@ -179,6 +179,7 @@ export function evaluate (char, idx, opts = {}) {
 	const effects = featureEffects(named, values.textEffects, classes, ruleset);
 	const mastery = openProficiencyPools(collectors, levels.masteries, named);
 
+	for (const ability of states.saves) proficiencies.saves.add(ability);
 	for (const skill of states.skills) if (!proficiencies.has("skill", skill)) proficiencies.addSkill(skill);
 
 	const found = {
