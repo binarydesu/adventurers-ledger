@@ -57,6 +57,7 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 | A page, the API or the static backend | `npm run build:static && npm run test:static`, and `WITH_DEMO=1 npm run build:hosted && npm run test:hosted` |
 | Code of the rules, the PDF or the Foundry files, without a change of a result | `node scripts/compare-results.mjs origin/main`. It compares each value with the older code. With `FIVETOOLS_DIR`, it finds much more. |
 | A pattern or a module that reads texts | `node scripts/compare-readers.mjs origin/main`. It shows each feature, trait, feat, option, item and spell from which the app now reads another value, also for all features of a class or a species together. Set `FIVETOOLS_DIR`, and `HOMEBREW_DIR` for a folder with homebrew. `test/unit/slow-patterns.test.js` tries each pattern with sentences that can make it slow. |
+| The engine, and it must not lose a rule | `node scripts/rule-coverage.mjs`, before the change with `--save` and after it with `--compare`. It needs `FIVETOOLS_DIR`. See "Count what the app applies" in [docs/MAINTENANCE.md](docs/MAINTENANCE.md#count-what-the-app-applies). |
 | A field that the app saves | `node --test test/server/old-files.test.js`. It loads the files of older versions from `test/old-files`. |
 | The rules or the data build, and you have a 5etools copy | `FIVETOOLS_DIR=/path/to/5etools npm run test:realdata`. `HOMEBREW_DIR=/path/to/files` adds your homebrew files to the check of the spell slots. |
 | Links to GitHub repositories in the app | `npm run test:links`. It needs the network. |
