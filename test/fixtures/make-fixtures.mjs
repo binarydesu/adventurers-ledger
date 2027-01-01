@@ -130,6 +130,8 @@ export function fixtureFiles () {
 			{name: "Longsword", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 3, value: 1500, weaponCategory: "martial", property: ["V|TST"], mastery: ["Sap|TST"], dmg1: "1d8", dmgType: "S", dmg2: "1d10", weapon: true},
 			{name: "Dagger", source: "TST", edition: "one", type: "M|TST", rarity: "none", weight: 1, value: 200, weaponCategory: "simple", property: ["F|TST", "L|TST", "T|TST"], mastery: ["Nick|TST"], dmg1: "1d4", dmgType: "P", range: "20/60", weapon: true},
 			{name: "Old Club", source: "TS1", edition: "classic", type: "M", rarity: "none", weight: 2, value: 10, weaponCategory: "simple", dmg1: "1d4", dmgType: "B", weapon: true},
+			// One weapon that stands in the data once for each reload number.
+			...[2, 3].map(reload => ({name: `Test Repeater (${reload})`, source: "TS1", edition: "classic", type: "R", rarity: "none", weight: 5, value: reload * 2500, weaponCategory: "simple", property: ["A", "2H"], range: "80/160", reload, dmg1: "1d8", dmgType: "P", weapon: true})),
 			{name: "Longbow", source: "TST", edition: "one", type: "R|TST", rarity: "none", weight: 2, value: 5000, weaponCategory: "martial", property: ["A|TST", "H|TST", "2H|TST"], mastery: ["Slow|TST"], dmg1: "1d8", dmgType: "P", range: "150/600", weapon: true, ammoType: "test arrow|tst"},
 			{name: "Test Arrow", source: "TST", edition: "one", type: "A|TST", rarity: "none", weight: 0.05, value: 5},
 			{name: "Test Arrows (20)", source: "TST", edition: "one", type: "A|TST", rarity: "none", weight: 1, value: 100, packContents: [{item: "test arrow|tst", quantity: 20}]},

@@ -4,7 +4,7 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {sourceText} from "../../lib/source-text.js";
 import {equipmentLines, equipmentMissing, grantChoices, replaceStartingEquipment, toolPicks, itemRefName,
-	humanizeEquipmentType} from "@shared/engine/equipment.js";
+	humanizeEquipmentType, mergeReloadSizes} from "@shared/engine/equipment.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {entKey} from "@shared/util.js";
 import {ShopPanel} from "./Shop.jsx";
@@ -31,32 +31,51 @@ function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty, policy}
 		return <li>{count}{itemRefName(idx, own[k].item)} <span className="small muted">({t("builder.ownTool", {step: t(`builder.step.${step}`)})})</span></li>;
 	}
 	const choices = grantChoices(idx, sel.ruleset, g, policy);
-	// Two books can have an item of the same name. Then the list says the book.
-	const names = choices.map(c => getAnyItem(idx, c)?.name || c);
-	const bookOf = n => sourceText(idx, getAnyItem(idx, choices[n]).source);
-	const labels = names.map((name, n) => (names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} (${bookOf(n)})`));
-	const options = choices.map((c, n) => <option key={c} value={c}>{labels[n]}</option>);
+	const entries = mergeReloadSizes(idx, choices);
+	// An item group picks its first item by default. A type waits for the player.
+	const picked = sel.picks[k] ?? own[k]?.item ?? (g.equipmentTypes ? "" : choices[0]);
 	const choose = e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}});
+	const list = label => <ItemSelects entries={entries} picked={picked} choose={choose} label={label}
+		empty={g.equipmentTypes ? `${t("builder.pickItem")} (${label})${choices.length ? "" : ` – ${t("builder.noItemOfType")}`}` : null} />;
 	if (g.equipmentTypes) {
 		const type = g.equipmentTypes.map(x => t(`equip.type.${x}`, {fallback: humanizeEquipmentType(x)})).join(t("builder.orItem"));
 		const isOpen = empty.some(e => e.key === k);
 		return <li data-open={isOpen ? "true" : undefined}>
 			{count}
-			<select aria-label={type} value={sel.picks[k] ?? own[k]?.item ?? ""} onChange={choose}>
-				<option value="">{t("builder.pickItem")} ({type}){choices.length ? "" : ` – ${t("builder.noItemOfType")}`}</option>
-				{options}
-			</select>
+			{list(type)}
 			{isOpen ? <> <span className="tag tag-open">{t("choice.openTag")}</span></> : null}
 		</li>;
 	}
-	if (choices.length) {
-		// An item group such as "Druidic Focus": pick the item (the first one by default).
-		return <li>
-			{count}{itemRefName(idx, g.ref)}:{" "}
-			<select aria-label={itemRefName(idx, g.ref)} value={sel.picks[k] || own[k]?.item || choices[0]} onChange={choose}>{options}</select>
-		</li>;
-	}
+	// An item group such as "Druidic Focus".
+	if (choices.length) return <li>{count}{itemRefName(idx, g.ref)}: {list(itemRefName(idx, g.ref))}</li>;
 	return <li>{count}{itemRefName(idx, g.ref)}</li>;
+}
+
+/**
+ * The list of items for one grant. A weapon that the data has once for each reload number stands in it once, and a
+ * second list beside it has the numbers. `empty` is the text of the entry for "nothing picked", or null.
+ */
+function ItemSelects ({entries, picked, choose, label, empty}) {
+	const t = useT();
+	const {idx} = useApp();
+	const current = entries.find(e => e.sizes.some(s => s.key === picked));
+	// The entry of a picked weapon has the key of the picked size, so a change of the size keeps it.
+	const valueOf = entry => (entry === current ? picked : entry.sizes[0].key);
+	// Two books can have an item of the same name. Then the list says the book.
+	const names = entries.map(e => e.name);
+	const textOf = (entry, n) => (names.indexOf(names[n]) === names.lastIndexOf(names[n])
+		? names[n] : `${names[n]} (${sourceText(idx, getAnyItem(idx, entry.sizes[0].key).source)})`);
+	return <>
+		<select aria-label={label} value={picked} onChange={choose}>
+			{empty === null ? null : <option value="">{empty}</option>}
+			{entries.map((entry, n) => <option key={entry.sizes[0].key} value={valueOf(entry)}>{textOf(entry, n)}</option>)}
+		</select>
+		{current?.sizes.length > 1 ? <>
+			{" "}<select aria-label={t("builder.reloadOf", {name: current.name})} value={picked} onChange={choose}>
+				{current.sizes.map(s => <option key={s.key} value={s.key}>{t("builder.reloadSize", {n: s.reload})}</option>)}
+			</select>
+		</> : null}
+	</>;
 }
 
 function EquipmentLines ({source, sel, setSel, label, own, step, empty, policy}) {

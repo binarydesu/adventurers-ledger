@@ -2,7 +2,7 @@ import {test, before} from "node:test";
 import assert from "node:assert/strict";
 import {fixtureIndex} from "../helpers/helpers.mjs";
 import {equipmentTypeOptions} from "../../shared/engine/items.js";
-import {humanizeEquipmentType, applyStartingEquipment, equipmentLines, grantChoices, repairItemRefs, toolPicks} from "../../shared/engine/equipment.js";
+import {humanizeEquipmentType, applyStartingEquipment, equipmentLines, grantChoices, mergeReloadSizes, repairItemRefs, toolPicks} from "../../shared/engine/equipment.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -110,4 +110,36 @@ test("equipmentType: the category and the kind of a weapon both count", () => {
 	const own = {...idx, baseitems: new Map(idx.baseitems).set("test sling|tst", sling)};
 	const options = type => equipmentTypeOptions(own, "2024", type);
 	assert.deepEqual([options("weaponSimpleRanged"), options("weaponMartialRanged"), options("weaponSimpleMelee"), options("weaponMartialMelee")], [["test sling|tst"], ["longbow|tst"], ["dagger|tst"], ["longsword|tst"]]);
+});
+
+/** An index with weapons that 5etools keeps once per reload number, and with weapons that only look like them. */
+function repeaterIndex (...weapons) {
+	return {idx: {baseitems: new Map(weapons.map(w => [`${w.name}|${w.source}`.toLowerCase(), w])), items: new Map()},
+		keys: weapons.map(w => `${w.name}|${w.source}`.toLowerCase()).sort()};
+}
+const repeater = (reload, more = {}) => ({name: `Test Repeater (${reload})`, source: "TSH", type: "R", weaponCategory: "simple", dmg1: "1d8", reload, value: reload * 100, ...more});
+
+test("reload sizes: weapons that differ only in the reload number are one entry, smallest first", () => {
+	const {idx, keys} = repeaterIndex(repeater(10), repeater(2), repeater(3));
+	assert.deepEqual(mergeReloadSizes(idx, keys), [{name: "Test Repeater", sizes: [
+		{key: "test repeater (2)|tsh", reload: 2}, {key: "test repeater (3)|tsh", reload: 3}, {key: "test repeater (10)|tsh", reload: 10},
+	]}]);
+});
+
+test("reload sizes: a number in brackets alone does not join different weapons", () => {
+	const cases = {
+		"other damage": [repeater(2), repeater(3, {dmg1: "1d10"})],
+		"other book": [repeater(2), repeater(3, {source: "TSO"})],
+		"no reload number": [repeater(2, {reload: undefined}), repeater(3, {reload: undefined})],
+		"the number is not the reload number": [repeater(2), repeater(3, {reload: 6})],
+	};
+	for (const [what, weapons] of Object.entries(cases)) {
+		const {idx, keys} = repeaterIndex(...weapons);
+		assert.deepEqual(mergeReloadSizes(idx, keys).map(e => e.sizes.map(s => s.key)), keys.map(k => [k]), what);
+	}
+});
+
+test("reload sizes: one size alone keeps its full name", () => {
+	const {idx, keys} = repeaterIndex(repeater(4));
+	assert.deepEqual(mergeReloadSizes(idx, keys), [{name: "Test Repeater (4)", sizes: [{key: "test repeater (4)|tsh", reload: 4}]}]);
 });

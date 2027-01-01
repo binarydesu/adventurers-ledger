@@ -109,6 +109,36 @@ export function grantChoices (idx, ruleset, grant, policy) {
 }
 
 /**
+ * What two sizes of one weapon share: everything but the name, the reload number and the price. Null for an item that is
+ * no size: its name must end with its reload number, as in "Light Tommybow (3)".
+ */
+function reloadShape (item) {
+	const suffix = ` (${item.reload})`;
+	if (!Number.isInteger(item.reload) || !item.name.endsWith(suffix)) return null;
+	const {name, reload, value, ...rest} = item;
+	const shape = JSON.stringify(Object.keys(rest).sort().map(field => [field, rest[field]]));
+	return {base: name.slice(0, -suffix.length), id: `${lc(name.slice(0, -suffix.length))}|${shape}`};
+}
+
+/**
+ * The entries of a list of item keys, in the order of the keys. Some data has one weapon several times, once for each
+ * reload number. Such items become one entry with several sizes, the smallest first: {name, sizes: [{key, reload}]}.
+ */
+export function mergeReloadSizes (idx, keys) {
+	const entries = new Map();
+	for (const key of keys) {
+		const item = getAnyItem(idx, key);
+		const shape = item ? reloadShape(item) : null;
+		const id = shape?.id ?? key;
+		if (!entries.has(id)) entries.set(id, {base: shape?.base, name: item?.name || key, sizes: []});
+		entries.get(id).sizes.push({key, reload: item?.reload});
+	}
+	return [...entries.values()].map(({base, name, sizes}) => (sizes.length > 1
+		? {name: base, sizes: sizes.sort((a, b) => a.reload - b.reload)}
+		: {name, sizes}));
+}
+
+/**
  * The items that the character chose before as a tool proficiency, for the starting equipment of the same class or
  * background. The 2024 rules say "same as above", so the choice is `fixed`. In the 2014 rules it is only the first
  * proposal. `choices` and `type` ("class" or "background") are from `evaluate`. Returns

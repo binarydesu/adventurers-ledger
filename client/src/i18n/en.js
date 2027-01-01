@@ -785,6 +785,8 @@ export default {
 	"builder.option": "Option {label}",
 	"builder.goldOnly": "{gp} GP",
 	"builder.pickItem": "Pick an item",
+	"builder.reloadOf": "Reload of {name}",
+	"builder.reloadSize": "Reload {n}",
 	"sheet.hpInputHelp": "Type -5 for damage, -5 fire for damage of a type, +8 for healing, =12 to set the value, or t4 for temporary hit points, and press Enter. The - and + buttons change the value by 1, or by the number in the field.",
 	"sheet.inspirationHelp": "Click to gain or spend inspiration",
 	"builder.noItemOfType": "no matching item in your data",
