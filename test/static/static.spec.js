@@ -2,6 +2,8 @@
 // Run: npm run build:static && npm run test:static
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
+import {chooseCharacterFile} from "../helpers/character-file.mjs";
+import {json} from "../helpers/phone-pages.mjs";
 import {play2014} from "../helpers/rules-2014.mjs";
 
 test.describe.configure({mode: "serial"});
@@ -9,6 +11,8 @@ test.describe.configure({mode: "serial"});
 let page;
 let savedFile;
 const requests = [];
+/** An 8×8 PNG. The browser converts it to WebP or JPEG. */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YaOBFTEMLQkAdntLARs7+acAAAAASUVORK5CYII=", "base64");
 test.beforeAll(async ({browser}) => {
 	page = await browser.newPage();
 	page.on("pageerror", e => {
@@ -94,6 +98,51 @@ test("quick build makes a character", async () => {
 	await page.fill("#nc-level", "5");
 	await page.getByRole("button", {name: "Create", exact: true}).click();
 	await expect(page.locator(".sheet-name")).toHaveText("Ser Static");
+});
+
+test("the picture: initials or an own picture, without editors, and a drawing from another edition stays", async ({browser}) => {
+	const other = await browser.newPage();
+	await other.goto("/ledger.html#/new");
+	const doc = {name: "Old Drawing", crest: {figure: "owl"}, picture: "crest"};
+	const load = async (name, data) => {
+		await other.goto("/ledger.html#/new");
+		await chooseCharacterFile(other, json(name, data));
+		await expect(other.locator(".sheet-name")).toHaveText(data.name);
+	};
+	const head = other.locator(".sheet-head");
+	const dialog = other.getByRole("dialog", {name: "Picture of the character"});
+	const change = head.getByRole("button", {name: "Change the picture of the character"});
+	const use = async () => {
+		await dialog.getByRole("button", {name: "Use this picture"}).click();
+		await expect(dialog).toHaveCount(0);
+	};
+	await load("new", {name: "Nia Newby"});
+	await expect(head.locator("svg.initials")).toHaveText("NN");
+	await change.click();
+	await expect(dialog.getByRole("group", {name: "Kind of picture"})).toHaveCount(0);
+	await expect(dialog.getByRole("button", {name: "Use this picture"})).toBeVisible();
+	await dialog.locator("input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: PNG});
+	await use();
+	await expect(head.locator("img.card__portrait")).toBeVisible();
+	await change.click();
+	await dialog.getByRole("button", {name: "Remove"}).click();
+	await expect(dialog.locator("svg.initials")).toBeVisible();
+	await use();
+	await expect(head.locator("svg.initials")).toBeVisible();
+
+	// A crest from another edition stays, and an own picture only covers it.
+	await load("old", doc);
+	await expect(head.locator("svg.crest")).toBeVisible();
+	await change.click();
+	await expect(dialog.locator("svg.crest")).toBeVisible();
+	await dialog.locator("input[type=file]").setInputFiles({name: "me.png", mimeType: "image/png", buffer: PNG});
+	await use();
+	await expect(head.locator("img.card__portrait")).toBeVisible();
+	await change.click();
+	await dialog.getByRole("button", {name: "Remove"}).click();
+	await use();
+	await expect(head.locator("svg.crest")).toBeVisible();
+	await other.close();
 });
 
 test("on a phone, the bar of the builder stays at the lower edge of the window", async () => {

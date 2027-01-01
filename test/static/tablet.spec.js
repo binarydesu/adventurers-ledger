@@ -37,7 +37,7 @@ test("every dialog on a tablet fits, and stays open when the tablet is turned", 
 		await page.setViewportSize(UPRIGHT);
 	};
 	await open(page);
-	await walkDialogs(page, turning, PAGE);
+	await walkDialogs(page, turning, PAGE, {editors: false});
 	await done();
 });
 

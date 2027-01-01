@@ -34,7 +34,7 @@ for (const width of WIDTHS) {
 		const {page, check, done} = await openPhone(browser, width);
 		await page.goto("/ledger.html");
 		await expect(page.getByText("No characters yet.")).toBeVisible();
-		await walkDialogs(page, check, "/ledger.html");
+		await walkDialogs(page, check, "/ledger.html", {editors: false});
 		await done();
 	});
 }

@@ -224,6 +224,7 @@ export const DIALOGS = {
 	"NumbersDialog.jsx why.title": "where the numbers come from",
 	"OnYou.jsx sheet.conditions": "conditions of a character",
 	"OfficialSheetDialog.jsx pdf.official.title": "official sheet",
+	"OwnPictureDialog.jsx picture.title": "picture of the character",
 	"BlockedJoinDialog.jsx blocked.title": "join a party that blocks a source",
 	"PartyAssign.jsx party.assign.title": "party of a character",
 	"PartySidekicks.jsx shown.name": "—The player of a party with two browsers sees it. It has the stat block of \"initiative, stat block\".",
@@ -249,8 +250,11 @@ async function loadCharacter (page, app, name, doc) {
 	await chooseCharacterFile(page, json(name, doc));
 }
 
-/** The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. */
-export async function walkDialogs (page, check, app) {
+/**
+ * The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. The picture
+ * window of a 5etools site has no editors.
+ */
+export async function walkDialogs (page, check, app, {editors = true} = {}) {
 	const dialog = page.getByRole("dialog").last();
 	const seen = async where => {
 		await expect(dialog).toBeVisible();
@@ -327,7 +331,7 @@ export async function walkDialogs (page, check, app) {
 	await page.goto(`${home}/build/details`);
 	await page.getByRole("button", {name: "Change the picture of the character"}).click();
 	await seen("picture of the character");
-	for (const kind of ["Crest", "Own picture"]) {
+	for (const kind of editors ? ["Crest", "Own picture"] : []) {
 		await dialog.getByRole("group", {name: "Kind of picture"}).getByRole("button", {name: kind, exact: true}).click();
 		await seen(`picture of the character, ${kind}`);
 	}

@@ -20,6 +20,8 @@ repository.
   [VERSIONS.md](VERSIONS.md).
 - The game evenings before 1.0 use the static edition, as a page of a 5etools site. There are two, at least one week apart,
   with an update of the page between them, and one practice of the change of the browser of the DM.
+- The static edition has no character editor and no crest editor for now. It has an own picture or the initials. Drawings
+  that a character already has stay. The code of the editors stays for the other editions.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
   browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
