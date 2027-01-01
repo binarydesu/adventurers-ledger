@@ -44,7 +44,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R5. A button says what happens ("Open the table"), not "OK" or "Yes".
 - R6. A text is as short as possible and says the consequence before the user acts.
 
-- R27. A label starts with a capital letter: a button, an option of a list, a chip, a tag, a status, a heading, a field and a line that stands alone. The rest of the label is in small letters, except names of the game (sentence case). Text that continues a line starts small, for example a unit after a value or a hint after a name. A name of the data that is an option also starts with a capital letter. The stored value does not change.
+- R28. A label starts with a capital letter: a button, an option of a list, a chip, a tag, a status, a heading, a field and a line that stands alone. The rest of the label is in small letters, except names of the game (sentence case). Text that continues a line starts small, for example a unit after a value or a hint after a name. A name of the data that is an option also starts with a capital letter. The stored value does not change.
 
 **Errors**
 
