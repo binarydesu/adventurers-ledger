@@ -62,7 +62,7 @@ export const companionMonsters = [
 		hp: {special: "25 (Blue and Green only) or 15 (Red only) + 10 for each spell level above 3"},
 		action: [{name: "Ink Splash", entries: ["{@atkr r} {@hit 3 + PB}, range 30 ft. {@h}{@damage 1d8 + 2 + summonSpellLevel} Acid damage. If the target is wet, it takes an extra {@damage 1d6} Cold damage."]}],
 	}}),
-	beast("Mock Raven", "0", 1, {walk: 10, fly: 50}, [2, 14, 8, 2, 12, 6], {size: "T", ac: 12, action: [atk("Beak", 4, {avg: 1, expr: "1"}, "piercing")]}),
+	beast("Mock Raven", "0", 1, {walk: 10, fly: 50}, [2, 14, 8, 2, 12, 6], {size: "T", more: {familiar: true}, ac: 12, action: [atk("Beak", 4, {avg: 1, expr: "1"}, "piercing")]}),
 	{
 		name: "Mock Imp", source: "TST", size: ["T"], type: {type: "fiend", tags: ["devil"]}, ac: [13], hp: {average: 10, formula: "3d4 + 3"},
 		speed: {walk: 20, fly: {number: 40, condition: "(hover)"}, canHover: true}, str: 6, dex: 17, con: 13, int: 11, wis: 12, cha: 14, cr: "1", passive: 11,

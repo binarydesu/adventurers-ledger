@@ -1,13 +1,14 @@
 // Companions (familiar, animal companion, summoned creature, mount) for the character sheet.
 // The rules are in shared/engine/companions.js. This file only shows them and writes the play state.
 // All text from the data (monster names, entries) is rendered as text, never as HTML.
-import {useMemo, useState} from "react";
+import {useCallback, useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {SourceBadge, IntField} from "../ui.jsx";
 import {HpBar} from "../HpBar.jsx";
 import {HpField} from "../HpField.jsx";
 import {MonsterModal, NoStat} from "../MonsterStat.jsx";
 import {useMonsterStat} from "../../lib/monster-stats.js";
+import {familiarForms, familiarPreset} from "../../lib/monster-list.js";
 import {useFavorites} from "./Favorites.jsx";
 import {displayName} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
@@ -126,7 +127,7 @@ function CompanionCard ({comp: stored, char, owner, update, setState, roll, mode
 	</div>;
 }
 
-function AddCompanion ({char, owner, update, sources, t}) {
+function AddCompanion ({char, features, owner, update, sources, t}) {
 	// Open while there is no companion. Otherwise the cards come first, and a button opens the browser.
 	const [open, setOpen] = useState(() => !char.companions.length);
 	const [role, setRole] = useState("familiar");
@@ -135,6 +136,11 @@ function AddCompanion ({char, owner, update, sources, t}) {
 	const full = char.companions.length >= LIMITS.companions;
 	const favorites = useFavorites("companion").length > 0;
 	const companion = useMemo(() => ({owner}), [owner]);
+	const {ruleset} = char;
+	// By content: each change of the character gives new features, and the list must stay as it is.
+	const formKeys = JSON.stringify([...familiarForms(features)]);
+	const forms = useMemo(() => new Set(JSON.parse(formKeys)), [formKeys]);
+	const familiars = useCallback(() => familiarPreset(ruleset, forms), [ruleset, forms]);
 	const add = m => {
 		// Without a number, the maximum comes from the formula of the stat block.
 		const hpMax = m.hp == null ? null : Math.max(0, Math.min(9999, m.hp));
@@ -162,18 +168,19 @@ function AddCompanion ({char, owner, update, sources, t}) {
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
 			<FavoriteMonsters kind="companion" label={t("comp.favorites")} action="comp.addOne" sources={sources} check={() => ({off: full})} onPick={add} />
 			{open ? <MonsterBrowser ruleset={char.ruleset} sources={sources} favorites="companion" companion={companion} onShow={setReading}
+				familiars={forms} presetFor={role === "familiar" ? familiars : undefined} presetLabel={t("comp.familiars")} clearLabel={t("comp.ws.showAll")}
 				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: r => add(r.entry)}} /> : null}
 		</div> : null}
 		{reading ? <MonsterModal k={reading.key} name={reading.name} companion={companion} onClose={() => setReading(null)} /> : null}
 	</div>;
 }
 
-export function CompanionsTab ({char, sheet, update, setState, roll, modeOf, readOnly, canEditState, sources}) {
+export function CompanionsTab ({char, result, update, setState, roll, modeOf, readOnly, canEditState, sources}) {
 	const t = useT();
 	const list = char.companions || [];
-	const owner = useMemo(() => companionOwner(sheet), [sheet]);
+	const owner = useMemo(() => companionOwner(result.sheet), [result.sheet]);
 	return <>
-		{readOnly ? null : <AddCompanion char={{...char, companions: list}} owner={owner} update={update} sources={sources} t={t} />}
+		{readOnly ? null : <AddCompanion char={{...char, companions: list}} features={result.features} owner={owner} update={update} sources={sources} t={t} />}
 		{list.length ? list.map(c => <CompanionCard key={c.id} comp={c} char={{...char, companions: list}} owner={owner} update={update} setState={setState}
 			roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={canEditState} t={t} />)
 			: <p className="muted">{t("comp.none")}</p>}

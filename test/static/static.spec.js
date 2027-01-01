@@ -226,10 +226,10 @@ test("the bestiary loads only when a companion needs it", async () => {
 	const bestiary = () => requests.filter(u => u.pathname.startsWith("/data/bestiary/") && !u.pathname.endsWith("/index.json")).length;
 	expect(bestiary()).toBe(0);
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	expect(bestiary()).toBeGreaterThan(0);
 	// The list stands beside the stat block, so the book is behind the kind of the monster. It has the color of the style sheet.
-	const book = page.locator(".flist__table tr", {has: page.getByRole("button", {name: "Mock Bear", exact: true})}).locator(".flist__src-inline");
+	const book = page.locator(".flist__table tr", {has: page.getByRole("button", {name: "Mock Raven", exact: true})}).locator(".flist__src-inline");
 	await expect(book).toBeVisible();
 	await expect(book).toHaveClass(/src--own/);
 	const colors = await book.evaluate(el => [el, el.parentElement].map(e => getComputedStyle(e).color));

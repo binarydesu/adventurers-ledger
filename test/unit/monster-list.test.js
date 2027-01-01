@@ -8,7 +8,7 @@ import {wildShapeInfo, formProblems} from "../../shared/engine/companions.js";
 import {newCharacter} from "../../shared/character.js";
 import {monsterListAnswer, monsterListRows, monsterTags} from "../../server/data/monster-stat.js";
 import {rowMatches, sameFilterState} from "../../client/src/lib/filter-logic.js";
-import {NO_CR, decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, wildShapePreset} from "../../client/src/lib/monster-list.js";
+import {NO_CR, decodeMonsterList, monsterRow, monsterColumns, monsterFilterDefs, familiarForms, familiarPreset, wildShapePreset} from "../../client/src/lib/monster-list.js";
 import {allowedMonsters} from "../../client/src/lib/monster-list.js";
 import {defaultCoreSources} from "../../shared/engine/core-books.js";
 
@@ -170,7 +170,7 @@ test("the list has the words of the further filters, each word once", () => {
 	});
 	assert.equal(monsterRow(plain).values.resist, undefined);
 	assert.deepEqual(monsterRow(plain).values.place, ["forest"]);
-	const defs = monsterFilterDefs([entry, plain].map(monsterRow), t);
+	const defs = monsterFilterDefs([entry, plain].map(m => monsterRow(m)), t);
 	assert.deepEqual(defs.filter(d => d.kind === "range").map(d => d.id), ["cr", "ac", "hp", "passive", "fastest", "str", "dex", "con", "int", "wis", "cha"]);
 	assert.deepEqual(defs.find(d => d.id === "place").options, [{value: "forest", label: "Forest"}]);
 	assert.equal(rowMatches(monsterRow(entry), {ac: {from: 15}, resist: {fire: "in"}, language: {Common: "out"}}, {}, "and"), true);
@@ -217,6 +217,41 @@ test("the preset shows exactly the monsters without a form problem", () => {
 	}
 	const shownAt5 = list.filter(m => rowMatches(monsterRow(m), wildShapePreset(druidInfo(5)), {}, "and")).map(m => m.name).sort();
 	assert.deepEqual(shownAt5, ["Mock Chosen", "Mock Crocodile", "Mock Rat", "Mock Spirit", "Mock Wolf"], "no raven (it flies), no bear (CR 1)");
+});
+
+// --- Familiars ------------------------------------------------------------------------------------------
+
+/** Monsters as a homebrew file has them. Only some have the mark of 5etools. */
+const FORMS = [
+	{name: "Marked Owl", cr: "0", type: "beast", familiar: true},
+	{name: "Plain Newt", cr: "0", type: "beast"},
+	{name: "Marked Viper", cr: "1/8", type: "beast", familiar: true},
+	{name: "Marked Imp", cr: "1", type: {type: "fiend", tags: ["devil"]}, familiar: true},
+	{name: "Newt Swarm", cr: "0", type: {type: "beast", swarmSize: "T"}},
+	{name: "Spell Beast", type: "beast"},
+	{name: "Big Giant", cr: "8", type: "giant"},
+].map(m => ({source: "HB", size: ["T"], hp: {average: 1}, speed: {walk: 30}, ...m}));
+const familiars = (ruleset, features) => {
+	const row = m => [m.name, m.source, m.cr ?? null, "T", m.type.type || m.type, 1, ""];
+	const words = m => monsterTags(m).misc.filter(Boolean).map(w => `misc:${w}`);
+	const tags = [...new Set(FORMS.flatMap(words))];
+	const list = decodeMonsterList({monsters: FORMS.map(row), tags, details: FORMS.map(m => [...Array(9).fill(null), ...words(m).map(w => tags.indexOf(w))])});
+	const forms = familiarForms(features);
+	return list.filter(m => rowMatches(monsterRow(m, forms), familiarPreset(ruleset, forms), {}, "and")).map(m => m.name);
+};
+
+test("familiars of the 2014 rules are the marked monsters, and those of the 2024 rules each beast of CR 0", () => {
+	assert.deepEqual(familiars("2014"), ["Marked Owl", "Marked Viper", "Marked Imp"]);
+	assert.deepEqual(familiars("2024"), ["Marked Owl", "Plain Newt"], "no swarm, and no stat block of a spell without a CR");
+});
+
+test("the forms that a feature names for a familiar are in the list in both rules versions, also from homebrew", () => {
+	const chain = {name: "Brew Chain", entries: ["You learn {@spell Find Familiar|XPHB}.", {type: "entries", entries: ["Choose {@creature Big Giant|HB|a giant} or {@creature imp}."]}]};
+	assert.deepEqual([...familiarForms([chain])], ["big giant|hb", "imp|mm"]);
+	for (const ruleset of ["2014", "2024"]) assert.deepEqual(familiars(ruleset, [chain]), ["Marked Owl", "Marked Viper", "Marked Imp", "Big Giant"]);
+	for (const entries of [["You learn {@spell Find Familiar|XPHB}."], ["You look like a {@creature Marked Imp|HB}."], undefined]) {
+		assert.deepEqual(familiars("2024", [{name: "Other", entries}]), familiars("2024"));
+	}
 });
 
 test("two filter states are the same when they pick the same values, empty groups do not count", () => {

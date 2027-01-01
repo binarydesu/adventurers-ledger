@@ -166,7 +166,7 @@
 		}
 
 		static mutateForFilters (entry) {
-			entry._fMisc = entry.reprintedAs ? ["Reprinted"] : [];
+			entry._fMisc = [entry.reprintedAs && "Reprinted", entry.familiar && "Familiar", entry.type?.swarmSize && "Swarm"].filter(Boolean);
 		}
 
 		addToFilters (entry) {

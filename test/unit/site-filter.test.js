@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {activeValues, createSiteFilter, harmless, hasSiteFilter, sameChoice} from "../../client/src/backend/static/site-filter.js";
+import {familiarPreset} from "../../client/src/lib/monster-list.js";
 
 globalThis.document = {createElement: () => ({})};
 await import("../static/fake-filter.js");
@@ -82,6 +83,27 @@ test("the limits of Wild Shape are in the filter of the site", async () => {
 	assert.equal(shown(filter, entities).length, 6);
 	filter.set({type: {beast: "in"}, move: {fly: "out"}, cr: {to: 1}});
 	assert.equal(sameChoice(filter.now().active, preset), true);
+});
+
+test("the forms of a familiar are in the filter of the site, in both rules versions", async () => {
+	const form = (name, cr, more) => ({name, source: "TST", cr, speed: {walk: 30}, type: "beast", ...more});
+	const known = [
+		form("Mock Owl", "0", {familiar: true}), form("Mock Newt", "0"), form("Mock Imp", "1", {type: "fiend", familiar: true}),
+		form("Mock Newts", "0", {type: {type: "beast", swarmSize: "T"}}),
+	];
+	const filter = await make("monster", known, known);
+	filter.set(familiarPreset("2014", new Set()));
+	assert.deepEqual(shown(filter, known), ["Mock Owl", "Mock Imp"]);
+	filter.set(familiarPreset("2024", new Set()));
+	assert.deepEqual(shown(filter, known), ["Mock Owl", "Mock Newt"]);
+	filter.set();
+	assert.equal(shown(filter, known).length, 4);
+	// A form that only a feature of the character names has the word in its row.
+	const plain = {...row(known[1]), values: {misc: ["Familiar"]}};
+	filter.add([{...plain, key: "by a feature"}]);
+	filter.set(familiarPreset("2024", new Set(["mock newt|tst"])));
+	assert.equal(filter.now().passes({...plain, key: "by a feature"}), true);
+	assert.deepEqual(shown(filter, known), ["Mock Owl", "Mock Imp"]);
 });
 
 test("only what the user chose is active", () => {

@@ -3815,6 +3815,7 @@ export default {
 	"comp.role.mount": "Mount",
 	"comp.role.other": "Other",
 	"comp.roleLabel": "Kind of companion",
+	"comp.familiars": "Fit for a familiar",
 	"comp.hpMax": "Max HP",
 	"comp.useCalculated": "Use {n} from the stat block",
 	"comp.spellLevel": "Spell level",
