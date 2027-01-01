@@ -35,7 +35,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 **Status and feedback**
 
 - R1. Every action shows a result within one second, or shows that it runs.
-- R2. An empty area says what will be there and has the way to fill it. "Nothing here" never shows while data loads.
+- R2. An empty area says what will be there and has the way to fill it. "Nothing here" never shows while data loads. Before a search, a list that waits for one shows only the search and the filters. It has no empty table and no control that does nothing yet.
 - R3. The user can always tell whether data is saved, live, or an old copy.
 
 **Words**
@@ -63,7 +63,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 
 **Same as the site**
 
-- R14. The page looks and works like the other pages of 5etools: compact, same colors, same kind of lists and filters. The same control looks the same everywhere.
+- R14. The page looks and works like the other pages of 5etools: compact, same colors, same kind of lists and filters. The same control looks the same everywhere. In a 5etools site, a part of the site, such as its filters or its dice roller, comes before an own one.
 
 **Reach**
 
@@ -72,6 +72,19 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R17. Text has a contrast of at least 4.5 to 1, and color is never the only sign.
 - R18. The app does not ask twice for what the user entered before.
 - R26. Each page works and looks right in Chrome, Edge, Firefox and Safari, on a computer, a tablet and a phone. No function needs a mouse, a hover or a function that only one browser has. If a browser cannot do something, the page offers another way or says so.
+
+**Values and choices**
+
+- R29. Each bonus, penalty, advantage and disadvantage names its reason near the value, for example "Disadvantage: heavy armor".
+- R30. The app calculates what a player needs at the table, and the result is on the sheet. A rule text alone is not enough, for example for the length of a jump.
+- R31. A click does what the look promises. A value that looks like a roll rolls. A value that opens an information window has an information mark.
+- R32. A list with more than one value in a row has a heading for each column.
+- R33. A long list of options opens the large window with search, filters and the description of an option. A choice from more than one kind, for example a language or a tool, asks for the kind first and then shows the list of this kind.
+- R34. The user sees what an option does before the selection.
+- R35. The whole row reacts to a click, not only a small button in it. A list that the user must work with is open from the start.
+- R36. A change saves itself. Only a new thing has a button to confirm it, and "Cancel" stores nothing.
+- R37. No control is two times on one page.
+- R38. A list of game content starts with the rules version of the character. The other version is in the filter.
 
 ### Getting around
 
@@ -90,4 +103,4 @@ Use this list to check a change of the user interface, or to review the app. It 
 - [Severity ratings](https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems/), [empty states](https://www.nngroup.com/articles/empty-state-interface-design/) (R2), [confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/) (R5, R9)
 - [WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) (R15 to R18), [GOV.UK error messages](https://design-system.service.gov.uk/components/error-message) (R7)
 - [Apple: segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls) (R19, R20, R22), [tabs](https://www.nngroup.com/articles/tabs-used-right/) (R19, R20), [hidden navigation](https://www.nngroup.com/articles/find-navigation-mobile-even-hamburger/) (R20), [progressive disclosure](https://www.nngroup.com/videos/progressive-disclosure/) (R21)
-- Reports of users of this app (R10, R12, R13, R22, R23, R24, R25)
+- Reports of users of this app (R2, R10, R12, R13, R22 to R25, R27 to R38)
