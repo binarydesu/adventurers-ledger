@@ -24,7 +24,7 @@ function ToolRow ({tool: {name, level, ability: usual, checks}, sheet, roll, mod
 		<button type="button" className="roll-row" title={partsText(t, check.parts)}
 			onClick={e => roll({expression: d20Expr(value), label, kind: "check", tags, mode: modeOf(e)})}>
 			<span className={`prof-dot${dot}`} title={word ? t(word) : ""} />
-			<span className="grow">{label}<RollReasons mods={sheet.rollMods} tags={tags} /></span>
+			<span className="grow">{label}<RollReasons mods={sheet.rollMods} tags={tags} plain /></span>
 			<span className="roll-value"><RollBonus value={value} mods={sheet.rollMods} tags={tags} /></span>
 		</button>
 		<select aria-label={t("toolChecks.abilityOf", {name: label})} value={ability} onChange={e => setAbility(e.target.value)}>

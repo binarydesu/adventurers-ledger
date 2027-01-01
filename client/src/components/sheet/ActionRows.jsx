@@ -14,6 +14,7 @@ import {rollName} from "./CastDialog.jsx";
 import {AmmoField, DrinkButton} from "./Consumables.jsx";
 import {CriticalDamage, CriticalFrom, CriticalOfHit} from "../CriticalDamage.jsx";
 import {ExtraDamage} from "./ExtraDamage.jsx";
+import {SourceName, TextWithNames} from "./SourceName.jsx";
 import {StateButton, stateOfRow} from "./States.jsx";
 import {d20Expr} from "@shared/dice.js";
 import {fmtMod} from "@shared/util.js";
@@ -88,6 +89,8 @@ function unarmedLines (a, sheet, t) {
 }
 
 const hasDice = expression => /d/.test(expression || "");
+const DUELING = [{key: "Dueling", node: <SourceName name="Dueling" />}];
+const criticalDiceName = ({name, count}) => ({key: name, node: <><SourceName name={name} /> (+{count})</>});
 
 function WeaponDamage ({a, attacks}) {
 	const t = useT();
@@ -115,12 +118,12 @@ function WeaponDamage ({a, attacks}) {
 		{critical?.of === a.id
 			? <CriticalDamage key={critical.roll} rolls={rolled} rule={rule} onRoll={one => criticalRoll({...one, tags: d20Tags.damage}, a.name)}>
 				{a.criticalDice ? <div className="small muted">
-					{t("why.criticalDice", {names: a.criticalDice.map(x => `${x.name} (+${x.count})`).join(", ")})}
+					<TextWithNames id="why.criticalDice" list={a.criticalDice.map(criticalDiceName)} />
 				</div> : null}
 			</CriticalDamage>
 			: null}
 		<CriticalFrom critical={a.critical} />
-		{a.duelingApplies ? <div className="small muted">{t("sheet.dueling")}</div> : null}
+		{a.duelingApplies ? <div className="small muted"><TextWithNames id="sheet.dueling" list={DUELING} /></div> : null}
 	</>;
 }
 

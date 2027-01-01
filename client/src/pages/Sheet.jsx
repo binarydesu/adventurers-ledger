@@ -36,6 +36,7 @@ import {RollModeBar} from "../components/sheet/RollModeBar.jsx";
 import {PartySignalBanner, RestUndoBanner} from "../components/sheet/SheetBanners.jsx";
 import {SheetVitals} from "../components/sheet/Vitals.jsx";
 import {SkillsPanel} from "../components/sheet/SkillsPanel.jsx";
+import {SourcesProvider} from "../components/sheet/SourceName.jsx";
 import {ResourcesPanel} from "../components/sheet/ResourcesPanel.jsx";
 import {FeaturesTab} from "../components/sheet/FeaturesTab.jsx";
 import {InventoryTab} from "../components/sheet/InventoryTab.jsx";
@@ -204,7 +205,7 @@ export function SheetPage ({id}) {
 			default: return null;
 		}
 	};
-	return <FavoritesProvider char={char} change={ownChange}><div>
+	return <FavoritesProvider char={char} change={ownChange}><SourcesProvider char={playChar} sheet={sheet} features={result.features} idx={idx}><div>
 		<SheetHead id={id} C={C} shownSheet={sheet} idx={idx} setState={setState} update={update} portraitSize={narrow ? 56 : 92}
 			levelUp={levelUp} onRest={setRestKind} />
 		<RollModeBar mode={rollMode} onMode={setRollMode} conditions={sheet.rollMods.some(m => m.source === "condition")}
@@ -240,5 +241,5 @@ export function SheetPage ({id}) {
 			</div>
 		</div>
 		{ownPartyId ? <FightLine partyId={ownPartyId} characterId={id} fight={fight} /> : null}
-	</div></FavoritesProvider>;
+	</div></SourcesProvider></FavoritesProvider>;
 }

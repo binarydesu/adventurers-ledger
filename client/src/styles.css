@@ -1816,8 +1816,8 @@ html.night .action-cols__type--other { --type: #aab4bd; --type-bg: #2f353a; }
 .action-cols__levels { display: inline-flex; flex-wrap: wrap; gap: 3px; letter-spacing: 0; text-transform: none; }
 .action-cols__sub { line-height: 1.35; }
 /* The name of a mastery is plain text. The dots below it say that a click opens the rule. The padding makes the target larger. */
-.mastery-name { margin: -5px 0; padding: 5px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
-.mastery-name:hover { color: var(--c-link); }
+.mastery-name, .name-link { margin: -5px 0; padding: 5px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
+.mastery-name:hover, .name-link:hover { color: var(--c-link); }
 .action-cols .action-cols__rule td { padding: 4px 10px 10px 14px; font-size: 13px; }
 .action-cols .action-cols__rule:not(:has(+ .action-cols__row)) td { border-bottom: 0; }
 /* Why the attack has advantage or disadvantage, below its row. */

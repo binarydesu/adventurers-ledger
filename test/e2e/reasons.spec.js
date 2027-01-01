@@ -3,6 +3,7 @@ import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, noSideScrollNow, page} from "../helpers/flows.mjs";
 import {openNumbers} from "../helpers/phone-pages.mjs";
+import {DEVICES, shoot} from "../helpers/shots.mjs";
 
 flow();
 
@@ -11,6 +12,7 @@ const BREW = {
 	race: [{
 		name: "Barkling", source: "HBReason", size: ["S"], speed: 30, vulnerable: ["fire"], resist: ["cold"],
 		entries: [
+			{type: "entries", name: "Dueling", entries: ["While you hold one melee weapon and no other, you gain a +2 bonus to its damage rolls."]},
 			{type: "entries", name: "Leaf Steps", entries: ["You have advantage on Dexterity (Stealth) checks."]},
 			{type: "entries", name: "Stubborn Roots", entries: ["When you roll 18–20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."]},
 			{type: "entries", name: "Brittle Twigs", entries: ["You have disadvantage on Dexterity (Acrobatics) checks."]},
@@ -77,6 +79,37 @@ for (const ruleset of ["2014", "2024"]) {
 		await expect(page.getByTestId("roll-notes")).toContainText("while you are in bright light");
 		await note.scrollIntoViewIfNeeded();
 		await noSideScrollNow();
+	});
+
+	test(`the name of a bonus and of a reason opens its rules (${ruleset})`, async () => {
+		await page.setViewportSize({width: 390, height: 844});
+		const char = barkling(ruleset, {conditions: ["test wobble|xphb"]});
+		await importCharacter({...char, inventory: [{id: "d", ref: "dagger|tst", qty: 1, equipped: true}, ...worn.filter(item => item.ref === "slab mail|hbreason")]});
+		await page.getByRole("tab", {name: "Main"}).click();
+		const rules = name => page.getByRole("dialog", {name, exact: true});
+		const close = name => rules(name).getByRole("button", {name: "Close"}).click();
+		const actions = page.locator(".actions-panel");
+		await expect(actions).toContainText("+2 with Dueling");
+		await actions.getByRole("button", {name: "Dueling", exact: true}).click();
+		await expect(rules("Dueling")).toContainText("you gain a +2 bonus to its damage rolls");
+		await shoot(page, `dueling-rule-phone-${ruleset}`);
+		await close("Dueling");
+		await actions.getByRole("button", {name: "Slab Mail", exact: true}).first().click();
+		await expect(rules("Slab Mail")).toBeVisible();
+		await close("Slab Mail");
+		for (const [device, size] of Object.entries(DEVICES)) {
+			await page.setViewportSize(size);
+			await noSideScrollNow();
+			await shoot(page, `sheet-links-${device}-${ruleset}`);
+		}
+		await page.setViewportSize({width: 390, height: 844});
+		await openNumbers(page);
+		await numbers().getByRole("button", {name: "Slab Mail", exact: true}).first().click();
+		await expect(rules("Slab Mail")).toBeVisible();
+		// The rules lie over the dialog of the numbers, and closing them leaves it open.
+		await close("Slab Mail");
+		await expect(numbers()).toBeVisible();
+		await numbers().getByRole("button", {name: "Done"}).click();
 	});
 
 	test(`damage names what doubles it, and too much of it kills at once (${ruleset})`, async () => {
