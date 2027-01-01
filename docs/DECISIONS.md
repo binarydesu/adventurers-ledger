@@ -9,6 +9,8 @@ repository.
 ## Project
 
 - The project says openly how it uses AI. The history of the commits stays as it is.
+- The static edition, the page of a 5etools site, is the most important one. The hosted edition and the server edition are
+  extras ([ADR 0006](adr/0006-other-editions-are-extras.md)).
 - The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - Free rules (SRD) under the license CC BY 4.0 may be in the repository, only for the demo of the hosted edition. All other
@@ -20,6 +22,11 @@ repository.
   [VERSIONS.md](VERSIONS.md).
 - The game evenings before 1.0 use the static edition, as a page of a 5etools site. There are two, at least one week apart,
   with an update of the page between them, and one practice of the change of the browser of the DM.
+- The static edition has no character editor and no crest editor for now. It has an own picture or the initials. Drawings
+  that a character already has stay. The code of the editors stays for the other editions.
+- New extras far from the core wait until after these game evenings. What was planned before 2027-01-01 stays in, also the
+  use of more parts of the 5etools site.
+- From the first game evening on, the players use a fixed state of the app, not each new state of `main`.
 - Long parts and parts that are hard to read get a rewrite, also before 1.0. The owner agrees to the plan first.
 - The app must work well and look right on all devices, so on a computer, a tablet and a phone, and in all common
   browsers. This is a goal for each change. [FEATURES.md](FEATURES.md#what-version-1-promises) says what is tested.
@@ -62,7 +69,11 @@ repository.
 - A mark of a weapon mastery, such as Vex, is a reminder with the attacker and the end. It stands in a group "Effects", apart
   from the conditions. Topple uses the condition Prone.
 - The pick of an armor model is a part of the play state. It is no open decision.
-- The inventory has no groups for equipped and other items, because a click on the shield would move its row away.
+- The inventory has no groups for equipped and other items, because a click on the shield would move its row away. Only bags
+  are groups.
+
+- A change of something that exists saves itself. Only a new thing, such as an own item or an NPC, has one button to confirm
+  it.
 
 - The lists of items, monsters and NPC spells start with a filter for the rules version. It is a default and blocks
   nothing. It uses the rule of the shop: the 2024 rules leave out what has a newer print, and the 2014 rules have nothing
@@ -111,6 +122,8 @@ repository.
 - 2014 rules: a fixed skill or tool from two places opens a decision for another one. The 2024 rules have no such rule, so
   the app only shows a note.
 - The hit points of a level are the average or a roll. There is no maximum for each level and no own formula.
+- A number in the rules is a limit: the player cannot select more spells, skills or options than the rules give. A missing
+  requirement is only a warning, because the DM can allow an exception.
 - A missing requirement for a second class is a warning. It does not stop the player.
 - A missing prerequisite of a feat or an option is a warning too. What the data does not have and what the app cannot
   check gives no warning, because a wrong warning is worse than a missing one.

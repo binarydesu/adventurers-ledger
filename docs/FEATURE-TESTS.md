@@ -74,11 +74,14 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Name generator and backstory generator
   - unit/engine.test.js: generators use the data tables
   - e2e/feature-gaps.spec.js: details: the dice give a name, and the generator a backstory, from the tables of the data
-- A character editor in pixel art
+- A character editor in pixel art and a crest editor
   - unit/avatar.test.js: avatar: any mix of parts has a drawing
   - unit/avatar.test.js: picture: the choice of the player counts, and an old crest stays
   - unit/crest.test.js: crest: a chosen part stays, and the character stores only known parts
   - e2e/sheet.spec.js: sheet: change the character picture
+- An own picture for each character
+  - unit/avatar.test.js: picture: without drawings by default, only a drawing that the player made stays
+  - static/static.spec.js: the picture: initials or an own picture, without editors, and a drawing from another edition stays
 - A window compares species
   - unit/compare.test.js: compare: subclasses and classes line up by level, in the order of the levels
   - e2e/lists.spec.js: species: one decision for the variant, large pictures, and a comparison

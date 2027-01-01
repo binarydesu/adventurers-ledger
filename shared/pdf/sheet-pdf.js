@@ -9,7 +9,7 @@ import {ACCENT, INK, MUTED, Pages, RULE} from "./page-flow.js";
 import {fmtMod, displayName, stripTags, summarizeEntries, DMG_TYPE_CODES} from "../util.js";
 import {abilitiesOf} from "../engine/more-abilities.js";
 import {sheetSpells} from "../engine/spell-list.js";
-import {spellDuration, spellRange} from "../spell-text.js";
+import {spellDuration, spellRange, spellTime} from "../spell-text.js";
 import {HIGH_LEVEL, pointCost} from "../engine/spell-points.js";
 import {extraDamageText} from "../engine/item-rules.js";
 import {attackCount} from "../engine/actions.js";
@@ -45,14 +45,9 @@ export function pointsText (t, {max, level}) {
 	return t("points.print", {max, costs: costs.join(", ")});
 }
 
-function castingTime (time) {
-	const {number, unit} = time ?? {};
-	return `${number ?? ""} ${unit === "bonus" ? "bonus action" : unit ?? ""}`.trim();
-}
-
-function spellInfo (sp) {
+function spellInfo (sp, idx) {
 	const level = Number.isInteger(sp.level) && sp.level >= 0 && sp.level <= 9 ? sp.level : 0;
-	const time = list(sp.time).slice(0, 2).map(castingTime).join(" or ");
+	const time = spellTime({...sp, time: list(sp.time).slice(0, 2).map(x => ({...x, condition: null}))}, idx);
 	const c = sp.components || {};
 	const comps = [c.v ? "V" : "", c.s ? "S" : "", c.m ? "M" : ""].filter(Boolean).join(", ");
 	const school = SCHOOLS[sp.school] || (typeof sp.school === "string" ? sp.school : "");
@@ -285,10 +280,10 @@ function drawSlots (flow, {doc, t}, slots, pact) {
 }
 
 /** Spells in the order of their level, with a line above each level. `from` names what gives the spell. */
-function drawSpells (flow, doc, spells) {
+function drawSpells (flow, doc, spells, idx) {
 	let lastLevel = -1;
 	for (const {spell, from} of spells) {
-		const {level, text} = spellInfo(spell);
+		const {level, text} = spellInfo(spell, idx);
 		if (level !== lastLevel) {
 			lastLevel = level;
 			flow.para(level ? `${ORD[level]} level` : `${ORD[0]}s`, {font: "bold", size: 8.5, color: ACCENT, gap: 1});
@@ -314,7 +309,7 @@ function drawSpellcasting (flow, {doc, s, t}, pools, idx) {
 	const titleOf = b => `${cut(b.className, 40)}: ${t("sheet.spellDc")} ${num(b.dc)}, ${t("sheet.spellAttack")} ${mod(b.attackDice ?? b.attack)}`;
 	let room = SHEET_LIMITS.spells;
 	const draw = spells => {
-		drawSpells(flow, doc, spells.slice(0, room));
+		drawSpells(flow, doc, spells.slice(0, room), idx);
 		room = Math.max(0, room - spells.length);
 	};
 	for (const {block, ready, book} of sections) {

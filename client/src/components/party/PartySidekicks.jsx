@@ -73,6 +73,6 @@ export function PartySidekicks ({party, sidekicks, closed = false}) {
 			sidekicks={sidekicks} onOpen={() => setOpen(card.id)} />)}</div>
 		{isDm ? <p className="small muted">{t("side.shareHint")}</p> : null}
 		{shown && isDm ? <MonsterModal npcId={shown.id} name={shown.name} forDm onClose={() => setOpen(null)} /> : null}
-		{shown && !isDm ? <Modal title={shown.name} onClose={() => setOpen(null)} wide><MonsterView stat={shown.stat} t={t} /></Modal> : null}
+		{shown && !isDm ? <Modal title={shown.name} named onClose={() => setOpen(null)} wide><MonsterView stat={shown.stat} t={t} /></Modal> : null}
 	</section>;
 }

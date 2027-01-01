@@ -46,8 +46,8 @@ function SpellProps ({sp, concentrating, onConcentrate, onShow, t}) {
 }
 
 /** "Action", "Bonus action", "Reaction" or a short longer time. The title has the full text with its condition. */
-function CastingTime ({sp, t}) {
-	return <span className="cast" title={spellTime(sp)}>
+function CastingTime ({sp, t, idx}) {
+	return <span className="cast" title={spellTime(sp, idx)}>
 		{castingTimes(sp).map((c, i) => <Fragment key={i}>
 			{i ? ` ${t("sheet.time.or")} ` : null}
 			<span className={`cast__time cast__time--${c.type}`}>{t(`sheet.time.${c.type}`, {n: c.number, unit: c.unit})}</span>
@@ -123,7 +123,7 @@ function SpellTable ({groups, block = null, show, concentration, onShow, onConce
 					<td className="col-name spell-table__name">
 						<div className="spell-cell"><button type="button" className="rd__ref" onClick={() => onShow(sp)}>{sp.name}</button></div>
 					</td>
-					<td className="col-time"><CastingTime sp={sp} t={t} /></td>
+					<td className="col-time"><CastingTime sp={sp} t={t} idx={idx} /></td>
 					<td className="col-props">
 						<SpellProps sp={sp} concentrating={concentration === row.key} onConcentrate={() => onConcentrate(row.key)}
 							onShow={() => onShow(sp)} t={t} />
@@ -182,7 +182,7 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 			.filter(([value]) => rows.some(r => r.values.status.includes(value))).map(([value, label]) => ({value, label}));
 		return [...(options.length ? [{id: "status", label: t("sheet.preparedStatus"), options}] : []), ...spellFilterDefs(rows, t)];
 	}, [rows, t]);
-	return <Modal title={bookTitle(book, t)} onClose={onClose} variant="picker">
+	return <Modal title={bookTitle(book, t)} named onClose={onClose} variant="picker">
 		<div className="picker__limits spellbook__head">
 			<p>{t(editable ? "sheet.spellbookSwitches" : "sheet.spellbookHint")}{editHref ? <> <a href={editHref}>{t("sheet.spellbookEdit")}</a></> : null}</p>
 			{book.rule === "one" ? <p className="spellbook__one">{t("sheet.spellbookOne")}</p> : null}

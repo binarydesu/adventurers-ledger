@@ -26,8 +26,8 @@ function contrast (a, b) {
 
 const day = colorsOf(":root");
 const THEMES = {day, night: {...day, ...colorsOf("html.night")}};
-const TEXTS = ["text", "muted", "link", "danger-text", "warning-text"];
-const GROUNDS = ["bg", "bg-body", "bg-alt", "select"];
+const TEXTS = ["text", "muted", "link", "danger-text", "warning-text", "ua", "brew"];
+const GROUNDS = ["bg", "bg-body", "bg-alt", "select", "rules", "rules-inset"];
 
 test("the contrast of two colors is the one of WCAG", () => {
 	assert.equal(contrast("#000000", "#ffffff"), 21);

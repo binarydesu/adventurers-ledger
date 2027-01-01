@@ -17,6 +17,7 @@ import {buildGameTables, levelXp} from "./game-tables.js";
 import {buildSources} from "./source-list.js";
 import {buildSpecies, weighted} from "./species-lists.js";
 import {linkSpells} from "./spell-classes.js";
+import {readSourceColors} from "../../shared/source-colors.js";
 import {SOURCE_NAMES} from "../../shared/source-names.js";
 import {entKey, lc} from "../../shared/util.js";
 import {missingCoreValues} from "../../shared/engine/core-values.js";
@@ -71,6 +72,7 @@ const FILES = {
 	bookXmm: optional("book/book-xmm.json"),
 	bookXphb: optional("book/book-xphb.json"),
 	bookPhb: optional("book/book-phb.json"),
+	styles: loader => loader.loadStyles(),
 };
 
 async function loadFiles (loader) {
@@ -395,6 +397,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, optio
 		books: files.books?.book,
 		adventures: files.adventures?.adventure,
 		brews: homebrew.files,
+		colors: readSourceColors(files.styles),
 	});
 
 	// What the engine cannot find in the data any more. The app shows it, because the sheet would only be empty there.

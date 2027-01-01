@@ -94,7 +94,7 @@ export function SheetPage ({id}) {
 	const [chosenTab, setTab] = useState("main");
 	const [restKind, setRestKind] = useState(null); // "short" or "long" while the dialog of a rest is open
 	const [restUndo, setRestUndo] = useRestUndo(id);
-	// Advantage/disadvantage without modifier keys (touch screens); Shift/Ctrl still work with a mouse.
+	// Advantage/disadvantage without modifier keys (touch screens); Shift and Ctrl (Cmd on a Mac) still work with a mouse.
 	const [rollMode, setRollMode] = useState("normal");
 	const [ignoreConditions, setIgnoreConditions] = useState(false); // for the next roll only
 

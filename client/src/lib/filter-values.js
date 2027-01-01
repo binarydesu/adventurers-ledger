@@ -1,6 +1,7 @@
 // Filter values for spells, feats and items, read from 5etools entries. Plain functions without React code.
 // The data is untrusted, so every field is checked and the results are always strings or lists of strings.
 
+import {displayName} from "../../../shared/util.js";
 import {damageTypeName} from "../../../shared/engine/items.js";
 
 const ABILITY_NAMES = {str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma"};
@@ -11,6 +12,9 @@ const unique = items => [...new Set(items.filter(Boolean))];
 const filled = v => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 const cap = text => (text ? text[0].toUpperCase() + text.slice(1) : "");
 const words = items => (Array.isArray(items) ? items : []).filter(x => typeof x === "string" && x).map(x => cap(x.toLowerCase().slice(0, 40)));
+
+/** A name of the game, which the data stores in small letters: "Animal Handling". */
+const nameOf = key => displayName(key.toLowerCase().slice(0, 40));
 
 const list = v => (Array.isArray(v) ? v : []);
 const isObj = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -247,7 +251,7 @@ const ANY_OF = new Map([["anyartisanstool", "Any artisan's tool"], ["anygamingse
 const proficiencies = entries => unique(list(entries).filter(isObj)
 	.flatMap(o => [...Object.keys(o).filter(k => o[k] && k !== "choose"), ...list(o.choose?.from)]
 		.map(k => String(k).split("|")[0])
-		.map(k => ANY_OF.get(k.toLowerCase()) || (/^any/i.test(k) ? null : words([k])[0]))));
+		.map(k => ANY_OF.get(k.toLowerCase()) || (/^any/i.test(k) ? null : nameOf(k)))));
 
 const SPECIES_PROFICIENCIES = ["armorProficiencies", "skillProficiencies", "toolProficiencies", "weaponProficiencies"];
 
@@ -287,7 +291,7 @@ export function backgroundFilterValues (background) {
 		abilityBonus: abilityBonuses(b),
 		skill: proficiencies(b.skillProficiencies),
 		tool: proficiencies(b.toolProficiencies),
-		feat: unique(list(b.feats).filter(isObj).flatMap(Object.keys).filter(k => k !== "anyFromCategory").map(k => words([k.split("|")[0].split(";")[0]])[0])),
+		feat: unique(list(b.feats).filter(isObj).flatMap(Object.keys).filter(k => k !== "anyFromCategory").map(k => nameOf(k.split("|")[0].split(";")[0]))),
 	};
 }
 

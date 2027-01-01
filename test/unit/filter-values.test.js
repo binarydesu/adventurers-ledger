@@ -62,7 +62,9 @@ test("species, background and class values", () => {
 	assert.deepEqual([r.size, r.speed, r.abilityBonus, r.trait, r.guard, r.language, r.creature], [["Small", "Medium"], ["Walk (slow)", "Fly"], ["Dexterity"], ["Superior darkvision", "NPC race"], ["Fire resistance", "Cold resistance"], ["Common"], ["Fey"]]);
 	assert.deepEqual([speciesFilterValues({speed: 30}).speed, speciesFilterValues({speed: 35}).speed, speciesFilterValues({}).creature], [["Walk"], ["Walk (fast)"], ["Humanoid"]]);
 	const b = backgroundFilterValues({ability: [{choose: {weighted: {from: ["int", "wis"], weights: [2, 1]}}}], skillProficiencies: [{insight: true, choose: {from: ["history"]}}], toolProficiencies: [{anyArtisansTool: 1}], feats: [{"magic initiate; cleric|tst": true}]});
-	assert.deepEqual(b, {abilityBonus: ["Intelligence", "Wisdom"], skill: ["Insight", "History"], tool: ["Any artisan's tool"], feat: ["Magic initiate"]});
+	assert.deepEqual(b, {abilityBonus: ["Intelligence", "Wisdom"], skill: ["Insight", "History"], tool: ["Any artisan's tool"], feat: ["Magic Initiate"]});
+	const names = backgroundFilterValues({skillProficiencies: [{"animal handling": true, "sleight of hand": true}], toolProficiencies: [{"calligrapher's supplies": true, "vehicles (land)": true}]});
+	assert.deepEqual([names.skill, names.tool], [["Animal Handling", "Sleight of Hand"], ["Calligrapher's Supplies", "Vehicles (Land)"]], "names of the game have capital letters");
 	assert.deepEqual(classFilterValues({hd: {faces: 8}, proficiency: ["str", "dex"], primaryAbility: [{dex: true, wis: true}], casterProgression: "1/2"}), {primary: ["Dexterity", "Wisdom"], die: "d8", save: ["Strength", "Dexterity"], caster: "Half caster"});
 	for (const bad of [null, "x", {ability: 5, feats: "x", speed: "fast", size: "M", resist: {a: 1}, skillProficiencies: [null, {choose: 3}], hd: 8, proficiency: {str: 1}, primaryAbility: [null]}]) {
 		for (const read of [speciesFilterValues, backgroundFilterValues, classFilterValues]) for (const value of Object.values(read(bad)).flat()) assert.ok(value === null || typeof value === "string", JSON.stringify(bad));

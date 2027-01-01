@@ -163,7 +163,7 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 				<p className="small muted">{t("scroll.copyCoins")}</p>
 				{poor ? <p className="alert alert-warning" role="alert">{t("scroll.copyPoor")}</p> : null}
 			</> : <>
-				<p>{t("scroll.castingTime", {time: spell ? spellTime(spell) : ""})} {t("scroll.noMaterial")}</p>
+				<p>{t("scroll.castingTime", {time: spell ? spellTime(spell, idx) : ""})} {t("scroll.noMaterial")}</p>
 				{check ? <p>{t("scroll.useCheck", {ability, bonus: fmtMod(check.dice ?? check.bonus), dc: check.dc})}</p> : null}
 				{scroll.concentration ? <p>{concentrating && concentrating !== scroll.spell
 					? t("scroll.concentrationEnds", {spell: idx.spells.get(concentrating)?.name || concentrating})

@@ -24,6 +24,7 @@ test("load data", opts, async () => {
 	const loader = {
 		loadJson: async file => (RULES[file] ? structuredClone(RULES[file]) : null),
 		loadIndexed: async (folder, index = "index.json") => Object.values(RULES[`${folder}/${index}`] || {}).map(file => structuredClone(RULES[`${folder}/${file}`])),
+		loadStyles: async () => null,
 	};
 	demo = createIndex((await buildCompendium(loader)).bundle);
 	real = createIndex(JSON.parse((await buildCompendium(new DataLoader({dir}), [])).json));

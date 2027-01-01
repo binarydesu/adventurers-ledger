@@ -1,6 +1,6 @@
 // The top of the sheet, the dice and the journal.
 import {expect, test} from "@playwright/test";
-import {addCharacter, flow, noSideScrollNow, page, saved} from "../helpers/flows.mjs";
+import {addCharacter, flow, noSideScrollNow, openList, page, saved} from "../helpers/flows.mjs";
 import {layoutProblems} from "../helpers/layout.mjs";
 import {shoot} from "../helpers/shots.mjs";
 
@@ -328,7 +328,7 @@ test("mobile: pages fit a phone screen", async () => {
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Spellbook"}).getByRole("button", {name: "Build"}).click();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
-	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
+	await openList("Spellbook");
 	await expect(page.locator(".flist").first()).toBeVisible();
 	await noSideScroll();
 	await expect(page.locator(".action-bar")).toBeInViewport();

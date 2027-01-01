@@ -216,8 +216,17 @@ export const PICTURES = ["avatar", "crest", "portrait"];
 /**
  * The kind of picture. `portrait` says if there is an uploaded one. Without a choice of the player, an uploaded
  * picture counts first, then a crest that the player made before the drawn character came, then the drawn character.
+ * `automatic` is the kind for a character without an own picture and without a drawing of the player. An edition
+ * without the editors gives "initials".
  */
-export function pictureKind ({picture, portrait, crest}) {
+export function pictureKind ({picture, portrait, crest, avatar}, {automatic = "avatar"} = {}) {
 	if (picture === "portrait" ? portrait : PICTURES.includes(picture)) return picture;
-	return portrait ? "portrait" : crest ? "crest" : "avatar";
+	return portrait ? "portrait" : crest ? "crest" : avatar ? "avatar" : automatic;
+}
+
+/** The first letter of the first and of the last word of a name, upper case. "?" for a name without a letter or a digit. */
+export function initialsOf (name) {
+	const firsts = String(name ?? "").split(/[\s-]+/u).map(word => word.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean);
+	const ends = firsts.length > 1 ? [firsts[0], firsts.at(-1)] : firsts;
+	return ends.map(letter => Array.from(letter.toUpperCase())[0]).join("") || "?";
 }
