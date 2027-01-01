@@ -64,6 +64,18 @@ A rule can come from three places. Look in this order:
 
    If the books know the sentence in other words, add a row to `value-wording.js` or `proficiency-wording.js`, not a new form to a reader. A row must not take away a word that limits the value, such as "while" or "nonmagical". Read the new hits in their texts before you keep the row. No value is better than a wrong one.
 
+   The sentences about the uses of a feature are in the folder `shared/engine/uses`:
+
+   | You want to add | File |
+   |---|---|
+   | Other words for a sentence that the books have | `wording.js` |
+   | A new form of a sentence with a limit | `rules.js`, for a spell `casting.js` |
+   | A pool of dice or points, or a number of things that a feature makes | `pools.js` |
+   | A sentence that changes the uses of another feature | `other-features.js` |
+   | A sentence that looks like a limit and is none | `no-limit.js` |
+
+   A sentence with the words of a limit that no rule reads makes the uses unclear, and the feature gets no counter. `test/unit/uses-wordings.test.js` has one example for each form.
+
 What no reader applies stays only in the text, and the sheet says so (`only-text.js`). `promises.js` finds the values that a sentence names. It must not use the readers, because it checks them. `test/realdata/only-text.test.js` counts the share of these values that is on the sheet, and it fails when the share becomes smaller. `LIST=1` prints each value that is only text. When a new reader makes the share larger, raise the limits in `LEAST`.
 
 All readers get their sentences from `feature-text.js`. It goes through the entries, takes the tags away, puts the sentence into the usual words and limits the depth and the length. `READING` in this module has the settings of each reader. `natural-weapons.js`, `text-grants.js`, `fixed-values.js` and `actions.js` go through the entries on their own, because the order of the paragraphs or a reference counts there. They use the same limits. `damage-words.js`, `ability-words.js`, `number-words.js` and `pick-words.js` have the parts of the patterns that several readers need.

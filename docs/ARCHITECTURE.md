@@ -102,8 +102,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `spell-effects.js` has the effects of spells on a character. The table `SPELL_EFFECTS` in `curated.js` counts first.
   `spell-values.js` reads any other spell with the reader of the states. `spell-sentences.js` has the forms of a sentence that only
   spells have, such as "your speed is halved".
-- `text-uses.js` reads how often a character can use a feature, when only the text says it. A text that is not
-  clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
+- `text-uses.js` reads how often a character can use a feature, when only the text says it. The folder `uses` has the
+  sentences. `wording.js` changes the words of homebrew to the words of the books, the rules know only these, and
+  `read-part.js` puts the sentences of a text together. A text that is not clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
   Each of these parts has a counter with its name at the end of the id.
 - `item-uses.js` reads how often a character can use an item, such as "until the next dawn". The id of such a counter is
   the id of the charges, then `#` and the name of the part. The spells of an item with a number of uses for each day or

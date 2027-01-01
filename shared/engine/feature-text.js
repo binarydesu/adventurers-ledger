@@ -2,6 +2,7 @@
 // sentences that have no tags and the usual words, and it only looks for its forms in them. The data is untrusted, so
 // this module limits the depth of the entries, the number of blocks and the length of a sentence.
 import {plainAttack} from "./attack-words.js";
+import {usualUses} from "./uses/wording.js";
 import {stripTags, lc} from "../util.js";
 
 /** The longest sentence that a reader takes. A longer one has no known form. */
@@ -75,7 +76,12 @@ const FOR_USES = {
 	blockName: name => (PLAIN_PART.test(name) ? null : name.trim().slice(0, NAME_LENGTH)),
 };
 
-export const READING = {asWritten: AS_WRITTEN, weapons: FOR_WEAPONS, naturalWeapons: FOR_NATURAL_WEAPONS, turns: FOR_TURNS, uses: FOR_USES};
+/** For the number of uses of a feature, also in the many words of homebrew. */
+const FOR_FEATURE_USES = {...FOR_USES, wording: sentence => FOR_USES.wording(sentence).map(usualUses)};
+
+export const READING = {
+	asWritten: AS_WRITTEN, weapons: FOR_WEAPONS, naturalWeapons: FOR_NATURAL_WEAPONS, turns: FOR_TURNS, uses: FOR_USES, featureUses: FOR_FEATURE_USES,
+};
 
 // ---------- From the entries to the sentences ----------
 

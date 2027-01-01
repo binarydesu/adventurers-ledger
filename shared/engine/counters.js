@@ -8,7 +8,7 @@ import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, m
 import {sentenceReader} from "./feature-text.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
-import {textUses} from "./text-uses.js";
+import {textUses, withoutUses} from "./text-uses.js";
 import {ruleFor} from "./rule-differences.js";
 
 // -------------------------------------------------------------------------------------------------
@@ -196,10 +196,12 @@ function textCounter (feature, uses, {classes, ...values}, isOneOf) {
 	const {classKey} = feature;
 	// Dice with a name are known by it: the features that spend them say "Psionic Energy Die".
 	const name = uses.label ? displayName(uses.label) : feature.name;
+	// "Loud Song (one use)" can have more uses at a higher level, and the counter shows the number.
+	const shown = withoutUses(name);
 	const part = uses.part || feature.part;
 	return {
 		id: `res:${slug(name)}:${classKey || feature.origin}${isOneOf ? `:${slug(uses.part)}` : ""}`,
-		name: uses.part && !uses.label ? `${name}: ${uses.part}` : name,
+		name: uses.part && !uses.label ? `${shown}: ${uses.part}` : shown,
 		...valuesOf(uses, values, classes.find(c => c.key === classKey)),
 		origin: {type: feature.origin, name: feature.of || feature.name, ...(part ? {part} : {}), ...(classKey ? {classKey} : {})},
 		owner: classKey || "",
