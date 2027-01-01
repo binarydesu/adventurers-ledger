@@ -39,7 +39,8 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: scripts/install-browser.sh chromium
+        timeout-minutes: 8
       - name: Static edition
         run: npm run build:static && npm run test:monkey -- --edition static --minutes "$MINUTES" ${SEED:+--seed "$SEED"}
       - name: Hosted edition
