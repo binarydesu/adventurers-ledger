@@ -514,15 +514,13 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .stat-strip { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-border-row); }
 .stat-strip .stat { border: 0; border-radius: 0; justify-content: center; padding: 6px 4px; container-type: inline-size; }
 /* Text keeps its distance from the sides of a cell. A narrow cell has the short name, and no room for what only adds to the value. */
-.stat-jump__short { display: none; }
 @container (max-width: 80px) {
 	.stat-strip .label__long { display: none; }
 	.stat-strip .label__short { display: inline; }
 }
 @container (max-width: 60px) {
 	.stat-strip .sub--quiet { visibility: hidden; } /* it keeps its room, so the values stay in one line */
-	.stat-strip .stat-jump__long { display: none; }
-	.stat-strip .stat-jump__short { display: inline; }
+	.stat-strip .stat-jump { visibility: hidden; }
 }
 .stat-strip .stat .value { font-size: 24px; }
 /* Proficiency dice: "+3+1d4" needs more room than "+5". It breaks before a die where the cell is narrow. */
@@ -2445,7 +2443,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 	/* The name and the mark of the speed stay in one line, and the jump fits below in a small type. */
 	.stat-strip .stat--info .label { white-space: nowrap; }
 	.stat__info { margin-left: 1px; }
-	.stat-strip .stat .stat-jump { font-size: 9px; white-space: nowrap; }
+	.stat-strip .stat .stat-jump { display: none; }
 	.sheet-vitals__side { grid-column: auto; display: flex; gap: 4px; }
 	.sheet-vitals__side .stat { flex-flow: column nowrap; justify-content: flex-start; gap: 2px; padding: 5px 2px; }
 	.sheet-vitals__side .stat--inspiration { width: 44px; }
@@ -2478,7 +2476,6 @@ html.night .cast__time--reaction { color: #d58be0; }
 @media (max-width: 370px) {
 	.sheet-vitals .stat .label { font-size: 9px; letter-spacing: 0; }
 	.sheet-vitals__side .stat--inspiration { width: 34px; }
-	.stat-strip .stat .stat-jump { white-space: normal; }
 	.stat-strip .stat--info { padding-inline: 1px; }
 	.hitdice-group { gap: 2px; }
 	.hitdice-group__count { font-size: 11px; }

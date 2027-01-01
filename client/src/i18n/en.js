@@ -1043,7 +1043,6 @@ export default {
 	// Sheet
 	"sheet.ac": "Armor Class",
 	"sheet.jumpLine": "Jump {n} ft.",
-	"sheet.short.jumpLine": "Jump {n}",
 	"sheet.hp": "Hit Points",
 	"sheet.tempHp": "Temp",
 	"sheet.initiative": "Initiative",

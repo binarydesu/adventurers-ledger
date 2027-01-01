@@ -64,13 +64,10 @@ function Label ({name, children}) {
 	</span>;
 }
 
-/** The long jump with a running start, below the speed. A narrow cell leaves out the unit. */
+/** The long jump with a running start, below the speed. A phone and a narrow cell leave it to the dialog of the speed. */
 function JumpLine ({feet}) {
 	const t = useT();
-	return <span className="sub stat-jump">
-		<span className="stat-jump__long">{t("sheet.jumpLine", {n: feet})}</span>
-		<span className="stat-jump__short">{t("sheet.short.jumpLine", {n: feet})}</span>
-	</span>;
+	return <span className="sub stat-jump">{t("sheet.jumpLine", {n: feet})}</span>;
 }
 
 /** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. A click on the speed calls `onMovement`.

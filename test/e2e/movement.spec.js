@@ -38,8 +38,12 @@ for (const ruleset of RULESETS) {
 		await page.setViewportSize({width: 390, height: 844});
 		await importCharacter(leaper(ruleset));
 		await expect(stat("AC")).toHaveText("11");
-		// The long jump stands below the speed, without a click. Spring Legs doubles the Strength of 14.
-		await expect(page.locator(".stat-strip .stat", {hasText: "Speed"})).toContainText("Jump 28 ft.");
+		// The long jump stands below the speed where there is room. Spring Legs doubles the Strength of 14.
+		const jump = page.locator(".stat-strip").getByText("Jump 28 ft.");
+		await page.setViewportSize({width: 1280, height: 900});
+		await expect(jump).toBeVisible();
+		await page.setViewportSize({width: 390, height: 844});
+		await expect(jump).toBeHidden();
 		await noSideScrollNow();
 		await shoot(`vitals-${ruleset}`);
 		// The speed does not look like a value that rolls dice. A tap anywhere on its cell opens the dialog.
