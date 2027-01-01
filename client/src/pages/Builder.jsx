@@ -113,7 +113,8 @@ export function BuilderPage ({id, step: rawStep}) {
 	let saved = null;
 	if (C.unsaved) saved = <span className="small text-danger" role="status">{t("common.notSaved")}</span>;
 	else if (C.saving) saved = <span className="small muted">{t("common.saving")}</span>;
-	return <div className={`builder${isReview ? " builder--review" : ""}`}>
+	// The bar stands below the grid, so it is as wide as the page with its side columns.
+	return <><div className={`builder${isReview ? " builder--review" : ""}`}>
 		<StepNav id={id} step={step} counts={counts} ruleset={C.char.ruleset} />
 		<div className="builder__main">
 			<div className="row mb">
@@ -138,8 +139,9 @@ export function BuilderPage ({id, step: rawStep}) {
 				<Preview result={C.result} char={C.char} />
 			</details>}
 			<Step ctx={ctx} />
-			<ActionBar id={id} step={step} result={C.result} counts={counts} marked={marked} nudged={nudged} setNudged={setNudged} />
 		</div>
 		{isReview ? null : <Preview result={C.result} char={C.char} />}
-	</div>;
+	</div>
+	<ActionBar id={id} step={step} result={C.result} counts={counts} marked={marked} nudged={nudged} setNudged={setNudged} />
+	</>;
 }
