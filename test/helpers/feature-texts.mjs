@@ -9,7 +9,8 @@ import {entKey, lc} from "../../shared/util.js";
 const KINDS = [["feats", "feat"], ["optionalfeatures", "optionalfeature"], ["items", "item"], ["itemMasteries", "mastery"]];
 const OWNERS = [["races", "species"], ["subraces", "species"], ["backgrounds", "background"]];
 
-function textOf (id, ent, origin, cls = null) {
+/** One text in the form that the readers of text-readers.mjs take. */
+export function textOf (id, ent, origin, cls = null) {
 	const {name, source, entries, level} = ent;
 	const classKey = cls && entKey(cls.name, cls.source);
 	const feature = {name, source, entries, level, classKey, origin: {type: origin}, state: null};

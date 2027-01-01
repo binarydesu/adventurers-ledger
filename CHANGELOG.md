@@ -110,6 +110,7 @@
 - Builder: "Randomize" asks before it replaces a choice that you made. It does not ask about its own result.
 - Builder: the last step "Review" shows the whole character: hit points, armor class, ability scores, attacks, and what each step gave. A click on a step opens it again.
 - Keyboard: the arrow keys change the tab of the sheet. The first stop of each page is "Skip to the content", which leads past the menu.
+- The sheet calculates faster, because the app reads each rules text only once.
 
 **Changed**
 

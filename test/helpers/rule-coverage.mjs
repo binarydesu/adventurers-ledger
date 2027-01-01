@@ -98,20 +98,20 @@ export const MORE = {
 
 // ---------- The features of the data ----------
 
-const BASE = {str: 16, dex: 16, con: 16, int: 16, wis: 16, cha: 16};
-const LEVEL = 20;
+export const BASE = {str: 16, dex: 16, con: 16, int: 16, wis: 16, cha: 16};
+export const LEVEL = 20;
 /** These decisions belong to the character and not to one feature. An answer would bring features from elsewhere. */
 const NOT_OF_A_FEATURE = /^(?:species|background|abilities|class|class:.*)$|:subrace$|:asi$|^subclass:/;
 const first = () => 1;
 
 /** The rules version of an entry: its own mark, then the one of its book. Without both, it is the older version. */
-function rulesetOf ({edition, source}, idx) {
+export function rulesetOf ({edition, source}, idx) {
 	if (edition) return edition === "one" ? "2024" : "2014";
 	return idx.sourceById.get(lc(source))?.edition === "2024" ? "2024" : "2014";
 }
 
 /**
- * The characters that together have each feature of the data: [{group, kind, ruleset, source, char, has}]. `has(feature)`
+ * The characters that together have each feature of the data: [{group, kind, key, ent, ruleset, source, char, has}]. `has(feature)`
  * tells whether a feature of the character belongs to this entry. The versions and the subspecies of a species share its
  * traits, so they have the same `group`.
  */
@@ -122,7 +122,7 @@ function owners (idx, isOwn) {
 		const fighter = `fighter|${ruleset === "2024" ? "xphb" : "phb"}`;
 		const levels = Array.from({length: LEVEL}, () => ({class: char.cls || fighter, hp: null}));
 		const {cls, ...own} = char;
-		list.push({group: `${kind} ${group}`, kind, ruleset, source: ent.source, has, char: {...newCharacter({ruleset}), abilities: {method: "manual", base: BASE}, levels, ...own}});
+		list.push({group: `${kind} ${group}`, kind, key, ent, ruleset, source: ent.source, has, char: {...newCharacter({ruleset}), abilities: {method: "manual", base: BASE}, levels, ...own}});
 	};
 	const isClass = cls => cls && !cls.isSidekick;
 	for (const [key, cls] of idx.classes) if (isClass(cls)) add("class", key, cls, {cls: key}, f => f.ref?.prop === "classFeature");
@@ -201,37 +201,54 @@ function indexOf (bundle, {own, others}) {
 
 // ---------- The count of one set ----------
 
+/** What belongs together and can be counted alone: {idx, groups}. `groups` has the owners of each group. */
+export function groupsOf (bundle, set = OFFICIAL) {
+	const idx = indexOf(bundle, set);
+	const isOwn = source => (set.own ? set.own.has(lc(source)) : !idx.sourceById.get(lc(source))?.homebrew);
+	const groups = new Map();
+	for (const owner of owners(idx, isOwn)) groups.set(owner.group, [...(groups.get(owner.group) || []), owner]);
+	return {idx, isOwn, groups};
+}
+
+/** One line of the result. `values` are the ones of `valuesOf` in only-text.js, or null when nothing can be compared. */
+export function lineOf ({group, kind, ruleset}, set, feature, values) {
+	const {promised, missing, behindDecision} = values || {promised: [], missing: [], behindDecision: []};
+	const lasting = values ? lastingKinds(feature) : [];
+	const id = idOf(`${set.name} / ${group}`, feature);
+	return {id, name: feature.name, source: feature.source, kind, ruleset, origin: set.origin, state: stateOf(values), promised, missing, behindDecision, lasting};
+}
+
+/** The line for an entry that stops the count. */
+export const errorLine = (owner, set, e) => lineOf(owner, set, {name: `(error) ${e.message}`, source: owner.source, entries: [], ref: owner.group}, null);
+
+/** Looks at each feature of a group once. `more(feature)` gives fields that the lines get too. */
+export function measureGroup (idx, set, group, more = () => ({})) {
+	const found = new Map();
+	for (const owner of group) {
+		const add = line => found.set(line.id, line);
+		try {
+			const full = answered(owner.char, idx);
+			const check = createTextCheck(full, idx, MORE);
+			for (const feature of evaluate(full, idx).features) {
+				if (!owner.has(feature) || found.has(idOf(`${set.name} / ${owner.group}`, feature))) continue;
+				add({...lineOf(owner, set, feature, check.valuesOf(feature)), ...more(feature)});
+			}
+		} catch (e) {
+			add(errorLine(owner, set, e));
+		}
+	}
+	return [...found.values()];
+}
+
 /**
  * Looks at each feature of a set once: [{id, name, source, kind, ruleset, origin, state, promised, missing,
  * behindDecision, lasting}]. `part` of `parts` splits the work: all parts together give each feature once. `every` takes
  * only each n-th entry, always the same ones.
  */
 export function measureCoverage (bundle, set = OFFICIAL, {part = 0, parts = 1, every = 1} = {}) {
-	const idx = indexOf(bundle, set);
-	const isOwn = source => (set.own ? set.own.has(lc(source)) : !idx.sourceById.get(lc(source))?.homebrew);
-	const seen = new Set();
-	const found = [];
-	for (const {group, kind, ruleset, source, char, has} of owners(idx, isOwn)) {
-		const number = numberOf(group);
-		if (number % parts !== part || Math.floor(number / parts) % every) continue;
-		const add = (feature, values) => {
-			const id = idOf(`${set.name} / ${group}`, feature);
-			seen.add(id);
-			const {promised, missing, behindDecision} = values || {promised: [], missing: [], behindDecision: []};
-			const lasting = values ? lastingKinds(feature) : [];
-			found.push({id, name: feature.name, source: feature.source, kind, ruleset, origin: set.origin, state: stateOf(values), promised, missing, behindDecision, lasting});
-		};
-		try {
-			const full = answered(char, idx);
-			const check = createTextCheck(full, idx, MORE);
-			for (const feature of evaluate(full, idx).features) {
-				if (has(feature) && !seen.has(idOf(`${set.name} / ${group}`, feature))) add(feature, check.valuesOf(feature));
-			}
-		} catch (e) {
-			add({name: `(error) ${e.message}`, source, entries: [], ref: group}, null);
-		}
-	}
-	return found;
+	const {idx, groups} = groupsOf(bundle, set);
+	const isWanted = number => number % parts === part && Math.floor(number / parts) % every === 0;
+	return [...groups].filter(([group]) => isWanted(numberOf(group))).flatMap(([, group]) => measureGroup(idx, set, group));
 }
 
 // ---------- The numbers ----------

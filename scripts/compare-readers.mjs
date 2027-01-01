@@ -10,6 +10,7 @@ import {parseArgs} from "node:util";
 import {writeFixtures} from "../test/fixtures/make-fixtures.mjs";
 import {featureTexts} from "../test/helpers/feature-texts.mjs";
 import {readHomebrew} from "../test/helpers/homebrew.mjs";
+import {plain} from "../test/helpers/plain.mjs";
 import {checkOut, differences, here, shortLivedDir} from "../test/helpers/old-commit.mjs";
 import {GROUP_READERS, READERS, SPELL_READERS, loadReaders} from "../test/helpers/text-readers.mjs";
 
@@ -18,15 +19,6 @@ const {values: args, positionals: [commit = "HEAD"]} = parseArgs({
 	options: {only: {type: "string"}, max: {type: "string", default: "40"}},
 });
 const PLACES = 3;
-
-/** A value as plain data, so that a Map, a Set and a pattern can be compared. */
-function plain (value) {
-	if (value instanceof Map) return [...value].map(plain);
-	if (value instanceof Set) return [...value].map(plain);
-	if (Array.isArray(value)) return value.map(plain);
-	if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, plain(inner)]));
-	return typeof value === "function" ? String(value) : value;
-}
 
 const isEmpty = value => value == null || value === "" || value === 0 || value === false || (typeof value === "object" && Object.values(value).every(isEmpty));
 /** A new field without a value is no difference. A number counts, also 0. */

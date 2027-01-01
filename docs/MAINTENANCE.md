@@ -311,10 +311,40 @@ The numbers are not exact in these points:
 - Most values that count only in a moment are `only text` on purpose, because the sheet does not know the moment. So 100 % is not the goal.
 - Some sentences look like a value and are none, such as an action of another creature.
 - Spells of a subclass count when the sheet has them, also when they come from a field of the data and not from the text.
-- Spells, items, backgrounds and sidekicks do not count.
+- Spells, items, backgrounds and sidekicks do not count. The list below has them.
 - Each character has level 20, and each decision takes its first option.
 
 `promises.js` finds the values in a sentence, and `test/helpers/rule-coverage.mjs` adds uses, actions and spells. A change of these two files changes the numbers without a change of the app. Then store the result again.
+
+### List every rules text
+
+`scripts/rule-list.mjs` writes a list of all rules texts with what the app applies of each one. Use it to find what is open, and to see the effect of a change in seconds.
+
+`FIVETOOLS_DIR=/path/to/5etools HOMEBREW_DIR=/path/to/files node scripts/rule-list.mjs --out /path/outside`
+
+The list also has spells, items, magic variants, backgrounds and the features of sidekicks. The states are the ones of the table above. The folder gets one file for each origin: `official.json.gz`, `partner.json.gz` and `homebrew.json.gz`. The files have the texts of the books. Keep them outside the repository and do not share them. The script refuses a folder in the repository.
+
+The script keeps the lines of the last run. An entry counts again only in these cases:
+
+- Its data changed, or the official books changed.
+- The code changed, and a reader of `test/helpers/text-readers.mjs` gives another result for one of its texts.
+- One of the files that say what counts changed: `promises.js`, `only-text.js`, `rule-coverage.mjs` or `rule-list.mjs`.
+
+| Run over the official books, 4 processor cores | Time |
+|---|---|
+| First run, or `--all` | 90 seconds |
+| After a change of a reader | 12 to 27 seconds |
+| Without a change | 3 seconds |
+
+A change outside of the readers, such as in `shared/engine/collect`, does not show in the results of the readers. The last line of the script then says how many entries have a result from older code. Run it with `--all` before you trust the numbers or finish the work.
+
+`--find "wild shape"`, `--book XPHB`, `--kind item` and `--state text,part` show some lines of the list. `--texts` also shows their texts.
+
+The list is not exact in these points:
+
+- A spell counts by its row on the sheet: attack, saving throw, dice and the growth at higher levels. An effect on other creatures does not count.
+- An item counts for a character who uses it. A score that an item sets and most effects of potions do not count as a value yet.
+- The features of sidekicks are `unknown`, because nothing compares them yet.
 
 ### Legal notice and privacy notice
 

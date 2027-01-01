@@ -91,13 +91,27 @@ const PLACE = [
 	"source", "level", "className", "classSource", "subclassShortName", "subclassSource",
 	"featureType", "category", "edition", "_baseKey", "size", "creatureTypes",
 ];
-const emptied = ent => ({...Object.fromEntries(PLACE.filter(key => ent[key] !== undefined).map(key => [key, ent[key]])), name: "Empty", entries: []});
+const only = (ent, fields) => Object.fromEntries(fields.filter(key => ent[key] !== undefined).map(key => [key, ent[key]]));
+const emptied = ent => ({...only(ent, PLACE), name: "Empty", entries: []});
+
+/** What makes an item the plain one: a weapon or an armor with its own numbers. The name stays, because an attack has it too. */
+const PLAIN_ITEM = [
+	"name", "source", "type", "edition", "weapon", "weaponCategory", "property", "dmg1", "dmg2", "dmgType", "range", "armor", "ac",
+	"strength", "stealth", "weight", "value", "reqAttune", "age", "ammoType", "baseItem", "requires", "excludes",
+];
+/** A magic variant also has the words that it adds to the name. */
+const PLAIN_VARIANT = ["namePrefix", "nameSuffix", "nameRemove", "source"];
+const plainItem = ent => ({...only(ent, PLAIN_ITEM), entries: [], ...(ent.inherits ? {inherits: only(ent.inherits, PLAIN_VARIANT)} : {})});
 
 const idOf = {
 	classFeature: feature => classFeatureId({...feature.ref, name: feature.name, source: feature.source}),
 	subclassFeature: feature => subclassFeatureId({...feature.ref, name: feature.name, source: feature.source}),
 };
-const MAPS = {classFeature: "classFeatures", subclassFeature: "subclassFeatures", feat: "feats", optionalfeature: "optionalfeatures"};
+const MAPS = {
+	classFeature: "classFeatures", subclassFeature: "subclassFeatures", feat: "feats", optionalfeature: "optionalfeatures",
+	background: "backgrounds", item: "items", magicvariant: "magicvariants",
+};
+const WITHOUT = {item: plainItem, magicvariant: plainItem};
 
 /** `idx` with other entries in one of its maps. `changes` are pairs of a key and an entry. */
 const withEntries = (idx, map, changes) => ({...idx, [map]: new Map([...idx[map], ...changes])});
@@ -152,9 +166,9 @@ function withoutFeature (feature, idx) {
 	const map = MAPS[kind];
 	const key = idOf[kind]?.(feature) ?? entKey(feature.name, feature.source);
 	const ent = map && idx[map].get(key);
-	if (ent?.entries !== feature.entries) return [];
+	if (!ent || ![ent.entries, ent.inherits?.entries].includes(feature.entries)) return [];
 	const all = [[key, ent], ...sameAtOtherLevels(feature, kind, idx)];
-	return [{idx: withEntries(idx, map, all.map(([id, one]) => [id, emptied(one)]))}];
+	return [{idx: withEntries(idx, map, all.map(([id, one]) => [id, (WITHOUT[kind] || emptied)(one)]))}];
 }
 
 // ---------- Values that also come from elsewhere ----------
