@@ -3,6 +3,7 @@
 import {test, expect} from "@playwright/test";
 import {DEVICES, shoot} from "../helpers/shots.mjs";
 import {layoutProblems} from "../helpers/layout.mjs";
+import {openQrCode} from "../helpers/qr.mjs";
 
 const feat = source => ({name: `Feat of ${source}`, source, entries: ["A test."]});
 const brew = source => ({_meta: {sources: [{json: source, full: `Book ${source}`, abbreviation: source}]}, feat: [feat(source)]});
@@ -47,6 +48,10 @@ for (const [name, viewport] of Object.entries(DEVICES)) test(`a player prepares 
 	const link = await gm.getByLabel("Invite link").inputValue();
 	expect(await layoutProblems(gm)).toEqual([]);
 	await shoot(gm, `dm-${name}`);
+	await openQrCode(gm, link);
+	expect(await layoutProblems(gm)).toEqual([]);
+	await shoot(gm, `qr-${name}`);
+	await gm.keyboard.press("Escape");
 
 	const player = await visitor(browser, viewport, {repository: ["HBOpen"]});
 	await player.goto(link);

@@ -6,6 +6,7 @@ import {post, put} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {Confirm, Icon} from "../ui.jsx";
+import {InviteQr} from "./InviteQr.jsx";
 
 function onNetworkChange (changed) {
 	addEventListener("online", changed);
@@ -47,6 +48,7 @@ function InviteBox ({table, closed, hidden, busy, onShare, onRenew}) {
 	const t = useT();
 	const {toast} = useApp();
 	const url = inviteUrl(table.link);
+	const [code, setCode] = useState(false); // the dialog with the QR code
 	const copy = async e => {
 		const input = e.currentTarget.previousSibling;
 		try {
@@ -62,6 +64,7 @@ function InviteBox ({table, closed, hidden, busy, onShare, onRenew}) {
 		<div className="row">
 			<input type="text" readOnly className="grow" value={url} aria-label={t("table.invite")} onFocus={e => e.target.select()} />
 			<button type="button" className="btn btn-sm btn-primary" onClick={copy}>{t("table.copy")}</button>
+			<button type="button" className="btn btn-sm" onClick={() => setCode(true)}>{t("table.qr")}</button>
 			{table.state === "elsewhere" ? null : <button type="button" className="btn btn-sm" disabled={busy} onClick={onRenew}>{t("table.renew")}</button>}
 		</div>
 		<p className="small muted">{t(closed ? "table.linkClosed" : "table.openHint")} {t("table.address")}</p>
@@ -72,6 +75,7 @@ function InviteBox ({table, closed, hidden, busy, onShare, onRenew}) {
 			</label>
 			<div className="small muted">{t(`table.share.${table.sharing.on ? table.sharing.kind : "off"}`)}</div>
 		</> : null}
+		{code ? <InviteQr url={url} onClose={() => setCode(false)} /> : null}
 	</div>;
 }
 

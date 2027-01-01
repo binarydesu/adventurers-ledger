@@ -826,6 +826,10 @@ button.cond-chip { cursor: pointer; }
 .table-line__invite { margin-top: 8px; padding: 10px; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
 .table-line__invite p { margin: 6px 0; }
 .table-line__invite label.row { flex-wrap: nowrap; }
+.table-line__invite input.grow { flex-basis: 250px; }
+.invite-qr { text-align: center; }
+/* The code keeps its sharp edges, and fits in a low window. */
+.invite-qr img { width: min(100%, 420px, 60vh); height: auto; image-rendering: pixelated; }
 .party-bar { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
 .party-bar:empty { display: none; }
 .party-loot { margin-top: 14px; }

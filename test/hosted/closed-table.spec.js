@@ -2,6 +2,7 @@
 // homebrew from, so a new player needs nothing else.
 import {test, expect} from "@playwright/test";
 import {useBroker} from "./broker.mjs";
+import {openQrCode} from "../helpers/qr.mjs";
 
 const DATA = `http://127.0.0.1:${Number(process.env.E2E_PORT || 8096) + 1}/5etools/`;
 const FAR = "https://data.example/5etools/";
@@ -53,6 +54,8 @@ test("a new player takes the data and the homebrew from the link of a closed tab
 	await dm.locator(".party-nav").getByRole("link", {name: /^Group/}).click();
 	await dm.getByRole("button", {name: "Invite link"}).click();
 	const link = await dm.getByLabel("Invite link").inputValue();
+	await openQrCode(dm, link);
+	await dm.keyboard.press("Escape");
 
 	await player.goto(link);
 	await expect(player.getByTestId("dm-data")).toContainText(FAR, {timeout: 40_000});

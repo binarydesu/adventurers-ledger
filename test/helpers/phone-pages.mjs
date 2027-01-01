@@ -252,6 +252,7 @@ export const DIALOGS = {
 	"InitDialogs.jsx init.start": "initiative, start the fight",
 	"parts.jsx common.loading": "a dialog that does not load",
 	"ui.jsx common.delete": "delete a clock",
+	"InviteQr.jsx table.qr.title": "the QR code of an invite link",
 };
 
 /** Loads the file of a character on the page for a new one. */
