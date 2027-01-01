@@ -21,8 +21,25 @@ const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
 const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
 const withPeriods = text => text.replace(NO_PERIOD, ". ").replace(NO_SPACE, ". ");
 
+const MAX_KNOWN = 20000;
+/**
+ * The same function that remembers what it gave for a text. The sheet is calculated after every change, and its texts stay
+ * the same. The lists are frozen, because all callers get the same one. A full memory starts again, so it never grows.
+ */
+function remembered (read) {
+	const known = new Map();
+	return text => {
+		const before = known.get(text);
+		if (before) return before;
+		if (known.size >= MAX_KNOWN) known.clear();
+		const list = Object.freeze(read(text));
+		known.set(text, list);
+		return list;
+	};
+}
+
 /** The sentences of a text, without tags. */
-export const sentences = text => withPeriods(plainSigns(stripTags(text))).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+export const sentences = remembered(text => withPeriods(plainSigns(stripTags(text))).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean));
 
 /** Lower case, with one form of the apostrophe and of the space. */
 export const lowerWords = text => lc(plainSigns(text));
@@ -85,12 +102,16 @@ export const READING = {
 
 // ---------- From the entries to the sentences ----------
 
+const inWordsOf = ({tooLong, wording}) => text => sentences(text).flatMap(sentence => {
+	if (sentence.length <= MAX_SENTENCE) return wording(sentence);
+	return tooLong === "keep" ? [sentence] : [];
+});
+const readBy = new WeakMap();
+
 /** The sentences of one text in the words of a reader. `reading` is one of READING. */
-export function sentencesOf (text, {tooLong, wording}) {
-	return sentences(String(text)).flatMap(sentence => {
-		if (sentence.length <= MAX_SENTENCE) return wording(sentence);
-		return tooLong === "keep" ? [sentence] : [];
-	});
+export function sentencesOf (text, reading) {
+	if (!readBy.has(reading)) readBy.set(reading, remembered(inWordsOf(reading)));
+	return readBy.get(reading)(String(text));
 }
 
 /** The name of an entry without the period or the colon at its end. */
