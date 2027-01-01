@@ -2,6 +2,7 @@
 // value that the text promises, and that changes nothing on the sheet, is only text. The sheet tells it to the player,
 // and test/realdata/only-text.test.js counts it for all features of the data.
 import {evaluate} from "./evaluate.js";
+import {formValues} from "./form-values.js";
 import {unarmoredMovement} from "./class-table.js";
 import {classFeatureId, subclassFeatureId} from "./data-index.js";
 import {isMagicWeapon} from "./items.js";
@@ -69,6 +70,9 @@ const PROBES = [
 	{kinds: [medium, melee, isThrown, ranged], base: PROBE_SCORES},
 	{kinds: [magicMelee, ranged], base: WEAK_BODY},
 ];
+
+/** A Wild Shape form without values of its own, for what counts only in a form. */
+const PLAIN_FORM = {name: "Form", size: "M", ac: 10, speed: {walk: 30}, abil: [10, 10, 10, 10, 10, 10]};
 
 /** Some values count only in armor, without it, or with a weapon. So each probe has other equipment. */
 function probesOf (char, idx) {
@@ -189,11 +193,14 @@ export function createTextCheck (char, idx, more = {}) {
 	const alsoFrom = {...ALSO_FROM_OTHERS, ...more.alsoFrom};
 	const probes = probesOf(char, idx);
 	const results = [];
-	const resultOf = i => (results[i] ??= evaluate(probes[i], idx));
+	/** The last probe is the character in a form. Only a feature that speaks of forms needs it. */
+	const inForm = probes.push({...char, abilities: {method: "manual", base: PROBE_SCORES}}) - 1;
+	const evaluateProbe = (i, data) => evaluate(probes[i], data, i === inForm ? {form: PLAIN_FORM} : {});
+	const resultOf = i => (results[i] ??= evaluateProbe(i, idx));
 
 	/** The names of the facets that the feature changes, of one probe. */
 	const changesWithout = (variants, i) => variants.flatMap(({idx: less, facets}) => {
-		const changes = changesOf(facetsOf(resultOf(i), facetsRead), facetsOf(evaluate(probes[i], less), facetsRead));
+		const changes = changesOf(facetsOf(resultOf(i), facetsRead), facetsOf(evaluateProbe(i, less), facetsRead));
 		if (!facets) return changes;
 		return [...changes.filter(name => facets.includes(name)), ...(changes.includes(OPEN) ? PICKED_IN_SPECIES : [])];
 	});
@@ -203,7 +210,8 @@ export function createTextCheck (char, idx, more = {}) {
 		const isAlsoThere = ({kind, sentence}) => alsoFrom[kind]?.(resultOf(0).sheet, sentence, feature);
 		let missing = [...new Set(promises.filter(p => !isAlsoThere(p)).map(p => p.kind))];
 		let opens = false;
-		for (let i = 0; i < probes.length && missing.length && !(opens && untilOpen); i++) {
+		const count = formValues(feature) ? probes.length : inForm;
+		for (let i = 0; i < count && missing.length && !(opens && untilOpen); i++) {
 			const changes = new Set(changesWithout(variants, i));
 			opens ||= changes.has(OPEN);
 			missing = missing.filter(kind => !kinds[kind].facets.some(name => changes.has(name)));
