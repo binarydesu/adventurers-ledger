@@ -11,6 +11,7 @@ import {XpLine} from "../party/Levels.jsx";
 import {Icon} from "../ui.jsx";
 import {MoreMenu} from "./SheetTop.jsx";
 import {restTime} from "./RestDialog.jsx";
+import {NumbersDialog} from "./NumbersDialog.jsx";
 import {FoundryDialog, OfficialSheetDialog, SourcesDialog} from "./lazy-parts.js";
 
 /** Name, classes, rules version, party and experience points. */
@@ -44,13 +45,14 @@ function NameBlock ({C, setState}) {
  * The buttons of the sheet. `levelUp` lights up the button for the next level. `onRest(kind)` opens the dialog of a
  * rest, "short" or "long".
  */
-function SheetActions ({id, C, idx, setState, update, levelUp, onRest}) {
+function SheetActions ({id, C, shownSheet, idx, setState, update, levelUp, onRest}) {
 	const t = useT();
 	const {toast} = useApp();
 	const phone = usePhone();
 	const [official, setOfficial] = useState(false);
 	const [foundry, setFoundry] = useState(false);
 	const [sources, setSources] = useState(false);
+	const [numbers, setNumbers] = useState(false);
 	const {char, result, leveling, readOnly, canEditState} = C;
 	// How long the rests take, when the party plays with a variant for them.
 	const {rests} = C.policy.variants || {};
@@ -77,6 +79,7 @@ function SheetActions ({id, C, idx, setState, update, levelUp, onRest}) {
 					<Icon name={icon} /> {t(key)}
 				</button>)
 				: null}
+			<button type="button" aria-haspopup="dialog" onClick={() => setNumbers(true)}><Icon name="list" /> {t("why.title")}</button>
 			{readOnly ? null : <button type="button" onClick={() => navigate(`/c/${id}/plan`)}><Icon name="eye" /> {t("plan.button")}</button>}
 			{!readOnly && leveling.xp === null && leveling.ownXp && leveling.steps
 				? <button type="button" onClick={startXp}><Icon name="star" /> {t("levels.xpStart")}</button>
@@ -87,14 +90,15 @@ function SheetActions ({id, C, idx, setState, update, levelUp, onRest}) {
 			<button type="button" onClick={() => setOfficial(true)}><Icon name="sheet" /> {t("pdf.official.button")}</button>
 			<button type="button" onClick={() => setFoundry(true)}><Icon name="vtt" /> {t("sheet.exportFoundry")}</button>
 		</MoreMenu>
+		{numbers ? <NumbersDialog sheet={shownSheet} onClose={() => setNumbers(false)} /> : null}
 		{sources ? <SourcesDialog char={char} party={C.party} update={update} onClose={() => setSources(false)} /> : null}
 		{foundry ? <FoundryDialog char={char} result={result} idx={idx} onClose={() => setFoundry(false)} /> : null}
 		{official ? <OfficialSheetDialog char={char} result={result} idx={idx} onClose={() => setOfficial(false)} /> : null}
 	</div>;
 }
 
-/** `portraitSize` is smaller in a narrow window. */
-export function SheetHead ({id, C, idx, setState, update, portraitSize, levelUp, onRest}) {
+/** `shownSheet` has the values that the page shows, for example of a Wild Shape form. `portraitSize` is smaller in a narrow window. */
+export function SheetHead ({id, C, shownSheet, idx, setState, update, portraitSize, levelUp, onRest}) {
 	const t = useT();
 	const {char, readOnly} = C;
 	const {sheet} = C.result;
@@ -105,6 +109,6 @@ export function SheetHead ({id, C, idx, setState, update, portraitSize, levelUp,
 		{C.saving && !C.unsaved ? <span className="sheet-saving muted no-print">{t("common.saving")}</span> : null}
 		<PortraitPicker id={id} char={char} classes={classNames} species={sheet.species?.name} size={portraitSize} onChange={readOnly ? null : setPicture} />
 		<NameBlock C={C} setState={setState} />
-		<SheetActions id={id} C={C} idx={idx} setState={setState} update={update} levelUp={levelUp} onRest={onRest} />
+		<SheetActions id={id} C={C} shownSheet={shownSheet} idx={idx} setState={setState} update={update} levelUp={levelUp} onRest={onRest} />
 	</div>;
 }

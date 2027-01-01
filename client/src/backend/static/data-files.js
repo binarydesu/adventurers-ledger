@@ -43,7 +43,8 @@ async function transaction (store, mode, run) {
 
 /**
  * The data files of a 5etools copy in a ZIP file, still packed. The ZIP can have the whole site, with or without a
- * folder around it, or only the folder "data". The style sheet with the colors of the books comes with it. Other files, such as adventures and pictures, stay out.
+ * folder around it, or only the folder "data". The style sheet with the colors of the books comes with it. Other files,
+ * such as adventures and pictures, stay out.
  */
 export async function dataOfZip (blob) {
 	const entries = await listZip(blob);

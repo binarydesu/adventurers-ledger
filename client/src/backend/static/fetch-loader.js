@@ -32,7 +32,8 @@ export class FetchLoader {
 	whole = true;
 
 	/**
-	 * `skip` lists folders that count as empty and files that count as missing. `styles` is false for data without a site. `login` is {user, pass} for Basic Auth.
+	 * `skip` lists folders that count as empty and files that count as missing. `styles` is false for data
+	 * without a site. `login` is {user, pass} for Basic Auth.
 	 * The app keeps what it builds, so the browser asks the host each time whether its own copy of a file is still the
 	 * newest. `fresh` is for a build in the background. Nobody keeps it when a file is missing, so it stops at the first
 	 * one that does not load.

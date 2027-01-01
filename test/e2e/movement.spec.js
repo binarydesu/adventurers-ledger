@@ -4,6 +4,7 @@ import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, noSideScrollNow, page, saved} from "../helpers/flows.mjs";
 import {tightText} from "../helpers/layout.mjs";
+import {openNumbers} from "../helpers/phone-pages.mjs";
 
 flow();
 
@@ -87,7 +88,7 @@ for (const ruleset of RULESETS) {
 		await expect(onYou).toContainText("Prone");
 		await expect(page.locator(".hp-box")).not.toContainText("Current hit points: 15");
 
-		await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+		await openNumbers(page);
 		const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 		await expect(numbers).toContainText("Half cover +2");
 		await numbers.getByRole("button", {name: "Done"}).click();

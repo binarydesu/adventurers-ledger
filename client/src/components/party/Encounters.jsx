@@ -1,6 +1,7 @@
 // The encounter planner of the DM: monsters against the group, how hard the fight is, suggestions, a note and
 // loot. Only the DM sees it. The rules are in shared/engine/encounter.js.
 import {useEffect, useState} from "react";
+import {siteEncounters} from "@backend";
 import {post} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
@@ -9,6 +10,7 @@ import {AwardDialog} from "./Levels.jsx";
 import {Confirm, NoList, Spinner} from "../ui.jsx";
 import {MonsterModal} from "../MonsterStat.jsx";
 import {useTokens} from "../Token.jsx";
+import {BestiaryLists} from "./BestiaryLists.jsx";
 import {EncounterCard} from "./EncounterCard.jsx";
 import {AddMonsters} from "./EncounterMonsters.jsx";
 import {withFacts} from "./encounter-monsters.js";
@@ -39,6 +41,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 	const [joining, setJoining] = useState(null); // the encounter that waits for a yes, because a fight runs
 	const [sending, setSending] = useState(false);
 	const [award, setAward] = useState(null);
+	const [fromSite, setFromSite] = useState(false); // the lists of the 5etools site are open
 
 	const loading = !failed && !error && (!list || !tables || !entries);
 	useEffect(() => {
@@ -58,6 +61,14 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 	}
 	if (loading) return <p><Spinner label={t("common.loading")} /></p>;
 
+	/** Make an encounter from a monster list of the 5etools site. */
+	const take = async (title, monsters) => {
+		const made = await data.create(title);
+		if (!made) return;
+		setFromSite(false);
+		setOpen(o => ({...o, [made.id]: true}));
+		await save(made.id, () => ({monsters}));
+	};
 	const create = async e => {
 		e.preventDefault();
 		if (!name.trim()) return;
@@ -120,12 +131,14 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 				<input type="text" maxLength={80} required placeholder={t("enc.newPlaceholder")} aria-label={t("enc.newName")} value={name}
 					onChange={e => setName(e.target.value)} className="grow" />
 				<button className="btn btn-sm btn-primary">{t("enc.create")}</button>
+				{siteEncounters ? <button type="button" className="btn btn-sm" onClick={() => setFromSite(true)}>{t("enc.fromBestiary")}</button> : null}
 			</form>
 			{list.length ? list.map(card) : <p className="small muted">{t("enc.empty")}</p>}
 			<p className="small muted enc__credit">{t("enc.credit")}</p>
 		</div>
 		{editing ? <AddMonsters encounter={editing} monsters={editing.monsters.map(m => withFacts(m, byKey, npcById))} npcs={npcs}
 			onAdd={m => data.addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
+		{fromSite ? <BestiaryLists byKey={byKey} onTake={take} onClose={() => setFromSite(false)} /> : null}
 		{reading ? <MonsterModal k={reading.k} npcId={reading.npcId} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}
 		{joining ? <Confirm action={t("enc.toInitiative")} message={t("enc.fightRuns", {name: joining.name})} onNo={() => setJoining(null)} onYes={() => {

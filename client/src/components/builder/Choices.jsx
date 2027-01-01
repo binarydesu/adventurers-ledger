@@ -11,25 +11,19 @@ import {fitsCaps, answer, fill, rootOf} from "@shared/engine/decisions.js";
 import {ruleOf} from "@shared/engine/rule-text.js";
 import {prerequisiteText} from "@shared/prerequisite.js";
 import {ABILITIES, capital, summarizeEntries} from "@shared/util.js";
-import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
+import {getAnyItem} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../../lib/format.js";
 import {inOrder} from "../../lib/builder-steps.js";
 import {sourceText} from "../../lib/source-text.js";
-import {
-	FilterList, featColumns, featFilterDefs, featRow, optionalFeatureColumns, optionalFeatureFilterDefs, optionalFeatureRow,
-	spellColumns, spellFilterDefs, spellRow
-} from "../FilterList.jsx";
+import {isMixedGain} from "@shared/engine/gains.js";
+import {kindsOf} from "../../lib/kind-slots.js";
+import {KindSlots, SlotSelect} from "./SlotSelect.jsx";
+import {optionGroups, optLabel} from "./option-labels.js";
+import {FilterList} from "../FilterList.jsx";
+import {LIST_KINDS, chosenName, listOf, lookupEntity, subclassEntries} from "./entity-lists.js";
 
 // Lists with more options than this use the 5etools-style filter list instead of buttons.
 const LIST_THRESHOLD = 12;
-const LIST_KINDS = new Set(["spell", "feat", "optionalfeature"]);
-
-function lookupEntity (idx, kind, key) {
-	if (kind === "spell") return idx.spells.get(key);
-	if (kind === "feat") return idx.feats.get(key);
-	if (kind === "optionalfeature") return idx.optionalfeatures.get(key);
-	return null;
-}
 
 /** The sign behind an option whose prerequisites the character does not meet. */
 const UNMET_SIGN = "⚠";
@@ -61,11 +55,12 @@ function UnmetNote ({decision}) {
 	return missing.length ? <p className="choice__help text-warning">{t("choice.unmet", {list: missing.join("; ")})}</p> : null;
 }
 
-/** Spells, feats or optional features in a sortable, filterable list (search, filters, details). */
+/** Spells, feats, backgrounds and such in a sortable, filterable list (search, filters, details). */
 export function EntityPickList ({options, unmet, value, limit, onToggle, kind, hideButton}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const k = options.find(o => o.entity?.kind)?.entity.kind || kind;
+	const list = listOf(k);
 	const rows = useMemo(() => options.map(o => {
 		const sign = unmet?.includes(o.value) ? <UnmetSign /> : null;
 		const ent = lookupEntity(idx, o.entity?.kind || k, o.entity?.key || o.value);
@@ -73,13 +68,11 @@ export function EntityPickList ({options, unmet, value, limit, onToggle, kind, h
 			key: o.value, name: o.label, values: {source: o.source || ""}, cells: {name: optLabel(o, t), source: o.source || ""},
 			sort: {name: o.label, source: o.source || ""}
 		};
-		const row = k === "spell" ? spellRow(ent, o.value) : k === "feat" ? featRow(ent, o.value) : optionalFeatureRow(ent, o.value);
-		return {...row, cells: {...row.cells, name: <>{optLabel(o, t)}{sign}{o.hint ? <span className="small muted"> ({o.hint})</span> : null}</>}};
+		const row = listOf(o.entity?.kind || k).row(ent, o.value, o);
+		return {...row, cells: {...row.cells, name: <>{row.cells.name}{sign}{o.hint ? <span className="small muted"> ({o.hint})</span> : null}</>}};
 	}), [options, unmet, idx, k, t]);
-	const filters = useMemo(() => (k === "spell" ? spellFilterDefs(rows, t) : k === "feat"
-		? featFilterDefs(rows, t)
-		: optionalFeatureFilterDefs(rows, t)), [rows, k, t]);
-	const columns = k === "spell" ? spellColumns(t) : k === "feat" ? featColumns(t) : optionalFeatureColumns(t);
+	const filters = useMemo(() => list.filters(rows, t), [rows, list, t]);
+	const columns = list.columns(t);
 	const full = value.length >= limit;
 	return <>
 		<UnmetLegend unmet={unmet} />
@@ -105,7 +98,7 @@ function ChosenAndList ({options, unmet, value, limit, onToggle, kind, startOpen
 			<div className="chips grow">{value.length ? value.map(v => {
 				const o = options.find(x => x.value === v);
 				return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => onToggle(v)}>
-					{o ? optLabel(o, t) : v}{" "}
+					{o ? chosenName(o, t) : v}{" "}
 					{"✕"}
 				</button>;
 			}) : <span className="small muted">{t("filter.nothingChosen")}</span>}</div>
@@ -139,11 +132,11 @@ function EntityChoice ({choice, folded, onSet}) {
 	const current = choice.value;
 	const lists = {subclass: idx.subclasses, subrace: idx.subraces, race: idx.races};
 	const lookup = key => (lists[choice.kind] || idx.feats).get(key);
-	if (choice.kind === "feat" && choice.options.length > LIST_THRESHOLD) {
-		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={current ? [current] : []} limit={1} kind="feat"
+	if (LIST_KINDS.has(choice.kind) && choice.options.length > LIST_THRESHOLD) {
+		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={current ? [current] : []} limit={1} kind={choice.kind}
 			startOpen={!current && !folded} onToggle={v => onSet(v === current ? null : v)} />;
 	}
-	const variants = (choice.kind === "race" || choice.kind === "subrace") && choice.options.length <= LIST_THRESHOLD;
+	const variants = choice.kind === "race" || choice.kind === "subrace";
 	const label = t(choice.labelKey, choice.params);
 	const pick = value => onSet(value === current && choice.optional ? null : value);
 	/** A few variants of a species are buttons. */
@@ -167,31 +160,6 @@ function EntityChoice ({choice, folded, onSet}) {
 	</div>;
 }
 
-function subclassEntries (idx, sc) {
-	const out = [];
-	for (const ref of sc.subclassFeatures || []) {
-		const f = getSubclassFeature(idx, ref);
-		if (f) out.push({type: "entries", name: `Level ${f.level}: ${f.name}`, entries: f.entries || []});
-	}
-	return out;
-}
-
-const GROUPS = ["skill", "tool", "standard", "exotic", "rare", "other", "homebrew"];
-
-/**
- * The options in their parts, such as standard and rare languages: [{id, label, options, source}]. One part needs no
- * label. `source` is the book of more than half of the options of a part with a label. The others name their own book.
- */
-function optionGroups (options, t) {
-	const groups = GROUPS.map(id => ({id, options: options.filter(o => o.group === id)})).filter(g => g.options.length);
-	if (groups.length < 2) return [{id: "all", label: null, options}];
-	const mainBook = list => list.map(o => o.source).find(s => list.filter(o => o.source === s).length * 2 > list.length) || null;
-	return groups.map(g => ({
-		...g, source: mainBook(g.options),
-		label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})
-	}));
-}
-
 function PickChoice ({choice, folded, onSet}) {
 	const t = useT();
 	const {idx} = useApp();
@@ -209,24 +177,15 @@ function PickChoice ({choice, folded, onSet}) {
 				else if (value.length < count) onSet([...value, v]);
 			}} />;
 	}
+	if (isMixedGain(choice) && kindsOf(choice.options).length > 1) return <KindSlots choice={choice} known={known} onSet={onSet} />;
 	if (choice.options.length - homebrew > 30) {
 		const slots = Array.from({length: count}, (_, i) => value[i] || "");
-		return <div className="row">{slots.map((v, i) => <select key={i} value={v} onChange={e => {
-			const next = [...slots];
-			next[i] = e.target.value;
-			onSet(next.filter(Boolean));
-		}} aria-label={`${t(choice.labelKey, choice.params)} ${i + 1}`}>
-			<option value="">{"—"}</option>
-			{groups.map(g => {
-				const list = g.options.map(o => <option key={o.value} value={o.value} title={o.summary || undefined}
-					disabled={o.value !== v && (slots.includes(o.value) || known.has(o.value))}>
-					{known.has(o.value) ? "\u2713 " : ""}
-					{optLabel(o, t)}
-					{o.source ? ` (${sourceText(idx, o.source)})` : ""}
-				</option>);
-				return g.label ? <optgroup key={g.id} label={g.label}>{list}</optgroup> : list;
-			})}
-		</select>)}</div>;
+		return <div className="row">{slots.map((v, i) => <SlotSelect key={i} value={v} options={choice.options} taken={slots} known={known}
+			label={`${t(choice.labelKey, choice.params)} ${i + 1}`} onPick={picked => {
+				const next = [...slots];
+				next[i] = picked;
+				onSet(next.filter(Boolean));
+			}} />)}</div>;
 	}
 	const chips = g => g.options.map(o => {
 		const on = value.includes(o.value);
@@ -245,6 +204,16 @@ function PickChoice ({choice, folded, onSet}) {
 		<div className={`chips${count === 1 && value.length ? " chips--one" : ""}`} role={g.label ? "group" : undefined}
 			aria-labelledby={g.label ? `${labels}-${g.id}` : undefined}>{chips(g)}</div>
 	</Fragment>);
+}
+
+/** A text that the player writes, such as a language whose name the app cannot read. */
+function NameChoice ({choice, onSet}) {
+	const t = useT();
+	return <>
+		<p className="choice__help muted">{t("choice.languageNameHelp", {name: choice.origin?.name})}</p>
+		<input type="text" value={choice.value || ""} maxLength={choice.maxLength} aria-label={t(choice.labelKey)}
+			onChange={e => onSet(e.target.value || null)} />
+	</>;
 }
 
 function AbilityChoice ({choice, onSet}) {
@@ -350,8 +319,8 @@ function OptionSummaries ({choice}) {
 	const opts = (choice.options || []).filter(o => o.summary);
 	if (!opts.length) return null;
 	const chosen = new Set((Array.isArray(choice.value) ? choice.value : [choice.value]).map(String));
-	// Few options: show all, so the player can compare. Many: only the chosen ones.
-	const shown = opts.length <= 4 ? opts : opts.filter(o => chosen.has(String(o.value)));
+	// Few options: show all, so the player can compare. Many, or beside skills and languages: only the chosen ones.
+	const shown = opts.length <= 4 && !isMixedGain(choice) ? opts : opts.filter(o => chosen.has(String(o.value)));
 	if (!shown.length) return null;
 	return <dl className="choice__options">{shown.map(o => <div key={o.value} className={chosen.has(String(o.value)) ? "on" : ""}>
 		<dt>{optLabel(o, t)}{o.itemKey ? <button type="button" className="plain-btn" aria-label={`${t("common.details")}: ${o.label}`} onClick={() => {
@@ -442,6 +411,7 @@ export function ChoiceCard ({choice, way = null, rule = null, folded = false, ch
 	else if (choice.type === "entity") body = <EntityChoice choice={choice} folded={folded} onSet={onSet} />;
 	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
+	else if (choice.type === "name") body = <NameChoice choice={choice} onSet={onSet} />;
 	else return null;
 	return <div className={`choice${choice.missing ? " missing" : ""}${choice.help?.optional ? " choice--optional" : ""}`} data-choice={choice.id}>
 		<div className="choice__head">
@@ -581,13 +551,6 @@ export function PoolCard ({pool, rule = null, folded = false, char, onChange, so
 		</div> : null}
 		<RuleFold rule={rule} />
 	</div>;
-}
-
-/** Option text: translated when the engine gives a key (skills, sizes), else the data name. */
-export function optLabel (o, t) {
-	const label = o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
-	// Data and homebrew can have a name with a small first letter. Only the display changes.
-	return label && capital(label);
 }
 
 /** The decisions that show a list with search and filters. */

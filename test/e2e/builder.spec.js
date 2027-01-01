@@ -749,3 +749,76 @@ test("builder: one click on \"Randomize\" answers the way to increase the abilit
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await expect(box).not.toHaveClass(/missing/);
 });
+
+test("equipment: a weapon with several reload numbers is one entry, with the number beside it", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Repeater");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await pickFromList("Barbarian");
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await page.getByRole("button", {name: "Option B"}).click();
+	const weapon = page.getByRole("combobox", {name: "simple weapon"});
+	await expect(weapon.locator("option", {hasText: "Test Repeater"})).toHaveText(["Test Repeater"]);
+	await expect(page.getByRole("combobox", {name: "Reload of Test Repeater"})).toHaveCount(0);
+	await weapon.selectOption({label: "Test Repeater"});
+	const reload = page.getByRole("combobox", {name: "Reload of Test Repeater"});
+	await expect(reload).toHaveValue("test repeater (2)|ts1");
+	await reload.selectOption({label: "Reload 3"});
+	await expect(weapon).toHaveValue("test repeater (3)|ts1");
+	for (const [name, device] of Object.entries(DEVICES)) {
+		await page.setViewportSize(device);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+		await reload.scrollIntoViewIfNeeded();
+		await shoot(page, `equipment-reload-${name}`);
+	}
+	await page.setViewportSize(DEVICES.computer);
+});
+
+test("2014 custom background: the kind comes first, and a long list of features has search and filters", async () => {
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		bundle.background.push({name: "Custom Background", source: "PHB", edition: "classic", skillProficiencies: [{any: 2}], entries: ["Invented."]});
+		const feature = name => ({type: "entries", name: `Feature: ${name}`, entries: ["Invented."]});
+		for (let n = 1; n <= 14; ++n) {
+			bundle.background.push({name: `Past ${n}`, source: "TS1", edition: "classic", entries: [feature(`Knack ${n}`)]});
+		}
+		bundle.item.push({name: "Old Lute", source: "TS1", edition: "classic", type: "INS", rarity: "none", entries: ["A lute for old songs."]});
+		await route.fulfill({response, json: bundle});
+	});
+	await page.goto("/#/new");
+	await page.reload();
+	await page.fill("#nc-name", "Two Steps");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Custom Background");
+
+	const mixed = page.locator("[data-choice='bg:stl:0']");
+	await expect(mixed).toContainText("Tools or languages (choose 2)");
+	const kind = mixed.getByLabel(/2: type$/);
+	const value = mixed.getByLabel("Tools or languages (choose 2) 2", {exact: true});
+	await expect(kind.locator("option")).toHaveText(["Type", "Tool", "Language"]);
+	await expect(value).toBeDisabled();
+	// The second slot stays the second one while the first is empty.
+	await kind.selectOption("tool");
+	await value.selectOption({label: "Old Lute"});
+	await expect(value).toHaveValue("tool:old lute");
+	await expect(mixed.locator(".choice__options")).toContainText("A lute for old songs.");
+	await expect(mixed.getByText("Open", {exact: true})).toBeVisible();
+	await mixed.getByLabel(/1: type$/).selectOption("language");
+	await mixed.getByLabel("Tools or languages (choose 2) 1", {exact: true}).selectOption({index: 1});
+	await expect(mixed.getByText("Open", {exact: true})).toHaveCount(0);
+	// Another kind empties the slot.
+	await kind.selectOption("language");
+	await expect(value).toHaveValue("");
+	await expect(mixed.getByText("Open", {exact: true})).toBeVisible();
+
+	const features = page.locator("[data-choice='bg:featureFrom']");
+	await features.getByRole("searchbox").fill("Knack 7");
+	const row = features.getByRole("row", {name: /Knack 7/});
+	await expect(row).toContainText("Past 7");
+	await row.getByRole("button", {name: "Select"}).click();
+	await expect(features.locator(".chip")).toContainText("Knack 7 (Past 7)");
+});

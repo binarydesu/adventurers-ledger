@@ -13,6 +13,12 @@ export const TABLETS = [820, 1024];
 /** "a phone of 320 px" or "a tablet of 820 px", for the name of a test. */
 export const device = width => `a ${TABLETS.includes(width) ? "tablet" : "phone"} of ${width} px`;
 /** Opens a part that a narrow window hides behind this button. A wider one shows the part at once, so it has no such button. */
+/** Opens "Where the numbers come from" in the menu of the sheet. A phone has a second menu "More" at the top. */
+export async function openNumbers (page) {
+	await page.locator(".sheet-actions").getByRole("button", {name: "More"}).click();
+	await page.getByRole("button", {name: "Where the numbers come from"}).click();
+}
+
 export async function openOnPhone (page, button, upTo = 800) {
 	if (page.viewportSize().width <= upTo) await button.click();
 	else await expect(button).toHaveCount(0);
@@ -190,6 +196,7 @@ const blocklist = {fileType: "content-blocklist", moduleVersion: "3.15.6-test", 
 export const DIALOGS = {
 	"ActionPicker.jsx sheet.actions.choose": "choose actions",
 	"ActionRows.jsx sp.name": "a spell from a small button",
+	"BestiaryLists.jsx enc.bestiary.title": "encounter, lists of the Bestiary",
 	"BackupPanel.jsx backup.confirmTitle": "admin, restore a backup",
 	"BlocklistImport.jsx content.import": "import a blocklist",
 	"BrewSelection.jsx brew.delete.title": "delete homebrew files",
@@ -233,6 +240,7 @@ export const DIALOGS = {
 	"SidekickDialog.jsx side.back.title": "sidekick, nine levels",
 	"SourcePicker.jsx party.sources": "sources of a character in a party",
 	"SourcePicker.jsx party.sources 2": "sources dialog",
+	"SplitDialog.jsx stack.splitTitle": "split a stack",
 	"SpellScroll.jsx scroll.copyTitle": "copy a scroll into the spellbook",
 	"SpellScroll.jsx scroll.pickTitle": "scroll, choose the spell",
 	"SpellsTab.jsx bookTitle(book, t)": "spellbook",
@@ -288,6 +296,9 @@ export async function walkDialogs (page, check, app) {
 	await dialog.getByRole("button", {name: "+ Add an ability"}).click();
 	await dialog.getByLabel("Charges", {exact: true}).fill("x");
 	await seen("own item with rules");
+	await close();
+	await items.getByRole("button", {name: "Split Dagger"}).click();
+	await seen("split a stack");
 	await close();
 	await items.getByRole("button", {name: "Dagger", exact: true}).click();
 	await seen("an entry of the data");
@@ -471,7 +482,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(durations.getByRole("combobox").first()).toBeVisible();
 	await check("how long the things on a character last");
 	await durations.getByRole("button", {name: "Done"}).click();
-	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+	await openNumbers(page);
 	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 	await expect(numbers.getByText("Exhaustion 2").first()).toBeVisible();
 	await check("where the numbers come from");
@@ -688,11 +699,13 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
-	await page.getByRole("button", {name: /^Dice/}).first().click();
-	await page.locator(".dice-panel").getByLabel("Secret").check();
-	await expect(page.locator(".dice-panel").getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	// As a page of a 5etools site, the app uses the dice roller of the site. On a tablet, the roll has opened it, and a click would close it.
+	if (!await page.locator(".rollbox").isVisible()) await page.getByRole("button", {name: /^Dice/}).first().click();
+	const dice = page.locator(".dice-panel, .rollbox");
+	await dice.getByLabel("Secret").check();
+	await expect(dice.getByRole("button", {name: /^Show to the players/})).toBeVisible();
 	await check("dice log with a secret roll");
-	await page.locator(".dice-panel").getByLabel("Secret").uncheck();
+	await dice.getByLabel("Secret").uncheck();
 	await page.goto(party);
 	await expect(page.locator(".roll-log").getByRole("button", {name: /^Show to the players/})).toBeVisible();
 	await check("party, group with a secret roll");

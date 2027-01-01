@@ -159,6 +159,8 @@ html.night .field-error { color: #ff8a80; }
 /* What is always true about the storage stands below the characters as plain text. A box is only for a message. */
 .roster-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--c-border); }
 .roster-foot:empty { display: none; }
+.site-manage { margin-top: 8px; gap: 8px; }
+@media (max-width: 600px) { .site-manage > span { flex: 1 0 100%; } }
 .local-backup, .site-content, .trash { font-size: 13px; color: var(--c-muted); }
 .state-offer__lists { max-height: 300px; overflow: auto; overflow-wrap: anywhere; }
 .state-offer ul { margin: 2px 0 6px; padding-left: 22px; }
@@ -259,6 +261,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .spell-cell > .rd__ref { margin: -4px 0; padding: 4px 0; }
 .rd__number { font-weight: 700; white-space: nowrap; }
 .rd__roller:hover, .rd__ref:hover { text-decoration: underline; }
+.rd__ref--site, .rd__ref--site:hover { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rd__creature { font-style: italic; }
 .rd__image img { max-width: 100%; max-height: 420px; border-radius: 3px; }
 .rd__image figcaption { font-size: 12px; color: var(--c-muted); }
@@ -688,6 +691,13 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-rules__line > input { flex: 0 1 64px; min-width: 0; }
 .item-rules__line > .plain-btn { flex: none; }
 .item-rules__line > select { flex: 1 1 60px; min-width: 0; }
+/* The folded part "Magic version" below the list of "Add item". */
+.variant-adder { margin-top: 10px; }
+.variant-adder > summary { width: fit-content; min-height: 24px; cursor: pointer; }
+.variant-adder > p { margin: 2px 0 8px; }
+.variant-adder > .item-dialog__row { align-items: flex-end; }
+.variant-adder > .item-dialog__row > .item-dialog__field { flex-basis: 180px; margin-bottom: 6px; }
+.variant-adder > .item-dialog__row > .btn { margin-bottom: 6px; }
 .item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .item-dialog__check input { flex: none; margin: 0; }
 .save-conflicts { display: flex; gap: 8px; align-items: flex-start; }
@@ -980,6 +990,7 @@ body:has(.fight-line) .dice-panel { bottom: 58px; }
 .dice-panel { position: fixed; right: 12px; bottom: 12px; width: 320px; max-height: 60vh; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); display: flex; flex-direction: column; z-index: 40; }
 /* With the panel open, the end of the page can scroll out from under it. */
 main:has(~ .dice-panel) { padding-bottom: 62vh; }
+main:has(~ .dice-room) { padding-bottom: 350px; } /* the dice roller of a 5etools site, see site.css */
 main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 main:has(~ .dice-panel--last .roll__text) { padding-bottom: 290px; }
 .dice-panel__head { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--c-border); background: var(--c-bg-alt); }
@@ -1317,6 +1328,7 @@ select.frange__end { width: 96px; }
 .school--I { color: #1767b0; } .school--N { color: #6a12c0; } .school--T { color: #a89c00; } .school--V { color: #b01111; }
 html.night .school--A { color: #4cd96a; } html.night .school--C { color: #ff6b94; } html.night .school--D { color: #4fd8dd; } html.night .school--E { color: #ff6fd0; }
 html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff; } html.night .school--T { color: #e6d94a; } html.night .school--V { color: #ff6a66; }
+.flist__wait { margin: 0; }
 .flist__body { display: block; }
 .flist__table-wrap { container: flisttable / inline-size; max-height: 60vh; overflow: auto; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
 .flist__table { margin: 0; }
@@ -1380,6 +1392,12 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .tag-off { margin-left: 8px; background: var(--c-border, #888); color: var(--c-text, inherit); }
 .row--off .brew-name b { opacity: .6; }
 .tag-optional { background: var(--c-bg-alt); color: var(--c-text); border: 1px solid var(--c-border); }
+/* One row for each pick between kinds: the kind, then the value. */
+.kind-slots { display: grid; gap: 6px; }
+.kind-slot { display: flex; gap: 6px; }
+.kind-slot > select { min-width: 0; }
+.kind-slot > .kind-slot__kind { flex: 0 0 8.5em; }
+.kind-slot > select:last-child { flex: 0 1 28em; }
 .choice__help { font-size: 13px; margin: 2px 0 6px; }
 .choice__help p { margin: 0 0 4px; }
 .unmet-sign { margin-left: 5px; }
@@ -1690,6 +1708,9 @@ html.night .clock--full { --clock-on: #eba75a; }
 .enc-suggest__what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .enc-suggest__what .rd__ref { text-align: left; }
 .enc-note textarea { display: block; width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.bestiary-lists { margin: 0; padding: 0; list-style: none; }
+.bestiary-list { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--c-border); overflow-wrap: anywhere; }
+.bestiary-list > .btn { flex: none; }
 .enc__credit { margin: 12px 0 0; }
 @media (max-width: 520px) {
 	.enc-monsters__cr { width: 42px; }

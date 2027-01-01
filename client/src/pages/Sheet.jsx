@@ -205,8 +205,9 @@ export function SheetPage ({id}) {
 		}
 	};
 	return <FavoritesProvider char={char} change={ownChange}><div>
-		<SheetHead id={id} C={C} idx={idx} setState={setState} update={update} portraitSize={narrow ? 56 : 92} levelUp={levelUp} onRest={setRestKind} />
-		<RollModeBar sheet={sheet} mode={rollMode} onMode={setRollMode} conditions={sheet.rollMods.some(m => m.source === "condition")}
+		<SheetHead id={id} C={C} shownSheet={sheet} idx={idx} setState={setState} update={update} portraitSize={narrow ? 56 : 92}
+			levelUp={levelUp} onRest={setRestKind} />
+		<RollModeBar mode={rollMode} onMode={setRollMode} conditions={sheet.rollMods.some(m => m.source === "condition")}
 			ignoreConditions={ignoreConditions} onIgnoreConditions={setIgnoreConditions} />
 		<SaveConflicts C={C} />
 		<BlockedParts key={`blocked-${id}`} id={id} char={char} party={C.party} />

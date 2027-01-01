@@ -9,7 +9,7 @@ const fixDice = page => page.addInitScript(() => {
 	crypto.getRandomValues = list => (list instanceof Uint32Array ? list.fill(19) : random(list));
 });
 const critical = (scope, text) => scope.getByRole("button", {name: text});
-const lastRoll = page => page.locator(".dice-panel .roll").first();
+const lastRoll = page => page.locator(".rollbox .ledger-roll").last();
 
 for (const ruleset of ["2014", "2024"]) {
 	test(`the rule of the party counts for the hero and the monster in a running fight (${ruleset})`, async ({browser}) => {

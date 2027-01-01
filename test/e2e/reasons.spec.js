@@ -2,6 +2,7 @@
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, noSideScrollNow, page} from "../helpers/flows.mjs";
+import {openNumbers} from "../helpers/phone-pages.mjs";
 
 flow();
 
@@ -58,7 +59,7 @@ for (const ruleset of ["2014", "2024"]) {
 		await expect(page.locator(".skills-panel")).toContainText("Vulnerabilities: Fire (Barkling)");
 		await noSideScrollNow();
 
-		await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+		await openNumbers(page);
 		await expect(numbers()).toContainText("Poisoned (immune): no effect, because of Leaf Amulet");
 		const save = numbers().locator(".number-row", {hasText: "Dexterity"}).filter({hasText: "Leaf Ring +1"}).first();
 		await expect(save).toContainText(ruleset === "2024" ? "Dexterity +2, Leaf Ring +1, Exhaustion 1 −2" : "Dexterity +2, Leaf Ring +1");

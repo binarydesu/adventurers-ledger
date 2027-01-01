@@ -2,6 +2,7 @@
 // Never uses innerHTML: all data (including homebrew) is rendered as text nodes.
 import {DataImage} from "./DataImage.jsx";
 import {Fragment, createContext, useContext, useEffect, useMemo, useRef, useState} from "react";
+import {EntryRef, PageRef, SiteRef, inSite} from "./SiteRefs.jsx";
 import {DieIcon} from "./ui.jsx";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
@@ -112,8 +113,8 @@ function Tag ({tag, body, ctx}) {
 		case "classFeature": case "subclassFeature": {
 			const f = tag === "classFeature" ? getClassFeature(idx, body) : getSubclassFeature(idx, body);
 			return f
-				? <button type="button" className="rd__ref"
-					onClick={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret, about: ctx?.about})}>{text}</button>
+				? <EntryRef tag={tag} body={body}
+					onOpen={() => setPopover({kind: "feature", entity: f, secret: ctx?.secret, about: ctx?.about})}>{text}</EntryRef>
 				: <span>{text}</span>;
 		}
 		default: {
@@ -121,17 +122,15 @@ function Tag ({tag, body, ctx}) {
 			if (kind && idx) {
 				const {key} = tagEntry(tag, body);
 				const ent = getEntity(idx, kind, key) || (kind === "item" ? idx.baseitems.get(key) : null);
-				if (ent) return <button type="button" className="rd__ref" onClick={e => {
-					e.stopPropagation();
-					setPopover({kind, entity: ent, secret: ctx?.secret});
-				}}>{text}</button>;
+				if (ent) return <EntryRef tag={tag} body={body} onOpen={() => setPopover({kind, entity: ent, secret: ctx?.secret})}>{text}</EntryRef>;
 			}
 			const page = kind === "spell" && ctx?.own ? null : FIVETOOLS_PAGES[tag];
 			const base = session?.fivetoolsUrl;
 			if (page && base) {
 				const href = siteLink(base, page, tagEntry(tag, body));
-				if (href) return <a href={href} target="_blank" rel="noopener noreferrer">{text}</a>;
+				if (href) return <PageRef tag={tag} body={body} href={href}>{text}</PageRef>;
 			}
+			if (inSite(tag, body)) return <SiteRef tag={tag} body={body} name={text}>{text}</SiteRef>;
 			return <span className={tag === "creature" ? "rd__creature" : undefined}>{text}</span>;
 		}
 	}

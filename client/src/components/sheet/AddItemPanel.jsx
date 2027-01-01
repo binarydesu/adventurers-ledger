@@ -6,31 +6,46 @@ import {sourceText} from "../../lib/source-text.js";
 import {entKey} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {MAX_ENTRIES, unpackNew} from "@shared/engine/packs.js";
-import {baseItemsFor} from "@shared/engine/items.js";
+import {baseItemsFor, variantName} from "@shared/engine/items.js";
+import {basesFor} from "@shared/engine/loot-generator.js";
 import {fitsRuleset} from "@shared/engine/rules-version.js";
 import {variantKey} from "@shared/engine/data-index.js";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../FilterList.jsx";
 import {EntityView} from "../EntityView.jsx";
 
-/** A magic variant, such as "+1 Weapon", on a base item. */
-function VariantAdder ({variant, setVariant, inv, setInv, idx, variants, allItems}) {
+/**
+ * A magic version of a common item, such as "+1 Weapon" on a longsword. It stays folded, because few players need it.
+ * After the choice of the magic, the second list has only the items that it fits.
+ */
+function VariantAdder ({variant, setVariant, inv, setInv, idx, ruleset, variants, onAdded}) {
 	const t = useT();
-	const bases = allItems.filter(i => idx.baseitems.has(entKey(i.name, i.source)) && (i.weapon || i.armor || i.ac));
+	const chosen = idx.magicvariants.get(variant.v);
+	const bases = useMemo(() => (chosen ? basesFor(idx, chosen, ruleset) : []), [idx, chosen, ruleset]);
 	const add = () => {
+		const base = idx.baseitems.get(variant.base);
 		setInv([...inv, {id: newItemId(), variant: variant.v, base: variant.base, qty: 1, equipped: false, attuned: false}]);
+		onAdded(variantName(base, chosen));
 		setVariant({v: "", base: ""});
 	};
-	return <div className="row mt">
-		<select value={variant.v} onChange={e => setVariant({...variant, v: e.target.value})} aria-label={t("sheet.magicVariant")}>
-			<option value="">{t("sheet.magicVariant")}</option>
-			{variants.map(v => <option key={variantKey(v)} value={variantKey(v)}>{v.name}</option>)}
-		</select>
-		<select value={variant.base} onChange={e => setVariant({...variant, base: e.target.value})} aria-label={t("sheet.baseItem")}>
-			<option value="">{t("sheet.baseItem")}</option>
-			{bases.map(i => <option key={entKey(i.name, i.source)} value={entKey(i.name, i.source)}>{i.name} ({sourceText(idx, i.source)})</option>)}
-		</select>
-		<button className="btn btn-sm" disabled={!variant.v || !variant.base} onClick={add}>{t("common.add")}</button>
-	</div>;
+	return <details className="variant-adder">
+		<summary>{t("magicVariant.title")}</summary>
+		<p className="small muted">{t("magicVariant.help")}</p>
+		<div className="item-dialog__row">
+			<label className="item-dialog__field"><span>{t("magicVariant.magic")}</span>
+				<select value={variant.v} onChange={e => setVariant({v: e.target.value, base: ""})}>
+					<option value="">{t("magicVariant.choose")}</option>
+					{variants.map(v => <option key={variantKey(v)} value={variantKey(v)}>{v.name}</option>)}
+				</select>
+			</label>
+			<label className="item-dialog__field"><span>{t("magicVariant.base")}</span>
+				<select value={variant.base} disabled={!chosen} onChange={e => setVariant({...variant, base: e.target.value})}>
+					<option value="">{t(chosen ? "magicVariant.choose" : "magicVariant.magicFirst")}</option>
+					{bases.map(i => <option key={entKey(i.name, i.source)} value={entKey(i.name, i.source)}>{i.name} ({sourceText(idx, i.source)})</option>)}
+				</select>
+			</label>
+			<button type="button" className="btn" disabled={!chosen || !variant.base} onClick={add}>{`+ ${t("common.add")}`}</button>
+		</div>
+	</details>;
 }
 
 /**
@@ -72,7 +87,8 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
 				header={added ? <span className="small text-success" role="status">{t("sheet.itemAdded", {name: added})}</span> : null}
 				action={addRow} />
-			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} variants={variants} allItems={allItems} />
+			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} ruleset={ruleset} variants={variants}
+				onAdded={setAdded} />
 		</div> : null}
 	</div>;
 }

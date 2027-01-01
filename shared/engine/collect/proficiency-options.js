@@ -95,7 +95,7 @@ export function mixedOptions (rules, from) {
 				options.push({...option, ...names, group: "skill", value: `skill:${option.value}`});
 			}
 		} else if (group === "anyTool") {
-			options.push(...toolOptions(rules, "any").map(o => ({value: `tool:${o.value}`, label: o.label, group: "tool"})));
+			options.push(...toolOptions(rules, "any").map(o => ({...o, value: `tool:${o.value}`, group: "tool"})));
 		} else if (group === "anyLanguage") options.push(...languageOptions(rules).map(o => ({...o, value: `language:${o.value}`})));
 	}
 	return options;

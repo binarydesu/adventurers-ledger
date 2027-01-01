@@ -1,8 +1,11 @@
-import {useEffect, useState} from "react";
+// The dice log: a panel of the app, or the dice roller of the 5etools site that the app is a page of.
+import {useCallback, useEffect, useState} from "react";
+import {findRoller} from "@backend";
 import {useApp} from "../lib/app.jsx";
 import {isAway, useTable} from "../lib/table.js";
 import {useT} from "../i18n/index.js";
 import {describeRoll} from "@shared/dice.js";
+import {SiteDiceLog} from "./SiteDiceLog.jsx";
 
 function RollEntry ({e}) {
 	const t = useT();
@@ -25,11 +28,32 @@ function RollEntry ({e}) {
 	</div>;
 }
 
-export function DiceLog () {
+/** Who sees the next roll, and the switch of the DM beside it. */
+function WhoSees () {
 	const t = useT();
-	const {diceLog, diceOpen, setDiceOpen, roll, rollParty, allSecret, setAllSecret} = useApp();
+	const {rollParty, diceOpen, allSecret, setAllSecret} = useApp();
 	const [table] = useTable(diceOpen ? rollParty?.id : null);
-	const [expr, setExpr] = useState("");
+	const whoSees = () => {
+		if (!rollParty) return t("dice.local");
+		if (allSecret) return t("dice.allSecret");
+		return isAway(table) ? t("dice.tableClosed") : t("dice.toParty", {party: rollParty.name});
+	};
+	return <>
+		<span>{whoSees()}</span>
+		{rollParty?.dm ? <label title={t("dice.secretHelp")}>
+			<input type="checkbox" checked={allSecret} onChange={e => setAllSecret(e.target.checked)} />{" "}
+			{t("dice.secret")}
+		</label> : null}
+	</>;
+}
+
+export function DiceLog () {
+	const {diceOpen, setDiceOpen} = useApp();
+	const [roller, setRoller] = useState(null);
+	const noRoller = useCallback(() => setRoller(null), []);
+	useEffect(() => {
+		findRoller().then(setRoller);
+	}, []);
 	useEffect(() => {
 		if (!diceOpen) return undefined;
 		// An open dialog or menu takes the Escape key first. In the capture phase, it is still there.
@@ -39,16 +63,18 @@ export function DiceLog () {
 		document.addEventListener("keydown", onKey, true);
 		return () => document.removeEventListener("keydown", onKey, true);
 	}, [diceOpen, setDiceOpen]);
-	if (!diceOpen) return null;
+	if (roller) return <SiteDiceLog roller={roller} onFail={noRoller} who={<WhoSees />} />;
+	return diceOpen ? <DicePanel /> : null;
+}
+
+/** The panel of the app. */
+function DicePanel () {
+	const t = useT();
+	const {diceLog, diceOpen, setDiceOpen, roll} = useApp();
+	const [expr, setExpr] = useState("");
 	// After a roll, the panel shows the newest roll only, so that it covers little of the page.
 	const all = diceOpen === "all";
 	const rolls = all ? diceLog : diceLog.slice(0, 1);
-	/** Where the next roll goes. */
-	const whoSees = () => {
-		if (!rollParty) return t("dice.local");
-		if (allSecret) return t("dice.allSecret");
-		return isAway(table) ? t("dice.tableClosed") : t("dice.toParty", {party: rollParty.name});
-	};
 	return <div className={`dice-panel${all ? "" : " dice-panel--last"}`} role="complementary" aria-label={t("nav.dice")}>
 		<div className="dice-panel__head">
 			<b className="grow">{t("dice.title")}</b>
@@ -64,11 +90,7 @@ export function DiceLog () {
 			<button className="btn btn-sm btn-primary">{t("common.roll")}</button>
 		</form> : null}
 		<div className="small muted dice-panel__who" style={{padding: all ? "0 8px 4px" : "6px 8px 4px"}}>
-			<span>{whoSees()}</span>
-			{rollParty?.dm ? <label title={t("dice.secretHelp")}>
-				<input type="checkbox" checked={allSecret} onChange={e => setAllSecret(e.target.checked)} />{" "}
-				{t("dice.secret")}
-			</label> : null}
+			<WhoSees />
 		</div>
 		<div className="dice-panel__body">{rolls.length ? rolls.map(e => <RollEntry key={e.id} e={e} />) : <p className="muted">{t("dice.empty")}</p>}</div>
 	</div>;

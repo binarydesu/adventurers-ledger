@@ -87,6 +87,8 @@ export function FilterList ({
 	// With `waitText`, the list starts empty. A word, a filter or a click on "Show all" fills it.
 	const [showsAll, setShowsAll] = useState(!waitText);
 	const waits = !showsAll && !search.trim() && !f.count;
+	// Before that, there is nothing to read, so the boxes for the list and for the text do not show.
+	const hasText = Boolean(renderDetail) && !waits;
 	const shown = useMemo(() => (waits ? [] : shownRows(rows, {search, state, modes, combine, sort})), [rows, search, state, modes, combine, sort, waits]);
 
 	// Thousands of rows take seconds to lay out, and a box shows about twenty. So the list draws a first part and
@@ -136,7 +138,7 @@ export function FilterList ({
 	};
 
 	const bodyClass = [
-		"flist__body", renderDetail ? "flist__body--split" : "", detailBelow ? "flist__body--below" : "", hideList ? "flist__body--solo" : ""
+		"flist__body", hasText ? "flist__body--split" : "", detailBelow ? "flist__body--below" : "", hideList ? "flist__body--solo" : ""
 	].filter(Boolean).join(" ");
 
 	return <div className={`flist${className ? ` ${className}` : ""}`} ref={root} onKeyDown={onKeyDown}>
@@ -150,11 +152,14 @@ export function FilterList ({
 				<span className="flist__search-icon"><Icon name="search" size={15} /></span>
 				<input type="search" placeholder={searchLabel || t("common.search")} value={q} onChange={e => setQ(e.target.value)}
 					aria-label={searchLabel || t("common.search")} />
-				<span className="flist__count" title={t("filter.count", {n: shown.length, total: rows.length})}>{shown.length}/{rows.length}</span>
+				<span className="flist__count"
+					title={waits ? undefined : t("filter.count", {n: shown.length, total: rows.length})}>
+					{waits ? rows.length : `${shown.length}/${rows.length}`}
+				</span>
 			</div>
-			{random ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")}
+			{random && !waits ? <button type="button" className="btn flist__randombtn" title={t("filter.randomEntry")} aria-label={t("filter.randomEntry")}
 				disabled={!shown.length} onClick={randomEntry}><Icon name="shuffle" size={16} /></button> : null}
-			{renderDetail
+			{hasText
 				&& hideButton ? <button type="button" className="btn flist__hidebtn" aria-pressed={hideList} onClick={() => setHideList(!hideList)}>{hideList
 					? t("filter.showList")
 					: t("filter.hideList")}</button> : null}
@@ -173,7 +178,10 @@ export function FilterList ({
 			<RangeFilter filter={x} state={f.state} setState={f.setState} />
 		</div>)}
 		{showPills ? <FilterPills f={f} /> : null}
-		<div className={bodyClass}>
+		{waits ? <p className="flist__wait small row">
+			<span className="muted">{waitText}</span>
+			<button type="button" className="btn btn-sm" onClick={() => setShowsAll(true)}>{t("filter.fill", {n: rows.length})}</button>
+		</p> : <div className={bodyClass}>
 		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">
 				<thead><tr>
@@ -190,13 +198,9 @@ export function FilterList ({
 					active={Boolean(action?.active?.(r))} disabled={Boolean(action?.disabled?.(r))} label={action ? action.label(r) : null} />)}</tbody>
 			</table>
 			{limit < shown.length ? <p ref={end} className="flist__more small"><Spinner label={t("filter.loadingMore")} /></p> : null}
-			{waits ? <p className="small row" style={{padding: 8}}>
-				<span className="muted">{waitText}</span>
-				<button type="button" className="btn btn-sm" onClick={() => setShowsAll(true)}>{t("filter.fill", {n: rows.length})}</button>
-			</p> : null}
-			{!waits && !shown.length ? <p className="muted small" style={{padding: 8}}>{emptyText || t("filter.none")}</p> : null}
+			{!shown.length ? <p className="muted small" style={{padding: 8}}>{emptyText || t("filter.none")}</p> : null}
 		</div>
-		{renderDetail ? <div className="flist__detail" ref={pane}>
+		{hasText ? <div className="flist__detail" ref={pane}>
 			{focused ? <>
 				{action && !pickOnShow && !action.hidden?.(focused) ? <div className="row mb">
 					<button type="button" className={`btn btn-sm${action.active?.(focused) ? " btn-primary" : ""}`} disabled={action.disabled?.(focused)}
@@ -205,7 +209,7 @@ export function FilterList ({
 				{renderDetail(focused)}
 			</> : <p className="muted small">{t("filter.pickToRead")}</p>}
 		</div> : null}
-		</div>
+		</div>}
 	</div>;
 }
 
@@ -492,6 +496,49 @@ export function featFilterDefs (rows, t) {
 		...group("guard", "filter.guard", {folded: true}),
 		...sourceGroup(rows, t),
 	];
+}
+
+/** A background in the list of the background features: the feature, and the background that it comes from. */
+export function backgroundFeatureRow (bg, key, feature) {
+	return {
+		key,
+		name: `${feature} \u00b7 ${bg.name}`,
+		values: {source: bg.source},
+		cells: {name: feature, background: bg.name, source: bg.source},
+		sort: {name: feature, background: bg.name, source: bg.source},
+		entity: {kind: "background", entity: bg},
+	};
+}
+
+export function backgroundFeatureColumns (t) {
+	return [
+		{id: "name", label: t("filter.col.feature")},
+		{id: "background", label: t("filter.col.background")},
+		{id: "source", label: t("filter.col.source"), className: "hide-sm"},
+	];
+}
+
+/** A subclass or a variant of a species. */
+export function namedRow (ent, key, kind) {
+	return {
+		key,
+		name: ent.name,
+		values: {source: ent.source},
+		cells: {name: ent.name, source: ent.source},
+		sort: {name: ent.name, source: ent.source},
+		entity: {kind, entity: ent},
+	};
+}
+
+export function namedColumns (t) {
+	return [
+		{id: "name", label: t("filter.col.name")},
+		{id: "source", label: t("filter.col.source")},
+	];
+}
+
+export function sourceFilterDefs (rows, t) {
+	return sourceGroup(rows, t);
 }
 
 export function featColumns (t) {

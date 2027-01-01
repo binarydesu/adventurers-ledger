@@ -53,6 +53,24 @@ No browser gives a guarantee. Only a file on another device is safe when you cle
 
 The Ledger uses the homebrew and the blocklist that you set on the 5etools site. The page "Roster" says how many files and entries it found, and which files it does not use.
 
+On the same page, the buttons "Homebrew" and "Prerelease content" open the windows of the site, so you can change the content without leaving the Ledger. After a change, the site loads the page again. "Blocklist" opens the page of the site.
+
+## Rules texts
+
+Put the mouse on the name of a spell, a condition, a creature or another entry in a text. The page then shows the window of the 5etools site for it. Hold the Shift key to keep the window open. A click works as in the other editions. Entries that only the site has, such as skills and senses, have a dotted line. A click or a tap on one of them opens the window of the site.
+
+If you roll dice in such a window, the party does not see the roll.
+
+## In the DM Screen
+
+The DM Screen of the site can show the Ledger in a panel, for example the initiative of your party.
+
+1. Open the page of the Ledger that you want, and copy its address.
+2. In the DM Screen, select the plus sign of an empty panel, and then the tab "Embed".
+3. Paste the address into the field "Paste any URL" and select "Embed".
+
+In the panel, the Ledger has no header and no menu of the site. Keep the table open in only one place: in the panel or in another tab.
+
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
@@ -79,6 +97,10 @@ The party is in the browser of the DM, so the table is open only while the Ledge
 "New link" makes a new invite link, and the old one stops working. If somebody else uses the address of the table, "New address" moves the table. Every player then opens the new link once.
 
 The browsers find each other through the public broker of PeerJS and then talk directly. They learn the internet address of each other. Some networks do not allow such connections. See [SECURITY.md](SECURITY.md).
+
+### Encounters from the Bestiary
+
+On the page "Prepare" of a party, "From the Bestiary" makes an encounter from a monster list of the Bestiary of the site. It shows the open list and each saved list. The Ledger copies the list and changes nothing in the Bestiary. It does not take a changed challenge rating, and it names the monsters that this applies to. Players in the list of the Bestiary stay out, because the party has its own characters.
 
 ### Bring back a party from a file
 

@@ -49,7 +49,7 @@ All editions have the features on this page. What only one edition has is in its
 - Switches for a lower attack roll with more damage, such as Great Weapon Master of 2014, and for one better weapon, such as Sacred Weapon or the weapon of Hex Warrior. They change only the attacks that the text names.
 - Advantage and disadvantage that a feature or an item always gives count in the rolls. "Notes for rolls" names advantage and disadvantage under a condition, the lowest roll and rolls that you can repeat.
 - Each advantage and each disadvantage has its reason in the row of the skill or the attack, such as "Disadvantage: Plate Armor (no training)". If both cancel each other, the row says so.
-- "Why?" shows where each number comes from: the parts of the armor class, the speed, the attacks, the saving throws, the skills and the death saves, with the name of each part. It also names what has no effect, such as a condition that an immunity stops.
+- "Where the numbers come from" shows each part of a number: of the armor class, the speed, the attacks, the saving throws, the skills and the death saves, with the name of each part. It is in the menu "More" of the sheet. It also names what has no effect, such as a condition that an immunity stops.
 - Armor without training, loud armor and heavy weapons give disadvantage by themselves, as the rules version says.
 - Damage with a type, such as "-8 fire", counts resistance, immunity and vulnerability, and a message names the source. A message says when the damage kills at once.
 - Death saves count bonuses, penalties and features that let a lower number count as a 20.
@@ -66,6 +66,7 @@ All editions have the features on this page. What only one edition has is in its
 - Own items: weapons, armor, shields, potions and magic items such as a ring or a wand, with or without an item of the data as a template. They can have bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.
 - Values and limits that stand only in the text of an item count while you use the item: senses, speeds, bonuses, proficiencies, and counters such as "until the next dawn". This works for homebrew too, if the sentence is clear.
 - Packs of the starting equipment, from "Add item" and from the treasury come as single items. A pack from the shop stays whole until the player selects "Unpack".
+- Split a stack into two, for example to put a part of the rations into a bag. Equal stacks in the same place combine with one click.
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag has a box of its own with its contents. It shows its load, and its weight limit if the data has one.
 - A spell scroll stores its spell. The row shows if the character can read it, with the save DC and the attack bonus.

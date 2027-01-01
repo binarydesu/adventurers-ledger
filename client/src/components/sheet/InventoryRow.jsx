@@ -48,14 +48,22 @@ function BagLine ({item, count}) {
 	</div>;
 }
 
+/** A small button beside the name that changes the stacks. `name` says for which item. */
+function StackButton ({icon, label, name, help, onClick}) {
+	return <>
+		{" "}
+		<button type="button" className="inv-item__mark" aria-label={name} title={help} onClick={onClick}><Icon name={icon} size={13} />{label}</button>
+	</>;
+}
+
 /**
  * `handle`: the item can be dragged. `open`: the bag shows its contents. `bagName` is the name of the bag that has the
  * item. `foundInBag`: a search shows the item, so the row names its bag. `bagCount` is the number of entries
- * of a bag. `charges` is the line of the charges, or null.
+ * of a bag. `charges` is the line of the charges, or null. `onSplit` and `onCombine` are null when the row cannot do it.
  */
 export function InventoryRow ({
 	item: it, name, rowClass, handle, open, bagName, foundInBag, bagCount, max, readOnly, sheet, roll, change, charges,
-	onToggle, onQty, onFold, onShow, onUnpack, onEdit, onRemove, onScroll,
+	onToggle, onQty, onFold, onShow, onUnpack, onSplit, onCombine, onEdit, onRemove, onScroll,
 }) {
 	const t = useT();
 	// A bag takes a drop on its own row and on the rows of its contents. A loose item stands for "not in a bag".
@@ -84,6 +92,10 @@ export function InventoryRow ({
 					<button type="button" className="inv-item__mark" aria-label={t("sheet.unpackOf", {name})} title={t("sheet.unpackHelp", {n: it.packSize})}
 						onClick={onUnpack}><Icon name="bag" size={13} />{t("sheet.unpack")}</button>
 				</> : null}
+				{onSplit ? <StackButton icon="split" label={t("stack.split")} name={t("stack.splitOf", {name})} help={t("stack.splitHelp")}
+					onClick={onSplit} /> : null}
+				{onCombine ? <StackButton icon="combine" label={t("stack.combine")} name={t("stack.combineOf", {name})} help={t("stack.combineHelp")}
+					onClick={onCombine} /> : null}
 				{" "}
 				<DrinkButton item={it} sheet={sheet} roll={roll} change={change} />
 				{foundInBag ? <div className="small muted inv-item__info">{t("sheet.inBag", {name: bagName})}</div> : null}

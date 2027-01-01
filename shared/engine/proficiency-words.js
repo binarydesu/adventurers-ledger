@@ -55,6 +55,7 @@ export function describeProfObject (grant, field) {
 	return Object.entries(grant && typeof grant === "object" ? grant : {}).map(([key, value]) => {
 		const words = anyWords(key, field);
 		if (words) return anyInWords(words, value);
+		if (key === "other" && field === "language") return "another language";
 		if (key === "choose" && value && typeof value === "object") return choiceInWords(value);
 		if (key === "all" && value?.fromFilter) return describeWeaponFilter(readWeaponFilter(value.fromFilter));
 		return displayName(key);

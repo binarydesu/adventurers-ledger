@@ -35,6 +35,16 @@ for (const width of WIDTHS) {
 		await page.goto("/ledger.html");
 		await expect(page.getByText("No characters yet.")).toBeVisible();
 		await walkDialogs(page, check, "/ledger.html");
+		// The lists of the Bestiary of the site, with a long name and with each of the notes.
+		await page.evaluate(() => StorageUtil.pSet("sublist_bestiary.html", {name: "Bartholomew-Maximilian von und zu Hohenstauffenberg-Lichtenfels", items: [
+			{h: "test%20goblin_tst", c: 40, customHashId: "x"}, {h: "donaudampfschifffahrtsgesellschaftskapitaen%20ghost_xyz", c: 1},
+		]}));
+		await page.goto("/ledger.html#/parties");
+		await page.locator("a[href*='#/party/']").first().click();
+		await page.goto(`${page.url().replace(/(#\/party\/[^/]+).*/, "$1")}/prepare`);
+		await page.getByRole("button", {name: "From the Bestiary"}).click();
+		await expect(page.getByRole("dialog")).toContainText("The list is too long");
+		await check("encounter, lists of the Bestiary");
 		await done();
 	});
 }
