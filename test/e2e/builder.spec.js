@@ -777,6 +777,58 @@ test("equipment: a weapon with several reload numbers is one entry, with the num
 	await page.setViewportSize(DEVICES.computer);
 });
 
+test("equipment: a long list of items opens the large window, with the rules of the character", async () => {
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		const club = (name, source, more) => ({name, source, type: "M", rarity: "none", weaponCategory: "simple", weapon: true, dmg1: "1d4", dmgType: "B", entries: [`The text of ${name}.`], ...more});
+		for (let n = 1; n <= 12; ++n) bundle.baseitem.push(club(`Club ${n}`, "TS1", {edition: "classic"}));
+		bundle.baseitem.push(club("Newer Club", "TST"));
+		await route.fulfill({response, json: bundle});
+	});
+	await page.goto("/#/new");
+	await page.reload();
+	await page.fill("#nc-name", "Long List");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await pickFromList("Barbarian");
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await page.getByRole("button", {name: "Option B"}).click();
+	const open = page.getByRole("button", {name: /^simple weapon: /});
+	await expect(open).toHaveText("Pick an item");
+	await expect(page.getByRole("combobox", {name: "simple weapon"})).toHaveCount(0);
+	await open.click();
+	const window = page.getByRole("dialog", {name: "Pick: simple weapon"});
+	await window.getByRole("searchbox").fill("Club");
+	await expect(window.getByRole("row", {name: /Club 7/})).toBeVisible();
+	// The 2024 rules come after a click, as in the other lists.
+	await expect(window.getByRole("row", {name: /Newer Club/})).toHaveCount(0);
+	await expect(window.getByTestId("rules-hint")).toBeVisible();
+	await window.getByRole("searchbox").fill("Repeater");
+	await window.getByRole("row", {name: /Test Repeater/}).getByRole("button", {name: "Select"}).click();
+	await expect(window).toHaveCount(0);
+	await expect(open).toHaveText("Test Repeater");
+	const reload = page.getByRole("combobox", {name: "Reload of Test Repeater"});
+	await reload.selectOption({label: "Reload 3"});
+	await shoot(page, "equipment-picked-computer");
+	await page.setViewportSize(DEVICES.phone);
+	await shoot(page, "equipment-picked-phone");
+	await page.setViewportSize(DEVICES.computer);
+	await open.click();
+	await window.getByRole("searchbox").fill("Repeater");
+	await expect(window.getByRole("button", {name: "Selected"})).toHaveCount(1);
+	for (const [name, device] of Object.entries(DEVICES)) {
+		await page.setViewportSize(device);
+		await expect(window.getByRole("button", {name: "Selected"})).toBeInViewport();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+		await shoot(page, `equipment-window-${name}`);
+	}
+	await page.setViewportSize(DEVICES.computer);
+	await page.keyboard.press("Escape");
+	await expect(window).toHaveCount(0);
+	await page.unroute("**/api/data/compendium");
+});
+
 test("2014 custom background: the kind comes first, and a long list of features has search and filters", async () => {
 	await page.route("**/api/data/compendium", async route => {
 		const response = await route.fetch();

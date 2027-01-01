@@ -18,6 +18,7 @@
 - Static edition: the encounter planner can make an encounter from a monster list of the Bestiary of the site. It names what it does not take, such as a changed challenge rating.
 - Static edition: in a panel of the DM Screen, the Ledger has no second header and menu. The README says how to add the panel.
 - Static edition: the rolls of the app stand in the dice roller of the 5etools site, so the page has one dice log. The dice roller also shows who sees your rolls, and it has the switch "Secret" of the DM. In a party, the others also see dice that you type into its field. If the site has no such dice roller, the app shows its own dice log.
+- Builder: a long list in the step "Equipment", such as "a martial weapon" or "a musical instrument", opens a large window with search, filters and the text of each item. It starts with the rules of the character. The same applies to a long list of backgrounds for a custom background.
 - Builder: a pick between skills, tools and languages has two steps. First choose the type, then the entry. A type that a pick does not offer is not in the list, and the title names only the types that it offers.
 - Builder: long lists of background features, subclasses and species variants have search and filters, as the list of feats has. The list of background features names the feature and its background.
 - Builder: a tool that you choose in a pick with skills or languages shows what you can do with it.
