@@ -1020,6 +1020,8 @@ export default {
 
 	// Sheet
 	"sheet.ac": "Armor Class",
+	"sheet.jumpLine": "Jump {n} ft.",
+	"sheet.short.jumpLine": "Jump {n}",
 	"sheet.hp": "Hit Points",
 	"sheet.tempHp": "Temp",
 	"sheet.initiative": "Initiative",
@@ -2850,7 +2852,7 @@ export default {
 	"sheet.miniVitals": "{cur} of {max} hit points, armor class {ac}. Back to the top",
 	"sheet.short.ac": "AC",
 	"sheet.short.initiative": "Init",
-	"sheet.short.speed": "Speed",
+	"sheet.short.speed": "Spd",
 	"sheet.short.pb": "Prof",
 	"sheet.short.inspiration": "Insp",
 	"sheet.short.inspiration2014": "Insp",
