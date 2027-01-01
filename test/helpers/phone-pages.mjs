@@ -13,6 +13,12 @@ export const TABLETS = [820, 1024];
 /** "a phone of 320 px" or "a tablet of 820 px", for the name of a test. */
 export const device = width => `a ${TABLETS.includes(width) ? "tablet" : "phone"} of ${width} px`;
 /** Opens a part that a narrow window hides behind this button. A wider one shows the part at once, so it has no such button. */
+/** Opens "Where the numbers come from" in the menu of the sheet. A phone has a second menu "More" at the top. */
+export async function openNumbers (page) {
+	await page.locator(".sheet-actions").getByRole("button", {name: "More"}).click();
+	await page.getByRole("button", {name: "Where the numbers come from"}).click();
+}
+
 export async function openOnPhone (page, button, upTo = 800) {
 	if (page.viewportSize().width <= upTo) await button.click();
 	else await expect(button).toHaveCount(0);
@@ -475,7 +481,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await expect(durations.getByRole("combobox").first()).toBeVisible();
 	await check("how long the things on a character last");
 	await durations.getByRole("button", {name: "Done"}).click();
-	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+	await openNumbers(page);
 	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 	await expect(numbers.getByText("Exhaustion 2").first()).toBeVisible();
 	await check("where the numbers come from");

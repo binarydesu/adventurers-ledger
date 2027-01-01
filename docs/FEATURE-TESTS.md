@@ -149,7 +149,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Each advantage and each disadvantage has its reason
   - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
   - e2e/reasons.spec.js: a disadvantage from the text of a trait names the trait (${ruleset})
-- "Why?" shows where each number comes from
+- "Where the numbers come from" shows each part of a number
   - e2e/wild-shape.spec.js: the sheet follows the form, says why, and comes back (${ruleset})
   - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})
   - e2e/feature-gaps.spec.js: why: the attacks, the skills and the death saves name their parts
