@@ -2390,7 +2390,6 @@ html.night .cast__time--reaction { color: #d58be0; }
 	/* The number stands for the dice. The button opens the rest that spends them. */
 	.hitdice-group .pips { display: none; }
 	.hitdice-group__die.btn { min-width: 0; padding: 0 5px; }
-	.hitdice-group__die .icon, .hitdice-group__die svg { display: none; }
 	.hitdice-group .hitdice-group__count { display: inline; }
 	/* At 0 hit points, the death saves come right after the hit points. */
 	.sheet-vitals .death-saves { order: 0; }

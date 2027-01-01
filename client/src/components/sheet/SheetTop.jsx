@@ -7,7 +7,7 @@ import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
 import {MAX_SCORE, MIN_SCORE, abilitiesOf} from "@shared/engine/more-abilities.js";
 import {d20Expr} from "@shared/dice.js";
 import {d20Tags} from "@shared/engine/roll-mods.js";
-import {DieIcon, Icon, Pips} from "../ui.jsx";
+import {Icon, Pips} from "../ui.jsx";
 import {RollBonus, rollBonusText} from "../RollBonus.jsx";
 
 const FORM_ABILITIES = ["str", "dex", "con"];
@@ -128,7 +128,7 @@ export function StatStrip ({sheet, roll, modeOf, onMovement}) {
 	</div>;
 }
 
-/** One line for each size of hit die. The die opens the short rest. */
+/** One line for each size of hit die. The die opens the short rest, so it has no icon of a roll. */
 export function HitDice ({sheet, st, setState, canEdit, onRest}) {
 	const t = useT();
 	return <div className="stat hitdice-box"><div className="label">{t("sheet.hitDice")}</div><div className="hitdice-groups">
@@ -139,7 +139,7 @@ export function HitDice ({sheet, st, setState, canEdit, onRest}) {
 			const title = t("sheet.hitDiceLeft", {left, total: n, die});
 			return <div key={die} className="hitdice-group" title={title}>
 				{canEdit && left > 0 ? <button type="button" className="btn btn-xs hitdice-group__die" aria-haspopup="dialog" onClick={onRest}
-					title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}><DieIcon /> {die}</button>
+					title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}>{die}</button>
 					: <b className="hitdice-group__die">{die}</b>}
 				{many ? <span className="pips" role="img" aria-label={title}><span className="pip pip--gem" /></span>
 					: <Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {
