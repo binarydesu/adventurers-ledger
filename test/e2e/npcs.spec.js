@@ -693,7 +693,7 @@ test("sidekicks: the DM shares one on the page of the group, and a player on a p
 	await hp.fill("-5");
 	await hp.press("Enter");
 	await expect(hp).toHaveValue("9");
-	await expect(seen).toContainText("HP 9/20 · bloodied");
+	await expect(seen).toContainText("HP 9/20 · Bloodied");
 	await dm.locator(".init-undo").click();
 	await expect(hp).toHaveValue("14");
 	await expect(seen).toContainText("HP 14/20");
@@ -876,7 +876,7 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	const question = dm.getByRole("dialog", {name: "Delete"});
 	await expect(question).toContainText("These encounters have it: The ball (party Masked Ball).");
 	await question.getByRole("button", {name: "Delete"}).click();
-	await expect(planned("Lady Vesper")).toContainText("deleted");
+	await expect(planned("Lady Vesper")).toContainText("Deleted");
 	await expect(planned("Lady Vesper").locator(".enc-monsters__cr")).toHaveText("2");
 	await expect(card).toContainText("You deleted this NPC: Lady Vesper.");
 	await dm.goto(`/#/party/${party.id}/initiative`);

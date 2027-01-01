@@ -466,7 +466,7 @@ test("two browsers at one table: the player opens the link and takes over the da
 	await player.fill("#player-name", "Paul");
 	await player.getByRole("button", {name: "Join party"}).click();
 	await player.getByRole("dialog").getByRole("button", {name: "Stay in the party"}).click();
-	await expect(player.locator(".party-head .live-dot")).toHaveText("live");
+	await expect(player.locator(".party-head .live-dot")).toHaveText("Live");
 	await expect(dm.getByTestId("table")).toContainText("Players connected: 1");
 
 	await player.goto(`${PAGE}#/`);

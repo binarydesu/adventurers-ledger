@@ -99,3 +99,9 @@ test("a text gives its values once, and a field of the data counts before it", (
 	values.addFromText(ent, "a|b");
 	assert.deepEqual([...values.resist], []);
 });
+
+test("the buttons between alternatives start with a capital letter", () => {
+	const toolProficiencies = [{anyArtisansTool: 1}, {anyMusicalInstrument: 1}];
+	const [alt] = collected({toolProficiencies}).decisions.choices;
+	assert.deepEqual(alt.options.map(o => o.label), ["One artisan's tool", "One musical instrument"]);
+});

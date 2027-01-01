@@ -756,5 +756,5 @@ test("custom resistances: added on the Modifiers tab, they change the damage, st
 	await panel.getByRole("button", {name: "Remove: Resistance: Cold"}).click();
 	await expect(panel.getByRole("listitem")).toHaveCount(2);
 	await expect(page.locator(".skills-panel")).not.toContainText("Resistances:");
-	await expect(page.locator(".skills-panel")).toContainText("Immunities: Acid (added by hand), Poisoned (added by hand)");
+	await expect(page.locator(".skills-panel")).toContainText("Immunities: Acid (Added by hand), Poisoned (Added by hand)");
 });

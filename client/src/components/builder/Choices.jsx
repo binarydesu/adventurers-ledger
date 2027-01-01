@@ -10,7 +10,7 @@ import {CompareButton} from "../Compare.jsx";
 import {fitsCaps, answer, fill, rootOf} from "@shared/engine/decisions.js";
 import {ruleOf} from "@shared/engine/rule-text.js";
 import {prerequisiteText} from "@shared/prerequisite.js";
-import {ABILITIES, summarizeEntries} from "@shared/util.js";
+import {ABILITIES, capital, summarizeEntries} from "@shared/util.js";
 import {getAnyItem, getSubclassFeature} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../../lib/format.js";
 import {inOrder} from "../../lib/builder-steps.js";
@@ -452,7 +452,7 @@ export function ChoiceCard ({choice, way = null, rule = null, folded = false, ch
 				</span> : null}
 			</span>
 			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
-			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
+			<span className="choice__origin">{capital(originLabel(t, choice.origin))}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen}
 			entityOf={comparable.entityOf} onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
 			{choice.optional ? null : <RandomButton decision={choice} ids={randomIds(choice, way)} char={char} onChange={onChange}
@@ -585,7 +585,9 @@ export function PoolCard ({pool, rule = null, folded = false, char, onChange, so
 
 /** Option text: translated when the engine gives a key (skills, sizes), else the data name. */
 export function optLabel (o, t) {
-	return o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
+	const label = o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
+	// Data and homebrew can have a name with a small first letter. Only the display changes.
+	return label && capital(label);
 }
 
 /** The decisions that show a list with search and filters. */
