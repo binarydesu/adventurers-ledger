@@ -103,6 +103,7 @@ test("the players of a table share their rolls, and the DM can roll in secret an
 	await expect(box(dm).locator(".out-roll-id").first()).toContainText("& Co");
 	expect(await dm.evaluate(() => window.broken)).toBeUndefined();
 	await expect(rolls(player)).toHaveCount(1);
+	await expect(box(player)).toBeVisible(); // it opens a moment after the roll is in it, and takes the key only then
 	await player.keyboard.press("Escape");
 	await expect(box(player)).toBeHidden();
 
