@@ -110,3 +110,11 @@ test("the pages and the components have no text of their own", async () => {
 	}
 	assert.deepEqual(found, []);
 });
+
+/** Keys of texts that stand alone: on an option, a tag, a status or a line of their own. See R27 in docs/UI-CHECKLIST.md. */
+const LABELS = /^(effects\.until\..+|party\.(live|offline|status\..+)|table\.(here|away|dot\.closed)|bg\.customMeta|common\.optional|enc\.deleted|levels\.open|sheet\.onlyText\.tag|why\.(nothing|part\..+))$/;
+
+test("a text that stands alone starts with a capital letter", () => {
+	const small = Object.entries(en).filter(([key, text]) => LABELS.test(key) && /^\p{Ll}/u.test(text));
+	assert.deepEqual(small, []);
+});

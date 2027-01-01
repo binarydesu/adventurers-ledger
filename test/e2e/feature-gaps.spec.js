@@ -153,7 +153,7 @@ test("features: see text marks a value that is not on the sheet, and dice in a f
 	await importCharacter(fighter("Wordy", {pools: {"extra:feats": ["brief guard|hbwords", "moss mend|hbwords"]}}));
 	await sheetTab("Features");
 	const guard = page.locator("details.feature", {hasText: "Brief Guard"});
-	await expect(guard.locator(".feature__only-text")).toHaveText("see text");
+	await expect(guard.locator(".feature__only-text")).toHaveText("See text");
 	await guard.locator("summary").click();
 	await expect(guard).toContainText("armor class");
 	const mend = page.locator("details.feature", {hasText: "Moss Mend"});
