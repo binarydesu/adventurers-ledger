@@ -75,6 +75,10 @@ repository.
 - A change of something that exists saves itself. Only a new thing, such as an own item or an NPC, has one button to confirm
   it.
 
+- The lists of items, monsters and NPC spells start with a filter for the rules version. It is a default and blocks
+  nothing. It uses the rule of the shop: the 2024 rules leave out what has a newer print, and the 2014 rules have nothing
+  from a book of the 2024 rules. An entry that neither version takes shows under both.
+
 ## Own items
 
 - The dialog first asks what the item is. A template from the data is optional, and the form has the last word.

@@ -66,10 +66,14 @@ export function InventoryRow ({
 	onToggle, onQty, onFold, onShow, onUnpack, onSplit, onCombine, onEdit, onRemove, onScroll,
 }) {
 	const t = useT();
+	// One click takes a piece of what a character uses up. Nobody uses up a bag or a single sword.
+	const canUseUp = !readOnly && !it.bag && (it.qty > 1 || !it.canEquip);
 	// A bag takes a drop on its own row and on the rows of its contents. A loose item stands for "not in a bag".
 	const dropBag = it.bag ? it.id : it.container || "";
 	return <tr className={rowClass} data-drop-bag={dropBag} data-bag-head={it.bag ? "" : undefined} data-drag-row={handle ? it.id : undefined}>
-		<td><SymbolToggle icon="shield" on={!!it.equipped} disabled={readOnly} label={t("sheet.equipped")} onToggle={() => onToggle("equipped")} /></td>
+		<td>{it.canEquip
+			? <SymbolToggle icon="shield" on={!!it.equipped} disabled={readOnly} label={t("sheet.equipped")} onToggle={() => onToggle("equipped")} />
+			: <span className="inv-no-toggle" />}</td>
 		<td>{it.reqAttune
 			? <SymbolToggle icon="attune" on={!!it.attuned} disabled={readOnly} label={t("sheet.attuned")} onToggle={() => onToggle("attuned")} />
 			: null}</td>
@@ -106,7 +110,9 @@ export function InventoryRow ({
 					onPick={() => onScroll("pick", name)} onUse={() => onScroll("use", name)} onCopy={() => onScroll("copy", name)} /> : null}
 			</div>
 		</div></td>
-		<td>
+		<td className="inv-amount">
+			{canUseUp ? <button type="button" className="plain-btn inv-less" disabled={it.qty < 1} aria-label={t("stack.useOneOf", {name})}
+				title={t("stack.useOneOf", {name})} onClick={() => onQty(it.qty - 1)}>{"\u2212"}</button> : null}
 			<IntField className="inv-qty" min={0} max={max} disabled={readOnly} value={it.qty} onCommit={onQty}
 				aria-label={t("sheet.qtyOf", {name: it.name})} />
 		</td>

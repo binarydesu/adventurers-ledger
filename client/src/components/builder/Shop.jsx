@@ -9,6 +9,7 @@ import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../FilterList.js
 import {walletCp, priceOf, buy, giveBack, forSale} from "@shared/engine/shop.js";
 import {Money, CoinName, COIN_ORDER} from "../Coins.jsx";
 import {makeSourceFilter} from "@shared/engine/sources.js";
+import {saleContext} from "@shared/engine/rules-version.js";
 import {entKey} from "@shared/util.js";
 
 const isMagic = item => Boolean(item.rarity) && item.rarity !== "none";
@@ -35,14 +36,7 @@ function Shop ({char, update, policy}) {
 	// Everything on sale for the ruleset from the allowed sources.
 	const goods = useMemo(() => {
 		const allowed = makeSourceFilter(policy);
-		const context = {
-			ruleset: char.ruleset,
-			exists: uid => {
-				const key = String(uid).toLowerCase();
-				return idx.items.has(key) || idx.baseitems.has(key);
-			},
-			yearOf: source => idx.sourceById.get(String(source).toLowerCase())?.edition,
-		};
+		const context = {...saleContext(idx), ruleset: char.ruleset};
 		const found = new Map();
 		for (const item of [...idx.baseitems.values(), ...idx.items.values()]) {
 			if (allowed(item.source) && forSale(item, context)) found.set(entKey(item.name, item.source), item);

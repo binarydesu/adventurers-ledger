@@ -223,6 +223,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/stacks.test.js: a split makes a second stack right after the first one, and the weight stays
   - unit/stacks.test.js: only equal things in the same place combine
   - e2e/inventory.spec.js: inventory: a stack splits, a part goes into a bag, and equal stacks combine
+- One click uses up a piece
+  - e2e/inventory.spec.js: inventory: one click uses up a piece, and \"Equipped\" stands only where it counts
+  - unit/equip-use.test.js: plain things, food, potions and ammunition have no such button
 - Drag and drop moves items
   - e2e/inventory.spec.js: inventory: a pointer drag moves items into a bag and out again, and a bag shows load and limit
   - static/tablet.spec.js: a finger drags an item into a bag

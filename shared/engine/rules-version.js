@@ -112,3 +112,22 @@ export function isSoldIn (item, {ruleset, exists, yearOf}) {
 	if (marked) return marked === ruleset;
 	return ruleset === "2024" ? !reprintPasses(item, exists) : !isNewerBook(yearOf(item.source), "2014");
 }
+
+/** The rules versions under which a list shows an entry. Both, when no version takes it, so that it never disappears. */
+const versionsWhere = fits => {
+	const versions = RULESETS.filter(fits);
+	return versions.length ? versions : RULESETS;
+};
+
+/** What `isSoldIn` asks the data. */
+export const saleContext = idx => ({
+	exists: uid => idx.items.has(lc(uid)) || idx.baseitems.has(lc(uid)),
+	yearOf: source => bookVersion(idx, source),
+});
+
+export function itemVersions (idx, item) {
+	const context = saleContext(idx);
+	return versionsWhere(ruleset => isSoldIn(item, {...context, ruleset}));
+}
+
+export const spellVersions = (idx, spell) => versionsWhere(ruleset => spellFitsRuleset(idx, spell, ruleset));

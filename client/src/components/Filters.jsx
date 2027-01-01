@@ -13,6 +13,7 @@ import {
 	cycleValue, pickedAs, setGroup, setRange, setValues, quickGroups, activePills, removePill, sameFilterState,
 	handlesOf, moveHandle, nearestHandle, rangeLabel, MODES_IN, MODES_OUT
 } from "../lib/filter-logic.js";
+import {withoutRules} from "../lib/version-filter.js";
 
 /**
  * The state of the filters of one list. `rows.filter(r => rowMatches(r, f.state, f.modes, f.combine))` gives the entries.
@@ -34,7 +35,7 @@ export function useFilters (groupsOfValues, preset = null) {
 		setCombine("and");
 	};
 	// The filters are exactly those of the preset. With AND between the groups and the usual modes.
-	const atPreset = Boolean(preset) && combine === "and" && sameFilterState(state, preset)
+	const atPreset = Boolean(preset) && combine === "and" && sameFilterState(withoutRules(state), withoutRules(preset))
 		&& Object.values(modes).every(m => (m.in || "or") === "or" && (m.out || "or") === "or");
 	return {filters, state, setState, modes, setModes, combine, setCombine, pills, count: pills.length, reset, atPreset};
 }

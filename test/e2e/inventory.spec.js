@@ -955,3 +955,24 @@ test("inventory: a stack splits, a part goes into a bag, and equal stacks combin
 	await page.getByRole("tab", {name: "Inventory"}).click();
 	await expect.poll(quantities).toEqual(["6", "4"]);
 });
+
+test("inventory: one click uses up a piece, and \"Equipped\" stands only where it counts", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2014", name: "Eater"}),
+		inventory: [{id: "r", custom: {name: "Ration", weight: 2}, qty: 2}, {id: "d", ref: "dagger|tst", qty: 1}],
+	});
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const row = name => page.locator(".inventory tbody tr", {has: page.getByRole("button", {name, exact: true})});
+	const less = row("Ration").getByRole("button", {name: "One less: Ration"});
+	await less.click();
+	await expect(row("Ration").locator("input")).toHaveValue("1");
+	await less.click();
+	await expect(row("Ration").locator("input")).toHaveValue("0");
+	await expect(less).toBeDisabled();
+	// The row stays, so that the player can count up again.
+	await row("Ration").locator("input").fill("3");
+	await expect(less).toBeEnabled();
+	await expect(row("Ration").getByRole("button", {name: "Equipped"})).toHaveCount(0);
+	await expect(row("Dagger").getByRole("button", {name: "Equipped"})).toBeVisible();
+	await expect(row("Dagger").getByRole("button", {name: /^One less/})).toHaveCount(0);
+});

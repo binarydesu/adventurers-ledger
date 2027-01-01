@@ -3,6 +3,7 @@ import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
 import {shoot} from "../helpers/shots.mjs";
 import {flow, heroJoins, page, partyPage} from "../helpers/flows.mjs";
+import {allRules} from "../helpers/rules-chip.mjs";
 
 flow({hero: true, party: true});
 
@@ -32,6 +33,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await card.getByRole("button", {name: "+ Add monsters"}).click();
 	const dialog = page.getByRole("dialog");
 	const names = () => dialog.locator(".flist__name").allTextContents();
+	await allRules(dialog);
 	await dialog.getByRole("button", {name: "Filter", exact: true}).click();
 	const filters = page.getByRole("dialog", {name: "Filters"});
 	await filters.getByRole("combobox", {name: "CR: From"}).selectOption({label: "1/2"});
@@ -44,6 +46,7 @@ test("encounters: suggest monsters, read the difficulty, keep loot, and send the
 	await filters.getByRole("button", {name: /^Show results/}).click();
 	expect(await names()).toEqual(["Test Dragon"]);
 	await dialog.getByRole("button", {name: "Reset"}).click();
+	await allRules(dialog);
 	// Favorites of the DM stay in this browser.
 	await dialog.getByRole("button", {name: "Add Test Goblin to the favorites"}).click();
 	await dialog.getByRole("button", {name: "Only favorites (1)"}).click();
