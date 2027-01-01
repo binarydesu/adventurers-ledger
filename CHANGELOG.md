@@ -4,6 +4,7 @@
 
 **New**
 
+- Rules version in the lists: the lists of items, monsters and NPC spells start with the rules of the character, the party or the NPC. This works in both directions. The filter "Rules" brings back the other version. When a search finds something only there, the list says so and has a button to show it. The same applies to the template of an own item and to a new item of the treasury. The 2024 rules keep an older entry that has no newer print. A book that names no version shows under both.
 - Sheet: the long jump stands below the speed. The speed has an information mark, as the hit points have, because a click on it opens a window and rolls no dice.
 - Sheet: the help for the hit points opens over the page. The row of the values keeps its height.
 - Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.

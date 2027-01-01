@@ -5,7 +5,7 @@ import {useApp} from "../../lib/app.jsx";
 import {Modal} from "../ui.jsx";
 import {EntityView} from "../EntityView.jsx";
 import {FilterList, spellColumns, spellFilterDefs, spellRow} from "../FilterList.jsx";
-import {spellFitsRuleset} from "@shared/engine/rules-version.js";
+import {spellFitsRuleset, spellVersions} from "@shared/engine/rules-version.js";
 import {missingSpells, sidekickCasting} from "@shared/npc/sidekick-data.js";
 import {canChoose} from "@shared/npc/sidekick.js";
 import {displayName, entKey} from "@shared/util.js";
@@ -38,7 +38,10 @@ export function SpellPicker ({title, ruleset, caster = null, onPick, onClose}) {
 	const isFull = spell => Boolean(left) && left[spell.level ? "spells" : "cantrips"] <= 0;
 	const only = all ? null : casting;
 	const rows = useMemo(
-		() => [...idx.spells].filter(([, spell]) => !only || canChoose(only, spell)).map(([key, spell]) => pickerRow(t, idx, spell, key, ruleset)),
+		() => [...idx.spells].filter(([, spell]) => !only || canChoose(only, spell)).map(([key, spell]) => {
+			const row = pickerRow(t, idx, spell, key, ruleset);
+			return {...row, values: {...row.values, rules: spellVersions(idx, spell)}};
+		}),
 		[idx, ruleset, only, t],
 	);
 	const filters = useMemo(() => spellFilterDefs(rows, t), [rows, t]);
@@ -59,7 +62,7 @@ export function SpellPicker ({title, ruleset, caster = null, onPick, onClose}) {
 				<label className="row small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> {t("side.pick.all")}</label>
 			</> : <p>{t("npc.spell.hint", {ruleset})}</p>}
 		</div>
-		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
+		<FilterList ruleset={ruleset} rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />} action={action} />
 	</Modal>;
 }

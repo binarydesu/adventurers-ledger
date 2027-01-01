@@ -44,7 +44,7 @@ function decodeDetails (detail, words) {
 
 /**
  * The answer of /api/data/monsters?list=1 as entries: {k, name, source, cr, crNum, type, sizes, hp, speed, numbers,
- * tags, places?, treasure?, named?, legendary?}.
+ * tags, places?, treasure?, named?, legendary?, rules?}.
  * The row format is described at monsterListRows (server/data/monster-stat.js). `speed` has only the ways to
  * move besides walking, so that formProblems can read it.
  */
@@ -70,6 +70,8 @@ export function decodeMonsterList (payload) {
 			...(Array.isArray(treasure) && treasure.length ? {treasure: treasure.filter(isText)} : {}),
 			...(isText(marks) && marks.includes("n") ? {named: true} : {}),
 			...(isText(marks) && marks.includes("l") ? {legendary: true} : {}),
+			...(isText(marks) && marks.includes("o") ? {rules: "2014"} : {}),
+			...(isText(marks) && marks.includes("w") ? {rules: "2024"} : {}),
 		});
 	}
 	return out;

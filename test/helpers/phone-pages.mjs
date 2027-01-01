@@ -5,6 +5,7 @@ import {newCharacter} from "../../shared/character.js";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
 import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {chooseCharacterFile} from "./character-file.mjs";
+import {allRules} from "./rules-chip.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
@@ -268,6 +269,9 @@ export async function walkDialogs (page, check, app) {
 
 	await upload(druid);
 	await page.getByTestId("wild-shape").getByRole("button", {name: "Assume a form..."}).click();
+	await expect(dialog.getByTestId("rules-hint")).toBeVisible();
+	await check("wild shape, beasts of the other rules");
+	await allRules(dialog);
 	await expect(dialog.locator("tbody tr").first()).toBeVisible();
 	await seen("wild shape, choose a form");
 	await close();
@@ -851,6 +855,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		const own = page.locator(".modal--picker");
 		await expect(own).toContainText("up to level 2");
 		await check("sidekick, choose the spells");
+		await allRules(own);
 		for (const name of ["Comprehendingly", "Protection from", "Quick Mis", "Word of Rad"]) {
 			await own.getByRole("searchbox").fill(name);
 			await own.locator("tbody tr").first().getByRole("button", {name: "Add", exact: true}).click();

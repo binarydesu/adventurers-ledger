@@ -87,7 +87,7 @@ export function MonsterTable ({encounter, monsters, tables, tokenOf, changes, on
 }
 
 /** The dialog with all monsters and the NPCs of the DM. It stays open, so that several kinds can be added one after another. */
-export function AddMonsters ({encounter, monsters, npcs, onAdd, onClose, t}) {
+export function AddMonsters ({encounter, monsters, npcs, ruleset, onAdd, onClose, t}) {
 	const kinds = useMemo(() => kindsOf(monsters), [monsters]);
 	const marksFor = useCallback(m => {
 		const have = kinds.get(m.k);
@@ -100,7 +100,7 @@ export function AddMonsters ({encounter, monsters, npcs, onAdd, onClose, t}) {
 	</>;
 	return <Modal title={t("enc.addTitle", {name: encounter.name})} onClose={onClose} variant="picker" footer={footer}>
 		<BrowserFavorites storeKey="ledger.monsterFavorites">
-			<MonsterBrowser favorites="monster" forDm npcs={npcs} marksFor={marksFor}
+			<MonsterBrowser ruleset={ruleset} favorites="monster" forDm npcs={npcs} marksFor={marksFor}
 				action={{label: () => `+ ${t("common.add")}`, onClick: r => onAdd(r.entry)}} />
 		</BrowserFavorites>
 	</Modal>;

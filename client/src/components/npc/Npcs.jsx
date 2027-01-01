@@ -141,7 +141,8 @@ function NpcList ({active, party, onChange}) {
 		</div>
 		{active && picking ? <Modal title={t("npc.pickTitle")} onClose={() => setPicking(false)} variant="picker">
 			<BrowserFavorites storeKey="ledger.monsterFavorites">
-				<MonsterBrowser favorites="monster" forDm action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} />
+				<MonsterBrowser ruleset={party.ruleset} favorites="monster" forDm
+					action={{label: () => t("npc.copy"), onClick: r => busy || copy(r.entry.k)}} />
 			</BrowserFavorites>
 		</Modal> : null}
 		{active && form ? <NpcForm npc={form.npc} party={party} onClose={() => setForm(null)} onSaved={res => queue(() => res)} onGone={reload} /> : null}

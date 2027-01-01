@@ -124,7 +124,7 @@ function Planner ({party, sidekicks, onParty, npcsAt, drops, onDrop, onReady}) {
 			{list.length ? list.map(card) : <p className="small muted">{t("enc.empty")}</p>}
 			<p className="small muted enc__credit">{t("enc.credit")}</p>
 		</div>
-		{editing ? <AddMonsters encounter={editing} monsters={editing.monsters.map(m => withFacts(m, byKey, npcById))} npcs={npcs}
+		{editing ? <AddMonsters ruleset={party.ruleset} encounter={editing} monsters={editing.monsters.map(m => withFacts(m, byKey, npcById))} npcs={npcs}
 			onAdd={m => data.addMonster(editing.id, m)} onClose={() => setAdding(null)} t={t} /> : null}
 		{reading ? <MonsterModal k={reading.k} npcId={reading.npcId} name={reading.name} forDm onClose={() => setReading(null)} /> : null}
 		{award ? <AwardDialog party={party} start={award} onParty={onParty} onClose={() => setAward(null)} /> : null}

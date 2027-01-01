@@ -3,6 +3,7 @@
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, noSideScrollNow, page, saved} from "../helpers/flows.mjs";
+import {allRules} from "../helpers/rules-chip.mjs";
 
 flow();
 
@@ -39,6 +40,8 @@ for (const ruleset of RULESETS) {
 		await page.getByRole("tab", {name: "Main"}).click();
 		await page.getByRole("button", {name: "Assume a form..."}).click();
 		const picker = page.getByRole("dialog", {name: "Choose a beast form"});
+		// The beast comes from a book of the 2024 rules: a druid of the 2014 rules takes the filter off.
+		if (ruleset === "2014") await allRules(picker);
 		await picker.getByRole("searchbox").fill("mock bear");
 		await picker.getByRole("row", {name: /Mock Bear/}).getByRole("button", {name: "Select"}).click();
 		const [pool, temporary] = [picker.getByRole("checkbox", {name: /separate pool/}), picker.getByText("You gain 5 temporary hit points (Wild Shape).")];

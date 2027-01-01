@@ -6,16 +6,15 @@ import {sourceText} from "../../lib/source-text.js";
 import {entKey} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {MAX_ENTRIES, unpackNew} from "@shared/engine/packs.js";
-import {baseItemsFor} from "@shared/engine/items.js";
-import {fitsRuleset} from "@shared/engine/rules-version.js";
+import {itemVersions} from "@shared/engine/rules-version.js";
+import {matchesRules, rulesDefault} from "../../lib/version-filter.js";
 import {variantKey} from "@shared/engine/data-index.js";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../FilterList.jsx";
 import {EntityView} from "../EntityView.jsx";
 
 /** A magic variant, such as "+1 Weapon", on a base item. */
-function VariantAdder ({variant, setVariant, inv, setInv, idx, variants, allItems}) {
+function VariantAdder ({variant, setVariant, inv, setInv, idx, variants, bases}) {
 	const t = useT();
-	const bases = allItems.filter(i => idx.baseitems.has(entKey(i.name, i.source)) && (i.weapon || i.armor || i.ac));
 	const add = () => {
 		setInv([...inv, {id: newItemId(), variant: variant.v, base: variant.base, qty: 1, equipped: false, attuned: false}]);
 		setVariant({v: "", base: ""});
@@ -43,13 +42,17 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 	// The "Add item" list sits above the inventory, so new rows below do not move it.
 	const [adding, setAdding] = useState(false);
 	const [variant, setVariant] = useState({v: "", base: ""});
-	const allItems = useMemo(() => [...baseItemsFor(idx, ruleset), ...idx.items.values()], [idx, ruleset]);
+	const allItems = useMemo(() => [...idx.baseitems.values(), ...idx.items.values()], [idx]);
 	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source), idx)), [allItems, idx]);
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
+	// The selects for a magic variant follow the rules filter of the list above them.
+	const [picked, setPicked] = useState(() => rulesDefault(ruleset).rules);
 	const variants = useMemo(() => {
-		const fitting = [...idx.magicvariants.values()].filter(v => fitsRuleset(v, ruleset));
+		const fitting = [...idx.magicvariants.values()].filter(v => matchesRules({values: {rules: itemVersions(idx, v)}}, picked));
 		return fitting.sort((a, b) => a.name.localeCompare(b.name));
-	}, [idx, ruleset]);
+	}, [idx, picked]);
+	const bases = useMemo(() => allItems.filter(i => idx.baseitems.has(entKey(i.name, i.source)) && (i.weapon || i.armor || i.ac)
+		&& matchesRules({values: {rules: itemVersions(idx, i)}}, picked)), [allItems, idx, picked]);
 	if (off) return null;
 	const addRow = {
 		label: () => `+ ${t("common.add")}`,
@@ -71,8 +74,8 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 				onShow={r => setPopover(r.entity)}
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
 				header={added ? <span className="small text-success" role="status">{t("sheet.itemAdded", {name: added})}</span> : null}
-				action={addRow} />
-			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} variants={variants} allItems={allItems} />
+				action={addRow} ruleset={ruleset} onState={state => setPicked(state.rules)} />
+			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} variants={variants} bases={bases} />
 		</div> : null}
 	</div>;
 }
