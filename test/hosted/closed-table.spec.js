@@ -70,5 +70,5 @@ test("a new player takes the data and the homebrew from the link of a closed tab
 	await expect(player).toHaveURL(/\/build\/class$/, {timeout: 25_000});
 
 	await dm.getByRole("button", {name: "Open the table"}).click();
-	await expect(dm.locator(".crew-row", {hasText: "Early Bird"})).toContainText("connected", {timeout: 45_000});
+	await expect(dm.locator(".crew-row", {hasText: "Early Bird"})).toContainText("Connected", {timeout: 45_000});
 });

@@ -53,7 +53,7 @@ test("no direct way between the browsers: the player reads what helps", async ({
 	const line = player.getByTestId("table");
 	await expect(line).toContainText("cannot connect directly", {timeout: 60_000});
 	await expect(line).toContainText("Use the same Wi-Fi as your DM");
-	await expect(player.locator(".party-head .live-dot")).not.toHaveText("table closed");
+	await expect(player.locator(".party-head .live-dot")).not.toHaveText("Table closed");
 	await player.setViewportSize({width: 320, height: 700});
 	expect(await player.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
