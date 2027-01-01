@@ -4,6 +4,7 @@
 
 **New**
 
+- Builder: in a pick with parts, such as the languages, the label of a part names a book only if all entries of the part are from this book. In a part with more than one book, each entry names its book.
 - A guide with pictures shows the main functions (`docs/guide`). The README has new pictures of the static edition in night mode.
 - A change of something that exists saves itself: an own item, an own effect, an NPC, a roll table, a clock and a party note have no button "Save" for it. "Undo changes" takes the changes back, "Done" closes. A wrong value is not saved, and the form says why. Something new is confirmed once, as before.
 - Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.

@@ -12,14 +12,15 @@ export function optLabel (o, t) {
 
 /**
  * The options in their parts, such as standard and rare languages: [{id, label, options, source}]. One part needs no
- * label. `source` is the book of more than half of the options of a part with a label. The others name their own book.
+ * label. `source` is the book of a part with a label whose options are all from this book. In a part that mixes books,
+ * `source` is null and each option names its own book.
  */
 export function optionGroups (options, t) {
 	const groups = GROUPS.map(id => ({id, options: options.filter(o => o.group === id)})).filter(g => g.options.length);
 	if (groups.length < 2) return [{id: "all", label: null, options}];
-	const mainBook = list => list.map(o => o.source).find(s => list.filter(o => o.source === s).length * 2 > list.length) || null;
+	const onlyBook = list => (list.every(o => o.source === list[0].source) ? list[0].source || null : null);
 	return groups.map(g => ({
-		...g, source: mainBook(g.options),
+		...g, source: onlyBook(g.options),
 		label: t(g.options.some(o => o.ask) ? "choice.group.ask" : `choice.group.${g.id}`, {group: t(`choice.group.${g.id}`)})
 	}));
 }
