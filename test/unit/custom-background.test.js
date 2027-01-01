@@ -34,3 +34,9 @@ test("custom background: 2024 gives two skills, one tool, an ability increase an
 	assert.ok(res.choices.some(c => c.id.startsWith("bg:") && c.id.includes("ability")), "an ability increase");
 	assert.ok(res.choices.some(c => c.id.startsWith("bg:") && c.id.includes("feat")), "a feat");
 });
+
+test("a Choice between kinds names only the kinds that it offers", async () => {
+	const idx = await data();
+	const label = (ruleset, source) => evaluate(hero(ruleset, source), idx).choices.find(c => c.id === "bg:stl:0")?.labelKey;
+	assert.equal(label("2014", "phb"), "choice.toolLanguage");
+});

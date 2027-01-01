@@ -498,6 +498,49 @@ export function featFilterDefs (rows, t) {
 	];
 }
 
+/** A background in the list of the background features: the feature, and the background that it comes from. */
+export function backgroundFeatureRow (bg, key, feature) {
+	return {
+		key,
+		name: `${feature} \u00b7 ${bg.name}`,
+		values: {source: bg.source},
+		cells: {name: feature, background: bg.name, source: bg.source},
+		sort: {name: feature, background: bg.name, source: bg.source},
+		entity: {kind: "background", entity: bg},
+	};
+}
+
+export function backgroundFeatureColumns (t) {
+	return [
+		{id: "name", label: t("filter.col.feature")},
+		{id: "background", label: t("filter.col.background")},
+		{id: "source", label: t("filter.col.source"), className: "hide-sm"},
+	];
+}
+
+/** A subclass or a variant of a species. */
+export function namedRow (ent, key, kind) {
+	return {
+		key,
+		name: ent.name,
+		values: {source: ent.source},
+		cells: {name: ent.name, source: ent.source},
+		sort: {name: ent.name, source: ent.source},
+		entity: {kind, entity: ent},
+	};
+}
+
+export function namedColumns (t) {
+	return [
+		{id: "name", label: t("filter.col.name")},
+		{id: "source", label: t("filter.col.source")},
+	];
+}
+
+export function sourceFilterDefs (rows, t) {
+	return sourceGroup(rows, t);
+}
+
 export function featColumns (t) {
 	return [
 		{id: "name", label: t("filter.col.name")},

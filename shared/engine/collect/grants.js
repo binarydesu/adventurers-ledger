@@ -15,6 +15,10 @@ const PROFICIENCIES = [
 	["skill", "skillProficiencies"], ["language", "languageProficiencies"], ["tool", "toolProficiencies"],
 	["weapon", "weaponProficiencies"], ["armor", "armorProficiencies"], ["save", "savingThrowProficiencies"],
 ];
+/** The label of a Choice between exactly these kinds. Any other Choice between kinds names all three. */
+const MIXED_LABELS = new Map([
+	["anySkill,anyTool", "choice.skillTool"], ["anyLanguage,anyTool", "choice.toolLanguage"], ["anyLanguage,anySkill", "choice.skillLanguage"],
+]);
 /** The kinds of the field `skillToolLanguageProficiencies`. */
 const MIXED_KINDS = ["skill", "tool", "language"];
 /** The fields with defenses, and the part of the id of their Decisions. */
@@ -236,7 +240,8 @@ export class Grants {
 		(alternatives[0].choose || []).forEach(({from, count: wanted}, i) => {
 			const [id, count] = [`${idPrefix}:stl:${i}`, wanted || 1];
 			const options = mixedOptions(this.rules, from);
-			const picked = this.decisions.choose({id, type: "pick", labelKey: "choice.skillToolLanguage", params: {count}, count, options, origin});
+			const labelKey = MIXED_LABELS.get([...(from || [])].sort().join()) || "choice.skillToolLanguage";
+			const picked = this.decisions.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
 			for (const value of picked) {
 				const [kind, name] = value.split(/:(.+)/);
 				this.proficiencies.grant(kind, name, {id, origin});

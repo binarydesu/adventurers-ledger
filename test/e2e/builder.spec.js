@@ -774,3 +774,51 @@ test("equipment: a weapon with several reload numbers is one entry, with the num
 	}
 	await page.setViewportSize(DEVICES.computer);
 });
+
+test("2014 custom background: the kind comes first, and a long list of features has search and filters", async () => {
+	await page.route("**/api/data/compendium", async route => {
+		const response = await route.fetch();
+		const bundle = await response.json();
+		bundle.background.push({name: "Custom Background", source: "PHB", edition: "classic", skillProficiencies: [{any: 2}], entries: ["Invented."]});
+		const feature = name => ({type: "entries", name: `Feature: ${name}`, entries: ["Invented."]});
+		for (let n = 1; n <= 14; ++n) {
+			bundle.background.push({name: `Past ${n}`, source: "TS1", edition: "classic", entries: [feature(`Knack ${n}`)]});
+		}
+		bundle.item.push({name: "Old Lute", source: "TS1", edition: "classic", type: "INS", rarity: "none", entries: ["A lute for old songs."]});
+		await route.fulfill({response, json: bundle});
+	});
+	await page.goto("/#/new");
+	await page.reload();
+	await page.fill("#nc-name", "Two Steps");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await page.locator(".steps a", {hasText: "Background"}).click();
+	await pickFromList("Custom Background");
+
+	const mixed = page.locator("[data-choice='bg:stl:0']");
+	await expect(mixed).toContainText("Tools or languages (choose 2)");
+	const kind = mixed.getByLabel(/2: type$/);
+	const value = mixed.getByLabel("Tools or languages (choose 2) 2", {exact: true});
+	await expect(kind.locator("option")).toHaveText(["Type", "Tool", "Language"]);
+	await expect(value).toBeDisabled();
+	// The second slot stays the second one while the first is empty.
+	await kind.selectOption("tool");
+	await value.selectOption({label: "Old Lute"});
+	await expect(value).toHaveValue("tool:old lute");
+	await expect(mixed.locator(".choice__options")).toContainText("A lute for old songs.");
+	await expect(mixed.getByText("Open", {exact: true})).toBeVisible();
+	await mixed.getByLabel(/1: type$/).selectOption("language");
+	await mixed.getByLabel("Tools or languages (choose 2) 1", {exact: true}).selectOption({index: 1});
+	await expect(mixed.getByText("Open", {exact: true})).toHaveCount(0);
+	// Another kind empties the slot.
+	await kind.selectOption("language");
+	await expect(value).toHaveValue("");
+	await expect(mixed.getByText("Open", {exact: true})).toBeVisible();
+
+	const features = page.locator("[data-choice='bg:featureFrom']");
+	await features.getByRole("searchbox").fill("Knack 7");
+	const row = features.getByRole("row", {name: /Knack 7/});
+	await expect(row).toContainText("Past 7");
+	await row.getByRole("button", {name: "Select"}).click();
+	await expect(features.locator(".chip")).toContainText("Knack 7 (Past 7)");
+});
