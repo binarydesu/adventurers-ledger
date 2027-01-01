@@ -692,11 +692,13 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await page.keyboard.press("Escape");
 	await expect(stat).toHaveCount(0);
 	await expect(row.getByRole("button", {name: monster, exact: true})).toBeFocused();
-	await page.getByRole("button", {name: /^Dice/}).first().click();
-	await page.locator(".dice-panel").getByLabel("Secret").check();
-	await expect(page.locator(".dice-panel").getByRole("button", {name: /^Show to the players/})).toBeVisible();
+	// As a page of a 5etools site, the app uses the dice roller of the site. On a tablet, the roll has opened it, and a click would close it.
+	if (!await page.locator(".rollbox").isVisible()) await page.getByRole("button", {name: /^Dice/}).first().click();
+	const dice = page.locator(".dice-panel, .rollbox");
+	await dice.getByLabel("Secret").check();
+	await expect(dice.getByRole("button", {name: /^Show to the players/})).toBeVisible();
 	await check("dice log with a secret roll");
-	await page.locator(".dice-panel").getByLabel("Secret").uncheck();
+	await dice.getByLabel("Secret").uncheck();
 	await page.goto(party);
 	await expect(page.locator(".roll-log").getByRole("button", {name: /^Show to the players/})).toBeVisible();
 	await check("party, group with a secret roll");

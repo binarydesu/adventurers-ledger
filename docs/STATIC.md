@@ -69,6 +69,7 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Wide mode | The class `style-switch__wide` on the element `html` | `client/public-static/css/ledger/site.css` |
 | Direct connection | `lib/peerjs.js`, which gives the object `Peer` | `static/peer.js` |
 | Links to entries | Pages such as `spells.html`, the form of the part after `#`, and the source of a tag that names none | `shared/tags.js` |
+| Dice roller | `Renderer.dice.addRoll()` and `Renderer.dice.getRoller()`, and the elements with the classes `rollbox-min`, `head-roll`, `out-roll`, `out-roll-wrp`, `out-roll-id`, `out-roll-item` and `ipt-roll`. Without one of them, the app shows its own dice log. | `static/site-roller.js`, `components/SiteDiceLog.jsx`, `client/public-static/css/ledger/site.css` |
 | Service worker | It keeps `*.html`, `js/**/*.js`, `lib/**/*.js` and `css/**/*.css` | Names of the files in `client/vite.config.js` |
 | Menu | One line in `js/navigation.js`, below the line of the Stat Generator. A person adds it by hand, or the build of an own image adds it | [static/README.md](static/README.md), `deploy/5etools-image/add-to-site.mjs` |
 | Link in the menu | A link to `ledger.html` in `#navigation`. With it, Safari shows the steps for the home screen. | `components/storage/KeepDataDialog.jsx` |
@@ -154,6 +155,7 @@ The app does not register a service worker, because the one of the site is in ch
 | Switch for the night mode | Its own switch | `App.jsx`, `lib/app.jsx` |
 | Lists of spells, items and monsters | The page "Tools" | `App.jsx` |
 | Pages for homebrew and blocklist | The page "Homebrew" | `App.jsx` |
+| Dice roller in the lower corner | The panel of its dice log. The rolls of the app stand in the dice roller, with who sees them and the switch "Secret". In a party, the others see dice that you type into its field. What only the site can roll, such as `4d6dl1`, stays with you. | `DiceLog.jsx`, `SiteDiceLog.jsx` |
 | "Add as App" in its menu | The button to install the app | `KeepDataDialog.jsx`. The page has no own manifest. |
 
 ### Styles

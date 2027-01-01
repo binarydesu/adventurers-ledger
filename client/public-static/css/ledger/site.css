@@ -38,3 +38,24 @@ html.style-switch__wide .ledger-page #ledger-app :is(p, .rd__list li) { max-widt
 @media (min-width: 1200px) {
 	html.style-switch__wide .ledger-page { width: calc(100% - 30px); }
 }
+
+/* The dice roller of the site has the rolls of the app. It leaves the bars at the lower edge free, and the dialogs and
+   messages of the app lie over it. */
+.rollbox, .rollbox-min { z-index: 40; }
+/* With few rolls, it is small and covers little of the page. */
+.rollbox { height: auto; max-height: 335px; }
+.rollbox .out-roll { flex: 0 1 auto; height: auto; min-height: 60px; }
+body:has(.fight-line) .rollbox { bottom: 58px; }
+@media (max-width: 800px) {
+	.rollbox { bottom: 64px; max-height: 45vh; }
+}
+.ledger-roll { min-width: 0; padding: 3px 5px; }
+.ledger-roll__more, .ledger-roll__show { display: block; }
+.ledger-roll__show { margin: 3px 0 1px; }
+.ledger-roll-who { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 4px 8px; }
+.ledger-roll-who label { display: inline-flex; flex: none; align-items: center; gap: 4px; margin: 0; cursor: pointer; }
+/* The size does not come from the site: a width in percent is 0 in Safari here. */
+.ledger-roll-who input { flex: none; width: 14px; height: 14px; margin: 0; }
+@media (pointer: coarse) {
+	.ledger-roll__show, .ledger-roll-who label { min-height: 32px; }
+}
