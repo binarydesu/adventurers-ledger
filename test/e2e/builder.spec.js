@@ -218,11 +218,13 @@ test("languages: those of a homebrew world have a part of their own", async () =
 	const homebrew = box.getByRole("group", {name: "Homebrew languages"});
 	await expect(box.locator(".choice__group", {hasText: "Homebrew languages"}).locator(".src-badge")).toHaveAttribute("title", "Book of Moss");
 	await expect(homebrew.getByRole("button")).toHaveText(["Moss Speech"]);
-	// The part names the book of most of its languages, and only the language of another book names its own.
+	// A part with more than one book has no book in its label. Each of its languages names its own book.
 	const standard = box.getByRole("group", {name: "Standard languages"});
-	await expect(box.locator(".choice__group", {hasText: "Standard languages"}).locator(".src-badge")).toHaveCount(1);
-	await expect(standard.locator(".src-badge")).toHaveCount(1);
+	await expect(box.locator(".choice__group", {hasText: "Standard languages"}).locator(".src-badge")).toHaveCount(0);
+	await expect(standard.locator(".src-badge")).toHaveCount(await standard.locator(".chip:not(.chip--granted)").count());
 	await expect(chip(standard, "Sky Sign").locator(".src-badge")).toHaveAttribute("title", "Book of Sky");
+	// A part of one book names it in its label only.
+	await expect(homebrew.locator(".src-badge")).toHaveCount(0);
 	await chip(homebrew, "Moss Speech").click();
 	await expect(chip(box, "Moss Speech")).toHaveAttribute("aria-pressed", "true");
 	await page.unroute("**/api/data/compendium");
