@@ -107,12 +107,12 @@ test("inventory: items go into bags, with the right weight, and stay when a bag 
 		await row("Saddlebags").getByRole("button", {name: "Edit Saddlebags"}).click();
 		await expect(useAsBag).toBeChecked({checked: !on});
 		await useAsBag.setChecked(on);
-		await page.getByRole("dialog").getByRole("button", {name: "Save"}).click();
+		await page.getByRole("dialog").getByRole("button", {name: "Done"}).click();
 		await expect(row("Saddlebags").getByRole("button", {name: "Close Saddlebags"})).toHaveCount(on ? 1 : 0);
 	}
 	await row("Test Backpack").getByRole("button", {name: "Edit Test Backpack"}).click();
 	await expect(useAsBag).toHaveCount(0);
-	await page.getByRole("dialog").getByRole("button", {name: "Cancel"}).click();
+	await page.getByRole("dialog").getByRole("button", {name: "Done"}).click();
 
 	// Into a bag, into another one, and out again. Items move by dragging only: no row has a list of bags.
 	await expect(table.locator("select")).toHaveCount(0);
@@ -582,9 +582,9 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 	await dialog.getByLabel(/^Name/).fill("Grandma's blade");
 	await dialog.getByLabel("Note").fill("Sharp, with a chipped hilt.");
 	await dialog.getByLabel(/^Weight/).fill("one");
-	await expect(dialog.getByRole("button", {name: "Save"})).toBeDisabled();
+	await expect(dialog).toContainText("Not saved: Correct the marked field.");
 	await dialog.getByLabel(/^Weight/).fill("4,5");
-	await dialog.getByRole("button", {name: "Save"}).click();
+	await dialog.getByRole("button", {name: "Done"}).click();
 	await expect(row("Grandma's blade")).toContainText("Longsword");
 	await expect(row("Grandma's blade").locator(".inv-item__note")).toHaveText("Sharp, with a chipped hilt.");
 	await page.getByRole("tab", {name: "Main"}).click();
@@ -595,7 +595,7 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 	await dialog.getByLabel(/^Name/).fill("");
 	await dialog.getByLabel("Note").fill("");
 	await dialog.getByLabel(/^Weight/).fill("");
-	await dialog.getByRole("button", {name: "Save"}).click();
+	await dialog.getByRole("button", {name: "Done"}).click();
 	await expect(row("Longsword")).toHaveCount(1);
 	await expect(row("Longsword").locator(".inv-item__note")).toHaveCount(0);
 
@@ -613,7 +613,7 @@ test("inventory: packs unpack, items get own names, and own items have text and 
 	await row("Lucky coin").getByRole("button", {name: "Edit Lucky coin"}).click();
 	await expect(dialog.getByLabel("Description")).toHaveValue("From a friend.");
 	await dialog.getByLabel("Name", {exact: true}).fill("Unlucky coin");
-	await dialog.getByRole("button", {name: "Save"}).click();
+	await dialog.getByRole("button", {name: "Done"}).click();
 	await expect(row("Unlucky coin")).toHaveCount(1);
 
 	// A mouse drags the whole row, here by the name. A click on the name still opens the item.

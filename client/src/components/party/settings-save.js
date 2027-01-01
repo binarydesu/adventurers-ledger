@@ -1,9 +1,10 @@
 // The settings of a party save themselves. This has the values that the form shows until they are stored.
-import {useEffect, useRef, useState} from "react";
+import {useRef, useState} from "react";
 import {put} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {createAutosave} from "../../lib/autosave.js";
+import {useFlushOnLeave} from "../../lib/use-autosave.js";
 import {refreshSummary} from "../../lib/character.js";
 import {sourcesProblem} from "../sources/SourcePicker.jsx";
 
@@ -17,32 +18,6 @@ function problemOf (t, key, value) {
 }
 
 const without = (object, keys) => Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
-
-/** Sends what waits when the page goes to the background or away, and when the connection is back. */
-function useFlushOnLeave (queue) {
-	useEffect(() => {
-		const flush = () => queue.flush();
-		const onHidden = () => document.visibilityState === "hidden" && flush();
-		const onUnload = e => {
-			if (!queue.waiting()) return;
-			flush();
-			// The browser asks before a change is lost.
-			e.preventDefault();
-			e.returnValue = "";
-		};
-		window.addEventListener("beforeunload", onUnload);
-		window.addEventListener("pagehide", flush);
-		window.addEventListener("online", flush);
-		document.addEventListener("visibilitychange", onHidden);
-		return () => {
-			window.removeEventListener("beforeunload", onUnload);
-			window.removeEventListener("pagehide", flush);
-			window.removeEventListener("online", flush);
-			document.removeEventListener("visibilitychange", onHidden);
-			flush(); // another page of the app
-		};
-	}, [queue]);
-}
 
 /**
  * `saved` is the party as it is stored. `party` has the changes that are not stored yet on top, so that a live change of the
@@ -74,7 +49,7 @@ export function useSettingsSave (saved, onParty) {
 	const onState = next => {
 		setState(next);
 		if (next.status !== "error") return;
-		toast(t("party.notSaved", {reason: next.message}), "error");
+		toast(t("common.notSavedBecause", {reason: next.message}), "error");
 		setEdits(cur => without(cur, next.dropped));
 	};
 	// The queue lives as long as the page, so it calls the functions of the newest render.

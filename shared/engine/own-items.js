@@ -65,3 +65,23 @@ export function editEntry (entry, {name, text, weight, rules = entry.custom?.rul
 
 /** Whether an entry has a name or a weight of its own, so that no other item can join it. */
 export const isChanged = entry => Boolean(entry.name) || entry.weight !== undefined;
+
+/** What the dialog of an item changes. */
+const EDITED = ["name", "weight", "notes", "custom", "bag", "container"];
+
+/**
+ * The inventory without the changes of the dialog of the item `id`. `before` is the inventory as it was when the dialog
+ * opened. What the dialog does not change stays, and so does the place of a thing that was moved in the meantime. A bag that
+ * was no bag for a moment gets its things back.
+ */
+export function undoEdit (inventory, before, id) {
+	const old = before.find(e => e.id === id);
+	const packed = new Set(before.filter(e => e.container === id).map(e => e.id));
+	return inventory.map(entry => {
+		if (entry.id === id) {
+			const rest = Object.fromEntries(Object.entries(entry).filter(([key]) => !EDITED.includes(key)));
+			return {...rest, ...Object.fromEntries(EDITED.filter(key => Object.hasOwn(old, key)).map(key => [key, old[key]]))};
+		}
+		return packed.has(entry.id) && entry.container === undefined ? {...entry, container: id} : entry;
+	});
+}

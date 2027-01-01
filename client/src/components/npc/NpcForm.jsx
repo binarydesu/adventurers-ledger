@@ -1,11 +1,13 @@
-// The form of one NPC with its stat block beside it. On a narrow screen, a button changes between the two. Nothing is
-// stored before "Save", so the form asks before the DM leaves it with changes. The fields are in lib/npc-form.js. The app
+// The form of one NPC with its stat block beside it. On a narrow screen, a button changes between the two. A new NPC is
+// stored with "Save", and then each change saves itself. The form asks before the DM leaves it with a change that is not
+// stored: a new NPC, a wrong field, or a refusal. The fields are in lib/npc-form.js. The app
 // computes some values (shared/npc/npc-values.js). One that the DM has overwritten has the button to take it back beside it.
 import {useEffect, useId, useMemo, useRef, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {useNarrow} from "../../lib/narrow.js";
 import {LISTS, computedTexts, npcForm} from "../../lib/npc-form.js";
 import {Confirm, Modal} from "../ui.jsx";
+import {SaveState} from "../EditSave.jsx";
 import {PicturePicker} from "./NpcPicture.jsx";
 import {MonsterView, rollMask} from "../MonsterStat.jsx";
 import {SidekickDialog} from "./SidekickDialog.jsx";
@@ -27,11 +29,10 @@ import {spellEntry} from "@shared/npc/sidekick.js";
 /** The footer of the form: what went wrong, the change to the stat block, the state, and the buttons. */
 function Footer ({draft, formId, narrow, stat, onStat, onSaveAsNew, onClose}) {
 	const t = useT();
-	const {stored, failed, busy, saved, changed, reload} = draft;
-	const state = () => {
+	const {stored, errors, failed, busy, state, changed, reload, undo, canUndo} = draft;
+	const newState = () => {
 		if (busy) return t("npc.saving");
-		if (saved && !changed) return t("common.saved");
-		return changed || !stored.id ? t("npc.unsaved") : "";
+		return t("npc.unsaved");
 	};
 	const message = () => {
 		if (failed.conflict) return t("npc.conflict");
@@ -46,9 +47,15 @@ function Footer ({draft, formId, narrow, stat, onStat, onSaveAsNew, onClose}) {
 			</span> : null}
 		</div> : null}
 		{narrow ? <button type="button" className="btn" aria-pressed={stat} onClick={onStat}>{t(stat ? "npc.showForm" : "npc.showStat")}</button> : null}
-		<span className="small muted npc-state" role="status">{state()}</span>
-		<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>
-		<button type="submit" form={formId} className="btn btn-primary" disabled={busy || (Boolean(stored.id) && !changed)}>{t("common.save")}</button>
+		{stored.id ? <>
+			<SaveState className="npc-state" state={state} problem={changed && Object.keys(errors).length ? t("npc.wrongField") : null} />
+			<button type="button" className="btn" disabled={!canUndo} onClick={undo}>{t("common.undoChanges")}</button>
+			<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.done")}</button>
+		</> : <>
+			<span className="small muted npc-state" role="status">{newState()}</span>
+			<button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>
+			<button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{t("common.save")}</button>
+		</>}
 	</>;
 }
 
@@ -70,7 +77,9 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 	};
 	const draft = useNpcDraft(npc, {onLoad, onSaved, onGone});
 	const {form, start, set, data, errors, changed} = draft;
-	const leaving = useLeaveGuard(changed, onClose);
+	// A change of a stored NPC is on its way by itself, unless a field is wrong or the server refuses it.
+	const held = draft.stored.id ? changed && (Object.keys(errors).length > 0 || Boolean(draft.failed)) : changed;
+	const leaving = useLeaveGuard(held, onClose);
 	const block = useMemo(() => npcStat(data), [data]);
 	const texts = useMemo(() => computedTexts(data), [data]);
 	const fields = npcFields({t, uid, formRef, form, start, set, errors, texts, messages});
@@ -106,12 +115,14 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		if (first) goTo(first);
 		return true;
 	};
-	const save = options => {
-		if (!showWrong(Object.keys(errors), "npc.wrong")) draft.store(options);
+	const save = () => {
+		if (!showWrong(Object.keys(errors), "npc.wrong")) draft.store();
 	};
 	const submit = e => {
 		e.preventDefault();
-		if (!draft.busy) save();
+		if (draft.stored.id) {
+			if (!showWrong(Object.keys(errors), "npc.wrong")) draft.flush();
+		} else if (!draft.busy) save();
 	};
 	const openRating = () => showWrong(Object.keys(errors).filter(k => k !== "name"), "npc.rating.wrong") || setRating(true);
 
@@ -138,7 +149,7 @@ export function NpcForm ({npc, party, onClose, onSaved, onGone}) {
 		const name = spells.target.entry.name.trim();
 		return name ? t("npc.spell.title", {name}) : t("npc.spell.add");
 	};
-	const footer = <Footer draft={draft} onSaveAsNew={() => save({asNew: true})} formId={formId} narrow={narrow} stat={stat}
+	const footer = <Footer draft={draft} onSaveAsNew={save} formId={formId} narrow={narrow} stat={stat}
 		onStat={() => setStat(!stat)} onClose={leaving.close} />;
 	return <><Modal title={title} onClose={leaving.close} variant="npc" footer={footer}>
 		<form id={formId} ref={formRef} className="npc-form" hidden={narrow && stat} noValidate onPointerDown={messages.onPress} onSubmit={submit}>

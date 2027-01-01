@@ -1,10 +1,12 @@
 // The roll tables of the DM on the page "Prepare": the list with a secret roll on each table, and the form. They belong to
 // the DM and not to the party, so each party of this DM shows the same list.
-import {useEffect, useId, useState} from "react";
+import {useEffect, useId, useRef, useState} from "react";
 import {del, post, put} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {useSavedList} from "../../lib/saved-list.js";
+import {TYPING, useAutosave} from "../../lib/use-autosave.js";
+import {EditButtons} from "../EditSave.jsx";
 import {Confirm, DieIcon, Icon, Modal, NoList, Spinner} from "../ui.jsx";
 import {DM_TABLE_LIMITS, dieOf, readTableText, tableText} from "@shared/dm-tables.js";
 import {cutText} from "@shared/roll-table.js";
@@ -29,7 +31,7 @@ function TableList ({active, party}) {
 
 	const open = ({id, version, name, lines}) => {
 		const text = tableText(lines);
-		setForm({id, version, name, text, start: {name, text}});
+		setForm({id, version, name, text, start: {name, text}, opened: {name, text}});
 	};
 	const rollOn = async table => {
 		const made = await roll({expression: `1${dieOf(table.lines)}`, label: table.name, kind: "other", secret: true, lines: table.lines});
@@ -108,12 +110,14 @@ function TableForm ({form, onForm, current, onClose, onSaved, onStale}) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(null);
 	const [leaving, setLeaving] = useState(false);
-	const {name, text, start} = form;
+	const {name, text, start, opened} = form;
 	const change = part => onForm(now => ({...now, ...part}));
-	const close = () => (name !== start.name || text !== start.text ? setLeaving(true) : onClose());
 	const {lines, numbered, ...read} = readTableText(text);
 	const problem = lines.length ? read.problem : null; // an empty form is not wrong
 	const first = problem?.line ? cutText(lines[problem.line - 1].text, 40) : "";
+	const ready = !problem && Boolean(name.trim()) && lines.length > 0;
+	const unsaved = name !== start.name || text !== start.text;
+	const conflict = error?.why === "changed";
 	/** What the form reads from the text. */
 	const reading = () => {
 		if (!lines.length) return "";
@@ -124,34 +128,79 @@ function TableForm ({form, onForm, current, onClose, onSaved, onStale}) {
 		document.getElementById(`${id}-name`)?.focus();
 	}, [id]);
 
+	/** Why the server refused. Another tab changed or deleted the table. */
+	const failed = err => {
+		const why = {409: "changed", 404: "gone"}[form.id && err.status];
+		setError({why, message: why ? t(`rtab.${why}`) : err.message});
+		if (why) onStale();
+		if (why === "gone") change({id: null, version: 0});
+	};
+	// A table that exists saves itself. The version is the one of the last answer.
+	const version = useRef(form.version);
+	const {state, queue} = useAutosave({
+		send: async fields => {
+			const res = await put(`${ROUTE}/${form.id}`, {name: fields.name.trim(), lines: readTableText(fields.text).lines, version: version.current});
+			version.current = res.rollTables.find(x => x.id === form.id).version;
+			return res;
+		},
+		onSaved: ({name, text}, res) => {
+			change({version: version.current, start: {name, text}});
+			setError(null);
+			onSaved(res);
+		},
+		onError: ({code, message}) => failed({status: code, message}),
+	});
+	useEffect(() => {
+		if (!form.id || conflict) return;
+		if (!ready) queue.cancel();
+		else if (unsaved) queue.change({name, text}, TYPING);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- only after a change of the fields or of what is stored
+	}, [name, text, start, conflict]);
+
+	/** After a conflict: the DM keeps this form, or takes the stored table. */
+	const replace = () => {
+		version.current = current.version;
+		setError(null);
+		queue.change({name, text}, 0);
+	};
+	const loadNewest = () => {
+		version.current = current.version;
+		const stored = {name: current.name, text: tableText(current.lines)};
+		change({...stored, version: current.version, start: stored, opened: stored});
+		setError(null);
+	};
+	// A form that exists closes without a question, unless something in it cannot be saved.
+	const close = () => (unsaved && (!form.id || !ready || error || state?.status === "error") ? setLeaving(true) : onClose());
+
 	const save = async e => {
 		e.preventDefault();
-		if (busy || problem || !name.trim() || !lines.length) return;
+		if (form.id) return ready && !conflict ? close() : undefined; // saved already, so Enter closes
+		if (busy || !ready) return;
 		setBusy(true);
 		setError(null);
-		const data = {name: name.trim(), lines};
 		try {
-			onSaved(await (form.id ? put(`${ROUTE}/${form.id}`, {...data, version: form.version}) : post(ROUTE, data)));
+			onSaved(await post(ROUTE, {name: name.trim(), lines}));
 			onClose();
 			return;
 		} catch (err) {
-			// Another tab changed or deleted the table. The next click on "Save" is then the decision of the DM.
-			const why = {409: "changed", 404: "gone"}[form.id && err.status];
-			setError({why, message: why ? t(`rtab.${why}`) : err.message});
-			if (why) onStale();
-			if (why === "gone") change({id: null, version: 0});
+			failed(err);
 		}
 		setBusy(false);
 	};
-	// After a conflict, the form takes the version of the stored table, so that the next "Save" replaces it.
-	useEffect(() => {
-		if (error?.why === "changed" && current && current.version !== form.version) onForm(now => ({...now, version: current.version}));
-	}, [error, current, form, onForm]);
 
-	return <Modal title={t(form.id ? "rtab.editTitle" : "rtab.new")} onClose={close} footer={<>
+	const footer = form.id ? <>
+		{conflict && current ? <>
+			<button type="button" className="btn" onClick={loadNewest}>{t("rtab.loadNewest")}</button>
+			<button type="button" className="btn" disabled={!ready} onClick={replace}>{t("rtab.replace")}</button>
+			<button type="button" className="btn btn-primary" onClick={close}>{t("common.close")}</button>
+		</> : <EditButtons state={state} problem={ready ? null : t("rtab.unfinished")} canUndo={name !== opened.name || text !== opened.text}
+			onUndo={() => change(opened)} onDone={close} />}
+	</> : <>
 		<button type="button" className="btn" onClick={close}>{t("common.cancel")}</button>
-		<button form={id} className="btn btn-primary" disabled={busy || Boolean(problem) || !name.trim() || !lines.length}>{t("common.save")}</button>
-	</>}>
+		<button form={id} className="btn btn-primary" disabled={busy || !ready}>{t("common.save")}</button>
+	</>;
+
+	return <Modal title={t(form.id ? "rtab.editTitle" : "rtab.new")} onClose={close} footer={footer}>
 		<form id={id} className="rtab-form" onSubmit={save}>
 			<div className="field">
 				<label htmlFor={`${id}-name`}>{t("rtab.name")}</label>

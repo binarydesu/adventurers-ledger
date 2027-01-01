@@ -41,8 +41,8 @@ function SettingsFields ({party, change, onNameDone}) {
 function SaveState ({state, problem, onRetry}) {
 	const t = useT();
 	const reason = problem || (state?.status === "error" ? state.message : null);
-	let text = t("party.autosave");
-	if (reason) text = t("party.notSaved", {reason});
+	let text = t("common.autosave");
+	if (reason) text = t("common.notSavedBecause", {reason});
 	else if (state) text = t(state.status === "saving" ? "common.saving" : "common.saved");
 	// A refused value is gone from the form, so there is nothing to send again.
 	const retry = !problem && state?.status === "error" && !state.dropped.length;

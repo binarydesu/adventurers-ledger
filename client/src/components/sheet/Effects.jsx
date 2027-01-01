@@ -1,9 +1,10 @@
 // The effects of a character: the dialog of "+ Effect" with the ready-made ones and those that the player makes. The line
 // "On you" (OnYou.jsx) shows those that are on. The rules are in @shared/engine/roll-mods.js and
 // @shared/engine/spell-effects.js. What is on is play state, so the DM can change it too.
-import {useMemo, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {Icon, Modal} from "../ui.jsx";
+import {EditButtons} from "../EditSave.jsx";
 import {ConcentrationMark} from "./ConcentrationMark.jsx";
 import {CoverPicker} from "./Cover.jsx";
 import {amount, effectText, stateText, targetLabel} from "./effect-text.js";
@@ -38,7 +39,8 @@ function parseAmount (target, text) {
 	return EFFECT_DICE_RE.test(clean) && isRollTarget(target) ? {target, dice: clean} : null;
 }
 
-function EffectDialog ({sheet, effect, onSave, onClose}) {
+/** Without `effect`, the dialog makes a new one. With it, each valid change saves itself. */
+function EffectDialog ({sheet, effect, onSave, onUndo, onClose}) {
 	const t = useT();
 	const [name, setName] = useState(effect?.name || "");
 	const [until, setUntil] = useState(effect?.until || "");
@@ -49,13 +51,42 @@ function EffectDialog ({sheet, effect, onSave, onClose}) {
 	const canMode = target => isRollTarget(target) && target !== "damage";
 	const changes = rows.map(r => (r.how === "bonus" || !canMode(r.target) ? parseAmount(r.target, r.text) : {target: r.target, mode: r.how}));
 	const ready = Boolean(name.trim()) && changes.every(Boolean);
-	return <Modal title={t(effect ? "effects.editTitle" : "effects.newTitle")} onClose={onClose} footer={<>
-		<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-		<button type="submit" form="effect-dialog" className="btn btn-primary" disabled={!ready}>{t("common.save")}</button>
-	</>}>
+	const fields = {name: name.trim(), until: until || null, changes};
+	const [opened] = useState({name, until, rows});
+	const saved = useRef(JSON.stringify(fields));
+	const [changed, setChanged] = useState(false);
+	useEffect(() => {
+		const now = JSON.stringify(fields);
+		if (!effect || !ready || now === saved.current) return;
+		saved.current = now;
+		setChanged(true);
+		onSave(fields);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- only after a change of a field
+	}, [JSON.stringify(fields), ready]);
+	const undo = () => {
+		setName(opened.name);
+		setUntil(opened.until);
+		setRows(opened.rows);
+		// The stored effect comes back as it was, so the dialog does not save it again.
+		saved.current = JSON.stringify({name: effect.name.trim(), until: effect.until || null, changes: effect.changes});
+		setChanged(false);
+		onUndo();
+	};
+	const problem = () => {
+		if (!name.trim()) return t("effects.nameMissing");
+		return ready ? null : t("item.wrongField");
+	};
+	const footer = effect
+		? <EditButtons state={changed ? {status: "saved"} : null} problem={problem()} canUndo={changed} onUndo={undo} onDone={onClose} />
+		: <>
+			<button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+			<button type="submit" form="effect-dialog" className="btn btn-primary" disabled={!ready}>{t("common.save")}</button>
+		</>;
+	return <Modal title={t(effect ? "effects.editTitle" : "effects.newTitle")} onClose={onClose} footer={footer}>
 		<form id="effect-dialog" className="item-dialog effect-dialog" onSubmit={e => {
 			e.preventDefault();
-			if (ready) onSave({name: name.trim(), until: until || null, changes});
+			if (effect) onClose(); // it is saved, so Enter closes
+			else if (ready) onSave(fields);
 		}}>
 			<label className="item-dialog__field">
 				<span>{t("effects.name")}</span>
@@ -257,16 +288,15 @@ export const activeEffects = (t, sheet, setState) => [
 /** The dialog of "+ Effect", and from it the form for an own effect. `update` is null in a read-only view. */
 export function EffectDialogs ({char, sheet, idx, policy, update, setState, onClose}) {
 	const [form, setForm] = useState(null); // {effect}. Without an effect the form makes a new one.
+	const put = effect => update({...char, effects: (char.effects || []).map(e => (e.id === effect.id ? effect : e))});
 	const save = fields => {
-		const list = char.effects || [];
-		if (form.effect) update({...char, effects: list.map(e => (e.id === form.effect.id ? {id: e.id, ...fields} : e))});
-		else {
-			const id = newItemId();
-			update({...char, effects: [...list, {id, ...fields}], state: {...char.state, activeEffects: [...(char.state.activeEffects || []), id]}});
-		}
+		if (form.effect) return put({id: form.effect.id, ...fields});
+		const id = newItemId();
+		const activeEffects = [...(char.state.activeEffects || []), id];
+		update({...char, effects: [...(char.effects || []), {id, ...fields}], state: {...char.state, activeEffects}});
 		onClose();
 	};
-	return form ? <EffectDialog sheet={sheet} effect={form.effect} onSave={save} onClose={onClose} />
+	return form ? <EffectDialog sheet={sheet} effect={form.effect} onSave={save} onUndo={() => put(form.effect)} onClose={onClose} />
 		: <EffectPicker char={char} sheet={sheet} idx={idx} policy={policy} update={update} setState={setState} onNew={() => setForm({})}
 			onEdit={effect => setForm({effect})} onClose={onClose} />;
 }

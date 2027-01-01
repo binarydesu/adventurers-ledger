@@ -8,58 +8,88 @@ import {useT} from "../i18n/index.js";
 import {useMissedEvents, usePartyEvents} from "../lib/live.js";
 import {Confirm, PageWait} from "../components/ui.jsx";
 import {Clocks} from "../components/party/Clocks.jsx";
+import {EditButtons} from "../components/EditSave.jsx";
+import {useRecordSave} from "../lib/use-autosave.js";
 import {todayText} from "../components/sheet/Journal.jsx";
 import {dropNote, keepNote, keptNote} from "../lib/note-draft.js";
 import {LIMITS} from "@shared/character.js";
 
 const newest = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
 
-/** `onDraft` gets the fields after each change. */
-function NoteForm ({initial, onSave, onCancel, onDraft, submitLabel}) {
+/** The fields of a note. `change(part, delay)` gets what the DM typed. */
+function NoteFields ({id, draft, change}) {
 	const t = useT();
-	const [draft, setFields] = useState(initial);
-	const setDraft = next => {
-		setFields(next);
-		onDraft?.(next);
-	};
-	const [busy, setBusy] = useState(false);
-	const id = `pn-${initial.id || "new"}`;
-	return <form className="panel__body" onSubmit={async e => {
-		e.preventDefault();
-		setBusy(true);
-		try {
-			await onSave({date: draft.date, title: draft.title.trim(), text: draft.text, visible: draft.visible});
-		} finally {
-			setBusy(false);
-		}
-	}}>
+	return <>
 		<div className="row">
 			<div className="field">
 				<label htmlFor={`${id}-date`}>{t("journal.date")}</label>
-				<input id={`${id}-date`} type="text" maxLength={LIMITS.noteDate} value={draft.date} onChange={e => setDraft({...draft, date: e.target.value})}
+				<input id={`${id}-date`} type="text" maxLength={LIMITS.noteDate} value={draft.date} onChange={e => change({date: e.target.value})}
 					style={{width: 150}} />
 			</div>
 			<div className="field grow">
 				<label htmlFor={`${id}-title`}>{t("journal.entryTitle")}</label>
 				<input id={`${id}-title`} type="text" required maxLength={LIMITS.noteTitle} value={draft.title}
-					onChange={e => setDraft({...draft, title: e.target.value.replace(/[\r\n]+/g, " ")})} />
+					onChange={e => change({title: e.target.value.replace(/[\r\n]+/g, " ")})} />
 			</div>
 		</div>
 		<div className="field">
 			<label htmlFor={`${id}-text`}>{t("journal.text")}</label>
-			<textarea id={`${id}-text`} rows={8} maxLength={LIMITS.noteText} value={draft.text} onChange={e => setDraft({...draft, text: e.target.value})} />
+			<textarea id={`${id}-text`} rows={8} maxLength={LIMITS.noteText} value={draft.text} onChange={e => change({text: e.target.value})} />
 		</div>
 		<label className="row">
-			<input type="checkbox" checked={draft.visible} onChange={e => setDraft({...draft, visible: e.target.checked})} /> {t("pnotes.visible")}
+			<input type="checkbox" checked={draft.visible} onChange={e => change({visible: e.target.checked}, 0)} /> {t("pnotes.visible")}
 		</label>
+	</>;
+}
+
+const fieldsOf = ({date, title, text, visible}) => ({date, title: title.trim(), text, visible});
+
+/** The form for a new note. `onDraft` gets the fields after each change. */
+function NewNoteForm ({initial, onSave, onDraft}) {
+	const t = useT();
+	const [draft, setFields] = useState(initial);
+	const change = part => {
+		const next = {...draft, ...part};
+		setFields(next);
+		onDraft(next);
+	};
+	const [busy, setBusy] = useState(false);
+	return <form className="panel__body" onSubmit={async e => {
+		e.preventDefault();
+		setBusy(true);
+		try {
+			await onSave(fieldsOf(draft));
+		} finally {
+			setBusy(false);
+		}
+	}}>
+		<NoteFields id="pn-new" draft={draft} change={change} />
 		<div className="row mt">
-			<button className="btn btn-primary btn-sm" disabled={busy || !draft.title.trim()}>{submitLabel}</button>
-			{onCancel ? <button type="button" className="btn btn-sm" onClick={onCancel}>{t("common.cancel")}</button> : null}
+			<button className="btn btn-primary btn-sm" disabled={busy || !draft.title.trim()}>{t("pnotes.create")}</button>
 		</div>
 	</form>;
 }
 
-function NoteCard ({note, isDm, onSave, onDelete}) {
+/** The form of a note that exists. It saves each change by itself. */
+function NoteEditForm ({note, store, onDone}) {
+	const t = useT();
+	const {values, change, undo, canUndo, state, problem} = useRecordSave({
+		record: note,
+		problemOf: (key, value) => (key === "title" && !value.trim() ? t("pnotes.titleMissing") : null),
+		send: next => store(note.id, fieldsOf(next)),
+	});
+	return <form className="panel__body" onSubmit={e => {
+		e.preventDefault(); // saved already, so Enter closes
+		onDone();
+	}}>
+		<NoteFields id={`pn-${note.id}`} draft={values} change={change} />
+		<div className="row mt">
+			<EditButtons size="btn-sm" state={state} problem={problem} canUndo={canUndo} onUndo={undo} onDone={onDone} />
+		</div>
+	</form>;
+}
+
+function NoteCard ({note, isDm, store, onSave, onDelete}) {
 	const t = useT();
 	const [editing, setEditing] = useState(false);
 	return <div className="panel party-note">
@@ -72,9 +102,7 @@ function NoteCard ({note, isDm, onSave, onDelete}) {
 				</span>
 				: null}
 		</div>
-		{editing ? <NoteForm initial={note} submitLabel={t("common.save")} onCancel={() => setEditing(false)} onSave={async fields => {
-			if (await onSave(note.id, fields)) setEditing(false);
-		}} /> : <div className="panel__body">
+		{editing ? <NoteEditForm note={note} store={store} onDone={() => setEditing(false)} /> : <div className="panel__body">
 			<div className="note-text">{note.text}</div>
 			{isDm ? <div className="row mt">
 				<button className="btn btn-xs" onClick={() => setEditing(true)}>{t("common.edit")}</button>
@@ -120,10 +148,13 @@ export function PartyNotes ({party, clocks}) {
 	useMissedEvents(connected, load);
 	if (!notes) return <PageWait error={error} retry={load} />;
 	const isDm = party.role === "dm";
+	const store = async (noteId, fields) => {
+		const res = noteId ? await put(`/api/parties/${id}/notes/${noteId}`, fields) : await post(`/api/parties/${id}/notes`, fields);
+		setNotes(list => [...(list || []).filter(n => n.id !== res.note.id), res.note]);
+	};
 	const save = async (noteId, fields) => {
 		try {
-			const res = noteId ? await put(`/api/parties/${id}/notes/${noteId}`, fields) : await post(`/api/parties/${id}/notes`, fields);
-			setNotes(list => [...(list || []).filter(n => n.id !== res.note.id), res.note]);
+			await store(noteId, fields);
 			return true;
 		} catch (e) {
 			toast(e.message, "error");
@@ -135,7 +166,7 @@ export function PartyNotes ({party, clocks}) {
 		<p className="small muted">{isDm ? t("pnotes.introDm") : t("pnotes.introPlayer")}</p>
 		{isDm ? <details className="panel mb" open={Boolean(started)}>
 			<summary className="panel__head"><span className="panel__title">{t("pnotes.new")}</span></summary>
-			<NoteForm key={formKey} initial={{id: "", date: todayText(), title: "", text: "", visible: false, ...started}} submitLabel={t("pnotes.create")}
+			<NewNoteForm key={formKey} initial={{date: todayText(), title: "", text: "", visible: false, ...started}}
 				onDraft={note => keepNote(id, note)} onSave={async fields => {
 				if (!await save(null, fields)) return;
 				dropNote(id);
@@ -144,7 +175,7 @@ export function PartyNotes ({party, clocks}) {
 			}} />
 		</details> : null}
 		{notes.length
-			? notes.slice().sort(newest).map(n => <NoteCard key={n.id} note={n} isDm={isDm} onSave={save} onDelete={setConfirm} />)
+			? notes.slice().sort(newest).map(n => <NoteCard key={n.id} note={n} isDm={isDm} store={store} onSave={save} onDelete={setConfirm} />)
 			: <p className="muted">{isDm ? t("pnotes.empty") : t("pnotes.emptyPlayer")}</p>}
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.title})} onNo={() => setConfirm(null)} onYes={async () => {
 			const n = confirm;
