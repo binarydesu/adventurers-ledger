@@ -94,7 +94,7 @@ function Shop ({char, update, policy}) {
 			<p className="small">{t("shop.spent")} <Money cp={spent} /> <span className="muted">{t("shop.returnHint")}</span></p>
 		</div> : null}
 		<label className="row small mb"><input type="checkbox" checked={magic} onChange={e => setMagic(e.target.checked)} /> {t("shop.magic")}</label>
-		<FilterList rows={rows} columns={itemColumns(t)} filters={filters}
+		<FilterList kind="item" rows={rows} columns={itemColumns(t)} filters={filters}
 			onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
 			action={{label: () => t("shop.buy"), disabled: r => priceOfRow(r) > wallet, onClick: purchase}} />

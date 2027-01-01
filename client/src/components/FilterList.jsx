@@ -4,7 +4,7 @@
 import {memo, useDeferredValue, useEffect, useMemo, useRef, useState} from "react";
 import {useT} from "../i18n/index.js";
 import {Icon, Spinner} from "./ui.jsx";
-import {FilterButton, FilterPills, RangeFilter, useFilters} from "./Filters.jsx";
+import {useListFilter} from "@edition";
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
 import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
@@ -13,12 +13,14 @@ import {
 	ABILITY_ORDER, AREA_ORDER, DURATIONS, NO_PREREQUISITE, RANGE_ORDER, SPELL_MISC_ORDER, TIME_ORDER
 } from "../lib/filter-values.js";
 import {sourceClass, sourceStyle} from "../lib/source-text.js";
-import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
-import {matchesRules, otherRules, rulesDefault, rulesFilter, rulesHidden, withoutRules} from "../lib/version-filter.js";
+import {choiceGroup, rangeGroup} from "../lib/filter-logic.js";
+import {matchesRules, otherRules, rulesHidden} from "../lib/version-filter.js";
 import {itemVersions} from "@shared/engine/rules-version.js";
 
 /**
- * ruleset: the list starts with the entries of these rules, by `values.rules` of each row. `onState(state)` gets the filter state.
+ * ruleset: the list starts with the entries of these rules, by `values.rules` of each row. `onRules(picked)` gets the picked rules.
+ * kind:    what the rows are for the filter of a 5etools site: spell, item, feat, optionalfeature or monster. Without it, the
+ *            list has the filter of the Ledger in each edition.
  * rows:    [{key, name, values: {filterId: value | value[]}, cells: {columnId: node}, sort: {columnId: value},
  *            marks?: node beside the name, sub?: text below the name in a narrow list, last?: true for a row that comes
  *            after all others in every order}]
@@ -34,17 +36,16 @@ import {itemVersions} from "@shared/engine/rules-version.js";
 /** Rows that a list draws at once. A long list draws the rest while the user scrolls toward its end. */
 const CHUNK = 150;
 
-/** Whether the search and the filters let a row through, all but the filter of the rules version. */
-function matcher ({search, state, modes, combine}) {
+/** Whether the search and the filter let a row through, all but the rules version. */
+function matcher (search, filter) {
 	const needle = search.trim().toLowerCase();
-	const others = withoutRules(state);
-	return r => (!needle || r.name.toLowerCase().includes(needle)) && rowMatches(r, others, modes, combine);
+	return r => (!needle || r.name.toLowerCase().includes(needle)) && filter.passes(r);
 }
 
-/** The rows that the search and the filters let through, in the chosen order. A row with `last` comes after the others. */
-function shownRows (rows, {search, state, modes, combine, sort}) {
-	const found = matcher({search, state, modes, combine});
-	const out = rows.filter(r => found(r) && matchesRules(r, state.rules));
+/** The rows that the search and the filter let through, in the chosen order. A row with `last` comes after the others. */
+function shownRows (rows, {search, filter, sort}) {
+	const found = matcher(search, filter);
+	const out = rows.filter(r => found(r) && matchesRules(r, filter.rules));
 	const key = r => r.sort?.[sort.id] ?? (sort.id === "name" ? r.name : "");
 	out.sort((a, b) => {
 		if (Boolean(a.last) !== Boolean(b.last)) return a.last ? 1 : -1;
@@ -58,7 +59,7 @@ function shownRows (rows, {search, state, modes, combine, sort}) {
 
 export function FilterList ({
 	rows, columns, filters = [], action, onShow, renderDetail, initialSort = "name", header = null, emptyText, detailBelow = false, preset = null,
-	pickOnShow = false, random = true, waitText = null, searchLabel, hideButton = true, className = "", ruleset, onState
+	pickOnShow = false, random = true, waitText = null, searchLabel, hideButton = true, className = "", ruleset, onRules, kind
 }) {
 	const t = useT();
 	const {idx} = useApp();
@@ -82,32 +83,32 @@ export function FilterList ({
 		if (focusName) row?.querySelector(".flist__name")?.focus();
 	});
 	const [q, setQ] = useState("");
-	const {groups, presetState, startState} = useRulesGroups(rows, filters, preset, ruleset);
-	const f = useFilters(groups, presetState || startState);
-	useReportedState(f.state, onState);
+	const filter = useListFilter({rows, filters, preset, ruleset, kind});
+	const {view: filterView, rules} = filter;
+	useReportedRules(rules, onRules);
 	const [showPills, setShowPills] = useState(true);
 	// "-modified" sorts by "modified", newest first.
 	const [sort, setSort] = useState(initialSort.startsWith("-") ? {id: initialSort.slice(1), dir: -1} : {id: initialSort, dir: 1});
 	const handlers = useRef(null);
 	handlers.current = {show: r => show(r), act: r => (pickOnShow ? show(r, false) : action?.onClick(r))};
 	const columnKey = columns.map(c => `${c.id}:${c.label}:${c.className || ""}`).join("|");
-	// A long list takes a moment to draw. The search box and the filters answer at once, and the list follows.
+	// A long list takes a moment to draw. The search box answers at once, and the list follows.
 	const search = useDeferredValue(q);
-	const state = useDeferredValue(f.state);
-	const {modes, combine} = f;
 
 	// With `waitText`, the list starts empty. A word, a filter or a click on "Show all" fills it.
 	const [showsAll, setShowsAll] = useState(!waitText);
-	const waits = !showsAll && !search.trim() && !userFilters(f, groups, ruleset);
-	const waiting = useMemo(() => (waits ? rows.filter(r => matchesRules(r, state.rules)).length : 0), [rows, state.rules, waits]);
+	const waits = !showsAll && !search.trim() && !filter.picked;
+	const waiting = useMemo(() => (waits ? rows.filter(r => matchesRules(r, rules)).length : 0), [rows, rules, waits]);
 	// Before that, there is nothing to read, so the boxes for the list and for the text do not show.
 	const hasText = Boolean(renderDetail) && !waits;
-	const shown = useMemo(() => (waits ? [] : shownRows(rows, {search, state, modes, combine, sort})), [rows, search, state, modes, combine, sort, waits]);
-	const hidden = useRulesHidden(rows, {search, state, modes, combine}, shown, waits);
+	const shown = useMemo(() => (waits ? [] : shownRows(rows, {search, filter, sort})),
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- "filterView" and "rules" stand for "filter", which is new on each render
+		[rows, search, filterView, rules, sort, waits]);
+	const hidden = useRulesHidden(rows, {search, filter}, shown, waits);
 	// Thousands of rows take seconds to lay out, and a box shows about twenty. So the list draws a first part and
 	// adds to it near the end. A new search, filter or order starts again with the first part.
 	// eslint-disable-next-line react-hooks/exhaustive-deps -- a new object is the sign that one of them changed
-	const view = useMemo(() => ({}), [search, state, modes, combine, sort]);
+	const view = useMemo(() => ({}), [search, filterView, rules, sort]);
 	const [grown, setGrown] = useState({view: null, limit: CHUNK});
 	const limit = grown.view === view ? grown.limit : CHUNK;
 	const drawUpTo = count => setGrown({view, limit: Math.max(limit, count)});
@@ -154,8 +155,8 @@ export function FilterList ({
 
 	return <div className={`flist${className ? ` ${className}` : ""}`} ref={root} onKeyDown={onKeyDown}>
 		<div className="flist__bar">
-			<FilterButton f={f} shown={shown.length} />
-			{groups.length ? <button type="button" className="btn flist__sumbtn" aria-pressed={showPills} title={t("filter.toggleSummary")}
+			{filter.button(shown.length)}
+			{filter.hasGroups ? <button type="button" className="btn flist__sumbtn" aria-pressed={showPills} title={t("filter.toggleSummary")}
 				aria-label={t("filter.toggleSummary")} onClick={() => setShowPills(!showPills)}>
 				<Icon name={showPills ? "eye" : "eyeoff"} size={16} />
 			</button> : null}
@@ -175,21 +176,18 @@ export function FilterList ({
 					? t("filter.showList")
 					: t("filter.hideList")}</button> : null}
 			{preset ? <span className="fdlg__seg flist__preset">
-				<button type="button" className={`btn${f.atPreset ? " active" : ""}`} aria-pressed={f.atPreset} onClick={() => f.reset(presetState)}>
+				<button type="button" className={`btn${filter.atPreset ? " active" : ""}`} aria-pressed={filter.atPreset} onClick={filter.toPreset}>
 					{preset.label}
 				</button>
-				<button type="button" className={`btn${f.count ? "" : " active"}`} aria-pressed={!f.count} onClick={() => f.reset()}>
+				<button type="button" className={`btn${filter.atAll ? " active" : ""}`} aria-pressed={filter.atAll} onClick={filter.toAll}>
 					{preset.clearLabel}
 				</button>
-			</span> : <ResetButton show={userFilters(f, groups, ruleset)} onClick={() => f.reset(startState)} />}
+			</span> : <ResetButton show={filter.picked > 0} onClick={filter.toStart} />}
 			{header}
 		</div>
-		{groups.filter(x => x.inline).map(x => <div key={x.id} className="flist__range">
-			<b className="small">{x.label}</b>
-			<RangeFilter filter={x} state={f.state} setState={f.setState} />
-		</div>)}
-		{showPills ? <FilterPills f={f} /> : null}
-		<RulesHint n={hidden} picked={state.rules} onShow={() => f.setState(withoutRules)} />
+		{filter.ranges}
+		<div hidden={!showPills}>{filter.summary}</div>
+		<RulesHint n={hidden} picked={rules} onShow={filter.toAllRules} />
 		{waits ? <WaitLine text={waitText} n={waiting} onShowAll={() => setShowsAll(true)} /> : <div className={bodyClass}>
 		<div className="flist__table-wrap" ref={wrap}>
 			<table className="table flist__table">
@@ -222,23 +220,6 @@ export function FilterList ({
 	</div>;
 }
 
-/** The filter groups with the one of the rules version, the state at the start, and the one of the preset. */
-function useRulesGroups (rows, filters, preset, ruleset) {
-	const t = useT();
-	const ruleGroup = useMemo(() => rulesFilter(rows, t, ruleset), [rows, t, ruleset]);
-	const groups = useMemo(() => [...ruleGroup, ...filters], [ruleGroup, filters]);
-	const startState = useMemo(() => rulesDefault(ruleset), [ruleset]);
-	const presetState = useMemo(() => (preset ? {...preset.state, ...startState} : null), [preset, startState]);
-	return {groups, presetState, startState};
-}
-
-/** The number of filters that the user picked. The rules that the list starts with are no choice of the user. */
-function userFilters (f, groups, ruleset) {
-	const picked = Object.keys(f.state.rules || {});
-	const atStart = groups.some(g => g.id === "rules") && picked.length === 1 && f.state.rules[ruleset] === "in";
-	return f.count - (atStart ? 1 : 0);
-}
-
 /** Stands in place of the list until the user searches or wants to see all. */
 function WaitLine ({text, n, onShowAll}) {
 	const t = useT();
@@ -252,19 +233,21 @@ const listBodyClass = ({hasText, detailBelow, hideList}) => [
 	"flist__body", hasText ? "flist__body--split" : "", detailBelow ? "flist__body--below" : "", hideList ? "flist__body--solo" : ""
 ].filter(Boolean).join(" ");
 
-/** How many entries only the rules filter hides from a search, or from a list without any entry. */
-function useRulesHidden (rows, {search, state, modes, combine}, shown, waits) {
-	return useMemo(() => (waits || (!search.trim() && shown.length)
-		? 0
-		: rulesHidden(rows, state, matcher({search, state, modes, combine}))), [rows, search, state, modes, combine, shown, waits]);
+/** How many entries only the rules version hides from a search, or from a list without any entry. */
+function useRulesHidden (rows, {search, filter}, shown, waits) {
+	return useMemo(() => {
+		if (waits || (!search.trim() && shown.length)) return 0;
+		return rulesHidden(rows, filter, matcher(search, filter));
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- "filter.view" and "filter.rules" stand for "filter"
+	}, [rows, search, filter.view, filter.rules, shown, waits]);
 }
 
-/** Tells the parent each new filter state, and the one at the start. */
-function useReportedState (state, onState) {
+/** Tells the parent the picked rules, at the start and after each change. */
+function useReportedRules (rules, onRules) {
 	useEffect(() => {
-		onState?.(state);
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- only a new state counts
-	}, [state]);
+		onRules?.(rules);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- only other rules count
+	}, [rules]);
 }
 
 function ResetButton ({show, onClick}) {

@@ -66,6 +66,7 @@ page.
 | Name | Server edition | Static edition | Hosted edition |
 |---|---|---|---|
 | `@backend` | `client/src/backend/server.js` | `client/src/backend/static.js` | `client/src/backend/static.js` |
+| `@edition` | `client/src/edition/own.jsx` | `client/src/edition/site.jsx` | `client/src/edition/own.jsx` |
 | `@source` | Not used | `static/site-source.js` | `static/hosted-source.js` |
 | Page | `client/index.html` | `client/ledger.html` | `client/hosted.html` |
 | Result | `client/dist` | `client/dist-static` | `client/dist-hosted` |

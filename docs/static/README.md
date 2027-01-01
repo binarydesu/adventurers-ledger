@@ -59,6 +59,8 @@ On the same page, the buttons "Homebrew" and "Prerelease content" open the windo
 
 Put the mouse on the name of a spell, a condition, a creature or another entry in a text. The page then shows the window of the 5etools site for it. Hold the Shift key to keep the window open. A click works as in the other editions. Entries that only the site has, such as skills and senses, have a dotted line. A click or a tap on one of them opens the window of the site.
 
+The lists of spells, items, feats, options and monsters use the filter of the 5etools site. It starts new for each list, and the filter that you set on a page of the site does not count here. The group "Rules" at its end has the rules version. The text of an entry is also the one of the site. Rolls in it go to the dice log and to your party.
+
 If you roll dice in such a window, the party does not see the roll.
 
 ## In the DM Screen

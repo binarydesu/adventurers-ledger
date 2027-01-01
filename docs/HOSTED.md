@@ -65,6 +65,7 @@ page:
 | Name in the code | File in the hosted edition | Why |
 |---|---|---|
 | `@backend` | `client/src/backend/static.js` | There is no Ledger server |
+| `@edition` | `client/src/edition/own.jsx` | The filter and the texts are the ones of the Ledger |
 | `@source` | `static/hosted-source.js` | The user chooses the data source |
 | `node:…` | `static/node-shims.js` | A browser has no modules of Node.js |
 | `./http.js` | `static/http.js` | A request has no stream and no headers |

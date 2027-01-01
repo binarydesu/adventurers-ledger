@@ -1,3 +1,4 @@
+import {otherWindowOpen} from "@edition";
 import {Fragment, useRef, useEffect, useLayoutEffect, useState} from "react";
 import {fmtMod} from "@shared/util.js";
 import {useApp} from "../lib/app.jsx";
@@ -27,6 +28,7 @@ export function Modal ({title, named, onClose, children, footer, wide, variant})
 		box?.querySelector(".modal__close")?.focus();
 		const onKey = e => {
 			// Dialogs can stack (a full entry or the filter window over a dialog). Only the one on top listens.
+			if (otherWindowOpen()) return;
 			const open = document.querySelectorAll(".modal");
 			if (open[open.length - 1] !== box) return;
 			if (e.key === "Escape") return closeRef.current?.();

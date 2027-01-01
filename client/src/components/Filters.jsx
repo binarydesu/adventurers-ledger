@@ -40,10 +40,10 @@ export function useFilters (groupsOfValues, preset = null) {
 	return {filters, state, setState, modes, setModes, combine, setCombine, pills, count: pills.length, reset, atPreset};
 }
 
-/** The button that opens the dialog. `shown` is the number of entries that the list has now. */
-export function FilterButton ({f, shown}) {
+/** The button that opens the dialog. `shown` is the number of entries that the list has now. With `startsOpen`, the dialog opens at once. */
+export function FilterButton ({f, shown, startsOpen = false}) {
 	const t = useT();
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(startsOpen);
 	if (!f.filters.length) return null;
 	return <>
 		<button type="button" className={`btn flist__filterbtn${f.count ? " active" : ""}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>

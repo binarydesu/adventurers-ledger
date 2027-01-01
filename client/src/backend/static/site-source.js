@@ -58,6 +58,12 @@ export {siteHover} from "./site-hover.js";
 /** The homebrew, the prerelease content and the blocklist of the site: the addresses of its pages, and its windows. */
 export const contentManager = {pages: contentPages, open: openContentWindow};
 
+/** The filter windows of the site for the lists of the Ledger. */
+export {createSiteFilter, hasSiteFilter, sameChoice} from "./site-filter.js";
+
+/** The texts of the rules as the site shows them, and the rolls and links in them. */
+export {hasSiteText, linkOf, rollOf, siteText} from "./site-text.js";
+
 /** The monster lists of the Bestiary of the site. */
 export async function siteEncounters () {
 	const storage = await siteStorage();

@@ -76,7 +76,7 @@ export function EntityPickList ({options, unmet, value, limit, onToggle, kind, h
 	const full = value.length >= limit;
 	return <>
 		<UnmetLegend unmet={unmet} />
-		<FilterList rows={rows} columns={columns} filters={filters} hideButton={hideButton}
+		<FilterList kind={k} rows={rows} columns={columns} filters={filters} hideButton={hideButton}
 		initialSort={k === "spell" ? "level" : "name"}
 		onShow={r => r.entity && setPopover(r.entity)}
 		renderDetail={r => (r.entity ? <EntityView kind={r.entity.kind} entity={r.entity.entity} /> : null)}

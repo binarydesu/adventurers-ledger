@@ -62,7 +62,7 @@ export function SpellPicker ({title, ruleset, caster = null, onPick, onClose}) {
 				<label className="row small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> {t("side.pick.all")}</label>
 			</> : <p>{t("npc.spell.hint", {ruleset})}</p>}
 		</div>
-		<FilterList ruleset={ruleset} rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
+		<FilterList kind="spell" ruleset={ruleset} rows={rows} columns={spellColumns(t)} filters={filters} onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />} action={action} />
 	</Modal>;
 }

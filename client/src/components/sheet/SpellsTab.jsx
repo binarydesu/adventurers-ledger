@@ -196,7 +196,8 @@ function SpellbookDialog ({book, editHref, onToggle, onClose, t, idx}) {
 					: ""} · {book.fromBook ? t("sheet.spellbookFromBook") : t("sheet.spellbookUpTo", {level: spellLevelLabel(book.maxLevel)})}
 			</p>
 		</div>
-		<FilterList rows={rows} columns={spellColumns(t)} filters={filters} initialSort="level" emptyText={rows.length ? undefined : t("sheet.spellbookEmpty")}
+		<FilterList kind="spell" rows={rows} columns={spellColumns(t)} filters={filters} initialSort="level"
+			emptyText={rows.length ? undefined : t("sheet.spellbookEmpty")}
 			onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
 			action={editable ? {

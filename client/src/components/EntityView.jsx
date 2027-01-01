@@ -1,4 +1,5 @@
 // Statblock-style display of 5etools entities (spell, item, feat, species, background, class, ...).
+import {EntryText} from "@edition";
 import {DataImage} from "./DataImage.jsx";
 import {useMemo, useState} from "react";
 import {Entries, RenderString} from "./Entries.jsx";
@@ -159,19 +160,21 @@ export function EntityView ({kind, entity, extra, secret, about}) {
 	const e = entity;
 	const {sub, facts} = entityFacts(kind, e, t, idx);
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
-	return <div className="stats stats--rules">
+	const image = <EntityImage key={`${e.name}|${e.source}`} kind={kind} entity={e} />;
+	const link = <WebsiteLink kind={kind} entity={e} />;
+	return <EntryText kind={kind} entity={e} secret={secret} about={about} more={<>{link}{extra}{image}</>}><div className="stats stats--rules">
 		<div className="stats__name">
 			<span>{e.name}</span>
-			<span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span>
+			<span className="src"><SourceBadge source={e.source} />{link}</span>
 		</div>
 		{sub ? <div className="stats__sub">{sub}</div> : null}
 		{facts.length ? <dl className="stats__meta">{facts.map(([k, v]) => [<dt key={`${k}t`}>{k}</dt>, <dd key={`${k}d`}>
 			<RenderString str={String(v)} />
 		</dd>])}</dl> : null}
 		{extra}
-		<EntityImage key={`${e.name}|${e.source}`} kind={kind} entity={e} />
+		{image}
 		<Entries entries={entries || []} ctx={{label: e.name, secret, about}} />
-	</div>;
+	</div></EntryText>;
 }
 
 export function EntityPopover () {

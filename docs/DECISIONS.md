@@ -143,3 +143,10 @@ repository.
 - Coins have weight. Who carries more than the capacity gets a mark, and the speed stays, because the DM decides how strict
   the table is. The variant "Encumbrance" of the 2014 rules changes the speed and the rolls. The 2024 rules do not have it.
 - The app shows how far a character jumps. It does not count the feet of movement in a turn.
+
+## The static edition and the 5etools site
+
+- The static edition uses the filter and the texts of the 5etools site, so that nobody maintains them twice. The hosted edition
+  and the server edition keep the filter and the texts of the Ledger.
+- Some parts stay with the Ledger also there: the texts with the values of the character, the initiative, the ability scores,
+  and the filters of lists that the site does not have, such as weapon masteries and the search for homebrew.

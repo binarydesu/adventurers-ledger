@@ -86,11 +86,11 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 			</button>
 		</div>
 		{adding ? <div className="panel__body">
-			<FilterList waitText={t("sheet.addItemWait")} rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
+			<FilterList kind="item" waitText={t("sheet.addItemWait")} rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
 				onShow={r => setPopover(r.entity)}
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
 				header={added ? <span className="small text-success" role="status">{t("sheet.itemAdded", {name: added})}</span> : null}
-				action={addRow} ruleset={ruleset} onState={state => setPicked(state.rules)} />
+				action={addRow} ruleset={ruleset} onRules={setPicked} />
 			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} variants={variants} commonItems={commonItems}
 				onAdded={setAdded} />
 		</div> : null}

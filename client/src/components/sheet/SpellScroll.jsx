@@ -76,7 +76,7 @@ export function ScrollPicker ({itemName, level, ruleset, policy, onPick, onClose
 	const columns = useMemo(() => spellColumns(t).filter(c => c.id !== "level"), [t]);
 	return <Modal title={t("scroll.pickTitle", {name: itemName})} onClose={onClose} variant="picker">
 		<div className="picker__limits"><p>{level ? t("scroll.pickHint", {level: spellLevelLabel(level)}) : t("scroll.pickHintCantrip")}</p></div>
-		<FilterList rows={rows} columns={columns} filters={filters} emptyText={rows.length ? undefined : t("scroll.pickEmpty")}
+		<FilterList kind="spell" rows={rows} columns={columns} filters={filters} emptyText={rows.length ? undefined : t("scroll.pickEmpty")}
 			onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
 			action={{label: () => t("scroll.choose"), onClick: r => onPick(r.key)}} />
