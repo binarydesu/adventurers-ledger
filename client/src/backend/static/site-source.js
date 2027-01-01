@@ -1,6 +1,7 @@
 // Where the page of a 5etools site gets its rules data from: the site around it. `client/vite.config.js` puts this file
 // or `hosted-source.js` behind the name `@source`. Both have the same exports.
 import {addSiteBrews, readSiteContent} from "./site-content.js";
+import {siteRoller} from "./site-roller.js";
 
 /** The folder of the 5etools site. The page lies beside its other pages. */
 const site = () => new URL("./", document.baseURI);
@@ -40,4 +41,11 @@ export async function loadBrews (sources) {
 export async function readContent () {
 	await siteScripts();
 	return readSiteContent();
+}
+
+/** The dice roller of the site, or null. The site builds it at the event "load", so the answer comes after that. */
+export async function findRoller () {
+	if (document.readyState !== "complete") await new Promise(resolve => addEventListener("load", resolve, {once: true}));
+	await new Promise(resolve => setTimeout(resolve));
+	return siteRoller();
 }

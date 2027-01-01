@@ -948,6 +948,7 @@ body:has(.fight-line) .dice-panel { bottom: 58px; }
 .dice-panel { position: fixed; right: 12px; bottom: 12px; width: 320px; max-height: 60vh; background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); display: flex; flex-direction: column; z-index: 40; }
 /* With the panel open, the end of the page can scroll out from under it. */
 main:has(~ .dice-panel) { padding-bottom: 62vh; }
+main:has(~ .dice-room) { padding-bottom: 350px; } /* the dice roller of a 5etools site, see site.css */
 main:has(~ .dice-panel--last) { padding-bottom: 170px; }
 main:has(~ .dice-panel--last .roll__text) { padding-bottom: 290px; }
 .dice-panel__head { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid var(--c-border); background: var(--c-bg-alt); }

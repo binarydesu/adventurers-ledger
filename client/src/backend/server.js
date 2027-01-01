@@ -61,6 +61,7 @@ export const inviteBrews = () => ({brews: [], repo: null});
 export const loadInviteBrews = async sources => sources;
 export const openStateCopy = () => null;
 export const gameData = null;
+export const findRoller = async () => null;
 
 /** The server gives new data at the next load of the page. */
 export const onNewData = () => {};
