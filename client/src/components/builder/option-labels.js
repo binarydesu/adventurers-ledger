@@ -1,10 +1,13 @@
 // The texts of the options of a Choice, and the parts that they stand in.
+import {capital} from "@shared/util.js";
 
 const GROUPS = ["skill", "tool", "standard", "exotic", "rare", "other", "homebrew"];
 
 /** Option text: translated when the engine gives a key (skills, sizes), else the data name. */
 export function optLabel (o, t) {
-	return o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
+	const label = o?.labelKey ? t(o.labelKey, {fallback: o.label}) : o?.label;
+	// Data and homebrew can have a name with a small first letter. Only the display changes.
+	return label && capital(label);
 }
 
 /**

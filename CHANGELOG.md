@@ -89,6 +89,7 @@
 
 **Changed**
 
+- All pages: buttons, options, tags and states start with a capital letter, such as "One musical instrument" in the builder, "At a long rest" in the dialog for a new effect and "Bloodied" in a party. This also counts for options from homebrew. Stored characters do not change.
 - Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
 - The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.
 - A character of the demo works in the app with your own data: save it to a file and load it there.

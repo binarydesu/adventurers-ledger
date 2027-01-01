@@ -10,7 +10,7 @@ import {CompareButton} from "../Compare.jsx";
 import {fitsCaps, answer, fill, rootOf} from "@shared/engine/decisions.js";
 import {ruleOf} from "@shared/engine/rule-text.js";
 import {prerequisiteText} from "@shared/prerequisite.js";
-import {ABILITIES, summarizeEntries} from "@shared/util.js";
+import {ABILITIES, capital, summarizeEntries} from "@shared/util.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {spellLevelLabel} from "../../lib/format.js";
 import {inOrder} from "../../lib/builder-steps.js";
@@ -411,7 +411,7 @@ export function ChoiceCard ({choice, way = null, rule = null, folded = false, ch
 				</span> : null}
 			</span>
 			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
-			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
+			<span className="choice__origin">{capital(originLabel(t, choice.origin))}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen}
 			entityOf={comparable.entityOf} onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
 			{choice.optional ? null : <RandomButton decision={choice} ids={randomIds(choice, way)} char={char} onChange={onChange}

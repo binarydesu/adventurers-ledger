@@ -50,7 +50,7 @@ test("at the table: the initiative counts the own turns, also after a reload", a
 	await page.reload();
 	await fight(true, 1, 0);
 	await expect(page.getByTestId("fight-line")).toContainText("Your turn");
-	await wobble("until your next turn ends");
+	await wobble("Until your next turn ends");
 	await expect(dialog()).toContainText("The fight of your party counts your turns.");
 	await dialog().getByRole("button", {name: "Done"}).click();
 	await saved();

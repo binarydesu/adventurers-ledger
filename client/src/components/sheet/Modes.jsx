@@ -4,6 +4,7 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {setMode} from "@shared/engine/modes.js";
+import {capital} from "@shared/util.js";
 
 /** One Mode as a labeled list. `none` is the text for no pick. Without `onPick`, it is only text. With `sheet`, the name opens the text of the feature. */
 export function ModeField ({mode, value = mode.value, onPick, sheet = null, none: noneText}) {
@@ -18,8 +19,8 @@ export function ModeField ({mode, value = mode.value, onPick, sheet = null, none
 		</button> : <b>{mode.name}</b>}
 		{onPick ? <select aria-label={mode.name} value={value || ""} onChange={e => onPick(e.target.value || null)}>
 			<option value="">{none}</option>
-			{mode.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-		</select> : <span className={value ? "" : "muted"}>{mode.options.find(o => o.value === value)?.label || none}</span>}
+			{mode.options.map(o => <option key={o.value} value={o.value}>{capital(o.label)}</option>)}
+		</select> : <span className={value ? "" : "muted"}>{capital(mode.options.find(o => o.value === value)?.label || none)}</span>}
 	</div>;
 }
 

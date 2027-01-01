@@ -3,6 +3,7 @@
 import {useT} from "../../i18n/index.js";
 import {Modal} from "../ui.jsx";
 import {MAX_ROUNDS} from "@shared/engine/durations.js";
+import {capital} from "@shared/util.js";
 import {DURATIONS, bringBack, forgetEnded, setTimer, timeLeft} from "@shared/engine/timers.js";
 
 const NONE = "none";
@@ -33,7 +34,7 @@ export function DurationsDialog ({things, state, setState, onNextTurn, onClose})
 			return <li key={key}><label className="durations__row">
 				<b className="grow">{name}</b>
 				<select value={value} onChange={e => setState(s => setTimer(s, key, durationOf(e.target.value)))}>
-					{[NONE, ...DURATIONS, ...rounds.map(String)].map(one => <option key={one} value={one}>{optionText(t, one)}</option>)}
+					{[NONE, ...DURATIONS, ...rounds.map(String)].map(one => <option key={one} value={one}>{capital(optionText(t, one))}</option>)}
 				</select>
 			</label></li>;
 		})}</ul> : <p className="muted">{t("durations.nothing")}</p>}
