@@ -395,6 +395,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/variants.spec.js: party settings: Honor and Sanity are abilities of each character, from the builder to the list of the DM
 - Critical hits
   - e2e/critical.spec.js: critical hits: a character without a party chooses the rule, and weapons, Sneak Attack, spells and companions follow
+  - static/critical.spec.js: the rule of the party counts for the hero and the monster in a running fight (${ruleset})
   - unit/critical-dice.test.js: the rule of the table changes the dice of a critical hit, and additional dice roll once
 - Skills of a book
   - e2e/variants.spec.js: party settings: a book adds its skills to every sheet, and a new character takes one in the place of another
