@@ -62,9 +62,14 @@ export function idleParts (features, modes, classes) {
 	return list;
 }
 
-/** Whether a rule of FLAT_EFFECTS is for a named feature. The rule for a feat also counts for an option with its name. */
+/**
+ * Whether a rule of FLAT_EFFECTS is for a named feature. The rule for a feat also counts for an option with its name, and
+ * the one for a class also for another class that has the same feature.
+ */
 function isRuleFor (rule, named, ruleset) {
 	if (matchesRule(rule, {...named, ruleset})) return true;
+	const ownClass = named.origin === "class" && named.feature?.ref?.className;
+	if (ownClass && matchesRule(rule, {...named, ruleset, cls: lc(ownClass)})) return true;
 	return rule.origin === "feat" && named.origin === "optionalfeature" && matchesRule(rule, {...named, ruleset, origin: "feat"});
 }
 

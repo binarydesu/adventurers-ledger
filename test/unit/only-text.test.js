@@ -151,3 +151,12 @@ test("a feature that the class gives again at a later level counts as applied", 
 		assert.deepEqual(songs.map(song => check.valuesOf(song).missing), [[], []]);
 	}
 });
+
+test("a value that counts only in a Wild Shape form is on the sheet of the form", () => {
+	for (const ruleset of RULESETS) {
+		const inForm = "While in a Wild Shape form, you can add your Wisdom modifier to your Constitution saving throws.";
+		assert.deepEqual(ofFeature(inForm, {ruleset}), [], ruleset);
+		assert.deepEqual(ofFeature(["While in a Wild Shape form, you gain the following benefits.", trait("You gain a +2 bonus to AC.")], {ruleset}), [], ruleset);
+		assert.deepEqual(ofFeature("While you are in a Wild Shape form and angry, you have advantage on your next attack roll.", {ruleset}), ["advantage"], ruleset);
+	}
+});

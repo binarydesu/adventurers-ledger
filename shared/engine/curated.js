@@ -284,6 +284,10 @@ export const FEATURE_RESOURCES = [
 	{feature: "Healing Hands", origin: "species", uses: () => 1, recharge: "long"},
 	{feature: "Celestial Revelation", origin: "species", uses: () => 1, recharge: "long"},
 	{feature: "Stone's Endurance", origin: "species", uses: (l, c) => c.pb, recharge: "long"},
+	// The versions of the shifter of 2022 leave out the number.
+	...["Beasthide", "Longtooth", "Swiftstride", "Wildhunt"].map(kind => (
+		{feature: `Shifting (${kind})`, origin: "species", uses: (l, c) => c.pb, recharge: "long"}
+	)),
 	{feature: "Large Form", origin: "species", uses: () => 1, recharge: "long"},
 	{feature: "Martial Adept", origin: "feat", label: "Superiority Die (Martial Adept)", uses: () => 1, recharge: "short"},
 	{feature: "Superior Technique", origin: "optionalfeature", label: "Superiority Die (Superior Technique)", uses: () => 1, recharge: "short"},
