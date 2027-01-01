@@ -60,9 +60,15 @@ const namesDemo = html => html.replace("It runs in the browser.", "It runs in th
  */
 const PAGE_ADDRESS = process.env.PAGE_ADDRESS ? new URL(process.env.PAGE_ADDRESS).href : null;
 const PREVIEW = "preview.png";
+/** The width and the height of a PNG stand at a fixed place in its header. */
+function pngSize (file) {
+	const header = fs.readFileSync(file);
+	return [header.readUInt32BE(16), header.readUInt32BE(20)].map(String);
+}
+const [previewWidth, previewHeight] = PAGE_ADDRESS ? pngSize(new URL(PREVIEW, import.meta.url)) : [];
 const previewTags = PAGE_ADDRESS ? [
 	["property", "og:url", PAGE_ADDRESS], ["property", "og:image", new URL(PREVIEW, PAGE_ADDRESS).href],
-	["property", "og:image:width", "1200"], ["property", "og:image:height", "630"], ["name", "twitter:card", "summary_large_image"],
+	["property", "og:image:width", previewWidth], ["property", "og:image:height", previewHeight], ["name", "twitter:card", "summary_large_image"],
 ].map(([key, name, content]) => ({tag: "meta", attrs: {[key]: name, content}, injectTo: "head"})) : [];
 
 /**
