@@ -5,6 +5,8 @@
 **New**
 
 - Static edition: the window for the picture has no character editor and no crest editor any more. Upload an own picture. Without one, a character shows the initials of its name on a color. A drawing that you made before stays until an own picture covers it. The hosted and the server edition keep the editors.
+- Sheet: the long jump stands below the speed. The speed has an information mark, as the hit points have, because a click on it opens a window and rolls no dice.
+- Sheet: the help for the hit points opens over the page. The row of the values keeps its height.
 - Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.
 - Critical hits: spell attacks, companions, Wild Shape forms and the stat blocks of monsters have buttons for the damage of a critical hit too, as weapons have. Sneak Attack and other damage of a hit get one after a critical hit with a weapon. Each damage of a hit keeps its button until you roll it.
 - Attacks: each attack has its own lowest number for a critical hit, and the row names what gives it. A weapon such as the Sword of Kas counts only for itself, and an item or a feature counts for the attacks in its text. The best "19 or 20" counts, and what lowers the number comes on top. What counts only against one target gives nothing. This works for both rules versions, for partner content and for homebrew.
