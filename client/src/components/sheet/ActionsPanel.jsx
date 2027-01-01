@@ -6,7 +6,10 @@ import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {spellLevelLabel} from "../../lib/format.js";
-import {ClassDice, FeatureChips, FeatureRow, PartLabel, SpellChips, SpellPreview, SpellRow, WeaponChips, WeaponRow} from "./ActionRows.jsx";
+import {
+	ClassDice, FeatureChips, FeatureRow, HitDamage,
+	PartLabel, shownHitDamage, SpellChips, SpellPreview, SpellRow, WeaponChips, WeaponRow,
+} from "./ActionRows.jsx";
 import {Icon} from "../ui.jsx";
 import {stateOfRow} from "./States.jsx";
 import {CastDialog, useCast} from "./CastDialog.jsx";
@@ -161,7 +164,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 		const featuresOf = x => x.filter(row => !row.spell);
 		const {always, timed} = splitTimed(weapons.rows.filter(row => row.type === type));
 		const of = {
-			type, dice: type === "action" && sheet.classDice.length > 0,
+			type, dice: type === "action" && sheet.classDice.length > 0, hits: type === "action" && shownHitDamage(sheet).length > 0,
 			weapons: always, timed, moreWeapons: weapons.more.filter(row => row.type === type),
 			spells: spellsOf(list), moreSpells: spellsOf(small), features: featuresOf(list), moreFeatures: featuresOf(small),
 		};
@@ -173,7 +176,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 				secondWeapon: of.weapons.some(row => row.attack.isOffhand),
 			})
 		};
-	}).filter(g => g.dice || g.timed || g.standard.common.length || [
+	}).filter(g => g.dice || g.hits || g.timed || g.standard.common.length || [
 		g.weapons, g.moreWeapons, g.spells, g.moreSpells, g.features, g.moreFeatures,
 	].some(x => x.length));
 	const resourcesOf = row => (row.uses || []).map(id => sheet.resources.find(r => r.id === id)).filter(Boolean);
@@ -226,11 +229,14 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 					<ColumnLabels showEnd={showEnd} />
 					<Part part="weapons" icon="sword" columns={columns}
 						more={g.moreWeapons.length ? <WeaponChips list={g.moreWeapons} sheet={sheet} features={features} idx={idx} /> : null}
-						rows={g.weapons.length || g.timed || g.dice ? <>
+						rows={g.weapons.length || g.timed || g.dice || g.hits ? <>
 							{g.weapons.map(weaponRow)}
 							{g.timed ? <TimedWeapons group={g.timed} columns={columns}>{g.timed.rows.map(weaponRow)}</TimedWeapons> : null}
 							{g.dice ? <tr className="action-cols__line"><td colSpan={columns}>
 								<ClassDice sheet={sheet} roll={roll} attacks={attacks} />
+							</td></tr> : null}
+							{g.hits ? <tr className="action-cols__line"><td colSpan={columns}>
+								<HitDamage sheet={sheet} roll={roll} attacks={attacks} />
 							</td></tr> : null}
 						</> : null} />
 					<SpellPart list={g.spells} more={g.moreSpells} {...spellProps} />

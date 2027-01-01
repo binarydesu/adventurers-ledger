@@ -33,7 +33,7 @@ export const priestFeatures = ["Spellcasting", "Priest Subclass", "Ability Score
 	name, source: "TST", className: "Priest", classSource: "TST", level: [1, 3, 4][i], entries: [`Test feature ${name}.`],
 }));
 
-export const priestSubclassFeatures = [{name: "Dawn", source: "TST", className: "Priest", classSource: "TST", subclassShortName: "Dawn", subclassSource: "TST", level: 3, entries: ["Test subclass."]}];
+export const priestSubclassFeatures = [{name: "Dawn", source: "TST", className: "Priest", classSource: "TST", subclassShortName: "Dawn", subclassSource: "TST", level: 3, entries: ["Test subclass.", "Once per turn when you hit a creature with a weapon attack, you can deal an extra {@damage 1d8} radiant damage."]}];
 
 const time = (number, unit, extra = {}) => ({number, unit, ...extra});
 

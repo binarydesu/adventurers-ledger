@@ -2,6 +2,7 @@
 // Run: npm run build:static && npm run test:static
 import fs from "node:fs/promises";
 import {test, expect} from "@playwright/test";
+import {newCharacter} from "../../shared/character.js";
 import {chooseCharacterFile} from "../helpers/character-file.mjs";
 import {json} from "../helpers/phone-pages.mjs";
 import {play2014} from "../helpers/rules-2014.mjs";
@@ -143,6 +144,24 @@ test("the picture: initials or an own picture, without editors, and a drawing fr
 	await use();
 	await expect(head.locator("svg.crest")).toBeVisible();
 	await other.close();
+});
+
+test("the extra damage of a hit stands below the attacks, a click rolls it, and its name opens the rule", async ({browser}) => {
+	const context = await browser.newContext({viewport: {width: 390, height: 844}});
+	const phone = await context.newPage();
+	await phone.goto("/ledger.html#/new");
+	await chooseCharacterFile(phone, json("priest", {
+		...newCharacter({ruleset: "2024", name: "Dawn Priest"}), levels: [1, 2, 3].map(() => ({class: "priest|tst", hp: null})),
+		subclasses: {"priest|tst": "priest|tst|dawn|tst"}, inventory: [{id: "d", ref: "dagger|tst", qty: 1, equipped: true}],
+	}));
+	const hits = phone.getByTestId("hit-damage");
+	await expect(hits).toContainText("once per turn");
+	await hits.getByRole("button", {name: "1d8 radiant"}).click();
+	await expect(phone.locator(".rollbox .ledger-roll").last()).toContainText("Dawn");
+	await hits.getByRole("button", {name: "Dawn", exact: true}).click();
+	await expect(phone.getByRole("dialog")).toContainText("Once per turn when you hit");
+	expect(await phone.evaluate(() => document.querySelector(".viewport-wrapper").scrollWidth - innerWidth), "no sideways scrolling").toBeLessThanOrEqual(0);
+	await context.close();
 });
 
 test("on a phone, the bar of the builder stays at the lower edge of the window", async () => {

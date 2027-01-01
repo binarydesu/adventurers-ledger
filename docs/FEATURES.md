@@ -44,6 +44,7 @@ All editions have the features on this page. What only one edition has is in its
 - One list for the turn: weapons, spells and features by action, bonus action and reaction, with the to-hit value or the save, the damage and the range. The spell slots are above it.
 - The mastery of a weapon stands in the row of its attack, with the damage on a miss or the saving throw if it has one. A click on the name opens the rule. Only the 2024 rules have weapon mastery.
 - Marks for masteries that last until the next turn of the attacker, such as Vex, Sap and Slow, with the attacker and the end. A mark is a reminder and changes no numbers. The DM sets marks on monsters in the initiative.
+- The extra damage that a feature gives a hit, such as Divine Strike, below the attacks: the dice or the number at the level of the character, the type and "once per turn". A click rolls it, and a click on the name opens the rule. Dice with a name of their own, such as Superiority Dice, stand beside the dice of the class. The app reads both from the text, so homebrew works too.
 - Switches for the states of features, such as a rage, a bladesong or a transformation. The app reads their values from the text, so homebrew works too. A list has what you choose again at a rest.
 - A switch spends what the state costs, such as one use of a rage, and "Take back" gives it back.
 - Effects, conditions and states with a time of up to 1 minute end by themselves. The initiative of the party counts the turns, or "New turn" does. "On again" brings back what is over.

@@ -227,7 +227,7 @@ export function ClassDice ({sheet, roll, attacks}) {
 	const t = useT();
 	return <div className="class-dice" role="group" aria-label={t("sheet.classDice")} data-testid="class-dice">
 		{sheet.classDice.map(d => {
-			const title = t("sheet.classDiceOf", {name: d.name, cls: d.className});
+			const title = d.className ? t("sheet.classDiceOf", {name: d.name, cls: d.className}) : t("sheet.dieOfFeatures", {name: d.name});
 			return d.dice
 				? <Fragment key={d.id}>
 					<button type="button" className="btn btn-sm class-dice__die" title={title}
@@ -236,6 +236,29 @@ export function ClassDice ({sheet, roll, attacks}) {
 				</Fragment>
 				: <span key={d.id} className="class-dice__bonus small" title={title}>{d.name} <b>{d.value}</b></span>;
 		})}
+	</div>;
+}
+
+/** The extra damage of a hit that has no row of its own. */
+export const shownHitDamage = sheet => sheet.hitDamage.filter(({isInRow}) => !isInRow);
+
+/** The extra damage that features give a hit, such as Divine Strike. The player knows when it counts, a click on the name shows it. */
+export function HitDamage ({sheet, roll, attacks}) {
+	const t = useT();
+	const textOf = ({value, types}) => [<b key="value">{value}</b>, types.length ? ` ${types.join(" / ")}` : ""];
+	return <div className="hit-damage" role="group" aria-label={t("sheet.hitDamage")} data-testid="hit-damage">
+		<span className="small muted">{t("sheet.hitDamage")}</span>
+		{shownHitDamage(sheet).map(({id, name, rolls, isOnce}) => <span key={id} className="hit-damage__one">
+			<SourceName name={name} />
+			{rolls.map((one, i) => (one.dice
+				? <Fragment key={i}>
+					<button type="button" className="btn btn-sm class-dice__die" title={t("sheet.hitDamageOf", {name})}
+						onClick={() => roll({expression: one.value, label: name, kind: "damage"})}>{textOf(one)}</button>
+					<CriticalOfHit attacks={attacks} dice={one.value} name={name} />
+				</Fragment>
+				: <span key={i} className="class-dice__bonus small">{textOf(one)}</span>))}
+			{isOnce ? <span className="small muted">{t("sheet.hitDamage.once")}</span> : null}
+		</span>)}
 	</div>;
 }
 

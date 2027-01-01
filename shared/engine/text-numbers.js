@@ -299,6 +299,16 @@ function numbersIn (words, about) {
 	return out;
 }
 
+/** The amount at the start of a text in small letters, such as "your wisdom modifier": "2d6 + 5" or "+3", or null. */
+export function amountIn (text, about) {
+	const found = readSum(text, 0, about);
+	if (!found || found.hasRoll) return null;
+	const {value, dice, end} = found;
+	if (dice.length) return `${dice.map(d => `${d.count}d${d.faces}`).join("+")}${value ? signed(value).replaceAll(" ", "") : ""}`;
+	const amount = limited(value, text.slice(end, end + 120));
+	return amount > 0 ? `+${amount}` : null;
+}
+
 /** A text with tags as {words, places}: `places[i]` is where the character i of the words ends in the text. */
 function plainText (text) {
 	let words = "";

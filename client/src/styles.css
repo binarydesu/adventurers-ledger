@@ -2293,6 +2293,8 @@ html.night .cast__time--reaction { color: #d58be0; }
 .cast-higher { padding-top: 6px; border-top: 1px solid var(--c-border); }
 /* The class dice below the attacks. A bonus is no die: it is only text. */
 .class-dice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.hit-damage { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.hit-damage__one { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .class-dice__bonus { padding: 4px 2px; }
 /* The charges of an item below its name in the inventory. */
 .inv-charges { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }

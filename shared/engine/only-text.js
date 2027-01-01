@@ -25,7 +25,7 @@ const FACETS = {
 	senses: s => s.senses,
 	attacks: s => s.attacks.map(a => [a.name, a.toHit, a.damage, a.versatile, a.thrownDamage, a.duelingApplies, a.reach, a.range, a.extra, a.offhand, a.when]),
 	spellcasting: s => s.spellcasting.classes.map(c => [c.dc, c.attack]),
-	classDice: s => s.classDice,
+	classDice: s => [s.classDice, s.hitDamage],
 	critical: s => s.criticalFrom,
 	rolls: s => [(s.states || []).flatMap(({changes}) => changes), s.rollMods.filter(({source}) => source === "effect"), s.rollNotes],
 };
@@ -187,6 +187,12 @@ const ALSO_FROM_OTHERS = {
 	proficiency: (sheet, sentence) => {
 		const known = [...Object.values(sheet.proficiencies).flat(), ...Object.keys(sheet.skills).filter(skill => sheet.skills[skill].prof)];
 		return known.some(name => name && lc(sentence).includes(lc(name)));
+	},
+	/** "Add the Superiority Die to the attack's damage roll": the sheet has the die once, for all features that use it. */
+	damage: ({classDice, textOwner}, sentence, {name}) => {
+		const words = lc(sentence);
+		const isUsed = die => [`${die} die`, `${die} dice`, `${die} inspiration`].some(text => words.includes(text));
+		return classDice.some(die => lc(die.name) === lc(name)) || textOwner.dice.some(die => isUsed(die.name));
 	},
 	critical: (sheet, sentence) => sheet.criticalFrom <= Number(/roll of (\d+)/i.exec(sentence)?.[1]),
 };

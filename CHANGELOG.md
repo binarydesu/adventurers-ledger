@@ -5,6 +5,7 @@
 **New**
 
 - Sheet: many more features from homebrew and partner content have a counter for their uses, because the app knows more wordings, such as "once per long rest, you can …" or "you may use this ability twice between rests". Dice and points with a name of their own have a counter too. More uses at a higher level count. If a text is not clear, there is still no counter.
+- Sheet: the extra damage that a feature gives a hit, such as Divine Strike, Radiant Strikes or Fury of the Small, stands below the attacks with a button for the roll. It grows with the level. Superiority Dice, Arcane Shot Dice and other dice with a name stand beside Sneak Attack. This works in both rules, with partner content and homebrew too.
 - Sheet: a resistance to damage from one source, such as traps or falling, is in the list of resistances. A bonus to keep the concentration on a spell is in the notes for rolls, with its number. A bonus to the armor class that grows with the level has the right number. A class that has "Scholar" from the wizard picks its Expertise.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.

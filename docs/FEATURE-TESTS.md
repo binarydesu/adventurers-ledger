@@ -130,6 +130,12 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - e2e/mastery.spec.js: mastery: a character has a mark with its attacker and its end, and a short rest ends it
   - e2e/mastery.spec.js: mastery: the DM marks a monster in the initiative, and the attacker is the one whose turn it is
   - unit/mastery-marks.test.js: a mark goes on and off again, one for each attacker
+- The extra damage that a feature gives a hit
+  - unit/hit-damage.test.js: ${ruleset}: the extra dice of a hit are on the sheet, with the type and how often they count
+  - unit/hit-damage.test.js: ${ruleset}: the dice grow with the class, in each way that the books write it
+  - unit/hit-damage.test.js: ${ruleset}: dice with a name are beside the class dice and grow
+  - static/static.spec.js: the extra damage of a hit stands below the attacks, a click rolls it, and its name opens the rule
+  - e2e/play.spec.js: class dice: the sheet shows the die of the class level and the extra damage of a hit below the attacks, and a click rolls it
 - Switches for the states of features
   - e2e/states.spec.js: states: a switch and the effect of a spell change the sheet, and ✕ ends the state (${ruleset})
   - unit/states.test.js: the player picks an option inside a state, and the pick counts only while the state is on

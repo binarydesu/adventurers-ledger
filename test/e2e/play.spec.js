@@ -477,13 +477,20 @@ test("a Mode: the sheet has the values of the picked armor model only, and a res
 	}
 });
 
-test("class dice: the sheet shows the die of the class level below the attacks, and a click rolls it", async () => {
+test("class dice: the sheet shows the die of the class level and the extra damage of a hit below the attacks, and a click rolls it", async () => {
 	await importCharacter(priestCharacter("Sneaky Priest"));
 	await page.getByRole("tab", {name: "Main"}).click();
 	const box = page.getByTestId("class-dice");
 	await box.getByRole("button", {name: "Sneak Attack 2d6"}).click();
 	await expect(page.locator(".dice-panel")).toContainText("Sneak Attack");
 	await expect(page.locator(".dice-panel")).toContainText("2d6");
+	const hits = page.getByTestId("hit-damage");
+	await expect(hits).toContainText("once per turn");
+	await hits.getByRole("button", {name: "1d8 radiant"}).click();
+	await expect(page.locator(".dice-panel .roll").first()).toContainText("Dawn");
+	await hits.getByRole("button", {name: "Dawn", exact: true}).click();
+	await expect(page.getByRole("dialog")).toContainText("Once per turn when you hit");
+	await page.keyboard.press("Escape");
 	// A character whose classes have no such column has no box.
 	await page.goto("/#/");
 	await page.locator(".card", {hasText: "Ser Test"}).getByRole("button", {name: "Sheet"}).click();

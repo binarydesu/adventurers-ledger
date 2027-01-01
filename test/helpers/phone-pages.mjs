@@ -520,6 +520,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	await check("choose actions");
 	await actions.getByRole("button", {name: "Done"}).click();
 	await expect(page.locator("[data-more]").first()).toBeVisible();
+	await expect(page.getByTestId("hit-damage"), "the extra damage of a feature with a long name").toBeVisible();
 	await check("sheet with small actions");
 	// The button "Cast" is in view, also below a long text.
 	await page.locator("[data-more=spells] .chip").first().click();
@@ -530,7 +531,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const glow = page.locator("details.feature").filter({hasText: `Glow ${LONG}`});
 	await expect(glow.locator("summary")).toContainText("See text");
 	await glow.locator("summary").click();
-	await expect(glow).toContainText("Not on the sheet, only in this text: speed, extra damage.");
+	await expect(glow).toContainText("Not on the sheet, only in this text: speed.");
 	await check("features, a value that is only text");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();

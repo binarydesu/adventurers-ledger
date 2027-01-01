@@ -111,6 +111,34 @@ export function rulesetOf ({edition, source}, idx) {
 }
 
 /**
+ * The class that can have an option, as the fields `cls` and `subclasses` of a character: a maneuver needs the dice of the
+ * Battle Master to count. The result is a function of the option and its rules version. A feat can give it too, then any
+ * class will do.
+ */
+function classesWithOptions (idx) {
+	const found = new Map();
+	const read = ({source, optionalfeatureProgression}, cls, fields) => {
+		if (!idx.classes.has(cls) || !Array.isArray(optionalfeatureProgression)) return;
+		const ruleset = rulesetOf(idx.classes.get(cls), idx);
+		for (const type of optionalfeatureProgression.flatMap(({featureType}) => featureType || [])) {
+			// Two books can have a subclass for the same options. The one in the book of the option comes first.
+			for (const key of [`${ruleset} ${lc(type)}`, `${ruleset} ${lc(type)} ${lc(source)}`]) if (!found.has(key)) found.set(key, {cls, ...fields});
+		}
+	};
+	for (const [key, cls] of idx.classes) read(cls, key, {});
+	for (const [key, sub] of idx.subclasses) {
+		const cls = lc(`${sub.className}|${sub.classSource || "PHB"}`);
+		read(sub, cls, {subclasses: {[cls]: key}});
+	}
+	const versions = ruleset => (ruleset === "2024" ? ["2024", "2014"] : ["2014", "2024"]);
+	return ({source, featureType}, ruleset) => {
+		const types = [featureType || []].flat().map(lc);
+		const keys = versions(ruleset).flatMap(version => [` ${lc(source)}`, ""].flatMap(book => types.map(type => `${version} ${type}${book}`)));
+		return keys.map(key => found.get(key)).find(Boolean) || {};
+	};
+}
+
+/**
  * The characters that together have each feature of the data: [{group, kind, key, ent, ruleset, source, char, has}]. `has(feature)`
  * tells whether a feature of the character belongs to this entry. The versions and the subspecies of a species share its
  * traits, so they have the same `group`.
@@ -138,7 +166,10 @@ function owners (idx, isOwn) {
 	for (const [key, race] of idx.subraces) add("species", key, race, {species: {key: race._baseKey}, choices: {"species:subrace": key}}, isTrait, {group: race._baseKey});
 	const isEntry = key => f => !f.ref && entKey(f.name, f.source) === key;
 	for (const [key, feat] of idx.feats) add("feat", key, feat, {pools: {"extra:feats": [key]}}, isEntry(key));
-	for (const [key, option] of idx.optionalfeatures) add("option", key, option, {pools: {"extra:options": [key]}}, isEntry(key));
+	const classOf = classesWithOptions(idx);
+	for (const [key, option] of idx.optionalfeatures) {
+		add("option", key, option, {pools: {"extra:options": [key]}, ...classOf(option, rulesetOf(option, idx))}, isEntry(key));
+	}
 	return list;
 }
 

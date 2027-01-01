@@ -80,6 +80,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `text-numbers.js` calculates the formulas in a text, such as "8 plus your Wisdom modifier and Proficiency Bonus". The
   words stay, and the number stands behind them. A formula with an unknown part gets no number. The rows of the actions
   show the save DC, the healing, the temporary hit points and the damage from the same module.
+- `hit-damage.js` reads the extra damage of a hit, such as "an extra 1d8 radiant damage", and the dice with a name of their
+  own, such as "Superiority Die". The player knows when the damage counts, so it changes no attack. `sheet.hitDamage` has it
+  for the rows below the attacks. Damage that a companion or another creature deals is not in it.
 - `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
   the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the
