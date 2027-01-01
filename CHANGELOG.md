@@ -4,6 +4,7 @@
 
 **New**
 
+- Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".
 - Builder: in a pick with parts, such as the languages, the label of a part names a book only if all entries of the part are from this book. In a part with more than one book, each entry names its book.
 - A guide with pictures shows the main functions (`docs/guide`). The README has new pictures of the static edition in night mode.
 - A change of something that exists saves itself: an own item, an own effect, an NPC, a roll table, a clock and a party note have no button "Save" for it. "Undo changes" takes the changes back, "Done" closes. A wrong value is not saved, and the form says why. Something new is confirmed once, as before.

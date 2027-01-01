@@ -5,6 +5,7 @@ import {d20Tags} from "@shared/engine/roll-mods.js";
 import {RollBonus} from "../RollBonus.jsx";
 import {RollReasons} from "./RollReasons.jsx";
 import {defenseText} from "./reason-text.js";
+import {SourceName} from "./SourceName.jsx";
 import {rollNoteText} from "./effect-text.js";
 import {ToolChecks} from "./ToolChecks.jsx";
 
@@ -27,7 +28,7 @@ function SkillRow ({skill, value, rollMods, rollSkill}) {
 			<span className={`prof-dot${dot}`} title={proficiency} />
 			<span className="grow">
 				{name} <span className="small muted">({t(`abilityShort.${value.ability}`)})</span>
-				<RollReasons mods={rollMods} tags={tags} />
+				<RollReasons mods={rollMods} tags={tags} plain />
 			</span>
 			<span className="roll-value">
 				<RollBonus value={value.dice ?? value.total} mods={rollMods} tags={tags} />
@@ -41,7 +42,7 @@ function RollNotes ({notes}) {
 	const t = useT();
 	return <section data-testid="roll-notes">
 		<h4 className="section-title">{t("rollNotes.title")}</h4>
-		{notes.map((note, i) => <p key={i} className="small roll-note"><b>{note.name}:</b> {rollNoteText(t, note)}</p>)}
+		{notes.map((note, i) => <p key={i} className="small roll-note"><b><SourceName name={note.name} />:</b> {rollNoteText(t, note)}</p>)}
 	</section>;
 }
 

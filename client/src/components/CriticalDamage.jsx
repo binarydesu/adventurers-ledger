@@ -3,6 +3,7 @@
 import {useState} from "react";
 import {CRITICAL_RULES, criticalDice} from "@shared/dice.js";
 import {useT} from "../i18n/index.js";
+import {SourceName, TextWithNames} from "./sheet/SourceName.jsx";
 
 const hasDice = expression => /d/.test(expression || "");
 /** Without dice, only the rule that doubles everything changes a damage. */
@@ -45,8 +46,9 @@ export function CriticalDamage ({rolls, rule, onRoll, children = null}) {
 
 /** From which number an attack is a critical hit, and what gives it. */
 export function CriticalFrom ({critical}) {
-	const t = useT();
-	return critical ? <div className="small muted">{t("why.criticalFrom", {from: critical.from, names: critical.reasons.join(", ")})}</div> : null;
+	if (!critical) return null;
+	const list = critical.reasons.map(name => ({key: name, node: <SourceName name={name} />}));
+	return <div className="small muted"><TextWithNames id="why.criticalFrom" params={{from: critical.from}} list={list} /></div>;
 }
 
 /** More damage of the last attack, such as Sneak Attack, when that attack was a critical hit with a weapon. */

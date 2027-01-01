@@ -1,12 +1,26 @@
 // Where the numbers of the sheet come from: each value with its parts, and each roll with what changes it. The dialog is
 // the way to these reasons without a mouse, because a title shows only with one.
+import {Fragment} from "react";
 import {d20Tags} from "@shared/engine/roll-mods.js";
 import {displayName, fmtMod} from "@shared/util.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {useT} from "../../i18n/index.js";
 import {Modal} from "../ui.jsx";
 import {DiceReasons, RollReasons} from "./RollReasons.jsx";
-import {partsText, reasonName} from "./reason-text.js";
+import {partName, reasonName} from "./reason-text.js";
+import {SourceName} from "./SourceName.jsx";
+
+/** The parts of a value as in partsText, with the names as links to their rules. */
+function Parts ({parts, isTotal}) {
+	const t = useT();
+	return parts.map((part, i) => {
+		let word = <SourceName name={part.name} />;
+		if (!part.name) word = partName(t, {...part, from: null});
+		return <Fragment key={i}>
+			{i ? ", " : ""}{word}{!part.name && part.from ? <> (<SourceName name={part.from} />)</> : null} {isTotal && !i ? part.value : fmtMod(part.value)}
+		</Fragment>;
+	});
+}
 
 /** One value: {name, total, parts, isTotal, tags, mods, isDamage}. `isTotal` is for a value without a sign, such as the armor class. */
 function NumberRow ({row: {name, total, parts, isTotal = false, tags, mods, isDamage = false}, rollMods}) {
@@ -15,7 +29,7 @@ function NumberRow ({row: {name, total, parts, isTotal = false, tags, mods, isDa
 		<span className="number-row__name">{name}</span>
 		<b className="number-row__total">{isTotal ? total : fmtMod(total)}</b>
 		<span className="number-row__why small">
-			<span className="muted">{partsText(t, parts, {isTotal}) || t("why.nothing")}</span>
+			<span className="muted">{parts.length ? <Parts parts={parts} isTotal={isTotal} /> : t("why.nothing")}</span>
 			{isDamage ? <DiceReasons mods={rollMods} tags={d20Tags.damage} /> : null}
 			{tags ? <RollReasons mods={[...rollMods, ...(mods || [])]} tags={tags} /> : null}
 		</span>
