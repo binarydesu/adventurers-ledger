@@ -102,8 +102,11 @@ export function allowedMonsters (entries, policy) {
 /** The word in the group "Miscellaneous" for a monster without a challenge rating. */
 export const NO_CR = "No challenge rating";
 
-/** One entry as a row of FilterList. `sub` is the line below the name when a narrow list hides type and size. */
-export function monsterRow (entry) {
+/**
+ * One entry as a row of FilterList. `sub` is the line below the name when a narrow list hides type and size. `familiars` are
+ * the keys of monsters that count as a familiar without the mark of the data.
+ */
+export function monsterRow (entry, familiars = null) {
 	const types = [entry.type].flat().filter(Boolean);
 	const type = capitalize(types.join(" or "));
 	const size = entry.sizes.map(s => SIZES.get(s)).join("/");
@@ -116,7 +119,8 @@ export function monsterRow (entry) {
 		values: {
 			cr: entry.crNum, type: types, size: entry.sizes, move: Object.keys(entry.speed), source: entry.source, hp: entry.hp,
 			...entry.numbers, ...entry.tags,
-			misc: [...(entry.tags?.misc || []), ...(entry.cr == null ? [NO_CR] : [])], place: entry.places || [], treasure: entry.treasure || [],
+			misc: [...(entry.tags?.misc || []), ...(entry.cr == null ? [NO_CR] : []), ...(familiars?.has(entry.k) ? [FAMILIAR] : [])],
+			place: entry.places || [], treasure: entry.treasure || [],
 		},
 		cells: {name: entry.name, cr: entry.cr ?? "—", type, size, source: entry.source},
 		// A monster without CR comes after all others.
@@ -190,4 +194,26 @@ export function wildShapePreset (info) {
 	const move = {...(limits.noFly ? {fly: "out"} : {}), ...(limits.noSwim ? {swim: "out"} : {})};
 	if (Object.keys(move).length) preset.move = move;
 	return preset;
+}
+
+/** The word in the group "Miscellaneous" for a form of a familiar. */
+export const FAMILIAR = "Familiar";
+
+/**
+ * The keys of the monsters that the features of a character name as further forms of a familiar, such as Pact of the Chain.
+ * The data does not mark all of them as a familiar.
+ */
+export function familiarForms (features) {
+	const texts = (features || []).map(f => JSON.stringify(f.entries || "")).filter(text => /\bfind familiar\b/i.test(text));
+	const links = texts.flatMap(text => [...text.matchAll(/\{@creature ([^{}|]+)(?:\|([^{}|]*))?/g)]);
+	return new Set(links.map(([, name, source]) => entKey(name.trim(), source?.trim() || "MM")));
+}
+
+/**
+ * The filter state with the forms that a familiar can take. In the 2014 rules, these are the marked monsters. In the 2024
+ * rules, the spell takes each beast of CR 0. Who has `forms` of a feature gets the marked ones in these rules too.
+ */
+export function familiarPreset (ruleset, forms) {
+	if (ruleset !== "2024" || forms.size) return {misc: {[FAMILIAR]: "in"}};
+	return {type: {beast: "in"}, cr: {to: 0}, misc: {Swarm: "out", [NO_CR]: "out"}};
 }

@@ -2,6 +2,8 @@
 // has the list, and it says which entries belong to which version of the rules. All that this file expects of the site is in
 // the table of docs/STATIC.md.
 
+import {FAMILIAR, NO_CR} from "../../lib/monster-list.js";
+
 /** The kinds of lists that the site has a filter for: its script, its class, and the page that has the entries. */
 const KINDS = {
 	spell: {script: "js/filter-spells.js", name: "PageFilterSpells", page: "spells.html"},
@@ -69,6 +71,8 @@ const listedMonster = ({name, source, cr, type, sizes, hp, numbers}) => ({
 const PRESETS = {
 	type: picked => ({Type: words(picked)}),
 	move: picked => ({"Speed Type": words(picked)}),
+	// A limit of the challenge rating leaves out a monster without one in the filter of the site.
+	misc: ({[NO_CR]: _none, ...picked}) => ({Miscellaneous: words(picked)}),
 };
 const words = picked => Object.fromEntries(Object.entries(picked).map(([value, side]) => [value, side === "in" ? IN : OUT]));
 
@@ -117,6 +121,7 @@ export async function createSiteFilter ({kind, rows, entryOf, versions = null, s
 		try {
 			const found = known.get(keyOf(wanted));
 			const entry = found ? structuredClone(found) : harmless(kind === "monster" ? listedMonster(wanted) : wanted);
+			if (row.values?.misc?.includes(FAMILIAR)) entry.familiar = true;
 			PageFilter.mutateForFilters(entry);
 			pageFilter.addToFilters(entry);
 			return entry;
@@ -141,7 +146,7 @@ export async function createSiteFilter ({kind, rows, entryOf, versions = null, s
 		const at = site.Parser.CRS.indexOf(site.Parser.numberToCr(to));
 		if (at >= 0) filter.setStateFromLoaded({...saved, [filter.header]: {...saved[filter.header], state: {...saved[filter.header].state, curMax: at}}});
 	};
-	/** Set the filter to a state of the Ledger: {rules, type, move, cr}. An empty state shows everything. */
+	/** Set the filter to a state of the Ledger: {rules, type, move, misc, cr}. An empty state shows everything. */
 	const set = (state = {}) => {
 		box.reset();
 		const values = {[RULES]: words(state.rules || {})};

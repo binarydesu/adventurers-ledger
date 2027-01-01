@@ -196,7 +196,7 @@ export function SheetPage ({id}) {
 				<InventoryTab char={char} sheet={sheet} update={update} change={ownChange} setState={setState} canEditState={C.canEditState}
 					readOnly={readOnly} canAdd={C.canAddItems} idx={idx} policy={C.policy} roll={roll} modeOf={modeOf} />
 			</>;
-			case "companions": return <CompanionsTab char={playChar} sheet={sheet} update={update} setState={setState} roll={roll} modeOf={modeOf}
+			case "companions": return <CompanionsTab char={playChar} result={C.result} update={update} setState={setState} roll={roll} modeOf={modeOf}
 				readOnly={readOnly} canEditState={C.canEditState} sources={sources} />;
 			case "details": return readOnly ? <DetailsText details={char.details} /> : <DetailsEditor id={id} char={char} update={update} result={C.result} />;
 			case "journal": return <JournalTab char={char} update={update} />;

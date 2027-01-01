@@ -86,7 +86,7 @@ test("with a ZIP file, the app starts without a connection, and the user plays a
 	await hp.press("Enter");
 	await expect.poll(saved).not.toBe(before);
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	await page.goto(web.page);
 	await expect(page.locator(".card__name")).toHaveText("Ada Offline");
 	await quickBuild(page, "Bert Offline");
@@ -201,7 +201,7 @@ test("a page that stays open keeps its files when another tab has the new versio
 	// The old page needs the data build of its own version for the monsters, and the web server does not have it any more.
 	web.asked.length = 0;
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	expect(web.asked.filter(p => p.includes("/v1-"))).toEqual([]);
 });
 
@@ -398,14 +398,14 @@ test("with an address, the second start uses the stored data, also without a con
 	await quickBuild(page, "Ada Stored");
 	await keeps(page, "bundle");
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	await keeps(page, "bundle", "monsters");
 	await ready(page, web, 1);
 	const looked = [];
 	page.on("request", r => r.method() === "HEAD" && r.url().includes("/5etools/data/") && looked.push(r.url()));
 	await page.reload();
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	await page.waitForTimeout(1500);
 	expect(looked, "the files are new, so the start asks for none").toEqual([]);
 	await nextDay(page);
@@ -413,7 +413,7 @@ test("with an address, the second start uses the stored data, also without a con
 	const look = page.waitForRequest(r => r.method() === "HEAD" && r.url().includes("/bestiary/"));
 	await page.reload();
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	await look;
 	expect(dataAsked(web)).toEqual([]);
 	await expect(page.getByTestId("new-data")).toHaveCount(0);
@@ -421,7 +421,7 @@ test("with an address, the second start uses the stored data, also without a con
 	await page.reload();
 	await expect(page.locator(".sheet-name")).toHaveText("Ada Stored");
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 });
 
 test("new data of the source: the page says so, and has it after \"Load again\"", async ({page, web}) => {
@@ -486,7 +486,7 @@ test("the user name and the password of an address are not in the stored data an
 	await useAddress(page, address.replace("//", `//reader:${encodeURIComponent("pässword")}@`));
 	await quickBuild(page, "Ada Login");
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	await page.goto(page.url().replace(/sheet.*$/, "build/species"));
 	await expect.poll(() => page.locator(".picture img").first().evaluate(i => i.naturalWidth)).toBeGreaterThan(0);
 	await keeps(page, "bundle", "monsters");
@@ -516,6 +516,6 @@ test("when the storage is full, the app works as without stored data", async ({p
 	await expect(page.locator(".sheet-name")).toHaveText("Ada Full");
 	expect(dataAsked(web).length).toBeGreaterThan(10);
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	await keeps(page);
 });

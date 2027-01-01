@@ -132,7 +132,7 @@ test.describe("one browser with an address", () => {
 		await other.getByRole("button", {name: "New character"}).click();
 		await quickBuild(other, "Ada Login");
 		await other.getByRole("tab", {name: /Companions/}).click();
-		await expect(other.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+		await expect(other.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 		await other.goto(other.url().replace(/sheet.*$/, "build/species"));
 		const picture = other.locator(".picture img").first();
 		await expect(picture).toHaveAttribute("src", /^blob:/);
@@ -160,7 +160,7 @@ test.describe("one browser with an address", () => {
 		await page.getByRole("button", {name: "New character"}).click();
 		await quickBuild(page, "Ada Hosted");
 		await page.getByRole("tab", {name: /Companions/}).click();
-		await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+		await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 		await setHp(page, "9");
 		await page.goto(page.url().replace(/sheet.*$/, "build/species"));
 		await expect(page.locator(".picture img").first()).toHaveAttribute("src", `${DATA}img/races/TST/Testling.png`);
@@ -353,7 +353,7 @@ test("a ZIP file on a phone: the data stays in the browser", async ({browser}, i
 	await page.getByRole("button", {name: "New character"}).click();
 	await quickBuild(page, "Zip Hero");
 	await page.getByRole("tab", {name: /Companions/}).click();
-	await expect(page.getByRole("button", {name: "Mock Bear", exact: true})).toBeVisible();
+	await expect(page.getByRole("button", {name: "Mock Raven", exact: true})).toBeVisible();
 	// No pictures, and no empty frames for them.
 	await page.goto(page.url().replace(/sheet.*$/, "build/species"));
 	await expect(page.locator(".action-bar")).toBeVisible();

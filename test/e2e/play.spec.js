@@ -174,6 +174,7 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 test("companions: the stat block takes the armor class and the hit points from the character", async () => {
 	await page.getByRole("tab", {name: "Companions"}).click();
 	const browser = page.getByTestId("add-companion");
+	await browser.getByRole("combobox", {name: "Kind of companion"}).selectOption("Summoned creature");
 	const search = browser.getByRole("searchbox", {name: "Search monsters..."});
 	await allRules(browser);
 	await search.fill("ink spirit");
@@ -213,8 +214,19 @@ test("companions: the stat block takes the armor class and the hit points from t
 
 test("companions: add from the monster browser, hit points, full entry, and they stay after a reload", async () => {
 	await page.getByRole("tab", {name: "Companions"}).click();
-	// Without a companion the browser is open, with all monsters.
+	// Without a companion the browser is open. For a familiar it starts with the forms of a familiar, which this raven is.
 	const browser = page.getByTestId("add-companion");
+	const kind = browser.getByRole("combobox", {name: "Kind of companion"});
+	await allRules(browser);
+	await expect(browser.getByRole("row", {name: /Mock Raven/})).toBeVisible();
+	await expect(browser.getByRole("row", {name: /Mock Bear/})).toHaveCount(0);
+	// The filter can go, and the other kinds of a companion do not have it.
+	await browser.getByRole("button", {name: "Show all monsters"}).click();
+	await expect(browser.getByRole("row", {name: /Mock Bear/})).toBeVisible();
+	await browser.getByRole("button", {name: "Fit for a familiar"}).click();
+	await expect(browser.getByRole("row", {name: /Mock Bear/})).toHaveCount(0);
+	await kind.selectOption("Mount");
+	await expect(browser.getByRole("button", {name: "Show all monsters"})).toHaveCount(0);
 	await allRules(browser);
 	await expect(browser.getByRole("row", {name: /Mock Bear/})).toBeVisible();
 	// A filter of the filter window: only monsters that can fly.
