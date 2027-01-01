@@ -853,7 +853,7 @@ export default {
 	"compare.text": "Description",
 	"picture.open": "Show the picture in full size: {name}",
 	"picture.number": "Picture {n}",
-	"picture.of": "Picture: {name} ({source})",
+	"picture.of": "Picture: {name}",
 	"builder.olderPrints": "Show older versions ({n})",
 	"choice.speciesGroup": "{name}",
 	"choice.size": "Size",

@@ -2,6 +2,7 @@
 // As in 5etools, a search and filters make the list short, and a box selects a whole group.
 import {useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
+import {sourceClass, sourceStyle} from "../../lib/source-text.js";
 import {RULESETS} from "@shared/engine/rules-version.js";
 
 /** The groups that 5etools knows, in the order of the list. A source of any other group is in "Other". */
@@ -85,7 +86,10 @@ export function SourceList ({sources, picked, onPick}) {
 					<input type="checkbox" checked={isPicked(s)} onChange={() => onPick([s.id], !isPicked(s))} />
 					<span>
 						{s.name}{" "}
-						<span className="small muted">{[s.abbreviation || s.id, s.edition, s.count].filter(x => x != null && x !== "").join(" · ")}</span>
+						<span className="small muted">
+							<span className={`src-badge ${sourceClass(s)}`} style={sourceStyle(s)}>{s.abbreviation || s.id}</span>
+							{[s.edition, s.count].filter(x => x != null && x !== "").map(x => ` · ${x}`).join("")}
+						</span>
 					</span>
 				</label>)}
 			</div>)}

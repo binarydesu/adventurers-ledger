@@ -105,7 +105,7 @@
 **Changed**
 
 - Builder: the whole row with the name of a list opens and closes it, and a triangle shows the state. This replaces the small buttons "Show list" and "Change". A box without entries has no triangle.
-- The books have the colors of 5etools in all lists and texts. They come from the style sheet of your 5etools copy (`css/main.css`). The app makes a color darker by day or lighter at night where you could not read it. Homebrew has the color that its file names, or the one of all homebrew. A copy with the folder `data` only gives each book a color from its name.
+- The books have the colors of 5etools in all lists and texts, also in narrow lists and on a phone. They come from the style sheet of your 5etools copy (`css/main.css`). The app makes a color darker by day or lighter at night where you could not read it. Homebrew has the color that its file names, or the one of all homebrew. A copy with the folder `data` only gives each book a color from its name.
 - By day, the text of the rules has the cream ground of 5etools. At night, nothing changes.
 - The options to choose in the builder have square corners, as in the filters and on 5etools.
 - Dialogs for a function, such as "Long rest", have a plain title. The red small capitals are for names of the game.

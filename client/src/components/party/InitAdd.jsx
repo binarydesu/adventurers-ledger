@@ -3,12 +3,12 @@ import {useEffect, useState} from "react";
 import {get} from "../../lib/api.js";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
-import {sourceText} from "../../lib/source-text.js";
 import {fmtMod} from "@shared/util.js";
 import {newItemId} from "@shared/engine/item-id.js";
 import {addCombatants, monsterFields, newMonsters, newPlayer, newSidekick, npcFields, numbersOf, readInit, waitingOf,
 	MAX_COMBATANTS} from "@shared/initiative.js";
 import {Token} from "../Token.jsx";
+import {SourceBadge} from "../ui.jsx";
 import {missingFrom, monsterOptions, partyCombatants, rollInit} from "./init-helpers.js";
 
 /** The NPCs of the DM and the monsters of the data whose name has the text `q`, after a short pause. */
@@ -39,14 +39,13 @@ function useMonsterSearch (q, ruleset) {
 /** A monster of the data has a key `k`, an NPC of the DM has none. */
 function SearchHit ({monster: m, onAdd}) {
 	const t = useT();
-	const {idx} = useApp();
 	const values = {cr: m.cr ?? "?", ac: m.ac ?? "?", hp: m.hp ?? "?", init: fmtMod(m.init)};
 	return <li>
 		<Token path={m.token} />
 		<span className="grow">
 			{m.name}{" "}
 			<span className="small muted">
-				{t("init.monsterLine", values)}{m.k ? ` · ${sourceText(idx, m.source)}` : <> <span className="pill">{t("npc.one")}</span></>}
+				{t("init.monsterLine", values)}{m.k ? <> · <SourceBadge source={m.source} /></> : <> <span className="pill">{t("npc.one")}</span></>}
 			</span>
 		</span>
 		<button type="button" className="btn btn-sm" onClick={onAdd}>{t("common.add")}</button>
