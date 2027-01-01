@@ -4,7 +4,7 @@
 import {MAX_SENTENCE, allTexts, sentences} from "./feature-text.js";
 import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
 import {damageTypes, noValues, readValue, sentenceValues} from "./sentence-values.js";
-import {DAMAGE_TYPES, lc} from "../util.js";
+import {DAMAGE_TYPES, lc, stripTags} from "../util.js";
 
 const DAMAGE = new Set(DAMAGE_TYPES);
 
@@ -43,6 +43,15 @@ const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wieldi
 const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|may select an?|that changes with|your current|random(?:ly)?)\b/i;
 /** The options are elsewhere in the feature: "select one of the form options listed at the end of this feature". */
 const PICKS_LISTED = /\b(?:choose|select) one of the (?:[a-z-]+ ){1,3}(?:options?|forms?|cards?) (?:listed|described|found) (?:below|at the end of this feature)\b/i;
+/** The values are on cards that the character draws and plays: "play this card", "each card in your hand". */
+const ON_CARDS = /\bplay(?:ing)? (?:this|a) card\b|\bcard in your (?:[a-z]+ )?hand\b/i;
+/** A sentence in a list that opens the options after it: "Choose one of the following upgrades:". */
+const OPENS_OPTIONS = /\b(?:choose|select) one of the following\b[^.]*:$/i;
+/** The name of a block with options: "Variant Feature (Choose 1)". */
+const NAMES_CHOICE = /\(choose (?:\d|one|two)\)/i;
+/** The level at which a block starts to count: the name "Level 5. Deep Sight", or "You gain this pact feature at 7th level" in it. */
+const NAMED_LEVEL = /^level (\d+)\b/i;
+const BLOCK_LEVEL = /^you gain this [a-z ]{0,20}feature at (\d+)(?:st|nd|rd|th) level$/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
 const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bthis (?:form|mode|stance)\b[^.]*\b(?:lasts?|ends?)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b|\bignores? (?:this|these) resistances?\b/i;
 export {LIMITS};
@@ -120,6 +129,21 @@ function limitOf ({time, choice, unarmored}) {
 	return unarmored ? "unarmored" : null;
 }
 
+/** The level at which a block of a feature starts to count, or 0. */
+function levelOfBlock ({name, entries}) {
+	const first = typeof entries?.[0] === "string" ? stripTags(entries[0]).replace(/\.$/, "") : "";
+	return Number((NAMED_LEVEL.exec(name || "") || BLOCK_LEVEL.exec(first))?.[1]) || 0;
+}
+
+/** Reads the points of a list. They do not depend on each other, but one of them can open the options after it. */
+function readItems (items, state, out, level, depth) {
+	const now = {...state};
+	for (const item of items) {
+		readEntries([item], now, out, level, depth);
+		if (typeof item === "string" && OPENS_OPTIONS.test(item)) now.choice = true;
+	}
+}
+
 /** The feature that a reference names, or null for another entry. */
 function refOf (entry) {
 	if (entry.type === "refClassFeature") return entry.classFeature;
@@ -154,9 +178,10 @@ function readEntries (entries, state, out, level, depth) {
 			return;
 		}
 		if (![undefined, "entries", "section", "options", "list", "item"].includes(e.type)) return;
-		const inner = {...now, choice: now.choice || e.type === "options"};
-		// The points of a list do not depend on each other.
-		if (Array.isArray(e.items)) for (const item of e.items) readEntries([item], inner, out, level, depth + 1);
+		// A feature without a level counts from level 1.
+		const isLater = levelOfBlock(e) > Math.max(level, 1);
+		const inner = {...now, choice: now.choice || e.type === "options" || NAMES_CHOICE.test(e.name || "") || isLater};
+		if (Array.isArray(e.items)) readItems(e.items, inner, out, level, depth + 1);
 		if (Array.isArray(e.entries)) readEntries(e.entries, inner, out, level, depth + 1);
 		if (typeof e.entry === "string") readEntries([e.entry], inner, out, level, depth + 1);
 	});
@@ -205,7 +230,7 @@ export function fixedValues (ent) {
 	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
 	hit.resistOneOf = null;
 	if (Array.isArray(ent.entries)) {
-		const choice = allTexts(ent.entries).some(text => PICKS_LISTED.test(text));
+		const choice = NAMES_CHOICE.test(ent.name || "") || allTexts(ent.entries).some(text => PICKS_LISTED.test(text) || ON_CARDS.test(text));
 		readEntries(ent.entries, {choice}, hit, Number(ent.level) || 0, 0);
 		hit.resistOneOf = chosenResistance(ent.entries);
 	}

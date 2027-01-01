@@ -400,3 +400,28 @@ test("the words \"as long as\" in the middle of a story take no feature away", (
 	const {bound} = fixedValues({level: 3, entries: ["As long as you are blinded, you gain this benefit:", {type: "refClassFeature", classFeature: "Kept"}]});
 	assert.equal(bound.get("Kept"), "time");
 });
+
+test("values of a card, a later level or a choice in a list are not given for good", () => {
+	const block = (name, ...entries) => ({type: "entries", name, entries});
+	const list = (...items) => ({type: "list", items});
+	const benefit = "You gain resistance to fire damage.";
+	const hidden = [
+		[block("The Deck", "Your deck has ten cards. You may play this card or keep it in your hand."), block("The Lantern", benefit)],
+		[block("The Deck", "You keep each card in your daily hand until you use it."), block("The Lantern", block("Sight", benefit))],
+		[block("Level 5. Deep Sight", benefit)],
+		[block("Deep Sight", "You gain this pact feature at 7th level", benefit)],
+		[block("Variant Feature (Choose 1)", block("Warm", benefit))],
+		["You gain the following benefits:", list("Choose one of the following upgrades:", list(block("Warm", benefit)))],
+	];
+	const open = [
+		[block("Level 1. Warm Skin", benefit)],
+		[block("Warm Skin", "You gain this pact feature at 1st level", benefit)],
+		["You gain the following benefits:", list("You can play cards well.", benefit)],
+	];
+	everywhere(TEXTS, (read, where) => {
+		for (const text of hidden) assert.deepEqual(read(text).resist, [], `${where}: ${JSON.stringify(text)}`);
+		for (const text of open) assert.deepEqual(read(text).resist, ["fire"], `${where}: ${JSON.stringify(text)}`);
+	});
+	const later = {level: 9, entries: [block("Level 5. Deep Sight", benefit)]};
+	assert.deepEqual(fixedValues(later).resist, ["fire"]);
+});
