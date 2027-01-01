@@ -223,6 +223,7 @@ export const DIALOGS = {
 	"Levels.jsx levels.award": "give the experience points of an encounter",
 	"Levels.jsx levels.title": "levels of the party",
 	"MovementDialog.jsx movement.title": "movement and load",
+	"ListPickWindow.jsx title": "starting equipment, choose an item",
 	"MonsterStat.jsx comp.fullEntry": "initiative, stat block",
 	"NpcForm.jsx npc.one": "NPC, form",
 	"SpellPicker.jsx title": "NPC, add a spell",

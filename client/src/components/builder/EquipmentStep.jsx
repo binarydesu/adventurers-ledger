@@ -8,6 +8,10 @@ import {equipmentLines, equipmentMissing, grantChoices, replaceStartingEquipment
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {entKey} from "@shared/util.js";
 import {ShopPanel} from "./Shop.jsx";
+import {ItemPickButton, PackagePickButton} from "./ListPickWindow.jsx";
+
+// A grant with more items than this opens the large window in place of a list of the browser.
+const LIST_THRESHOLD = 12;
 
 /**
  * The options that show, as {grant, key}, where the player must name an item and did not. `own` has the tools that the
@@ -34,8 +38,8 @@ function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty, policy}
 	const entries = mergeReloadSizes(idx, choices);
 	// An item group picks its first item by default. A type waits for the player.
 	const picked = sel.picks[k] ?? own[k]?.item ?? (g.equipmentTypes ? "" : choices[0]);
-	const choose = e => setSel({...sel, picks: {...sel.picks, [k]: e.target.value}});
-	const list = label => <ItemSelects entries={entries} picked={picked} choose={choose} label={label}
+	const choose = key => setSel({...sel, picks: {...sel.picks, [k]: key}});
+	const list = label => <ItemSelects entries={entries} picked={picked} choose={choose} label={label} ruleset={sel.ruleset}
 		empty={g.equipmentTypes ? `${t("builder.pickItem")} (${label})${choices.length ? "" : ` – ${t("builder.noItemOfType")}`}` : null} />;
 	if (g.equipmentTypes) {
 		const type = g.equipmentTypes.map(x => t(`equip.type.${x}`, {fallback: humanizeEquipmentType(x)})).join(t("builder.orItem"));
@@ -52,10 +56,10 @@ function GrantRow ({grant: g, itemKey: k, sel, setSel, own, step, empty, policy}
 }
 
 /**
- * The list of items for one grant. A weapon that the data has once for each reload number stands in it once, and a
+ * The list of items for one grant. A long one opens in the large window. A weapon that the data has once for each reload number stands in it once, and a
  * second list beside it has the numbers. `empty` is the text of the entry for "nothing picked", or null.
  */
-function ItemSelects ({entries, picked, choose, label, empty}) {
+function ItemSelects ({entries, picked, choose, label, ruleset, empty}) {
 	const t = useT();
 	const {idx} = useApp();
 	const current = entries.find(e => e.sizes.some(s => s.key === picked));
@@ -65,13 +69,17 @@ function ItemSelects ({entries, picked, choose, label, empty}) {
 	const names = entries.map(e => e.name);
 	const textOf = (entry, n) => (names.indexOf(names[n]) === names.lastIndexOf(names[n])
 		? names[n] : `${names[n]} (${sourceText(idx, getAnyItem(idx, entry.sizes[0].key).source)})`);
+	const currentText = current ? textOf(current, entries.indexOf(current)) : t("builder.pickItem");
 	return <>
-		<select aria-label={label} value={picked} onChange={choose}>
-			{empty === null ? null : <option value="">{empty}</option>}
-			{entries.map((entry, n) => <option key={entry.sizes[0].key} value={valueOf(entry)}>{textOf(entry, n)}</option>)}
-		</select>
+		{entries.length > LIST_THRESHOLD
+			? <ItemPickButton entries={entries} picked={picked} ruleset={ruleset} text={currentText} label={label}
+				onPick={choose} />
+			: <select aria-label={label} value={picked} onChange={e => choose(e.target.value)}>
+				{empty === null ? null : <option value="">{empty}</option>}
+				{entries.map((entry, n) => <option key={entry.sizes[0].key} value={valueOf(entry)}>{textOf(entry, n)}</option>)}
+			</select>}
 		{current?.sizes.length > 1 ? <>
-			{" "}<select aria-label={t("builder.reloadOf", {name: current.name})} value={picked} onChange={choose}>
+			{" "}<select aria-label={t("builder.reloadOf", {name: current.name})} value={picked} onChange={e => choose(e.target.value)}>
 				{current.sizes.map(s => <option key={s.key} value={s.key}>{t("builder.reloadSize", {n: s.reload})}</option>)}
 			</select>
 		</> : null}
@@ -117,6 +125,29 @@ function packagesFor (chosenBg, idx, allowed) {
 	return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** "The equipment package from any background": a list, or the large window when the data has many. */
+function PackageField ({packages, picked, onPick}) {
+	const t = useT();
+	const {idx} = useApp();
+	const label = t("choice.backgroundEquipment");
+	const options = packages.map(b => ({value: entKey(b.name, b.source), label: b.name, source: b.source}));
+	const nameOf = o => `${o.label} (${sourceText(idx, o.source)})`;
+	const current = options.find(o => o.value === picked);
+	if (options.length > LIST_THRESHOLD) {
+		return <div className="field">
+			<span className="small muted">{label}</span>
+			<PackagePickButton options={options} picked={picked} label={label} text={current ? nameOf(current) : "—"} onPick={onPick} />
+		</div>;
+	}
+	return <div className="field" style={{maxWidth: 420}}>
+		<label htmlFor="eq-pkg">{label}</label>
+		<select id="eq-pkg" value={picked} onChange={e => onPick(e.target.value)}>
+			<option value="">{"—"}</option>
+			{options.map(o => <option key={o.value} value={o.value}>{nameOf(o)}</option>)}
+		</select>
+	</div>;
+}
+
 export function EquipmentStep ({ctx}) {
 	const t = useT();
 	const {idx, toast} = useApp();
@@ -153,13 +184,7 @@ export function EquipmentStep ({ctx}) {
 	}, [onMark, missing, isOpen]);
 	return <>
 		<p className="small muted">{t("builder.inventoryHint")}</p>
-		{packages.length ? <div className="field" style={{maxWidth: 420}}>
-			<label htmlFor="eq-pkg">{t("choice.backgroundEquipment")}</label>
-			<select id="eq-pkg" value={pkgFrom} onChange={e => setPkgFrom(e.target.value)}>
-				<option value="">{"—"}</option>
-				{packages.map(b => <option key={entKey(b.name, b.source)} value={entKey(b.name, b.source)}>{b.name} ({sourceText(idx, b.source)})</option>)}
-			</select>
-		</div> : null}
+		{packages.length ? <PackageField packages={packages} picked={pkgFrom} onPick={setPkgFrom} /> : null}
 		{cls?.startingEquipment
 			? <EquipmentLines source={cls.startingEquipment} sel={selCls} setSel={setSelCls} label={cls.name} own={ownCls} step="class"
 				empty={emptyCls} policy={ctx.policy} />

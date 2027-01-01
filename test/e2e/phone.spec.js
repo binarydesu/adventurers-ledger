@@ -108,3 +108,32 @@ for (const width of [...WIDTHS, TABLETS[0]]) {
 		await done();
 	});
 }
+
+// A window that needs a long list of items, which the test data of the walk does not have.
+for (const width of WIDTHS) {
+	test(`the window of the starting equipment on a phone of ${width} px`, async ({browser}) => {
+		const {page, check, done} = await openPhone(browser, width, {serviceWorkers: "block"});
+		const setup = (await (await page.request.get("/api/session")).json()).needsSetup;
+		expect((await page.request.post(setup ? "/api/setup" : "/api/login", {headers: HEADERS, data: ACCOUNT})).ok()).toBe(true);
+		await page.route("**/api/data/compendium", async route => {
+			const response = await route.fetch();
+			const bundle = await response.json();
+			for (let n = 1; n <= 12; ++n) {
+				bundle.baseitem.push({name: `Cudgel ${n} ${LONG}`, source: "TS1", edition: "classic", type: "M", rarity: "none", weaponCategory: "simple", weapon: true, dmg1: "1d4", dmgType: "B", weight: 2, value: 10});
+			}
+			await route.fulfill({response, json: bundle});
+		});
+		const doc = {...newCharacter({ruleset: "2014", name: `Brom ${LONG}`}), levels: [{class: "barbarian|ts1", hp: null}]};
+		const res = await page.request.post("/api/characters", {headers: HEADERS, data: {data: doc, summary: {}}});
+		expect(res.ok()).toBe(true);
+		const {character} = await res.json();
+		await page.goto(`/#/c/${character.id}/build/equipment`);
+		await page.getByRole("button", {name: "Option b"}).click();
+		await page.getByRole("button", {name: /^simple weapon: /}).click();
+		const window = page.getByRole("dialog");
+		await expect(window.getByRole("button", {name: "Select"}).first()).toBeInViewport();
+		await check("starting equipment, choose an item");
+		await page.request.delete(`/api/characters/${character.id}`, {headers: HEADERS});
+		await done();
+	});
+}

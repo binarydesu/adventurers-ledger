@@ -139,6 +139,9 @@ input[type=number] { width: 70px; }
 textarea { width: 100%; min-height: 80px; resize: vertical; }
 label { font-weight: 600; font-size: 13px; }
 .field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.pick-button { max-width: 100%; white-space: normal; text-align: left; }
+.pick-button::after { content: " \25BE"; }
+.field .pick-button { align-self: flex-start; }
 .field .hint { font-weight: 400; color: var(--c-muted); font-size: 12px; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; }
