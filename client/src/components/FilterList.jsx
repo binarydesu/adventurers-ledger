@@ -186,7 +186,7 @@ export function FilterList ({
 			{header}
 		</div>
 		{filter.ranges}
-		<div hidden={!showPills}>{filter.summary}</div>
+		{showPills ? filter.summary : null}
 		<RulesHint n={hidden} picked={rules} onShow={filter.toAllRules} />
 		{waits ? <WaitLine text={waitText} n={waiting} onShowAll={() => setShowsAll(true)} /> : <div className={bodyClass}>
 		<div className="flist__table-wrap" ref={wrap}>

@@ -46,6 +46,11 @@ for (const ruleset of ["2014", "2024"]) test(`${ruleset}: "Filter" opens the fil
 	await expect(list(page).getByRole("row", {name: /Word Crown/})).toBeVisible();
 	await expect(list(page).getByRole("row", {name: /Longsword/})).toHaveCount(0);
 	await expect(list(page).locator(".site-part")).toHaveText(`legendary, ${ruleset}`);
+	// The eye takes the summary away and brings it back.
+	await list(page).locator(".flist__sumbtn").click();
+	await expect(list(page).locator(".site-part")).toHaveCount(0);
+	await list(page).locator(".flist__sumbtn").click();
+	await expect(list(page).locator(".site-part")).toHaveText(`legendary, ${ruleset}`);
 	// "Reset" goes back to the start: the rules of the character, and nothing else.
 	await list(page).getByRole("button", {name: "Reset"}).click();
 	await expect(button).toHaveText("Filter (1)");
