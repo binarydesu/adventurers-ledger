@@ -65,14 +65,14 @@ export function LockFields ({method, options, lock, setLock, idx, waits}) {
 	const {ruleset} = options.ev;
 	const sorted = list => [...list].sort(coreFirst(ruleset));
 	return <div className="new-fields">
-		<PickField id="nc-cls" label={t("builder.step.class")} value={lock.cls} onChange={cls => setLock({...lock, cls})} idx={idx} disabled={waits}
-			empty={random ? t("new.anyClass") : t("new.choose")}
+		<PickField id="nc-cls" label={t("builder.step.class")} value={lock.cls} onChange={cls => setLock({...lock, cls})}
+			idx={idx} disabled={waits} empty={random ? t("new.anyClass") : t("new.choose")}
 			entries={sorted(options.classes).map(c => [classKey(c), c.name, c.source])} />
-		<PickField id="nc-species" label={t(stepLabel("species", ruleset))} value={lock.species} onChange={species => setLock({...lock, species})} idx={idx} disabled={waits}
-			empty={random ? t(ruleset === "2014" ? "new.anyRace" : "new.anySpecies") : t("new.choose")}
+		<PickField id="nc-species" label={t(stepLabel("species", ruleset))} value={lock.species} onChange={species => setLock({...lock, species})}
+			idx={idx} disabled={waits} empty={random ? t(ruleset === "2014" ? "new.anyRace" : "new.anySpecies") : t("new.choose")}
 			entries={sorted(options.species.filter(r => !options.olderSpecies.has(r))).map(entryOf)} />
-		<PickField id="nc-bg" label={t("builder.step.background")} value={lock.bg} onChange={bg => setLock({...lock, bg})} idx={idx} disabled={waits}
-			empty={random ? t("new.anyBackground") : t("new.choose")}
+		<PickField id="nc-bg" label={t("builder.step.background")} value={lock.bg} onChange={bg => setLock({...lock, bg})}
+			idx={idx} disabled={waits} empty={random ? t("new.anyBackground") : t("new.choose")}
 			entries={sorted(options.backgrounds).map(entryOf)} />
 	</div>;
 }
