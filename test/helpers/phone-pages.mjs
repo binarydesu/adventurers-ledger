@@ -233,6 +233,7 @@ export const DIALOGS = {
 	"SidekickDialog.jsx side.back.title": "sidekick, nine levels",
 	"SourcePicker.jsx party.sources": "sources of a character in a party",
 	"SourcePicker.jsx party.sources 2": "sources dialog",
+	"SplitDialog.jsx stack.splitTitle": "split a stack",
 	"SpellScroll.jsx scroll.copyTitle": "copy a scroll into the spellbook",
 	"SpellScroll.jsx scroll.pickTitle": "scroll, choose the spell",
 	"SpellsTab.jsx bookTitle(book, t)": "spellbook",
@@ -288,6 +289,9 @@ export async function walkDialogs (page, check, app) {
 	await dialog.getByRole("button", {name: "+ Add an ability"}).click();
 	await dialog.getByLabel("Charges", {exact: true}).fill("x");
 	await seen("own item with rules");
+	await close();
+	await items.getByRole("button", {name: "Split Dagger"}).click();
+	await seen("split a stack");
 	await close();
 	await items.getByRole("button", {name: "Dagger", exact: true}).click();
 	await seen("an entry of the data");
