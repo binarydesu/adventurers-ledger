@@ -113,13 +113,13 @@ test("the players of a table share their rolls, and the DM can roll in secret an
 	await expect(box(player)).toBeHidden();
 });
 
+const ROLLER = "**/js/render-dice.js";
 for (const [what, prepare] of [
-	["has no dice roller", page => page.route("**/js/render-dice.js", route => route.fulfill({contentType: "text/javascript", body: ""}))],
-	["has a dice roller that takes no roll", page => page.addInitScript(() => addEventListener("load", () => {
-		globalThis.Renderer.dice.addRoll = () => {
-			throw new Error("another version");
-		};
-	}))],
+	["has no dice roller", page => page.route(ROLLER, route => route.fulfill({contentType: "text/javascript", body: ""}))],
+	["has a dice roller that takes no roll", page => page.route(ROLLER, async route => {
+		const response = await route.fetch();
+		await route.fulfill({response, body: `${await response.text()}\nRenderer.dice.addRoll = () => { throw new Error("another version"); };`});
+	})],
 ]) {
 	test(`the app shows its own panel when the site ${what}`, async ({browser}) => {
 		const page = await openHero(browser, prepare);
