@@ -43,10 +43,10 @@ export function BasicFields ({method, choice, name, onName, level, onLevel}) {
 }
 
 /** A list of one kind of entries. `entries` are [key, name, source]. */
-function PickField ({id, label, value, onChange, empty, entries, idx}) {
+function PickField ({id, label, value, onChange, empty, entries, idx, disabled}) {
 	return <div className="field field--wide">
 		<label htmlFor={id}>{label}</label>
-		<select id={id} value={value} onChange={e => onChange(e.target.value)} aria-label={label}>
+		<select id={id} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} aria-label={label}>
 			<option value="">{empty}</option>
 			{entries.map(([key, name, source]) => <option key={key} value={key}>{name} ({sourceText(idx, source)})</option>)}
 		</select>
@@ -55,20 +55,23 @@ function PickField ({id, label, value, onChange, empty, entries, idx}) {
 
 const entryOf = e => [entKey(e.name, e.source), e.name, e.source];
 
-/** Class, species and background. "Random" can leave each one open. `options` are the ones that are allowed. */
-export function LockFields ({method, options, lock, setLock, idx}) {
+/**
+ * Class, species and background. "Random" can leave each one open. `options` are the ones that are allowed.
+ * `waits`: the rules of the party are not here yet, and they decide what is allowed.
+ */
+export function LockFields ({method, options, lock, setLock, idx, waits}) {
 	const t = useT();
 	const random = method === "random";
 	const {ruleset} = options.ev;
 	const sorted = list => [...list].sort(coreFirst(ruleset));
 	return <div className="new-fields">
-		<PickField id="nc-cls" label={t("builder.step.class")} value={lock.cls} onChange={cls => setLock({...lock, cls})} idx={idx}
+		<PickField id="nc-cls" label={t("builder.step.class")} value={lock.cls} onChange={cls => setLock({...lock, cls})} idx={idx} disabled={waits}
 			empty={random ? t("new.anyClass") : t("new.choose")}
 			entries={sorted(options.classes).map(c => [classKey(c), c.name, c.source])} />
-		<PickField id="nc-species" label={t(stepLabel("species", ruleset))} value={lock.species} onChange={species => setLock({...lock, species})} idx={idx}
+		<PickField id="nc-species" label={t(stepLabel("species", ruleset))} value={lock.species} onChange={species => setLock({...lock, species})} idx={idx} disabled={waits}
 			empty={random ? t(ruleset === "2014" ? "new.anyRace" : "new.anySpecies") : t("new.choose")}
 			entries={sorted(options.species.filter(r => !options.olderSpecies.has(r))).map(entryOf)} />
-		<PickField id="nc-bg" label={t("builder.step.background")} value={lock.bg} onChange={bg => setLock({...lock, bg})} idx={idx}
+		<PickField id="nc-bg" label={t("builder.step.background")} value={lock.bg} onChange={bg => setLock({...lock, bg})} idx={idx} disabled={waits}
 			empty={random ? t("new.anyBackground") : t("new.choose")}
 			entries={sorted(options.backgrounds).map(entryOf)} />
 	</div>;

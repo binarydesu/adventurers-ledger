@@ -46,12 +46,12 @@ export function useNewParty (toast) {
 		const take = found => {
 			setPartyPolicy(effectivePolicy(null, found));
 			setRuleset(found.ruleset);
-			setLock(NOTHING); // the party can have other options
 			setPartyKnown(true);
 		};
 		setPartyPolicy(null);
 		setPartyKnown(!partyId);
 		if (!partyId) return undefined;
+		setLock(NOTHING); // the party can have other options
 		if (partyId === INVITE) return void take(invited);
 		let live = true;
 		get(`/api/parties/${partyId}`).then(r => live && take(r.party), e => {

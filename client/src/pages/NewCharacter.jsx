@@ -116,6 +116,7 @@ export function NewCharacterPage () {
 	if (asking) inviteText = t("new.invite.asking");
 	else if (invited?.error) inviteText = t("new.invite.closed", {message: invited.error});
 	else if (invited) inviteText = t(invited.closed ? "new.invite.waits" : "new.invite.joins", {party: invited.name});
+	const waits = asking || !choice.partyKnown; // for the rules of the party
 	const quickOpen = method === "quick" && (!lock.cls || !lock.species || !lock.bg);
 
 	return <div>
@@ -132,7 +133,7 @@ export function NewCharacterPage () {
 		<div className="panel"><div className="panel__body">
 			{STATIC && joinsInvite && player.isNew ? <PlayerName player={player} /> : null}
 			<BasicFields method={method} choice={choice} name={name} onName={setName} level={level} onLevel={setLevel} />
-			{method === "guided" ? null : <LockFields method={method} options={options} lock={lock} setLock={setLock} idx={idx} />}
+			{method === "guided" ? null : <LockFields method={method} options={options} lock={lock} setLock={setLock} idx={idx} waits={waits} />}
 			{method === "random"
 				? <label className="row small mb" style={{fontWeight: 400}}>
 					<input type="checkbox" checked={rollScores} onChange={e => setRollScores(e.target.checked)} /> {t("new.rollStats")}
@@ -147,7 +148,7 @@ export function NewCharacterPage () {
 				}} />
 				{problem ? <p className="small text-danger" role="status">{problem}</p> : null}
 			</details>}
-			<button className="btn btn-primary" disabled={busy || asking || !choice.partyKnown || Boolean(problem) || quickOpen} onClick={create}>
+			<button className="btn btn-primary" disabled={busy || waits || Boolean(problem) || quickOpen} onClick={create}>
 				{busy ? t("common.saving") : t("new.create")}
 			</button>
 		</div></div>

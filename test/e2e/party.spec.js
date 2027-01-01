@@ -815,6 +815,32 @@ test("join a party: the form names the party and offers only the characters of i
 });
 
 // test/monkey found this: the question waited in the document and came again.
+test("new character for a party: no pick gets lost while the rules of the party are on their way", async () => {
+	for (const ruleset of ["2024", "2014"]) {
+		const {party} = await send("post", "/api/parties", {name: `Slow table ${ruleset}`, ruleset});
+		let answer;
+		const asked = new Promise(resolve => {
+			answer = resolve;
+		});
+		await page.route(`**/api/parties/${party.id}`, async route => {
+			await asked;
+			await route.continue();
+		});
+		await page.goto("/#/");
+		await page.goto("/#/new");
+		await page.locator("button.method", {hasText: "Quick build"}).click();
+		await page.locator("#nc-party").selectOption(party.id);
+		for (const id of ["#nc-cls", "#nc-species", "#nc-bg"]) await expect(page.locator(id)).toBeDisabled();
+		answer();
+		for (const id of ["#nc-cls", "#nc-species", "#nc-bg"]) await page.locator(id).selectOption({index: 1});
+		await expect(page.getByRole("button", {name: "Create", exact: true})).toBeEnabled();
+		// Another party can have other options, so the picks go at once.
+		await page.locator("#nc-party").selectOption({label: "Friday Group (2024)"});
+		await expect(page.locator("#nc-cls")).toHaveValue("");
+		await page.unroute(`**/api/parties/${party.id}`);
+	}
+});
+
 test("after \"Back\" from the question about deleting the party, it does not come again", async () => {
 	const {party} = await send("post", "/api/parties", {name: "Way back", ruleset: "2024"});
 	await page.goto(`/#/party/${party.id}/notes`);

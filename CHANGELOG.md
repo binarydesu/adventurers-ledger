@@ -153,6 +153,7 @@
 
 **Fixed**
 
+- New character for a party: class, species and background wait for the rules of the party. Before, a pick that you made in that moment got lost.
 - Monsters: a monster that a book makes from another one with a template now has the changes of the template, as on 5etools. This counts for 187 official monsters, such as "Cat Skeleton", for both rules versions and for homebrew. Type, size, speed, senses, skills, resistances and actions were missing. An undead copy of a beast is no form for Wild Shape any more. Companions, forms and encounters that you saved get the correct values by themselves.
 - Encounter planner: a monster that has its own experience points in the book, such as the harmless Frog with 0, counts with them. Before, the planner took those of the challenge rating.
 - Monsters: changed spells, skills and saves of such copies are correct too. A copy does not take the environment of its original, if the book does not say so.
