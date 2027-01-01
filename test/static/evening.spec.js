@@ -28,7 +28,7 @@ for (const rules of ["2024", "2014"]) {
 
 		test("three players join at the same moment", async ({browser}) => {
 			table = await sitDown(browser, rules, `Evening ${rules}`);
-			for (const name of table.names) await expect(table.dm.getByRole("article", {name})).toContainText("connected");
+			for (const name of table.names) await expect(table.dm.getByRole("article", {name})).toContainText("Connected");
 		});
 
 		test("the fight: initiative, damage, a spell with concentration and a condition", async () => {
