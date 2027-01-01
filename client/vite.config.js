@@ -112,6 +112,7 @@ export default defineConfig(({mode}) => {
 		resolve: {alias: [
 			{find: "@shared", replacement: here("../shared")},
 			{find: "@backend", replacement: here(isStatic ? "src/backend/static.js" : "src/backend/server.js")},
+			{find: "@edition", replacement: here(`src/edition/${inSite ? "site" : "own"}.jsx`)},
 			{find: "@source", replacement: here(`src/backend/static/${hosted ? "hosted" : "site"}-source.js`)},
 			// Without a server, the app runs the API and the data build of the server in the browser. The API gets another
 			// HTTP module and no backup routes, and every module of Node is a stand-in.

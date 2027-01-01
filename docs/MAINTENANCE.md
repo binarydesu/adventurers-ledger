@@ -234,8 +234,8 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 4. If the pages look different, make new pictures for the README: `npm run build:static && node test/screenshots.mjs`. Look at the files in `docs/screenshots`, at the pages in `docs/guide` and at `client/preview.png`, the picture in the preview of a link.
 5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
 6. Make sure that the packages have the correct README. Start the portable package once from a new folder. Open the static edition once in a 5etools site.
-7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Type the tag of the last release into the field for the older version, so that the run also tests the update in Firefox and WebKit. Push to `main` only after it is green. Start the workflow "Monkey test" on this branch too, with 30 minutes, and look at each problem that it finds. The owner tries the version on the test page before that. See "Test page".
-8. Wait for the run of "CI" on `main`. Then start the workflow "Release": "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself. The workflow stops when the newest run of "CI" for this commit is not green.
+7. Commit, and push the work branch. Start the workflow "CI" by hand on this branch: "Actions", "CI", "Run workflow". Type the tag of the last release into the field for the older version, so that the run also tests the update in Firefox and WebKit. Start the workflow "All editions" on this branch too. Push to `main` only after both are green. Start the workflow "Monkey test" on this branch too, with 30 minutes, and look at each problem that it finds. The owner tries the version on the test page before that. See "Test page".
+8. Wait for the run of "CI" on `main`. Then start the workflow "Release": "Actions", "Release", "Run workflow", branch `main`. It makes the tag `v<version>` and the release. You can also push the tag yourself. The workflow stops when the newest run of "CI" or of "All editions" for this commit is not green.
 9. After a new minor version, for example 1.1.0, run `node test/old-files/make.mjs v1.1.0` and commit the new folder. It has the files that this version saves. `test/server/old-files.test.js` loads the files of all versions with the code of today. The script stops when a character can have a field that its characters do not use. Then add the field in the script. Do not change the folder of an older version.
 
 ### Automatic checks
@@ -244,11 +244,13 @@ The workflows in `.github/workflows` run only on GitHub. GitLab does not read th
 
 If you use the workflows on GitHub, know these things:
 
-- `ci.yml` starts on a push to the branch `main` and on each pull request. Each edition has a job of its own in each browser, and no job waits for another one. If one job fails, "Re-run failed jobs" repeats only this job.
+- `ci.yml` starts on a push to the branch `main` and on each pull request. It runs all browser tests of the static edition in each browser, and a part of the tests of the other two editions in Chromium. No job waits for another one. If one job fails, "Re-run failed jobs" repeats only this job.
+- `all-editions.yml` runs all browser tests of the hosted edition and the server edition in all browsers, each night and by hand. It is not a part of `ci.yml`, so a problem that it finds stops no push and no new page. Look at it in the morning. A release needs a green run for its commit.
+- `browser-tests.yml` has the steps of one edition in one browser. The two workflows above call it.
 - A test can fail only now and then. Then start `ci.yml` by hand and type a part of the name of its file into the field `repeat`, for example `evening`. The run repeats only these tests, 30 times in Firefox and 30 times in WebKit. The field `repeat_edition` selects the edition: `static`, `hosted`, or `e2e` for the server edition. When an evening fails, the message has the data of both browsers and the messages of their connection.
 - `monkey.yml` starts each night and by hand. It is not a part of `ci.yml`, so a problem that it finds stops nothing. See "Monkey test".
 - `release.yml` starts on a tag `v*`, or by hand on the branch `main`. By hand, it takes the version from `package.json` and stops when the tag exists. It builds the portable package, the zip of the static edition and the Docker image. The release on GitHub has both zip files.
-- `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after all tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
+- `pages.yml` puts the hosted edition on GitHub Pages. `ci.yml` calls it after its tests, for the branch `main` only. The page is the build that the tests used. When a test fails, the old page stays online. Before the first run, select **Settings > Pages > Source: GitHub Actions** in the repository. Without this setting, the last step fails.
 - `test-page.yml` puts a branch online for a test, before a release. See "Test page".
 
 ### Monkey test

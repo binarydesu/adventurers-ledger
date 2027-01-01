@@ -1,6 +1,30 @@
-// The range and the duration of a spell in words. The app and both PDF files use the same functions. The data is
-// untrusted, so each part can be missing or have another type.
+// The casting time, the range and the duration of a spell in words. The app and the PDF files use the same functions. The
+// data is untrusted, so each part can be missing or have another type.
+import {bookVersion} from "./engine/rules-version.js";
 import {isObj} from "./monster-stat.js";
+import {stripTags} from "./util.js";
+
+/** The casting times that are a kind of action, in the words of the 2014 and the 2024 books. */
+const ACTION_TIMES = {
+	__proto__: null,
+	action: {2014: "1 action", 2024: "Action"},
+	bonus: {2014: "1 bonus action", 2024: "Bonus Action"},
+	reaction: {2014: "1 reaction", 2024: "Reaction"},
+};
+
+function oneTime (time, version) {
+	if (!isObj(time)) return "";
+	const number = time.number ?? 1;
+	const plain = `${number} ${time.unit ?? ""}${number > 1 ? "s" : ""}`.trim();
+	const text = (number === 1 && ACTION_TIMES[time.unit]?.[version]) || plain;
+	return time.condition ? `${text}, ${stripTags(String(time.condition))}` : text;
+}
+
+/** "Action" for a spell of a 2024 book, "1 action" for each other one. `idx` is the data, which knows the books. */
+export function spellTime (sp, idx) {
+	const version = idx && bookVersion(idx, sp?.source) === "2024" ? "2024" : "2014";
+	return (Array.isArray(sp?.time) ? sp.time : []).map(time => oneTime(time, version)).filter(Boolean).join(" or ");
+}
 
 /** The units of a range, for the number 1. */
 const ONE_UNIT = {__proto__: null, feet: "foot", miles: "mile"};

@@ -76,7 +76,7 @@ export function ScrollPicker ({itemName, level, ruleset, policy, onPick, onClose
 	const columns = useMemo(() => spellColumns(t).filter(c => c.id !== "level"), [t]);
 	return <Modal title={t("scroll.pickTitle", {name: itemName})} onClose={onClose} variant="picker">
 		<div className="picker__limits"><p>{level ? t("scroll.pickHint", {level: spellLevelLabel(level)}) : t("scroll.pickHintCantrip")}</p></div>
-		<FilterList rows={rows} columns={columns} filters={filters} emptyText={rows.length ? undefined : t("scroll.pickEmpty")}
+		<FilterList kind="spell" rows={rows} columns={columns} filters={filters} emptyText={rows.length ? undefined : t("scroll.pickEmpty")}
 			onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
 			action={{label: () => t("scroll.choose"), onClick: r => onPick(r.key)}} />
@@ -163,7 +163,7 @@ export function ScrollDialog ({kind, entryId, scroll, char, update, roll, rollMo
 				<p className="small muted">{t("scroll.copyCoins")}</p>
 				{poor ? <p className="alert alert-warning" role="alert">{t("scroll.copyPoor")}</p> : null}
 			</> : <>
-				<p>{t("scroll.castingTime", {time: spell ? spellTime(spell) : ""})} {t("scroll.noMaterial")}</p>
+				<p>{t("scroll.castingTime", {time: spell ? spellTime(spell, idx) : ""})} {t("scroll.noMaterial")}</p>
 				{check ? <p>{t("scroll.useCheck", {ability, bonus: fmtMod(check.dice ?? check.bonus), dc: check.dc})}</p> : null}
 				{scroll.concentration ? <p>{concentrating && concentrating !== scroll.spell
 					? t("scroll.concentrationEnds", {spell: idx.spells.get(concentrating)?.name || concentrating})

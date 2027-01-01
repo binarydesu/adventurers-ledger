@@ -39,12 +39,17 @@ function hasValue (item, key, want) {
 
 const matches = (item, needs) => Object.entries(needs).every(([key, want]) => hasValue(item, key, want));
 
-/** Common items that a magic form such as "+1 Weapon" can have. */
-export function basesFor (idx, variant, ruleset) {
+/** A test for common items: whether a magic form such as "+1 Weapon" fits them. */
+export function fitsVariant (variant) {
 	const requires = (variant.requires || []).filter(r => r && typeof r === "object");
 	const excludes = variant.excludes && typeof variant.excludes === "object" ? Object.entries(variant.excludes) : [];
-	const isBase = item => requires.some(r => matches(item, r)) && !excludes.some(([key, value]) => hasValue(item, key, value));
-	return [...idx.baseitems.values()].filter(item => fitsRuleset(item, ruleset) && isBase(item));
+	return item => requires.some(r => matches(item, r)) && !excludes.some(([key, value]) => hasValue(item, key, value));
+}
+
+/** Common items that a magic form can have. */
+export function basesFor (idx, variant, ruleset) {
+	const fits = fitsVariant(variant);
+	return [...idx.baseitems.values()].filter(item => fitsRuleset(item, ruleset) && fits(item));
 }
 
 const allForms = new WeakMap();

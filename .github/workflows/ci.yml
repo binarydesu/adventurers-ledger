@@ -52,82 +52,30 @@ jobs:
       - name: Check the portable package
         run: node scripts/package-portable.mjs
 
-  # One job for each edition and browser, and no job waits for another one. So a run takes as long as its slowest job, and
-  # after a failure "Re-run failed jobs" repeats only one edition in one browser. Chromium runs all tests of the server
-  # edition. Safari and all browsers of an iPhone use WebKit.
+  # The static edition comes first, so it has all its tests in all browsers. The tests of the server edition are also the
+  # tests of the builder and the sheet, which all editions share. So they run in Chromium, without the walks over all pages
+  # in the sizes of a phone and a tablet. The hosted edition shows that it starts and keeps characters. The workflow
+  # "All editions" runs the rest each night. No job waits for another one, so a run takes as long as its slowest job.
   browsers:
     name: Browser tests (${{ matrix.edition }}, ${{ matrix.browser }})
     if: ${{ !inputs.repeat }}
-    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        edition: [server, static, hosted]
-        browser: [chromium, webkit, firefox]
-    env:
-      PW_BROWSER: ${{ matrix.browser }}
-      # Chromium keeps the trace of a failed test. In the other browsers, it costs too much time.
-      TRACE: ${{ matrix.browser == 'chromium' && 'retain-on-failure' || 'off' }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-      - run: npm ci
-      - run: scripts/install-browser.sh "$PW_BROWSER"
-        timeout-minutes: 8
-      - name: Server edition, all tests
-        if: matrix.edition == 'server' && matrix.browser == 'chromium'
-        run: npm run build && npm run test:e2e
-      - name: Server edition, the pages on phones and tablets
-        if: matrix.edition == 'server' && matrix.browser != 'chromium'
-        # One at a time: with three workers, WebKit once lost a click.
-        run: npm run build && npm run test:e2e -- phone --workers 1 --trace off
-      - name: Static edition
-        if: matrix.edition == 'static'
-        run: npm run build:static && npm run test:static -- --trace "$TRACE"
-      - name: Test the update of the static edition from an older version
-        if: (success() || failure()) && matrix.edition == 'static' && matrix.browser != 'chromium' && inputs.older
-        env:
-          OLDER: ${{ inputs.older }}
-          OLDER_LEDGER: /tmp/older-ledger
-        run: |
-          git fetch --depth 1 origin "$OLDER"
-          node scripts/build-older.mjs FETCH_HEAD "$OLDER_LEDGER"
-          npm run test:static -- update --trace off
-      - name: Build the hosted edition
-        if: matrix.edition == 'hosted'
-        run: npm run build:hosted
-        # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
-        # PAGE_ADDRESS is for the picture in the preview of a link. Only the job in Chromium builds the page that goes online.
-        # The other two test the page of an operator who sets nothing.
-        # WITH_DEMO adds the demo with the free rules. A build without it has no demo, see test/unit/hosted-build.test.js.
-        env:
-          WITH_DEMO: 1
-          PAGE_ADDRESS: ${{ matrix.browser == 'chromium' && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || '' }}
-          LEGAL_NAME: ${{ matrix.browser == 'chromium' && secrets.LEGAL_NAME || '' }}
-          LEGAL_ADDRESS: ${{ matrix.browser == 'chromium' && secrets.LEGAL_ADDRESS || '' }}
-          LEGAL_EMAIL: ${{ matrix.browser == 'chromium' && secrets.LEGAL_EMAIL || '' }}
-      - name: Hosted edition
-        if: matrix.edition == 'hosted'
-        run: npm run test:hosted -- --trace "$TRACE"
-      - name: Keep the tested page for the deployment
-        if: github.ref == 'refs/heads/main' && matrix.edition == 'hosted' && matrix.browser == 'chromium'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: client/dist-hosted
-      # The text of the page at the moment of the failure. A test that ran into its time limit does not say where it was.
-      - if: failure()
-        run: find test-results -name error-context.md -exec cat {} + || true
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: playwright-results-${{ matrix.edition }}-${{ matrix.browser }}
-          path: test-results
-          retention-days: 7
+        include:
+          - {edition: static, browser: chromium}
+          - {edition: static, browser: webkit}
+          - {edition: static, browser: firefox}
+          - {edition: server, browser: chromium, tests: 'e2e/(?!phone)[a-z-]+\.spec'}
+          - {edition: hosted, browser: chromium, tests: 'hosted/(hosted|keep|demo)\.spec', online: true}
+    uses: ./.github/workflows/browser-tests.yml
+    with:
+      edition: ${{ matrix.edition }}
+      browser: ${{ matrix.browser }}
+      tests: ${{ matrix.tests || '' }}
+      online: ${{ matrix.online || false }}
+      older: ${{ inputs.older || '' }}
+    secrets: inherit
 
   # Looks for the reason of a test that fails only now and then.
   repeat:

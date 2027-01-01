@@ -35,7 +35,7 @@ function ItemTable ({rows, more = ""}) {
 	return <table className={`table inv-table${more}`}><thead><tr>
 		<th><span className="inv-th-text">{t("sheet.equipped")}</span><span className="inv-th-icon"><Icon name="shield" size={15} /></span></th>
 		<th><span className="inv-th-text">{t("sheet.attuned")}</span><span className="inv-th-icon"><Icon name="attune" size={15} /></span></th>
-		<th className="inv-cell">{t("sheet.item")}</th><th>{t("sheet.qty")}</th><th /></tr></thead><tbody>{rows}</tbody></table>;
+		<th className="inv-cell">{t("sheet.item")}</th><th className="inv-amount">{t("sheet.qty")}</th><th /></tr></thead><tbody>{rows}</tbody></table>;
 }
 
 /** The only row of an open bag without contents. */

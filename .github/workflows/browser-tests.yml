@@ -1,0 +1,98 @@
+name: Browser tests
+
+# The browser tests of one edition in one browser. The workflows "CI" and "All editions" call it.
+on:
+  workflow_call:
+    inputs:
+      edition:
+        description: "static, hosted or server"
+        type: string
+        required: true
+      browser:
+        description: "chromium, webkit or firefox. Safari and all browsers of an iPhone use WebKit."
+        type: string
+        required: true
+      tests:
+        description: "Only the files with a name that matches this pattern"
+        type: string
+        default: ""
+      online:
+        description: "Build the hosted edition as the page that goes online"
+        type: boolean
+        default: false
+      older:
+        description: "Also test the update of a site from this older version"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Run
+    runs-on: ubuntu-latest
+    env:
+      PW_BROWSER: ${{ inputs.browser }}
+      # Chromium keeps the trace of a failed test. In the other browsers, it costs too much time.
+      TRACE: ${{ inputs.browser == 'chromium' && 'retain-on-failure' || 'off' }}
+      WORKERS: ${{ inputs.browser == 'chromium' && 3 || 1 }}
+      # Empty, or the pattern for the names of the files.
+      TESTS: ${{ inputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: scripts/install-browser.sh "$PW_BROWSER"
+        timeout-minutes: 8
+      - name: Server edition
+        if: inputs.edition == 'server'
+        # Outside Chromium one at a time: with three workers, WebKit once lost a click.
+        run: npm run build && npm run test:e2e -- ${TESTS:+"$TESTS"} --workers "$WORKERS" --trace "$TRACE"
+      - name: Static edition
+        if: inputs.edition == 'static'
+        run: npm run build:static && npm run test:static -- ${TESTS:+"$TESTS"} --trace "$TRACE"
+      - name: Test the update of the static edition from an older version
+        if: (success() || failure()) && inputs.edition == 'static' && inputs.browser != 'chromium' && inputs.older
+        env:
+          OLDER: ${{ inputs.older }}
+          OLDER_LEDGER: /tmp/older-ledger
+        run: |
+          git fetch --depth 1 origin "$OLDER"
+          node scripts/build-older.mjs FETCH_HEAD "$OLDER_LEDGER"
+          npm run test:static -- update --trace off
+      - name: Build the hosted edition
+        if: inputs.edition == 'hosted'
+        run: npm run build:hosted
+        # The legal notice and the privacy notice, see docs/MAINTENANCE.md. Secrets, so the log of the run does not show them.
+        # PAGE_ADDRESS is for the picture in the preview of a link. Without "online", this tests the page of an operator who
+        # sets nothing.
+        # WITH_DEMO adds the demo with the free rules. A build without it has no demo, see test/unit/hosted-build.test.js.
+        env:
+          WITH_DEMO: 1
+          PAGE_ADDRESS: ${{ inputs.online && format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) || '' }}
+          LEGAL_NAME: ${{ inputs.online && secrets.LEGAL_NAME || '' }}
+          LEGAL_ADDRESS: ${{ inputs.online && secrets.LEGAL_ADDRESS || '' }}
+          LEGAL_EMAIL: ${{ inputs.online && secrets.LEGAL_EMAIL || '' }}
+      - name: Hosted edition
+        if: inputs.edition == 'hosted'
+        run: npm run test:hosted -- ${TESTS:+"$TESTS"} --trace "$TRACE"
+      - name: Keep the tested page for the deployment
+        if: github.ref == 'refs/heads/main' && inputs.online
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: client/dist-hosted
+      # The text of the page at the moment of the failure. A test that ran into its time limit does not say where it was.
+      - if: failure()
+        run: find test-results -name error-context.md -exec cat {} + || true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-results-${{ inputs.edition }}-${{ inputs.browser }}
+          path: test-results
+          retention-days: 7

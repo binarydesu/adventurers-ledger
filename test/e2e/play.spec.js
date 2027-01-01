@@ -4,6 +4,7 @@ import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
 import {play2014} from "../helpers/rules-2014.mjs";
 import {expect, test} from "@playwright/test";
 import {doneButton, fixDice, flow, importCharacter, noSideScrollNow, page, priestCharacter, saved} from "../helpers/flows.mjs";
+import {allRules} from "../helpers/rules-chip.mjs";
 
 flow({hero: true});
 
@@ -31,6 +32,9 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 
 	await panel.getByRole("button", {name: "Assume a form..."}).click();
 	const dialog = page.locator(".modal");
+	// A druid of the 2014 rules does not see the beasts of a book of the 2024 rules, until the filter is off.
+	await expect(dialog.getByTestId("rules-hint")).toContainText("Only in the 2024 rules");
+	await allRules(dialog);
 	await expect(dialog.getByRole("row", {name: /Mock Wolf/})).toBeVisible();
 	await expect(dialog.getByRole("row", {name: /Mock Crocodile/})).toBeVisible();
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toHaveCount(0);
@@ -50,12 +54,14 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toContainText("flying speed");
 	await mine.click();
 	await expect(mine).toHaveAttribute("aria-pressed", "true");
+	await allRules(dialog);
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toHaveCount(0);
 	// One limit off by hand: the flyer shows again, still marked.
 	await pills.getByRole("button", {name: /Movement: Fly/}).click();
 	await expect(dialog.getByRole("row", {name: /Mock Eagle/})).toContainText("flying speed");
 	await expect(mine).toHaveAttribute("aria-pressed", "false");
 	await mine.click();
+	await allRules(dialog);
 	await dialog.getByRole("searchbox").fill("wolf");
 	// In a low window the button stays in sight, before and after a form is selected.
 	const size = page.viewportSize();
@@ -137,6 +143,7 @@ test("Wild Shape: limits from the class table, a separate hit point pool, carry-
 	await panel.getByRole("button", {name: "Assume a form..."}).click();
 	// The dialog opens with the limits again.
 	await expect(page.locator(".modal").getByRole("button", {name: "My limits"})).toHaveAttribute("aria-pressed", "true");
+	await allRules(page.locator(".modal"));
 	await page.locator(".modal").getByRole("searchbox").fill("rat");
 	// The star does not select the row. It makes the form a favorite for later.
 	await page.locator(".modal").getByRole("button", {name: "Add Mock Rat to the favorites"}).click();
@@ -168,6 +175,7 @@ test("companions: the stat block takes the armor class and the hit points from t
 	await page.getByRole("tab", {name: "Companions"}).click();
 	const browser = page.getByTestId("add-companion");
 	const search = browser.getByRole("searchbox", {name: "Search monsters..."});
+	await allRules(browser);
 	await search.fill("ink spirit");
 	const spirit = browser.getByRole("row", {name: /Mock Ink Spirit/});
 	await spirit.locator("td.col-cr").click();
@@ -207,6 +215,7 @@ test("companions: add from the monster browser, hit points, full entry, and they
 	await page.getByRole("tab", {name: "Companions"}).click();
 	// Without a companion the browser is open, with all monsters.
 	const browser = page.getByTestId("add-companion");
+	await allRules(browser);
 	await expect(browser.getByRole("row", {name: /Mock Bear/})).toBeVisible();
 	// A filter of the filter window: only monsters that can fly.
 	await browser.getByRole("button", {name: "Filter", exact: true}).click();

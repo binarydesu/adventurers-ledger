@@ -3,6 +3,7 @@ import {bagWeightLimit, isContainerItem, isWeightlessBag} from "../bags.js";
 import {healingDice} from "../consumables.js";
 import {chargeId} from "../counters.js";
 import {isWeapon, itemLabel, itemTypeCode} from "../items.js";
+import {canEquip} from "../equip-use.js";
 import {clampInt, sum} from "../numbers.js";
 import {packParts} from "../packs.js";
 import {isProficientWeapon} from "../weapon-proficiency.js";
@@ -52,6 +53,8 @@ export function inventoryRows ({idx, inventory, prof}, {counters, scrolls}) {
 			source: item.source,
 			qty: quantityOf(entry),
 			equipped: Boolean(entry.equipped),
+			// An item that is equipped already keeps its button, so that the player can change it.
+			canEquip: Boolean(entry.equipped) || canEquip(item),
 			attuned: Boolean(entry.attuned),
 			reqAttune: Boolean(item.reqAttune),
 			active,

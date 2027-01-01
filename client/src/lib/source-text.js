@@ -3,6 +3,15 @@ export function sourceText (idx, id) {
 	return idx?.sourceById.get(String(id || "").toLowerCase())?.abbreviation || id;
 }
 
+/** The color of a source: its own one, or the one of all homebrew or of all playtest material. `info` is its row in the source list. */
+export function sourceClass (info) {
+	if (info?.colors) return "src--own";
+	if (info?.homebrew) return "src--brew";
+	return info?.group === "ua" ? "src--ua" : "";
+}
+
+export const sourceStyle = info => (info?.colors ? {"--src-day": info.colors.day, "--src-night": info.colors.night} : undefined);
+
 /**
  * The filter groups with the books of the group "source" under their short names, and the full name as `title`. The
  * values stay the ids, so stored filters keep working.

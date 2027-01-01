@@ -7,6 +7,8 @@ import {FilterList} from "./FilterList.jsx";
 import {MonsterEntry} from "./MonsterStat.jsx";
 import {Star, useFavorites} from "./sheet/Favorites.jsx";
 import {decodeMonsterList, allowedMonsters, monsterRow, npcListEntry, monsterColumns, monsterFilterDefs} from "../lib/monster-list.js";
+import {listedRules} from "../lib/version-filter.js";
+import {useApp} from "../lib/app.jsx";
 
 /** The preview follows the list after a short pause: a held arrow key must not ask for every stat block. */
 function MonsterPreview ({entry, forDm, companion}) {
@@ -44,6 +46,7 @@ export function useMonsterList () {
  * monsters. They have no star. `companion` gives the formulas of the stat blocks their values, see MonsterEntry. All other props go to FilterList.
  */
 export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, sources, favorites, forDm, npcs, companion, ...listProps}) {
+	const {idx} = useApp();
 	const t = useT();
 	const {entries: all, error, retry} = useMonsterList();
 	// By content: a character without a source policy gets a new, equal object on each render.
@@ -52,7 +55,12 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 	const preset = useMemo(() => (entries && presetFor
 		? {state: presetFor(entries), label: presetLabel, clearLabel}
 		: null), [entries, presetFor, presetLabel, clearLabel]);
-	const plainRows = useMemo(() => [...(entries || []), ...(npcs || []).map(npcListEntry)].map(monsterRow), [entries, npcs]);
+	const plainRows = useMemo(() => [...(entries || []), ...(npcs || []).map(npcListEntry)].map(entry => {
+		const row = monsterRow(entry);
+		// An NPC is the DM's own, so no rules filter hides it.
+		const year = idx?.sourceById.get(entry.source.toLowerCase())?.edition;
+		return entry.npcId ? row : {...row, values: {...row.values, rules: listedRules(entry, year)}};
+	}), [entries, npcs, idx]);
 	const stars = useFavorites(favorites);
 	const [onlyStars, setOnlyStars] = useState(false);
 	const markedRows = useMemo(() => (marksFor || favorites ? plainRows.map(r => ({...r, marks: <>
@@ -72,7 +80,7 @@ export function MonsterBrowser ({presetFor, presetLabel, clearLabel, marksFor, s
 		{hidden ? <p className={entries.length ? "small muted" : "alert alert-warning"} data-testid="monster-sources-note">
 			{entries.length ? t(`comp.sources.hidden.${whose}`, {n: hidden}) : t(`comp.sources.none.${whose}`)}
 		</p> : null}
-		<FilterList rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
+		<FilterList kind="monster" rows={rows} columns={monsterColumns(t)} filters={filters} preset={preset} className="flist--monsters"
 			header={favorites && stars.length ? <button type="button" className={`btn flist__stars${showStars ? " active" : ""}`} aria-pressed={showStars}
 				onClick={() => setOnlyStars(!showStars)}><Icon name="star" size={15} /> {t("comp.onlyFavorites", {n: stars.length})}</button> : null}
 			searchLabel={t("comp.search")} renderDetail={r => <MonsterPreview entry={r.entry} forDm={forDm} companion={companion} />} {...listProps} />

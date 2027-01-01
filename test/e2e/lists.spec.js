@@ -2,7 +2,7 @@
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
 import {chooseCharacterFile} from "../helpers/character-file.mjs";
-import {doneButton, filterButton, flow, groupChip, listRow, page, selectMarked} from "../helpers/flows.mjs";
+import {doneButton, filterButton, flow, groupChip, listRow, openList, page, selectMarked} from "../helpers/flows.mjs";
 
 flow({hero: true});
 
@@ -135,7 +135,7 @@ test("spells: 5etools-style list with search, filters and selection", async () =
 	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	// Only the first open list is unfolded: the cantrips.
-	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
+	await openList("Spellbook");
 	const list = page.locator(".flist").first();
 	await expect(list).toBeVisible();
 	await filterButton(list).click();
@@ -153,6 +153,44 @@ test("spells: 5etools-style list with search, filters and selection", async () =
 	await expect(list.locator(".flist__table tbody tr").first()).toContainText("Practice Spell J");
 });
 
+test("spells: the whole row of a list opens and closes it, and a full list stays open", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Folder");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await listRow("Wizard").click();
+	await selectMarked();
+	await page.locator(".steps a", {hasText: "Spells"}).click();
+	const cantrips = page.locator("[data-choice]", {hasText: "Cantrips"}).first();
+	const book = page.locator("[data-choice]", {hasText: "Spellbook"}).first();
+	const chill = cantrips.getByRole("button", {name: "Chill", exact: true});
+	const prepared = page.locator("[data-choice]", {hasText: "Prepared spells"});
+	// The first list with an open choice is open, the others are closed.
+	await expect(chill).toBeVisible();
+	await expect(book.locator(".flist")).toHaveCount(0);
+	// A box without entries has nothing to open.
+	await expect(prepared.locator("button.fold-bar")).toHaveCount(0);
+	// The row is as wide as the box, without the buttons beside it.
+	const row = book.locator(".fold-bar");
+	await expect(row).toHaveAttribute("aria-expanded", "false");
+	expect((await row.boundingBox()).width).toBeGreaterThan((await book.boundingBox()).width * .8);
+	// A click at its far end opens the list, and the keyboard closes it.
+	const {width, height} = await row.boundingBox();
+	await row.click({position: {x: width - 8, y: height / 2}});
+	await expect(book.locator(".flist")).toBeVisible();
+	await row.press("Enter");
+	await expect(book.locator(".flist")).toHaveCount(0);
+	// A list does not close by itself when the choice is complete.
+	await openList("Spellbook");
+	await cantrips.getByRole("button", {name: "Randomize"}).click();
+	await expect(cantrips.locator(".pill--ok")).toBeVisible();
+	await expect(chill).toBeVisible();
+	await expect(book.locator(".flist")).toBeVisible();
+	// Closed, it still names the chosen spells.
+	await cantrips.locator(".fold-bar").click();
+	await expect(chill).toHaveCount(0);
+	await expect(cantrips.locator(".chip.on")).toHaveCount(3);
+});
+
 test("filter dialog: group buttons, combine switch, hide and the summary pills", async () => {
 	await page.goto("/#/new");
 	await page.fill("#nc-name", "Filterer");
@@ -161,7 +199,7 @@ test("filter dialog: group buttons, combine switch, hide and the summary pills",
 	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	// Only the first open list is unfolded: the cantrips.
-	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
+	await openList("Spellbook");
 	const list = page.locator(".flist").first();
 	const count = async () => Number((await list.locator(".flist__count").textContent()).split("/")[0]);
 	const total = Number((await list.locator(".flist__count").textContent()).split("/")[1]);
@@ -222,6 +260,16 @@ test("builder lists: they have the filters too, and one place for the choice", a
 	const list = page.locator(".ld__list");
 	await expect(listRow("Brawler")).toBeVisible();
 	const all = await list.locator(".ld__row").count();
+	// The bar has the order of 5etools: the filters, the search with the number of entries, then a random entry.
+	const left = async part => (await part.boundingBox()).x;
+	expect(await left(filterButton(list))).toBeLessThan(await left(list.getByRole("searchbox")));
+	await expect(list.getByText(`${all}/${all}`)).toBeVisible();
+	// The keys j and k move through the list, as on 5etools.
+	await list.locator(".ld__row").first().click();
+	await page.keyboard.press("j");
+	await expect(list.locator(".ld__row").nth(1)).toHaveClass(/selected/);
+	await page.keyboard.press("k");
+	await expect(list.locator(".ld__row").first()).toHaveClass(/selected/);
 	await filterButton(list).click();
 	// A quick button of the source group selects the sources of its kind.
 	const source = page.locator("[data-group=source]");
@@ -255,7 +303,7 @@ test("list: random entry, the j and k keys, and the Hide button", async () => {
 	await selectMarked();
 	await page.locator(".steps a", {hasText: "Spells"}).click();
 	// Only the first open list is unfolded: the cantrips.
-	await page.getByRole("button", {name: "Show list: Spellbook"}).click();
+	await openList("Spellbook");
 	const list = page.locator(".flist").first();
 	const rows = list.locator(".flist__table tbody tr");
 	// On a narrow list the text opens in a window.

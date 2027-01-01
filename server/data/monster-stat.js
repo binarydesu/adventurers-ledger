@@ -1,7 +1,8 @@
 // The data layer keeps one stat block per monster of the (policy-filtered) bestiary (shared/monster-stat.js), and the
 // short list of all monsters for the monster browser. Monster data is untrusted (homebrew).
 
-import {ABILITIES, CONDITIONS, DAMAGE_TYPES, entKey, SIZE_NAMES} from "../../shared/util.js";
+import {ABILITIES, CONDITIONS, DAMAGE_TYPES, entKey, parseUid, SIZE_NAMES} from "../../shared/util.js";
+import {reprintPasses} from "../../shared/engine/rules-version.js";
 import {MOVES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
 
 export {STAT_LIMITS, buildMonsterStat, initiativeBonus, speedLine, speedNumbers} from "../../shared/monster-stat.js";
@@ -43,16 +44,24 @@ function placeWord (word) {
 }
 const placeWords = v => [...new Set(listWords(v).map(placeWord))];
 
+/** "w" for a monster of the 2024 rules, "o" for one of the 2014 rules: by its mark, or because the list has a newer print. */
+function rulesMark (m, keys) {
+	if (m.edition) return m.edition === "2024" ? "w" : "o";
+	return reprintPasses(m, uid => keys.has(parseUid(uid).key)) ? "o" : "";
+}
+
 /**
  * The monster browser filters in the browser, so it gets the whole bestiary in one answer. `index` is the monster
  * index of the compendium. A row is a short list, because there are thousands of them:
  * [name, source, CR or null, size letters ("SM"), type or list of types, hit points or null,
  *  movement besides walking (f fly, s swim, c climb, b burrow)] and, only when name and source do not give the
  * key of the stat block, the key. A monster that the encounter planner knows more about has four more values:
- * [key or null, places, kinds of treasure, marks (n a single person, l legendary actions)].
+ * [key or null, places, kinds of treasure, marks (n a single person, l legendary actions,
+ * o of the 2014 rules, w of the 2024 rules)].
  */
 export function monsterListRows (index) {
 	const rows = new Map();
+	const keys = new Set((index || []).map(m => m?.k));
 	for (const m of index || []) {
 		if (!isObj(m) || typeof m.name !== "string" || typeof m.source !== "string") continue;
 		const name = text(m.name, 120);
@@ -62,7 +71,8 @@ export function monsterListRows (index) {
 		const moves = MOVES.slice(1).filter(k => moveValue(m.speed?.[k])).map(k => k[0]);
 		const row = [name, source, listCr(m.cr), sizes.join(""), listType(m.type), num(m.hp, 0, 99999), moves.join("")];
 		const key = entKey(name, source) !== m.k ? String(m.k) : null;
-		const more = [placeWords(m.places), listWords(m.treasure), `${m.named ? "n" : ""}${m.legendary ? "l" : ""}`];
+		const marks = `${m.named ? "n" : ""}${m.legendary ? "l" : ""}${rulesMark(m, keys)}`;
+		const more = [placeWords(m.places), listWords(m.treasure), marks];
 		if (more.some(v => v.length)) row.push(key, ...more);
 		else if (key) row.push(key);
 		rows.set(m.k, row); // a later entry with the same key replaces the first one, as in the stat blocks

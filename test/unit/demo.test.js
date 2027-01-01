@@ -23,6 +23,7 @@ const RULES = demoRules();
 const loader = {
 	loadJson: async file => (RULES[file] ? structuredClone(RULES[file]) : null),
 	loadIndexed: async (dir, index = "index.json") => Object.values(RULES[`${dir}/${index}`] || {}).map(file => structuredClone(RULES[`${dir}/${file}`])),
+	loadStyles: async () => null,
 };
 const built = await buildCompendium(loader);
 const idx = createIndex(built.bundle);

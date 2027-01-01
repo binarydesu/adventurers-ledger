@@ -58,6 +58,7 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Address of the page | `ledger.html` is in the main folder, beside `data/`, `img/`, `js/`, `css/` and `lib/` | `static/site-source.js` |
 | Frame of the page | The elements `#navigation` and `#navbar`, the classes `page__header`, `viewport-wrapper`, `container` | `client/ledger.html` |
 | Styles | `css/bootstrap.css`, `css/main.css`, the layer `vetools` | `client/public-static/css/ledger/site.css` |
+| Colors of the books | The rules `.ve-source__…` in `css/main.css`. Without them, each book has a color from its name. | `shared/source-colors.js`, `static/fetch-loader.js` |
 | Night mode | The class `ve-night-mode` on the element `html` | `client/vite.config.js` |
 | Data | `data/**/*.json` | `static/fetch-loader.js` |
 | Pictures | `img/` | `imageUrl` in `backend/static.js` |
@@ -71,6 +72,9 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Links to entries | Pages such as `spells.html`, the form of the part after `#`, and the source of a tag that names none | `shared/tags.js` |
 | Dice roller | `Renderer.dice.addRoll()` and `Renderer.dice.getRoller()`, and the elements with the classes `rollbox-min`, `head-roll`, `out-roll`, `out-roll-wrp`, `out-roll-id`, `out-roll-item` and `ipt-roll`. Without one of them, the app shows its own dice log. | `static/site-roller.js`, `components/SiteDiceLog.jsx`, `client/public-static/css/ledger/site.css` |
 | Hover windows | `Renderer.utils.getTagMeta()`, and `pHandleLinkMouseOver()`, `handleLinkMouseMove()` and `handleLinkMouseLeave()` of `Renderer.hover`. Without one of them, the texts are as in the other editions. | `static/site-hover.js`, `components/SiteRefs.jsx` |
+| Filter of the lists | `js/filter-common.js` and the scripts `js/filter-spells.js`, `-items`, `-feats`, `-optionalfeatures` and `-bestiary`, with the classes `PageFilterSpells` and so on. The Ledger uses `mutateForFilters()`, `addToFilters()`, `pInitFilterBox()`, `_pPopulateBoxOptions()`, `trimState()` and `toDisplay()` of these classes, the classes `FilterBox` and `Filter`, `DataLoader.pCacheAndGetAllSite()`, `-Prerelease()` and `-Brew()`, `veE()`, and the groups "Type", "Speed Type" and "Challenge Rating" for Wild Shape. It clears `_selFn` and `_deselFn` of each group, because the site hides entries with a newer print. If one of these fails, the click opens the filter of the Ledger. | `static/site-filter.js`, `client/src/edition/site.jsx` |
+| Texts of the entries | `UrlUtil.URL_TO_HASH_BUILDER`, `DataLoader.pCacheAndGet()` and `Renderer.hover.getHoverContent_stats()`, and the attributes `data-packed-dice`, `data-vet-page` and `data-vet-hash`. Without one of them, or without the entry, the text is the one of the Ledger. | `static/site-text.js`, `client/src/edition/site.jsx` |
+| Keys in a window of the site | `UiUtil.isAnyModalOpen()`. While it is true, a dialog of the Ledger below does not take the keys. | `client/src/edition/site.jsx`, `components/ui.jsx` |
 | Windows for the content | `ManageBrewUi.pDoManageBrew()` in `js/utils-brew/utils-brew-ui-manage.js`, with `BrewUtil2` or `PrereleaseUtil`. If that fails, the button opens the page `managebrew.html` or `manageprerelease.html`. The blocklist is always a link to `blocklist.html`. On a phone, the Ledger puts the buttons of the window on more lines, with the classes `ve-ui-modal__inner` and `ve-mobile-sm__flex-col`. | `static/site-manager.js`, `components/sources/SiteContent.jsx`, `client/public-static/css/ledger/site.css` |
 | Lists of the Bestiary | `StorageUtil.pGet()` for the keys `sublist_bestiary.html` and `listSaveManager_bestiary.html`. The Ledger only reads them. | `static/site-encounters.js`, `components/party/BestiaryLists.jsx` |
 | DM Screen | The address `dmscreen.html` of the page around the frame. There, the Ledger hides the header and the menu. | `client/src/lib/dm-screen.js`, `client/public-static/css/ledger/site.css` |
@@ -106,6 +110,7 @@ The names have no hash, unlike the names in the other editions. The reasons:
 | Name | File | Why |
 |---|---|---|
 | `@backend` | `client/src/backend/static.js` | There is no server for the requests |
+| `@edition` | `client/src/edition/site.jsx` | The filter and the texts come from the 5etools site |
 | `@source` | `static/site-source.js` | The data comes from the site |
 | `node:…` | `static/node-shims.js` | A browser has no modules of Node.js |
 | `./http.js` | `static/http.js` | A request in the browser has no stream |

@@ -5,6 +5,7 @@ import {newCharacter} from "../../shared/character.js";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
 import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {chooseCharacterFile} from "./character-file.mjs";
+import {allRules} from "./rules-chip.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
@@ -231,6 +232,7 @@ export const DIALOGS = {
 	"NumbersDialog.jsx why.title": "where the numbers come from",
 	"OnYou.jsx sheet.conditions": "conditions of a character",
 	"OfficialSheetDialog.jsx pdf.official.title": "official sheet",
+	"OwnPictureDialog.jsx picture.title": "picture of the character",
 	"BlockedJoinDialog.jsx blocked.title": "join a party that blocks a source",
 	"PartyAssign.jsx party.assign.title": "party of a character",
 	"PartySidekicks.jsx shown.name": "—The player of a party with two browsers sees it. It has the stat block of \"initiative, stat block\".",
@@ -257,8 +259,11 @@ async function loadCharacter (page, app, name, doc) {
 	await chooseCharacterFile(page, json(name, doc));
 }
 
-/** The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. */
-export async function walkDialogs (page, check, app) {
+/**
+ * The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. The picture
+ * window of a 5etools site has no editors.
+ */
+export async function walkDialogs (page, check, app, {editors = true} = {}) {
 	const dialog = page.getByRole("dialog").last();
 	const seen = async where => {
 		await expect(dialog).toBeVisible();
@@ -276,6 +281,9 @@ export async function walkDialogs (page, check, app) {
 
 	await upload(druid);
 	await page.getByTestId("wild-shape").getByRole("button", {name: "Assume a form..."}).click();
+	await expect(dialog.getByTestId("rules-hint")).toBeVisible();
+	await check("wild shape, beasts of the other rules");
+	await allRules(dialog);
 	await expect(dialog.locator("tbody tr").first()).toBeVisible();
 	await seen("wild shape, choose a form");
 	await close();
@@ -338,7 +346,7 @@ export async function walkDialogs (page, check, app) {
 	await page.goto(`${home}/build/details`);
 	await page.getByRole("button", {name: "Change the picture of the character"}).click();
 	await seen("picture of the character");
-	for (const kind of ["Crest", "Own picture"]) {
+	for (const kind of editors ? ["Crest", "Own picture"] : []) {
 		await dialog.getByRole("group", {name: "Kind of picture"}).getByRole("button", {name: kind, exact: true}).click();
 		await seen(`picture of the character, ${kind}`);
 	}
@@ -864,6 +872,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 		const own = page.locator(".modal--picker");
 		await expect(own).toContainText("up to level 2");
 		await check("sidekick, choose the spells");
+		await allRules(own);
 		for (const name of ["Comprehendingly", "Protection from", "Quick Mis", "Word of Rad"]) {
 			await own.getByRole("searchbox").fill(name);
 			await own.locator("tbody tr").first().getByRole("button", {name: "Add", exact: true}).click();

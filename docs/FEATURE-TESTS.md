@@ -74,11 +74,14 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Name generator and backstory generator
   - unit/engine.test.js: generators use the data tables
   - e2e/feature-gaps.spec.js: details: the dice give a name, and the generator a backstory, from the tables of the data
-- A character editor in pixel art
+- A character editor in pixel art and a crest editor
   - unit/avatar.test.js: avatar: any mix of parts has a drawing
   - unit/avatar.test.js: picture: the choice of the player counts, and an old crest stays
   - unit/crest.test.js: crest: a chosen part stays, and the character stores only known parts
   - e2e/sheet.spec.js: sheet: change the character picture
+- An own picture for each character
+  - unit/avatar.test.js: picture: without drawings by default, only a drawing that the player made stays
+  - static/static.spec.js: the picture: initials or an own picture, without editors, and a drawing from another edition stays
 - A window compares species
   - unit/compare.test.js: compare: subclasses and classes line up by level, in the order of the levels
   - e2e/lists.spec.js: species: one decision for the variant, large pictures, and a comparison
@@ -220,6 +223,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/stacks.test.js: a split makes a second stack right after the first one, and the weight stays
   - unit/stacks.test.js: only equal things in the same place combine
   - e2e/inventory.spec.js: inventory: a stack splits, a part goes into a bag, and equal stacks combine
+- One click uses up a piece
+  - e2e/inventory.spec.js: inventory: one click uses up a piece, and \"Equipped\" stands only where it counts
+  - unit/equip-use.test.js: plain things, food, potions and ammunition have no such button
 - Drag and drop moves items
   - e2e/inventory.spec.js: inventory: a pointer drag moves items into a bag and out again, and a bag shows load and limit
   - static/tablet.spec.js: a finger drags an item into a bag

@@ -172,3 +172,6 @@ export const spellRows = (scope, name) => scope.locator(".spell-table__row").fil
 export const fixDice = n => page.evaluate(value => {
 	crypto.getRandomValues = list => list.fill(value - 1);
 }, n);
+
+/** Opens the closed list of a box in the builder. The whole row with its name is the button. */
+export const openList = (name, on = page) => on.getByRole("button", {name: new RegExp(`^${name}\\b`), expanded: false}).click();

@@ -17,7 +17,7 @@ const IMAGE_HOSTS = ["https://raw.githubusercontent.com"];
  * `keep` says that the page stores the finished data: after {result} comes {built}, which is null when a file did not load.
  * `fresh` is for a build in the background. The page then needs only {built}.
  */
-self.onmessage = async ({data: {part, base, login, stored, files, blocklist, keep, fresh}}) => {
+self.onmessage = async ({data: {part, base, login, styles, stored, files, blocklist, keep, fresh}}) => {
 	try {
 		const {brews, problems} = checkBrews(files);
 		let contentPolicy = null;
@@ -26,7 +26,9 @@ self.onmessage = async ({data: {part, base, login, stored, files, blocklist, kee
 		} catch (e) {
 			problems.push(`Blocklist: ${e.message}`);
 		}
-		const loader = new FetchLoader(base, {skip: part === "bundle" ? BIG : [], login, fresh, ...(stored ? {fetchFile: storedFile} : {})});
+		const loader = new FetchLoader(base, {
+			skip: part === "bundle" ? BIG : [], login, fresh, styles: part === "bundle" && styles !== false, ...(stored ? {fetchFile: storedFile} : {}),
+		});
 		const versions = keep && !stored ? loader.look(VERSIONS_FILE).catch(() => markOf({status: 0})) : null;
 		const built = await buildCompendium(loader, brews, () => {}, {
 			contentPolicy, imageHosts: IMAGE_HOSTS, monsterSources: part === "bundle" ? await monsterSources(loader) : [],

@@ -6,21 +6,22 @@ import {sourceText} from "../../lib/source-text.js";
 import {entKey} from "@shared/util.js";
 import {newItemId} from "@shared/engine/equipment.js";
 import {MAX_ENTRIES, unpackNew} from "@shared/engine/packs.js";
-import {baseItemsFor, variantName} from "@shared/engine/items.js";
-import {basesFor} from "@shared/engine/loot-generator.js";
-import {fitsRuleset} from "@shared/engine/rules-version.js";
+import {variantName} from "@shared/engine/items.js";
+import {fitsVariant} from "@shared/engine/loot-generator.js";
+import {itemVersions} from "@shared/engine/rules-version.js";
+import {matchesRules, rulesDefault} from "../../lib/version-filter.js";
 import {variantKey} from "@shared/engine/data-index.js";
 import {FilterList, itemColumns, itemFilterDefs, itemRow} from "../FilterList.jsx";
 import {EntityView} from "../EntityView.jsx";
 
 /**
  * A magic version of a common item, such as "+1 Weapon" on a longsword. It stays folded, because few players need it.
- * After the choice of the magic, the second list has only the items that it fits.
+ * After the choice of the magic, the second list has only those of `commonItems` that it fits.
  */
-function VariantAdder ({variant, setVariant, inv, setInv, idx, ruleset, variants, onAdded}) {
+function VariantAdder ({variant, setVariant, inv, setInv, idx, variants, commonItems, onAdded}) {
 	const t = useT();
-	const chosen = idx.magicvariants.get(variant.v);
-	const bases = useMemo(() => (chosen ? basesFor(idx, chosen, ruleset) : []), [idx, chosen, ruleset]);
+	const chosen = variants.find(v => variantKey(v) === variant.v);
+	const bases = useMemo(() => (chosen ? commonItems.filter(fitsVariant(chosen)) : []), [chosen, commonItems]);
 	const add = () => {
 		const base = idx.baseitems.get(variant.base);
 		setInv([...inv, {id: newItemId(), variant: variant.v, base: variant.base, qty: 1, equipped: false, attuned: false}]);
@@ -58,13 +59,16 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 	// The "Add item" list sits above the inventory, so new rows below do not move it.
 	const [adding, setAdding] = useState(false);
 	const [variant, setVariant] = useState({v: "", base: ""});
-	const allItems = useMemo(() => [...baseItemsFor(idx, ruleset), ...idx.items.values()], [idx, ruleset]);
+	const allItems = useMemo(() => [...idx.baseitems.values(), ...idx.items.values()], [idx]);
 	const itemRows = useMemo(() => allItems.map(it => itemRow(it, entKey(it.name, it.source), idx)), [allItems, idx]);
 	const itemFilters = useMemo(() => itemFilterDefs(itemRows, t), [itemRows, t]);
+	// The selects for a magic variant follow the rules filter of the list above them.
+	const [picked, setPicked] = useState(() => rulesDefault(ruleset).rules);
 	const variants = useMemo(() => {
-		const fitting = [...idx.magicvariants.values()].filter(v => fitsRuleset(v, ruleset));
+		const fitting = [...idx.magicvariants.values()].filter(v => matchesRules({values: {rules: itemVersions(idx, v)}}, picked));
 		return fitting.sort((a, b) => a.name.localeCompare(b.name));
-	}, [idx, ruleset]);
+	}, [idx, picked]);
+	const commonItems = useMemo(() => [...idx.baseitems.values()].filter(i => matchesRules({values: {rules: itemVersions(idx, i)}}, picked)), [idx, picked]);
 	if (off) return null;
 	const addRow = {
 		label: () => `+ ${t("common.add")}`,
@@ -82,12 +86,12 @@ export function AddItemPanel ({off, inv, setInv, idx, ruleset, added, setAdded, 
 			</button>
 		</div>
 		{adding ? <div className="panel__body">
-			<FilterList waitText={t("sheet.addItemWait")} rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
+			<FilterList kind="item" waitText={t("sheet.addItemWait")} rows={itemRows} columns={itemColumns(t)} filters={itemFilters}
 				onShow={r => setPopover(r.entity)}
 				renderDetail={r => <EntityView kind="item" entity={r.entity.entity} />}
 				header={added ? <span className="small text-success" role="status">{t("sheet.itemAdded", {name: added})}</span> : null}
-				action={addRow} />
-			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} ruleset={ruleset} variants={variants}
+				action={addRow} ruleset={ruleset} onRules={setPicked} />
+			<VariantAdder variant={variant} setVariant={setVariant} inv={inv} setInv={setInv} idx={idx} variants={variants} commonItems={commonItems}
 				onAdded={setAdded} />
 		</div> : null}
 	</div>;

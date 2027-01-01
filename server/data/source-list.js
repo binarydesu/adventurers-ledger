@@ -2,6 +2,7 @@
 
 import {sourceOf} from "../../shared/engine/data-index.js";
 import {markedVersion} from "../../shared/engine/rules-version.js";
+import {colorsOfSource} from "../../shared/source-colors.js";
 import {SOURCE_ABBREVIATIONS, SOURCE_NAMES} from "../../shared/source-names.js";
 import {lc} from "../../shared/util.js";
 
@@ -22,7 +23,7 @@ function bookInfo (books, adventures) {
 
 const EDITION_OF_FILE = new Map([["one", "2024"], ["classic", "2014"]]);
 
-/** What the homebrew files say about their sources: id -> {name, abbreviation, brewId, year, authors}. */
+/** What the homebrew files say about their sources: id -> {name, abbreviation, brewId, year, authors, colors}. */
 function brewInfo (brews) {
 	const info = new Map();
 	for (const brew of brews) {
@@ -34,6 +35,7 @@ function brewInfo (brews) {
 				abbreviation: String(s.abbreviation || s.json).slice(0, 40),
 				brewId: brew.id,
 				year: EDITION_OF_FILE.get(meta.edition) || null,
+				colors: s.color || s.colorNight ? {day: s.color, night: s.colorNight} : null,
 				authors: Array.isArray(s.authors) ? s.authors.slice(0, 10).map(String) : [],
 			});
 		}
@@ -98,9 +100,10 @@ function bySourceOrder (a, b) {
 
 /**
  * The sources with their name, their group and the numbers of their entries. `lists` has the entries that count.
- * `monsterSources` are the ones of a bestiary that is not loaded: the list still names them.
+ * `monsterSources` are the ones of a bestiary that is not loaded: the list still names them. `colors` comes from
+ * readSourceColors.
  */
-export function buildSources ({lists, variants, conditions, monsters, monsterSources, books, adventures, brews}) {
+export function buildSources ({lists, variants, conditions, monsters, monsterSources, books, adventures, brews, colors = new Map()}) {
 	const ofBooks = bookInfo(books, adventures);
 	const ofBrews = brewInfo(brews);
 	const isBrew = source => ofBrews.has(lc(source));
@@ -110,10 +113,12 @@ export function buildSources ({lists, variants, conditions, monsters, monsterSou
 		const brew = ofBrews.get(key);
 		const published = book?.published || null;
 		const short = brew?.abbreviation || known(SOURCE_ABBREVIATIONS, key);
+		const group = groupOf(key, book, brew);
 		return {
 			id: stat.id,
 			name: brew?.name || book?.name || known(SOURCE_NAMES, key) || stat.id,
-			group: groupOf(key, book, brew),
+			group,
+			colors: colorsOfSource({id: stat.id, group}, colors, brew?.colors),
 			published,
 			edition: sourceEdition(stat, published, brew),
 			homebrew: brew ? {brewId: brew.brewId, authors: brew.authors} : null,

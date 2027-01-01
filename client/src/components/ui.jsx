@@ -1,8 +1,9 @@
+import {otherWindowOpen} from "@edition";
 import {Fragment, useRef, useEffect, useLayoutEffect, useState} from "react";
 import {fmtMod} from "@shared/util.js";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {sourceText} from "../lib/source-text.js";
+import {sourceClass, sourceStyle, sourceText} from "../lib/source-text.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
 
@@ -13,7 +14,8 @@ export function Pips ({max, used, onSet, label, variant = ""}) {
 		onClick={() => onSet(i < used ? i : i + 1)} />)}</span>;
 }
 
-export function Modal ({title, onClose, children, footer, wide, variant}) {
+/** `named`: the title is a name of the game, such as a spell. It has the letters of the names on 5etools. */
+export function Modal ({title, named, onClose, children, footer, wide, variant}) {
 	const t = useT();
 	const ref = useRef(null);
 	const closeRef = useRef(onClose);
@@ -26,6 +28,7 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 		box?.querySelector(".modal__close")?.focus();
 		const onKey = e => {
 			// Dialogs can stack (a full entry or the filter window over a dialog). Only the one on top listens.
+			if (otherWindowOpen()) return;
 			const open = document.querySelectorAll(".modal");
 			if (open[open.length - 1] !== box) return;
 			if (e.key === "Escape") return closeRef.current?.();
@@ -55,7 +58,7 @@ export function Modal ({title, onClose, children, footer, wide, variant}) {
 		<div className={`modal${variant ? ` modal--${variant}` : ""}`} role="dialog" aria-modal="true"
 			aria-label={typeof title === "string" ? title : undefined} ref={ref} style={wide ? {width: "min(1100px, 100%)"} : undefined}>
 			<div className="modal__head">
-				<h3>{title}</h3>
+				<h3 className={named ? "modal__name" : undefined}>{title}</h3>
 				<button className="plain-btn modal__close" aria-label={t("common.close")} onClick={onClose}>{"✕"}</button>
 			</div>
 			<div className="modal__body">{children}</div>
@@ -157,8 +160,7 @@ export function SourceBadge ({source}) {
 	const {idx} = useApp();
 	if (!source) return null; // an own item
 	const s = idx?.sourceById.get(String(source || "").toLowerCase());
-	const cls = s?.homebrew ? "src-badge src-badge--brew" : s?.group === "ua" ? "src-badge src-badge--ua" : "src-badge";
-	return <span className={cls} title={s?.name || source}>{sourceText(idx, source)}</span>;
+	return <span className={`src-badge ${sourceClass(s)}`} style={sourceStyle(s)} title={s?.name || source}>{sourceText(idx, source)}</span>;
 }
 
 export function Portrait ({src, name, size}) {

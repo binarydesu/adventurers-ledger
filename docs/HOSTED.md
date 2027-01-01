@@ -65,6 +65,7 @@ page:
 | Name in the code | File in the hosted edition | Why |
 |---|---|---|
 | `@backend` | `client/src/backend/static.js` | There is no Ledger server |
+| `@edition` | `client/src/edition/own.jsx` | The filter and the texts are the ones of the Ledger |
 | `@source` | `static/hosted-source.js` | The user chooses the data source |
 | `node:…` | `static/node-shims.js` | A browser has no modules of Node.js |
 | `./http.js` | `static/http.js` | A request has no stream and no headers |
@@ -401,7 +402,7 @@ The edition has no pages for accounts, users and administration.
 
 | Workflow | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | Runs all tests. For the branch `main`, it then gives the tested folder to `pages.yml`. |
+| `.github/workflows/ci.yml` | Runs the tests. For the branch `main`, it then gives the tested folder to `pages.yml`. |
 | `.github/workflows/pages.yml` | Puts the folder on GitHub Pages |
 | `.github/workflows/test-page.yml` | Puts a branch into the folder `test/` beside the real page |
 

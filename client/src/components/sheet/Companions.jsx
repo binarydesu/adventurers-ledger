@@ -161,7 +161,7 @@ function AddCompanion ({char, owner, update, sources, t}) {
 			</div>
 			{full ? <p className="small text-danger">{t("comp.full", {max: LIMITS.companions})}</p> : null}
 			<FavoriteMonsters kind="companion" label={t("comp.favorites")} action="comp.addOne" sources={sources} check={() => ({off: full})} onPick={add} />
-			{open ? <MonsterBrowser sources={sources} favorites="companion" companion={companion} onShow={setReading}
+			{open ? <MonsterBrowser ruleset={char.ruleset} sources={sources} favorites="companion" companion={companion} onShow={setReading}
 				action={{label: () => `+ ${t("common.add")}`, disabled: () => full, onClick: r => add(r.entry)}} /> : null}
 		</div> : null}
 		{reading ? <MonsterModal k={reading.key} name={reading.name} companion={companion} onClose={() => setReading(null)} /> : null}

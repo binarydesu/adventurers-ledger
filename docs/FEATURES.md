@@ -23,11 +23,12 @@ All editions have the features on this page. What only one edition has is in its
 - Ability scores: standard array, point buy, manual, or dice with your own formula (for example `4d6kh3`).
 - Custom background by the 2014 or the 2024 rules.
 - Optional class features, for example from Tasha's Cauldron of Everything. The builder says which standard feature they replace.
-- Lists like the 5etools list pages for spells, feats, invocations and items: search, sortable columns, filters that include or exclude a value, and bars for numbers such as the price. The lists of classes, backgrounds and species have filters too.
+- Lists like the 5etools list pages for spells, feats, invocations and items: search, sortable columns, filters that include or exclude a value, and bars for numbers such as the price. The lists of classes, backgrounds and species have filters too. The lists of items, monsters and NPC spells start with the rules version of the character, the party or the NPC, and a filter brings back the other one.
 - Allowed sources for each character without a party: all, only some, or all except some. The list has a search and filters for the kind of source and the rules version.
 - Starting equipment with item groups, such as your druidic focus, arcane focus or holy symbol.
 - Name generator and backstory generator from the tables of your data.
-- A character editor in pixel art for the picture, a crest editor, or an own picture.
+- A character editor in pixel art and a crest editor for the picture, in the hosted edition and the server edition.
+- An own picture for each character. In a 5etools site, a character without one shows the initials of its name, and a drawing from another edition stays.
 - A window compares species, variants, classes, subclasses, feats and other options side by side.
 - Species that you build from a list of traits, as in some homebrew books. One button takes the usual traits.
 - A part "From your DM" for boons, transformations, bonus feats and other options that no class gives.
@@ -67,6 +68,7 @@ All editions have the features on this page. What only one edition has is in its
 - Values and limits that stand only in the text of an item count while you use the item: senses, speeds, bonuses, proficiencies, and counters such as "until the next dawn". This works for homebrew too, if the sentence is clear.
 - Packs of the starting equipment, from "Add item" and from the treasury come as single items. A pack from the shop stays whole until the player selects "Unpack".
 - Split a stack into two, for example to put a part of the rations into a bag. Equal stacks in the same place combine with one click.
+- One click uses up a piece of a stack, such as a ration.
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag has a box of its own with its contents. It shows its load, and its weight limit if the data has one.
 - A spell scroll stores its spell. The row shows if the character can read it, with the save DC and the attack bonus.
@@ -164,8 +166,8 @@ These rules apply from version 1.0 on. The numbers before 1.0 have no promise, b
 | Program | Tested version | Test |
 |---|---|---|
 | Node.js | 22, 24 and 26 | At each change, all unit and server tests |
-| Chrome and Edge | Chromium 161 | At each change, all browser tests of all editions |
-| Firefox | 162 | At each change, the hosted edition, the static edition, and all pages of the server edition in the sizes of a phone and a tablet |
+| Chrome and Edge | Chromium 161 | At each change, all browser tests of the static edition and a part of the tests of the others. Each night, all tests of the others |
+| Firefox | 162 | At each change, the static edition. Each night, the hosted edition, and all pages of the server edition in the sizes of a phone and a tablet |
 | Safari, and all browsers of an iPhone | WebKit 27.2 | The same tests as Firefox. WebKit on Linux is close to Safari, but it is not Safari. |
 | 5etools | 2.42.1 | A person starts the tests with real data before each release |
 | Foundry VTT | 14.371 with `dnd5e` 6.1.2 | A person imports characters when the export changes, see [FOUNDRY.md](FOUNDRY.md) |

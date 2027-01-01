@@ -3,8 +3,9 @@
    makes them stronger than the classes of the site. The header and the menu keep the styles of the site. */
 
 /* Pictures and drawings keep their attributes for size and color, which "revert" would drop. */
-#ledger-app, #ledger-app :where(:not(svg, svg *, img, canvas)) { all: revert; }
-#ledger-app ::before, #ledger-app ::after { all: revert; }
+/* A part that the site draws (`.site-part`, see edition/site.jsx) keeps the styles of the site. */
+#ledger-app, #ledger-app :where(:not(svg, svg *, img, canvas, .site-part *)) { all: revert; }
+#ledger-app :where(:not(.site-part *))::before, #ledger-app :where(:not(.site-part *))::after { all: revert; }
 /* Chrome counts the effect of this attribute as a style of the page, so "revert" drops it too. */
 #ledger-app [hidden] { display: none; }
 
@@ -46,6 +47,8 @@ html.style-switch__wide .ledger-page #ledger-app :is(p, .rd__list li) { max-widt
 .rollbox { height: auto; max-height: 335px; }
 .rollbox .out-roll { flex: 0 1 auto; height: auto; min-height: 60px; }
 body:has(.fight-line) .rollbox { bottom: 58px; }
+/* The small button of the roller stands above the bar, so it does not cover "Next". */
+body:has(.action-bar, .fight-line) .rollbox-min { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 800px) {
 	.rollbox { bottom: 64px; max-height: 45vh; }
 }
@@ -67,3 +70,6 @@ html.ledger-in-dm-screen :is(.page__header, .page__nav#navigation) { display: no
 @media (max-width: 768px) {
 	.ve-ui-modal__inner .ve-mobile-sm__flex-col > .ve-flex-v-center { flex-wrap: wrap; justify-content: center; gap: 4px 0; max-width: 100%; }
 }
+
+/* The summary of the filter of the site. There, it is glued to a search box, and here it stands alone. */
+#ledger-app .site-part .ve-fltr__mini-view { border: 0; }
