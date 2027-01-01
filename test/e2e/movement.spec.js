@@ -3,6 +3,7 @@
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, noSideScrollNow, page, saved} from "../helpers/flows.mjs";
+import {tightText} from "../helpers/layout.mjs";
 
 flow();
 
@@ -36,6 +37,15 @@ for (const ruleset of RULESETS) {
 		await page.setViewportSize({width: 390, height: 844});
 		await importCharacter(leaper(ruleset));
 		await expect(stat("AC")).toHaveText("11");
+		// The long jump stands below the speed, without a click. Spring Legs doubles the Strength of 14.
+		await expect(page.locator(".stat-strip .stat", {hasText: "Speed"})).toContainText("Jump 28 ft.");
+		await noSideScrollNow();
+		await shoot(`vitals-${ruleset}`);
+		// The speed does not look like a value that rolls dice. A tap anywhere on its cell opens the dialog.
+		await expect(page.locator(".stat-strip .stat--btn", {hasText: "Speed"})).toHaveCount(0);
+		await page.locator(".stat-strip .stat", {hasText: "Speed"}).locator(".value").click({force: true});
+		await expect(page.getByRole("dialog", {name: "Movement and load"})).toBeVisible();
+		await page.keyboard.press("Escape");
 
 		await page.getByRole("tab", {name: "Skills"}).click();
 		const tools = page.getByTestId("tool-checks");
@@ -90,3 +100,37 @@ for (const ruleset of RULESETS) {
 		await expect(page.getByText("Too heavy: carrying 230 / 210 lb.")).toBeVisible();
 	});
 }
+
+test("the help for the hit points opens over the page and moves nothing", async () => {
+	await page.setViewportSize({width: 1280, height: 900});
+	await importCharacter(leaper("2024"));
+	const vitals = page.locator(".sheet-vitals");
+	const help = page.getByRole("button", {name: "How to enter hit points"});
+	const legend = page.getByText("temp HP goes first");
+	const before = await vitals.boundingBox();
+	for (const width of [1280, 820, 390]) {
+		await page.setViewportSize({width, height: 900});
+		const closed = await vitals.boundingBox();
+		await help.click();
+		await expect(legend).toBeVisible();
+		expect((await vitals.boundingBox()).height).toBe(closed.height);
+		await noSideScrollNow();
+		await shoot(`hp-help-${width}`);
+		await page.keyboard.press("Escape");
+		await expect(legend).toBeHidden();
+	}
+	expect(before.height).toBeLessThan(200);
+	await help.click();
+	await page.getByRole("heading", {level: 1}).first().click();
+	await expect(legend).toBeHidden();
+});
+
+test("the text in the boxes above the tabs keeps its distance from the sides", async () => {
+	await page.setViewportSize({width: 1280, height: 900});
+	await importCharacter(leaper("2024"));
+	// 1101 and 1180 have the narrowest cells of a window with one row. 360 is a small phone.
+	for (const width of [1280, 1180, 1101, 820, 601, 390, 360]) {
+		await page.setViewportSize({width, height: 900});
+		expect(await tightText(page, ".sheet-vitals, .ability-cards", 2.5), `at ${width} px`).toEqual([]);
+	}
+});

@@ -1,5 +1,5 @@
 // Hit points of the sheet: the box with damage, healing and temporary HP, and the death saves.
-import {useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {applyHpOp, currentHp} from "../../lib/hp-input.js";
@@ -15,10 +15,37 @@ import {partsText} from "./reason-text.js";
 import {takeDamage} from "./take-damage.js";
 import {DieIcon, IntField, Pips} from "../ui.jsx";
 
+/**
+ * The button that explains how to enter hit points. The text lies over the page below the box, so the row of the values
+ * keeps its height. A second click, a click outside or Escape closes it.
+ */
+function HpHelp () {
+	const t = useT();
+	const [open, setOpen] = useState(false);
+	const area = useRef(null);
+	useEffect(() => {
+		if (!open) return undefined;
+		const outside = e => {
+			if (!area.current.contains(e.target)) setOpen(false);
+		};
+		const onKey = e => e.key === "Escape" && setOpen(false);
+		document.addEventListener("pointerdown", outside);
+		window.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("pointerdown", outside);
+			window.removeEventListener("keydown", onKey);
+		};
+	}, [open]);
+	return <span ref={area}>
+		<button type="button" className="plain-btn hp-help" aria-expanded={open} aria-label={t("sheet.hpHelp")} title={t("sheet.hpHelp")}
+			onClick={() => setOpen(!open)}>ⓘ</button>
+		{open ? <div className="hp-legend small muted">{t("sheet.hpLegend")}</div> : null}
+	</span>;
+}
+
 export function HpBox ({char, sheet, setState}) {
 	const t = useT();
 	const {toast} = useApp();
-	const [help, setHelp] = useState(false);
 	const st = char.state || newState();
 	const max = sheet.hp.max;
 	const cur = currentHp(st, max);
@@ -34,8 +61,7 @@ export function HpBox ({char, sheet, setState}) {
 	return <div className="stat hp-box">
 		<div className="label">
 			{t("sheet.hp")}{" "}
-			<button type="button" className="plain-btn hp-help" aria-expanded={help} aria-label={t("sheet.hpHelp")} title={t("sheet.hpHelp")}
-				onClick={() => setHelp(!help)}>ⓘ</button>
+			<HpHelp />
 		</div>
 		<div className="hp-fields">
 			<span className="hp-field__row">
@@ -49,7 +75,6 @@ export function HpBox ({char, sheet, setState}) {
 			</label>
 		</div>
 		<HpBar cur={cur} max={max} temp={temp} label={barLabel} />
-		{help ? <div className="hp-legend small muted">{t("sheet.hpLegend")}</div> : null}
 	</div>;
 }
 
