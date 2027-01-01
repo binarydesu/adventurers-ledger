@@ -4,6 +4,7 @@
 
 **New**
 
+- Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".
 - Builder: in a pick with parts, such as the languages, the label of a part names a book only if all entries of the part are from this book. In a part with more than one book, each entry names its book.

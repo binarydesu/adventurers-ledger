@@ -41,6 +41,11 @@ for (const width of WIDTHS) {
 		]}));
 		await page.goto("/ledger.html#/parties");
 		await page.locator("a[href*='#/party/']").first().click();
+		await page.getByRole("button", {name: "Invite link"}).click();
+		await page.getByRole("button", {name: "QR code"}).click();
+		await expect(page.getByRole("img", {name: "QR code with the invite link"})).toBeVisible();
+		await check("the QR code of an invite link");
+		await page.keyboard.press("Escape");
 		await page.goto(`${page.url().replace(/(#\/party\/[^/]+).*/, "$1")}/prepare`);
 		await page.getByRole("button", {name: "From the Bestiary"}).click();
 		await expect(page.getByRole("dialog")).toContainText("The list is too long");

@@ -95,6 +95,7 @@ All editions have the features on this page. What only one edition has is in its
 - The DM opens the stat block of a monster in the initiative with a click on its name. Conditions of monsters are labels that open the rule, and the players see those of a visible monster.
 - Monsters that arrive in a later round wait where only the DM sees them. The end of a fight can become a hidden note with the rounds, the characters and the monsters.
 - A character that a player makes after an invite joins the party right away. In the editions without a server, this also works while the table is closed: the invite link has the settings of the party, and the character joins later. The DM can save the characters of the players as files, for a player who has no backup.
+- In the editions without a server, "QR code" shows the invite link as a picture that a phone can scan. The picture can be copied or saved.
 - Own items with rules for the treasury and the loot drops. The player who claims one has all of its values at once. The search for loot also finds magic forms such as "+1 Longsword".
 - Treasury with coins and loot. Players claim what they take, and can put own items and bags in for others.
 - A trash keeps a deleted party for 30 days, with its notes, encounters, loot and treasury. Only the DM sees it.

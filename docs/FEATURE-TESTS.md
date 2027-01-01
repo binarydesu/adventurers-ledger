@@ -306,6 +306,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - static/table.spec.js: a character that a player makes after the link joins the party right away
   - unit/static-closed-table.test.js: a player of the party adds a character while the table is closed
   - unit/static-closed-table.test.js: the settings of the DM at the first connection count, not the ones of the link
+- In the editions without a server, "QR code" shows the invite link
+  - hosted/closed-table.spec.js: a new player takes the data and the homebrew from the link of a closed table
+  - unit/qr.test.js: the symbols do not change
 - Own items with rules for the treasury
   - e2e/party.spec.js: own items with rules: a player makes a weapon, and the DM puts one into the treasury that works after the claim
   - unit/item-rules.test.js: the search of the DM has the magic forms of the common items

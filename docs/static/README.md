@@ -76,7 +76,7 @@ In the panel, the Ledger has no header and no menu of the site. Keep the table o
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
-2. The DM selects "Invite link" on the page of the party and sends the link to the players. The table can still be closed.
+2. The DM selects "Invite link" on the page of the party and sends the link to the players. The table can still be closed. "QR code" shows the link as a picture that a phone can scan. "Copy image" copies the picture, and "Save image" saves it as a file.
 3. If the page names missing homebrew, the player selects "Load the homebrew".
 4. A character that a player makes after opening the link belongs to the party right away.
 5. The DM selects "Open the table" for the game.

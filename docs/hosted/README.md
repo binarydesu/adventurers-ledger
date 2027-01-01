@@ -106,7 +106,7 @@ The app keeps the files in your browser. Everybody at a table needs the same fil
 ## Parties
 
 1. The DM creates a party and checks the allowed books. A new party allows only the core books.
-2. The DM selects "Invite link" on the page of the party and sends the link to the players. The table can still be closed.
+2. The DM selects "Invite link" on the page of the party and sends the link to the players. The table can still be closed. "QR code" shows the link as a picture that a phone can scan. "Copy image" copies the picture, and "Save image" saves it as a file.
 3. Each player opens the link. A new player needs rules data first, and "Use the data of my DM" takes it over.
 4. If the page names missing homebrew, the player selects "Load the homebrew".
 5. The player makes a character, or selects one and joins.

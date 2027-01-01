@@ -375,6 +375,10 @@ null.
 The homebrew is different: each player has the homebrew of their own browser. If the DM uses a homebrew file, each
 player must load it on the site too. The best way for a group is the folder `homebrew/` of the site.
 
+### The QR code
+
+"QR code" shows the invite link as a picture. `shared/qr.js` makes the code in the browser, so the link goes to no other service. "Copy image" needs HTTPS and a browser with `ClipboardItem`. Without it, the player copies the picture with the menu of the browser, or saves it.
+
 ### Before the table opens
 
 The part `?p=` of the link has a copy of the settings: the name of the party, the name of the DM, the rules version, the
