@@ -53,7 +53,7 @@ export function WebsiteForm () {
 						placeholder={info.automatic || "https://"} />
 					<span className="hint">{info.automatic ? t("website.automatic", {url: info.automatic}) : t("website.noAutomatic")}</span>
 				</div>
-				<p className="small muted">{t("party.autosave")}</p>
+				<p className="small muted">{t("common.autosave")}</p>
 			</form>}
 		</div>
 	</div>;

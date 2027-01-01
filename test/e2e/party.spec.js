@@ -77,7 +77,8 @@ test("clocks: the DM makes, moves, shows and deletes them, and the player sees t
 	await expect(form.getByLabel("Name of the clock")).toBeFocused();
 	await form.getByLabel("Name of the clock").fill("The summoning");
 	await form.getByLabel("Steps").selectOption("8");
-	await form.getByRole("button", {name: "Save"}).click();
+	await expect(form.getByRole("status")).toHaveText("Saved");
+	await form.getByRole("button", {name: "Done"}).click();
 	await expect(shown).toHaveText("The summoning2 of 8");
 
 	// The page "Notes" of the player has the clock without a control. The page "Group" of the DM shows the same as the players see.
@@ -172,7 +173,7 @@ test("own items with rules: a player makes a weapon, and the DM puts one into th
 		const edit = page.getByRole("dialog", {name: "Edit Emberfang"});
 		await expect(edit.getByLabel("Extra damage 1: dice")).toHaveValue("1d6");
 		await edit.getByRole("button", {name: "Remove Strength"}).click();
-		await edit.getByRole("button", {name: "Save"}).click();
+		await edit.getByRole("button", {name: "Done"}).click();
 		await expect(strength).toContainText("16");
 		await page.locator(".inv-table tbody tr", {hasText: "Emberfang"}).getByRole("button", {name: "Remove"}).click();
 		await saved();

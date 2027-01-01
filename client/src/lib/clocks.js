@@ -32,6 +32,11 @@ export function useClocks (partyId) {
 			list,
 			add: fields => send(post(base, fields), keep),
 			save: ({id, name, steps, visible}) => send(put(`${base}/${id}`, {name, steps, visible}), keep),
+			/** As `save`, but a failure comes to the caller: the form of a clock saves itself and says so there. */
+			store: async ({id, name, steps, visible}) => {
+				const answer = await put(`${base}/${id}`, {name, steps, visible});
+				change(old => keep(old, answer));
+			},
 			move: (clock, by) => send(post(`${base}/${clock.id}/move`, {by}), keep),
 			remove: clock => send(del(`${base}/${clock.id}`), old => old.filter(c => c.id !== clock.id)),
 		};

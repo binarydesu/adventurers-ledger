@@ -5,8 +5,8 @@ const isRefused = err => err.status >= 400 && err.status < 500 && err.status !==
 
 /**
  * `send(fields)` saves the fields. `onSaved(fields, result, waiting)` gets the fields that are stored, and the fields that
- * changed again in the meantime. `onState` gets {status: "saving" | "saved" | "error", message?, dropped?}: `dropped`
- * names the fields that the server refused.
+ * changed again in the meantime. `onState` gets {status: "saving" | "saved" | "error", message?, code?, dropped?}: `code`
+ * is the HTTP status of the failure, and `dropped` names the fields that the server refused.
  */
 export function createAutosave ({send, onState, onSaved}) {
 	let waiting = {};
@@ -32,7 +32,7 @@ export function createAutosave ({send, onState, onSaved}) {
 			busy = false;
 			const refused = isRefused(err);
 			if (!refused) waiting = {...fields, ...waiting};
-			onState({status: "error", message: err.message, dropped: refused ? Object.keys(fields).filter(k => !(k in waiting)) : []});
+			onState({status: "error", message: err.message, code: err.status, dropped: refused ? Object.keys(fields).filter(k => !(k in waiting)) : []});
 			return;
 		}
 		busy = false;
@@ -51,9 +51,11 @@ export function createAutosave ({send, onState, onSaved}) {
 		hold (key) {
 			delete waiting[key];
 		},
+		/** Drops what waits. Without a running request, nothing is on the way any more. */
 		cancel () {
 			stop();
 			waiting = {};
+			if (!busy) onState({status: "saved"});
 		},
 		flush,
 		waiting: () => busy || hasWaiting(),

@@ -4,6 +4,7 @@
 
 **New**
 
+- A change of something that exists saves itself: an own item, an own effect, an NPC, a roll table, a clock and a party note have no button "Save" for it. "Undo changes" takes the changes back, "Done" closes. A wrong value is not saved, and the form says why. Something new is confirmed once, as before.
 - Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.
 - Inventory: "Split" divides a stack, for example 10 rations into 2 x 5, and can put the part into a bag. "Combine" puts equal stacks in the same place together again. Weight, ammunition and the starting equipment stay right.
 - Inventory: a button beside the quantity uses up one piece, such as a ration. "Equipped" stands only at items where it makes a difference. With a mouse, the rows are lower.
