@@ -349,6 +349,10 @@ html.night .src--own { color: var(--src-night); }
 .steps .badge-done { color: var(--c-success-text); font-weight: 700; }
 .builder--review { grid-template-columns: 190px 1fr; }
 .preview { position: sticky; top: 48px; }
+/* The bar below a step lies over the bottom of the window. So the side columns end above it and scroll in a low window. */
+@media (min-width: 801px) {
+	.builder > .steps, .builder > .preview { max-height: calc(100vh - 48px - 66px); max-height: calc(100dvh - 48px - 66px); overflow-y: auto; }
+}
 /* The step "Review": the numbers, the abilities and the steps have the same left and right edge. */
 .review__numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin-bottom: 10px; }
 .review__abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 6px; margin-bottom: 10px; }
