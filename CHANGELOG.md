@@ -4,6 +4,7 @@
 
 **New**
 
+- Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.
 - Sheet: the long jump stands below the speed. The speed has an information mark, as the hit points have, because a click on it opens a window and rolls no dice.
 - Sheet: the help for the hit points opens over the page. The row of the values keeps its height.
 - Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.

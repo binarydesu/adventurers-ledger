@@ -749,3 +749,28 @@ test("builder: one click on \"Randomize\" answers the way to increase the abilit
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await expect(box).not.toHaveClass(/missing/);
 });
+
+test("equipment: a weapon with several reload numbers is one entry, with the number beside it", async () => {
+	await page.goto("/#/new");
+	await page.fill("#nc-name", "Repeater");
+	await page.selectOption("#nc-rules", "2014");
+	await page.getByRole("button", {name: "Create", exact: true}).click();
+	await pickFromList("Barbarian");
+	await page.locator(".steps a", {hasText: "Equipment"}).click();
+	await page.getByRole("button", {name: "Option B"}).click();
+	const weapon = page.getByRole("combobox", {name: "simple weapon"});
+	await expect(weapon.locator("option", {hasText: "Test Repeater"})).toHaveText(["Test Repeater"]);
+	await expect(page.getByRole("combobox", {name: "Reload of Test Repeater"})).toHaveCount(0);
+	await weapon.selectOption({label: "Test Repeater"});
+	const reload = page.getByRole("combobox", {name: "Reload of Test Repeater"});
+	await expect(reload).toHaveValue("test repeater (2)|ts1");
+	await reload.selectOption({label: "Reload 3"});
+	await expect(weapon).toHaveValue("test repeater (3)|ts1");
+	for (const [name, device] of Object.entries(DEVICES)) {
+		await page.setViewportSize(device);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), name).toBeLessThanOrEqual(0);
+		await reload.scrollIntoViewIfNeeded();
+		await shoot(page, `equipment-reload-${name}`);
+	}
+	await page.setViewportSize(DEVICES.computer);
+});
