@@ -2,27 +2,8 @@
 // invented. Features of classes, feats, traits of a species and options use the same sentences.
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {EVERYWHERE, RULESETS, ofFeat, ofFeature, ofOption, sheetOf} from "../helpers/places.mjs";
 import {runKeeper} from "../helpers/keeper.mjs";
-
-const RULESETS = ["2014", "2024"];
-/** The abilities give the modifiers str +1, dex +2, con +0, int +3, wis -1, cha +4. The proficiency bonus is 3. */
-const SCORES = {abilities: {method: "manual", base: {str: 12, dex: 14, con: 10, int: 16, wis: 8, cha: 18}}};
-const sheetOf = ({char = {}, ...opts}) => runKeeper({...opts, char: {...SCORES, ...char}}).sheet;
-const ofFeature = (text, opts = {}) => sheetOf({features: [[text].flat()], ...opts});
-/** The sheet of a character that takes a feat with this text. */
-function ofFeat (text, {ruleset, feat = {}, ...opts} = {}) {
-	return sheetOf({
-		ruleset, ...opts, change: data => data.feat.push({name: "Gift", source: "HB", ...(ruleset === "2014" ? {} : {category: "G"}), entries: [text].flat(), ...feat}), char: {pools: {"extra:feats": ["gift|hb"]}, ...opts.char},
-	});
-}
-const ofTrait = (text, opts = {}) => sheetOf({species: {entries: [{type: "entries", name: "Trait", entries: [text].flat()}]}, ...opts});
-/** The sheet of a character with an option that the DM gives. */
-function ofOption (text, {ruleset, ...opts} = {}) {
-	return sheetOf({
-		ruleset, ...opts, change: data => data.optionalfeature.push({name: "Pick", source: "HB", featureType: ["EI"], entries: [text].flat()}), char: {pools: {"extra:options": ["pick|hb"]}, ...opts.char},
-	});
-}
-const EVERYWHERE = {ofFeature, ofFeat, ofTrait, ofOption};
 
 test("a bonus to initiative counts for a feature, a feat, a trait and an option, in both rules", () => {
 	for (const ruleset of RULESETS) {

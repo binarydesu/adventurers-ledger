@@ -14,6 +14,8 @@ const PROFICIENCIES = [
 	["skill", "skillProficiencies"], ["language", "languageProficiencies"], ["tool", "toolProficiencies"],
 	["weapon", "weaponProficiencies"], ["armor", "armorProficiencies"], ["save", "savingThrowProficiencies"],
 ];
+/** The kinds of the field `skillToolLanguageProficiencies`. */
+const MIXED_KINDS = ["skill", "tool", "language"];
 /** The fields with defenses, and the part of the id of their Decisions. */
 const DEFENSES = [["resist", ""], ["immune", ":imm"], ["vulnerable", ":vuln"], ["conditionImmune", ":cimm"]];
 /** Keys of a grant that are no name of a proficiency. */
@@ -73,30 +75,37 @@ export class Grants {
 
 	/**
 	 * Adds the proficiencies that stand only in the text of a feature. A field of the data counts first. `cls` is the class
-	 * of the feature.
+	 * of the feature. `fields` is the entry with all fields that count, when more than the data has filled them.
 	 */
-	addFromText (ent, idPrefix, origin, cls) {
+	addFromText (ent, idPrefix, origin, cls, fields = ent) {
 		const {grants, expertise, anyExpertise} = textProficiencies(ent);
-		const hasField = kind => PROFICIENCIES.some(([k, field]) => k === kind && ent[field]?.length);
+		const isMixed = kind => MIXED_KINDS.includes(kind) && fields.skillToolLanguageProficiencies?.length;
+		const hasField = kind => isMixed(kind) || PROFICIENCIES.some(([k, field]) => k === kind && fields[field]?.length);
 		const isInExpertisePool = EXPERTISE_FEATURES.some(rule => rule.grantsProficiency && lc(rule.feature) === lc(ent.name));
 		const idOf = textIds(idPrefix);
-		grants.forEach(({kind, grant, instead, isPicked}) => {
+		grants.forEach(({kind, grant, instead, isPicked, expertIfKnown}) => {
 			const id = idOf(kind, isPicked);
 			if (hasField(kind) || (kind === "skill" && isInExpertisePool)) return;
 			if (kind === "weaponName") {
 				this.#addWeaponNames(grant, origin);
 				return;
 			}
+			if (expertIfKnown) this.#addExpertiseIfKnown(kind, grant);
 			const known = instead ? Object.keys(grant).filter(name => this.proficiencies.has(kind, name)) : [];
 			const isNew = ([name]) => !known.includes(name);
 			this.addProficiencies(kind, [this.#usualGrant(kind, Object.fromEntries(Object.entries(grant).filter(isNew)), cls)], id, origin);
 			known.forEach((_, n) => this.addProficiencies(kind, [this.#usualGrant(kind, instead, cls)], n ? `${id}:${n}` : id, origin));
 		});
-		if (ent.expertise?.length) return;
+		if (fields.expertise?.length) return;
 		for (const name of expertise) this.proficiencies.addExpertise(name);
 		const about = {name: ent.name, cls: lc(cls?.name), ruleset: this.rules.ruleset, origin: "class"};
 		const isInTable = EXPERTISE_FEATURES.some(rule => matchesRule(rule, about));
 		if (anyExpertise && !isInTable) this.proficiencies.expertise.push({count: anyExpertise, origin});
+	}
+
+	/** Expertise in what the character is proficient in before this text gives it. */
+	#addExpertiseIfKnown (kind, grant) {
+		for (const name of Object.keys(grant).filter(one => this.proficiencies.has(kind, one))) this.proficiencies.addExpertise(name);
 	}
 
 	/** The proficiencies from the text of an item. A choice stays text: the character can put the item away. */
@@ -116,8 +125,8 @@ export class Grants {
 	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree. */
 	#knownLanguages (grant) {
 		const names = new Set([...this.rules.idx.languages.values()].map(language => lc(language.name)));
-		const known = Object.entries(grant).filter(([name, value]) => value !== true || names.has(name));
-		return Object.fromEntries(known);
+		if (grant.choose) return {choose: {...grant.choose, from: grant.choose.from.filter(name => names.has(name))}};
+		return Object.fromEntries(Object.entries(grant).filter(([name, value]) => value !== true || names.has(name)));
 	}
 
 	/** The grant of a text in the form of the data: with the skills of a class, and without the saving throws that are known. */

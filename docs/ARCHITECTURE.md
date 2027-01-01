@@ -68,6 +68,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   formulas for the armor class. A value after an action, a time, a state or a choice gives nothing. For hit points and
   armor class, the text wins over a row of `curated.js`. `text-effects.js` has the sentences for bonuses to initiative,
   saving throws and armor class. Feats, traits and options use the same readers.
+- Homebrew says the same values in many other words. `value-wording.js` changes such words to the words of the books, and
+  `proficiency-wording.js` does this for proficiencies. The readers know only the words of the books. `value-clauses.js`
+  splits a sentence with several values into one sentence for each value.
 - `item-values.js` brings the text of an item into the form of a feature, and the same readers find its values. The words
   "While wearing this cloak" stand for an item in use, so the values count only for an active item. `addItemValues` in
   `collect/inventory.js` adds them. A field of the data counts first. A choice in the text of an item stays text.

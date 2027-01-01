@@ -1,15 +1,16 @@
 // The values that a feature of a class or a subclass always gives, from its text. The books and homebrew often leave the
 // fields of 5etools for resistances, senses and speeds empty. This module goes through the entries and finds out whether a
 // value depends on an action, a time, a state or a choice. sentence-values.js reads the value of each sentence.
-import {MAX_SENTENCE, sentences} from "./feature-text.js";
+import {MAX_SENTENCE, allTexts, sentences} from "./feature-text.js";
 import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
 import {damageTypes, noValues, readValue, sentenceValues} from "./sentence-values.js";
-import {DAMAGE_TYPES, lc} from "../util.js";
+import {DAMAGE_TYPES, lc, stripTags} from "../util.js";
 
 const DAMAGE = new Set(DAMAGE_TYPES);
 
 /** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
-const AT_LEVEL = /^(?:(?:starting|beginning) (?:at|from)|at|by|from|when you reach) (\d+)(?:st|nd|rd|th) level, /i;
+const AT_LEVEL = new RegExp("^(?:also )?(?:(?:starting|beginning) )?(?:at|by|from|when you reach|upon reaching) "
+	+ "(?:(\\d+)(?:st|nd|rd|th) level|level (\\d+))(?:,? (?=(?:also )?your?\\b)|, )", "i");
 /** "The spores in your body alter you: you can't be blinded" */
 const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
 /** "While wearing or carrying an object that bears this rune": the character always has its object with it. */
@@ -22,19 +23,37 @@ const WHO_DEALS = /(?<=\bdealt by other creatures) \([^()]{3,80}\)/i;
 const CRITICAL_IS_NORMAL = /, and any critical hit against you (?:counts as|becomes) a normal hit(?: instead)?(?:,? unless you(?:['’]re| are) incapacitated)?(?=\.$)/i;
 /** "You are immune to poison and disease, no longer need food or water, ...": the player sees the rest in the text. */
 const NEEDS_NO_FOOD = /(?<=^you are immune to [a-z, ]{4,40}), no longer need (?:food|to eat)\b[^.]*/i;
-const JOINED = /^(?:in addition|additionally|also|moreover|furthermore), /i;
+const JOINED = /^(?:in addition|additionally|also|moreover|furthermore|finally|lastly)(?:, |,? (?=your?\b))/i;
+const BULLET = /^[•*–-] ?(?=[a-z])/i;
 /**
  * Not a state of the character: "you don't choose a separate species", how the feature starts, more damage of a critical hit, and a
  * limit that belongs to its own sentence only.
  */
-const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\bwhile you (?:aren['’]t|are not) incapacitated\b|\bif you already have\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
+const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
-const STARTS = /\b(?:while|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
+const STARTS = /\b(?:while|(?<=^)(?:as|so) long as you\b|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
+/** With such words, a sentence of `STARTS` is about a state, a time or a condition. "Whenever a creature hits you" is only a moment. */
+const STARTS_STATE = new RegExp("\\b(?:while|(?<=^)(?:as|so) long as you\\b|if|until|during|(?:re)?actions?|duration|lasts?|active|activated?"
+	+ "|for (?:the next |up to )?(?:\\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?"
+	+ "|rag(?:e|es|ing)|enter|assume|become|transform|shift|forms?|stance|mode|use (?:this|your)|do so|summon|infuse|imbue|bond|attune|wear|don)\\b", "i");
+/** The values behind such a sentence belong to another form of the character: "Your totem forms gain the following benefits:". */
+const OTHER_FORM = /\byour [a-z ]{0,30}(?:trans)?form(?:ation)?s gain the following benefits\b|\byou (?:retain|keep) your (?:normal |own )?(?:game )?statistics\b/i;
 /** The only condition is that the character wears no armor. */
 const UNARMORED = /^(?:while|when) you (?:aren['’]t|are not) (?:wearing|wielding)\b[^,.]*, you (?:gain|have) the following benefits?:?$/i;
-const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|your current|random(?:ly)?)\b/i;
+const CHOICE = /\b(?:choose|chosen|choice|chooses|one of|two of|either|may select an?|that changes with|your current|random(?:ly)?)\b/i;
+/** The options are elsewhere in the feature: "select one of the form options listed at the end of this feature". */
+const PICKS_LISTED = /\b(?:choose|select) one of the (?:[a-z-]+ ){1,3}(?:options?|forms?|cards?) (?:listed|described|found) (?:below|at the end of this feature)\b/i;
+/** The values are on cards that the character draws and plays: "play this card", "each card in your hand". */
+const ON_CARDS = /\bplay(?:ing)? (?:this|a) card\b|\bcard in your (?:[a-z]+ )?hand\b/i;
+/** A sentence in a list that opens the options after it: "Choose one of the following upgrades:". */
+const OPENS_OPTIONS = /\b(?:choose|select) one of the following\b[^.]*:$/i;
+/** The name of a block with options: "Variant Feature (Choose 1)". */
+const NAMES_CHOICE = /\(choose (?:\d|one|two)\)/i;
+/** The level at which a block starts to count: the name "Level 5. Deep Sight", or "You gain this pact feature at 7th level" in it. */
+const NAMED_LEVEL = /^level (\d+)\b/i;
+const BLOCK_LEVEL = /^you gain this [a-z ]{0,20}feature at (\d+)(?:st|nd|rd|th) level$/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
-const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b/i;
+const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bthis (?:form|mode|stance)\b[^.]*\b(?:lasts?|ends?)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b|\bignores? (?:this|these) resistances?\b/i;
 export {LIMITS};
 /** What the player takes for a time or learns: "Side effect: You gain ...", "when you meet its prerequisites" */
 const BREWS = /^(?:side effect:|as a side effect, )/i;
@@ -59,14 +78,15 @@ function addressed (body, className) {
 }
 
 /** A sentence without the words before its value, such as "At 6th level, in addition, ". It speaks to the character. */
-function bodyOf (line, isOnlyEntry, className) {
+function bodyOf (written, isOnlyEntry, className) {
+	const line = written.replace(BULLET, "");
 	const at = AT_LEVEL.exec(line);
 	const words = line.slice(at?.[0].length || 0).replace(WHO_DEALS, "").replace(HOW_IT_CHANGES, "").replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "")
 		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;
-	return {body: value ? `you ${value}` : addressed(body, className), fromLevel: at ? Number(at[1]) : 0};
+	return {body: value ? `you ${value}` : addressed(body, className), fromLevel: at ? Number(at[1] || at[2]) : 0};
 }
 
 const ARMOR_KINDS = "((?:light|medium|heavy)(?:(?:, |,? or )(?:light|medium|heavy))*)";
@@ -85,6 +105,10 @@ export function defensesInArmor ({entries}) {
 	});
 }
 
+/** A time that is only a moment, such as a hit. "Additionally, you gain ..." behind it is a benefit of its own. */
+const MOMENT = "moment";
+const isOwnBenefit = (line, {time, choice}) => time === MOMENT && !choice && JOINED.test(line);
+
 /** What a sentence without a value starts. It changes `state`, which counts for all that comes after it. */
 function readState (line, body, state) {
 	const rest = line.slice(0, MAX_SENTENCE).replace(HARMLESS, "");
@@ -93,7 +117,8 @@ function readState (line, body, state) {
 		state.unarmored = true;
 		return;
 	}
-	if (STARTS.test(rest)) state.time = true;
+	if (OTHER_FORM.test(rest)) state.time = true;
+	if (STARTS.test(rest) && state.time !== true) state.time = STARTS_STATE.test(rest) ? true : MOMENT;
 	if (CHOICE.test(rest) || PICKED_ONCE.test(rest) || OPENS_PARTS.test(rest)) state.choice = true;
 }
 
@@ -102,6 +127,21 @@ function limitOf ({time, choice, unarmored}) {
 	if (time) return "time";
 	if (choice) return "choice";
 	return unarmored ? "unarmored" : null;
+}
+
+/** The level at which a block of a feature starts to count, or 0. */
+function levelOfBlock ({name, entries}) {
+	const first = typeof entries?.[0] === "string" ? stripTags(entries[0]).replace(/\.$/, "") : "";
+	return Number((NAMED_LEVEL.exec(name || "") || BLOCK_LEVEL.exec(first))?.[1]) || 0;
+}
+
+/** Reads the points of a list. They do not depend on each other, but one of them can open the options after it. */
+function readItems (items, state, out, level, depth) {
+	const now = {...state};
+	for (const item of items) {
+		readEntries([item], now, out, level, depth);
+		if (typeof item === "string" && OPENS_OPTIONS.test(item)) now.choice = true;
+	}
 }
 
 /** The feature that a reference names, or null for another entry. */
@@ -127,7 +167,7 @@ function readEntries (entries, state, out, level, depth) {
 			if (depth && /^cost: /i.test(line)) now.choice = true;
 			const {body, fromLevel} = bodyOf(line, entries.length === 1, out.of.className);
 			if (out.armorClass && SHIELD_ENDS_IT.test(body)) out.armorClass.shield = false;
-			const isValue = !limitOf(now) && fromLevel <= level && readValue(body, out);
+			const isValue = (!limitOf(now) || isOwnBenefit(line, now)) && fromLevel <= level && readValue(body, out);
 			if (!isValue) readState(line, body, now);
 		}
 		if (!e || typeof e !== "object" || depth > 6) return;
@@ -138,9 +178,10 @@ function readEntries (entries, state, out, level, depth) {
 			return;
 		}
 		if (![undefined, "entries", "section", "options", "list", "item"].includes(e.type)) return;
-		const inner = {...now, choice: now.choice || e.type === "options"};
-		// The points of a list do not depend on each other.
-		if (Array.isArray(e.items)) for (const item of e.items) readEntries([item], inner, out, level, depth + 1);
+		// A feature without a level counts from level 1.
+		const isLater = levelOfBlock(e) > Math.max(level, 1);
+		const inner = {...now, choice: now.choice || e.type === "options" || NAMES_CHOICE.test(e.name || "") || isLater};
+		if (Array.isArray(e.items)) readItems(e.items, inner, out, level, depth + 1);
 		if (Array.isArray(e.entries)) readEntries(e.entries, inner, out, level, depth + 1);
 		if (typeof e.entry === "string") readEntries([e.entry], inner, out, level, depth + 1);
 	});
@@ -189,7 +230,8 @@ export function fixedValues (ent) {
 	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
 	hit.resistOneOf = null;
 	if (Array.isArray(ent.entries)) {
-		readEntries(ent.entries, {}, hit, Number(ent.level) || 0, 0);
+		const choice = NAMES_CHOICE.test(ent.name || "") || allTexts(ent.entries).some(text => PICKS_LISTED.test(text) || ON_CARDS.test(text));
+		readEntries(ent.entries, {choice}, hit, Number(ent.level) || 0, 0);
 		hit.resistOneOf = chosenResistance(ent.entries);
 	}
 	delete hit.of;
