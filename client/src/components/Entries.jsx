@@ -12,6 +12,7 @@ import {FIVETOOLS_PAGES, diceExpr, safeHttpUrl, siteLink, tagEntry, tokenize} fr
 import {cellsOf, cutText, lineAt, readRollTable} from "@shared/roll-table.js";
 import {nextTrail} from "../lib/ref-trail.js";
 import {withNumbers} from "@shared/engine/text-numbers.js";
+import {rollModeOfKeys} from "../lib/roll-keys.js";
 import {getClassFeature, getSubclassFeature, getEntity} from "@shared/engine/data-index.js";
 
 const ENTITY_TAGS = {
@@ -20,12 +21,6 @@ const ENTITY_TAGS = {
 };
 /** A text for the dice log. The rolls of an NPC with a name for the players do not have its real name (npc-names.js). */
 const masked = (ctx, text) => (ctx?.mask ? cutText(ctx.mask(text), 80) : text);
-
-/** Shift rolls with advantage, Ctrl with disadvantage. */
-function modeOfKeys (e) {
-	if (e.shiftKey) return "advantage";
-	return e.ctrlKey ? "disadvantage" : "normal";
-}
 
 /** The last critical hit of an action with an attack roll: {critical, setCritical}. Without a scope, no text has a button for it. */
 const Critical = createContext(null);
@@ -63,7 +58,7 @@ function RollableTag ({text, expression, ctx, kind}) {
 		e.stopPropagation();
 		const entry = await roll({
 			expression, label: masked(ctx, ctx?.label || text), kind, secret: ctx?.secret,
-			mode: modeOfKeys(e)
+			mode: rollModeOfKeys(e) ?? "normal"
 		});
 		if (kind === "attack" && entry) scope?.setCritical(entry.result.natural === 20 ? entry.id : null);
 	}}>{text}</button>;

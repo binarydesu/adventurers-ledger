@@ -3,7 +3,7 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {equipmentMissing} from "@shared/engine/equipment.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
-import {fmtMod} from "@shared/util.js";
+import {displayName, fmtMod} from "@shared/util.js";
 
 export function Preview ({result, char}) {
 	const t = useT();
@@ -11,7 +11,8 @@ export function Preview ({result, char}) {
 	const s = result.sheet;
 	const pending = result.pending + (equipmentMissing(char, idx) ? 1 : 0);
 	const classes = s.classes.map(c => `${c.name} ${c.level}`).join(" / ");
-	const skills = Object.entries(s.skills).filter(([, v]) => v.prof).map(([k, v]) => `${k}${v.prof === 2 ? "*" : ""}`).join(", ");
+	const skills = Object.entries(s.skills).filter(([, v]) => v.prof)
+		.map(([k, v]) => `${t(`skill.${k}`, {fallback: displayName(k)})}${v.prof === 2 ? "*" : ""}`).join(", ");
 	return <div className="preview">
 		<div className="stats">
 			<div className="stats__name"><span>{char.name || "—"}</span></div>

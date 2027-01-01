@@ -86,6 +86,10 @@
 
 **Changed**
 
+- Builder: the list of a step has the filter, the search with the number of hits and the random button in the order of 5etools. The keys "j" and "k" move through the list, as the arrow keys do.
+- On a Mac, Cmd+click on a roll gives disadvantage, as on 5etools. Before, only Ctrl+click did, and a Mac opens its own menu for it.
+- Filters and the overview of the builder write skills, tools, languages and feats with capital letters, as 5etools does.
+- At night, the lines of a rules text and of a box with values are gray, as on 5etools.
 - All pages: buttons, options, tags and states start with a capital letter, such as "One musical instrument" in the builder, "At a long rest" in the dialog for a new effect and "Bloodied" in a party. This also counts for options from homebrew. Stored characters do not change.
 - Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
 - The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.

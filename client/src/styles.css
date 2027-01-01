@@ -13,6 +13,7 @@
 	--c-stripe: #88888818;
 	--c-name: #822000;
 	--c-statblock: #e69a28;
+	--c-stats-edge: var(--c-statblock);
 	--c-link: #2b699f;
 	--c-primary: #337ab7;
 	--c-primary-dark: #2a6496;
@@ -44,6 +45,7 @@ html.night {
 	--c-border-row: #444;
 	--c-stripe: #aaa2;
 	--c-name: #d29a38;
+	--c-stats-edge: #565656;
 	--c-link: #7db6e8;
 	--c-primary: #2a4e6c;
 	--c-primary-dark: #22405a;
@@ -199,7 +201,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .panel__head { padding: 6px 10px; border-bottom: 1px solid var(--c-border); display: flex; align-items: center; gap: 8px; background: var(--c-bg-alt); border-radius: 4px 4px 0 0; }
 .panel__title { font-family: var(--font-name); font-variant: small-caps; font-size: 17px; color: var(--c-name); margin: 0; flex: 1; }
 .panel__body { padding: 8px 10px; }
-.stats { border-top: 2px solid var(--c-statblock); border-bottom: 2px solid var(--c-statblock); background: var(--c-bg); padding: 6px 10px; }
+.stats { border-top: 2px solid var(--c-stats-edge); border-bottom: 2px solid var(--c-stats-edge); background: var(--c-bg); padding: 6px 10px; }
 .stats__name { font-family: var(--font-name); font-variant: small-caps; font-size: 22px; color: var(--c-name); display: flex; align-items: baseline; gap: 10px; margin-bottom: 2px; }
 .stats__web { display: inline-block; padding: 5px 0; margin: -5px 0; }
 .stats__name .src { margin-left: auto; font-family: var(--font); font-variant: normal; font-size: 12px; color: var(--c-muted); }
@@ -297,7 +299,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld { display: grid; grid-template-columns: minmax(260px, 38%) 1fr; gap: 12px; align-items: start; }
 .ld__list { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); display: flex; flex-direction: column; max-height: 70vh; }
 .ld__filters { padding: 6px; border-bottom: 1px solid var(--c-border); display: flex; gap: 6px; flex-wrap: wrap; }
-.ld__filters input[type=search] { flex: 1; min-width: 120px; }
+.ld__filters .flist__search { flex: 1 1 120px; }
 /* The header and the rows share their columns. */
 .ld__rows { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-auto-rows: max-content; column-gap: 8px; overflow-y: auto; scroll-padding-top: 28px; }
 .ld__rows--value { grid-template-columns: minmax(0, 1fr) max-content max-content; }

@@ -1603,7 +1603,7 @@ export default {
 	"effects.target.passive": "Passive Perception",
 	"effects.target.saveOf": "{ability} save",
 	"effects.target.score": "{ability} score",
-	"sheet.rollModeKeys": "or hold Shift (advantage) or Ctrl (disadvantage) when you click",
+	"sheet.rollModeKeys": "or hold Shift (advantage) or {key} (disadvantage) when you click",
 	"sheet.thrown": "thrown",
 	"sheet.twoHanded": "Damage with two hands",
 	"sheet.dueling": "+2 with Dueling",
