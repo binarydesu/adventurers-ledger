@@ -85,6 +85,20 @@ test("a limit that nobody can read gives no counter", () => check([
 	["You can use this feature again after 7 days.", null],
 ]));
 
+both("half of a number is rounded down, and up only if the text says so", ruleset => {
+	const abilities = {method: "manual", base: {str: 10, dex: 10, con: 10, int: 8, wis: 12, cha: 16}};
+	const at = (level, amount) => counters(ruleset, [named("Glow", `You can use this feature a number of times equal to ${amount}, and you regain all expended uses when you finish a long rest.`)], {level, char: {abilities}})[0];
+	// The proficiency bonus is 3 at level 5, and the Charisma modifier is 3.
+	for (const [amount, count] of [
+		["half your proficiency bonus", 1], ["half your proficiency bonus (rounded down)", 1], ["half your proficiency bonus, rounded up", 2],
+		["half of your PB (round up)", 2], ["1 + half your proficiency bonus", 2], ["twice your proficiency bonus", 6],
+		["half your Charisma modifier (rounded up, minimum of once)", 2], ["half your Charisma modifier (minimum of once), rounded down", 1],
+		["half your Wisdom modifier (minimum of one)", 1], ["half your keeper level", 2], ["half your level (rounded up)", 3],
+	]) assert.equal(at(5, amount), `Glow ${count}/long`, amount);
+	assert.deepEqual([4, 8, 9, 17].map(level => at(level, "half your proficiency bonus")), [1, 1, 2, 3].map(count => `Glow ${count}/long`));
+	assert.equal(at(5, "half your Intelligence modifier"), undefined, "a negative modifier without a minimum gives no use");
+});
+
 both("more uses at a higher level of the class", ruleset => {
 	const glow = named("Glow", "You can use this feature once per long rest. At 9th level, you can use this feature twice per long rest, and three times per long rest at 15th level.");
 	const grows = named("Glow", "You have two uses per long rest, increasing to three at keeper level 9 and four at 15.");

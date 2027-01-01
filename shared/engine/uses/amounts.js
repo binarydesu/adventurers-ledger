@@ -6,9 +6,9 @@ const MODIFIER = `(?:${ABILITY}) modifier(?:,? \\((?:a )?minimum of (?:once|one|
 /** "proficiency bonus", "charisma modifier (minimum of one)" */
 export const BONUS = `(?:proficiency bonus|${MODIFIER})`;
 
-const AMOUNT_TEXT = "(?:(?:one|1) (?:\\+|plus) |twice )?your (?:proficiency bonus|[a-z]+ modifier|(?:[a-z' -]{1,30} )?level)"
+const AMOUNT_TEXT = "(?:(?:one|1) (?:\\+|plus) )?(?:twice |half )?your (?:proficiency bonus|[a-z]+ modifier|(?:[a-z' -]{1,30} )?level)(?: \\(rounded up\\))?"
 	+ "(?: \\(?(?:a )?minimum of (?:once|one|1)(?: die)?\\)?)?";
-/** One group: "1 + your warlock level", "twice your proficiency bonus". */
+/** One group: "1 + your warlock level", "twice your proficiency bonus", "half your proficiency bonus (rounded up)". */
 export const AMOUNT = `(${AMOUNT_TEXT})`;
 
 const COUNT_TEXT = "twice|(?:two|three|four|five|six|\\d) times";
@@ -23,7 +23,8 @@ export const TIMES = `(once|${SEVERAL_TEXT})`;
 /** The number of a text of COUNT. */
 export const countOf = text => (text === "twice" ? 2 : numberOf(text.split(" ")[0]));
 
-const AMOUNT_PARTS = /^(?:(one|1|twice) (?:\+ |plus )?)?your ([a-z' -]+?)( \(?(?:a )?minimum .*)?$/;
+const AMOUNT_PARTS = /^(?:(one|1) (?:\+|plus) )?(?:(twice|half) )?your ([a-z' -]+?)( \(rounded up\))?( \(?(?:a )?minimum .*)?$/;
+const FACTORS = {twice: 2, half: 0.5};
 const ABILITY_MODIFIER = new RegExp(`^(${ABILITY}) modifier$`);
 const LEVEL_OF = /^(?:([a-z' -]+) )?level$/;
 
@@ -38,16 +39,17 @@ function basisOf (text) {
 
 /**
  * "1 + your warlock level" as {levelOf: "warlock", plus: 1}, or null. Without `plus`, `factor` and `min`, the number is the
- * value itself.
+ * value itself. A half is rounded down, as the rules say, and with `roundUp` up.
  */
 export function amountOf (text) {
-	const [, before = "", of, minimum] = AMOUNT_PARTS.exec(text) || [];
+	const [, one, times, of, isRoundedUp, minimum] = AMOUNT_PARTS.exec(text) || [];
 	const basis = of ? basisOf(of) : null;
 	if (!basis) return null;
 	return {
 		...basis,
-		...(before === "one" || before === "1" ? {plus: 1} : {}),
-		...(before === "twice" ? {factor: 2} : {}),
+		...(one ? {plus: 1} : {}),
+		...(times ? {factor: FACTORS[times]} : {}),
+		...(isRoundedUp ? {roundUp: true} : {}),
 		...(basis.ability || minimum ? {min: minimum ? 1 : 0} : {}),
 	};
 }

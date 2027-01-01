@@ -86,7 +86,7 @@ test("homebrew writes the number and the rest in another order", () => {
 	assert.equal(usesOf(`You can expend a superiority die to shout. ${ONCE}`), "1/short", "the die is a cost, and the limit counts too");
 	assert.equal(usesOf("You can use this trait once per long rest."), "1/long");
 	assert.equal(usesOf("You can use this trait twice per short or long rest."), "2/short");
-	assert.equal(usesOf("You can use this trait a number of times per Long Rest equal to half your proficiency bonus."), undefined, "an unknown number gives no counter");
+	assert.equal(usesOf("You can use this trait a number of times per Long Rest equal to half your proficiency bonus."), "1/long", "half of 3, rounded down");
 	assert.equal(usesOf("You can use one of these traits once per long rest."), undefined, "the limit is for several things");
 });
 

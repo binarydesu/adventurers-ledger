@@ -18,6 +18,8 @@ const AT_LEVEL = new RegExp("\\b(?:(?:also )?(?:starting|beginning) |once you re
 /** One group: "finish a long rest in order to ". */
 const BEFORE_YOU = `(\\bfinish a ${REST}) (?:before|in order to|to) (?:you )?(?:can )?`;
 
+const HALF = "\\bhalf your [a-z' -]{3,40}?(?: bonus| modifier| level)";
+
 /** [other words, usual words]. The sentence is in lower case. The order counts: a row can need the words of a row above it. */
 const WORDS = [
 	// A broken link in some files: "a long rest'24"
@@ -48,9 +50,15 @@ const WORDS = [
 	// The number
 	[/\bpb\b|\bproficiency modifier\b/g, "proficiency bonus"],
 	[/\b(strength|dexterity|constitution|intelligence|wisdom|charisma) bonus\b/g, "$1 modifier"],
+	// "half of your proficiency (round up, minimum of 1)". A half is always rounded down, so only "rounded up" stays.
+	[/\b(?:your )?half (?:of )?your\b/g, "half your"],
+	[/\b(half your proficiency)(?=[.,;]| \(| rounded\b)/g, "$1 bonus"],
+	[new RegExp(`(${HALF}),? \\(round(?:ed)? (up|down), `, "g"), "$1 (rounded $2) ("],
 	[/,? \((?:to )?(?:a |with a )?min(?:imum|\.)?(?: of)? (?:1|one|once)(?: (?:time|use))?\)/g, " (minimum of one)"],
 	[/,? (?:to |with )?(?:a )?minimum(?: of)? (?:1|one|once)(?: (?:time|use))?(?=[.,;]|$| and\b)/g, " (minimum of one)"],
 	[/(?<=\b(?:strength|dexterity|constitution|intelligence|wisdom|charisma)) ability(?= modifier\b)/g, ""],
+	[new RegExp(`(${HALF})( \\(minimum of one\\))?,? (?:\\(round(?:ed)? up\\)|rounded up\\b)`, "g"), "$1 (rounded up)$2"],
+	[new RegExp(`(${HALF}(?: \\(minimum of one\\))?),? (?:\\(round(?:ed)? down\\)|rounded down\\b)`, "g"), "$1"],
 	[/(?<!\b(?:your|half|twice) )\bproficiency bonus times\b/g, "a number of times equal to your proficiency bonus"],
 	[/(?<!\b(?:a|the|total) )\bnumber of times equal\b/g, "a number of times equal"],
 	[/\ban amount of (?=times\b|uses\b)/g, "a number of "],

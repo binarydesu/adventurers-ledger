@@ -98,7 +98,7 @@ function countEach (uses, byClass) {
 /**
  * The uses of features from their texts, as a Map from the feature to an object:
  * - The number is {count}, {pb}, {ability, min} or {levelOf}, with the name of a class or "character".
- * - `plus` and `factor` change this number. `steps` has the numbers of higher levels as [level, count].
+ * - `plus` and `factor` change this number. `roundUp` rounds a half up, and not down as usual. `steps` has the numbers of higher levels as [level, count].
  * - `recharge` is the rest, and `spells` has the names of the spells in the text.
  * - `part` is the name of the block that has the limit, and `label` the name of the dice or the points.
  * - A feature with uses of their own in several named blocks has `parts`, with one of these objects for each.

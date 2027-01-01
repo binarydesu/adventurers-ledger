@@ -69,6 +69,7 @@
 - Sheet: a class that has a feature of another class, such as Fast Movement or Roving, gets its value too. The traits "Shifting (Beasthide)" and the like have their counter with each version of the shifter. This works for both rules versions.
 - Sheet: "see text" no longer marks a feature whose values count only in a Wild Shape form, such as Improved Circle Forms. The sheet of the form has them.
 - Sheet: about 60 more features of homebrew have counters, with texts such as "regain all uses after a long rest".
+- Sheet: homebrew features with "a number of times equal to half your proficiency bonus" have a counter. This also counts for half of an ability modifier and half of a level. The app rounds the half down, and up only if the text says so.
 - Sheet and builder: about 100 more classes and subclasses of homebrew have their spell slots and a choice of spells. Their tables have the slots in plain columns, the pact slots in the table of the subclass, or only the highest level of a spell. This works for both rules versions. If a class has no slots at all, the dialog "Cast" says that you mark the cost of the spell yourself.
 - Sheet: homebrew that lists the spells of a subclass by the level of the spells gives each spell when the slots of the class reach its level, and not before.
 - Sheet: the damage die of the unarmed strike counts for more homebrew, also when it stands in a table below the text or counts only without weapons and armor. This works for both rules versions.

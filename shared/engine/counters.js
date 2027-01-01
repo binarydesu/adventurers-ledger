@@ -180,12 +180,13 @@ function ruleCounter (feature, rule, {classes, inventory, mod, pb, totalLevel}) 
 }
 
 /** The number of uses that the text of a feature gives. `cls` is the class of the feature with its level, if it has one. */
-function maxOf ({count, steps = [], pb: isPb, ability, levelOf, plus = 0, factor = 1, min = 0}, {mod, pb, totalLevel}, cls) {
+function maxOf ({count, steps = [], pb: isPb, ability, levelOf, plus = 0, factor = 1, roundUp = false, min = 0}, {mod, pb, totalLevel}, cls) {
 	if (count) return steps.reduce((max, [level, more]) => ((cls?.level || totalLevel) >= level ? more : max), count);
 	if (levelOf && levelOf !== "character" && levelOf !== lc(cls?.cls?.name)) return 0;
 	const level = levelOf === "character" ? totalLevel : cls?.level;
 	const value = isPb ? pb : levelOf ? level : mod[ability] || 0;
-	return Math.max(min, plus + factor * value, 0);
+	const round = roundUp ? Math.ceil : Math.floor;
+	return Math.max(min, plus + round(factor * value), 0);
 }
 
 /** The maximum and the recharge of the uses that the text of a feature gives (`uses`, from text-uses.js). */
