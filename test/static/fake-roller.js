@@ -1,6 +1,7 @@
 // A small stand-in for the dice roller of a 5etools site: the functions, the class names and the order of its elements that
 // "static/site-roller.js" uses. It rolls nothing. A text that the site would roll itself becomes a line with this text.
-globalThis.Renderer = {dice: (() => {
+globalThis.Renderer ||= {};
+globalThis.Renderer.dice = (() => {
 	const element = (tag, className, text = "") => Object.assign(document.createElement(tag), {className, textContent: text});
 	const [opener, box, head, list, input] = [
 		element("button", "rollbox-min", "^"), element("div", "rollbox"), element("div", "head-roll", "Dice Roller"), element("div", "out-roll"), element("input", "ipt-roll"),
@@ -46,4 +47,4 @@ globalThis.Renderer = {dice: (() => {
 		document.body.append(opener, box);
 	});
 	return {addRoll, getRoller: () => (box.isConnected ? box : null)};
-})()};
+})();

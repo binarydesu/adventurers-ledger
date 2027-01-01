@@ -1,6 +1,6 @@
 // The monsters of an encounter as the planner shows and changes them. A row is one kind of monster that arrives in one
 // round, and several rows can have the same kind. The rules for rows are in shared/encounter-plan.js.
-import {ENCOUNTER_LIMITS, monsterId, rowId} from "@shared/encounter-plan.js";
+import {ENCOUNTER_LIMITS, monsterId, rowId} from "../../../../shared/encounter-plan.js";
 
 /**
  * A monster of an encounter with what the lists know about it now: `entry` from the data, or `npc` from the NPCs of the DM. An
