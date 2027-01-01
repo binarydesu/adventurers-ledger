@@ -11,7 +11,7 @@ export const NO_ANSWER = "no_answer";
 
 // The bestiary and the rule books are more than half of all the data, and only companions, Wild Shape and the pages of a
 // DM need them. So the first build leaves them out.
-export const BIG = ["bestiary", "loot.json", "book/book-xdmg.json", "book/book-dmg.json", "book/book-xmm.json"];
+export const BIG = ["bestiary", "bestiary/template.json", "loot.json", "book/book-xdmg.json", "book/book-dmg.json", "book/book-xmm.json"];
 
 /** The books of the bestiary, from its small index. The source list names them, also when the monsters are not loaded. */
 export const monsterSources = async loader => Object.keys(await loader.loadJson("bestiary/index.json", {optional: true}) || {});

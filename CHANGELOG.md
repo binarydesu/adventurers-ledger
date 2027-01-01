@@ -151,6 +151,8 @@
 
 **Fixed**
 
+- Monsters: a monster that a book makes from another one with a template now has the changes of the template, as on 5etools. This counts for 187 official monsters, such as "Cat Skeleton", for both rules versions and for homebrew. Type, size, speed, senses, skills, resistances and actions were missing. An undead copy of a beast is no form for Wild Shape any more. Companions, forms and encounters that you saved get the correct values by themselves.
+- Monsters: changed spells, skills and saves of such copies are correct too. A copy does not take the environment of its original, if the book does not say so.
 - Static edition: on a phone or a tablet, the small button of the dice roller of the site no longer covers a part of "Next" in the builder.
 - The facts above the text of a species or a background write names with capital letters, such as "Arcana" and "Magic Initiate".
 - Languages: a species or background with a language that has no field in the data showed "Other", or gave no language at all. The builder and the sheet now show the name from its text, for example Vedalken for the Simic Hybrid. If the text does not name it, you can write the name. A character that chose "Other" before now has the name. This works for both rules versions, for partner content and for homebrew.
