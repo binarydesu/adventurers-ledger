@@ -12,6 +12,7 @@ import {speedText} from "../lib/speed.js";
 import {picturesFor} from "../lib/pictures.js";
 import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
 import {anyOfYourChoice} from "@shared/engine/proficiency-words.js";
+import {otherLanguages} from "@shared/engine/other-languages.js";
 
 /** These entries live from their picture, so it is large. An item, a feat or a spell has a small one. */
 const LARGE = new Set(["race", "subrace", "class", "subclass", "background"]);
@@ -45,11 +46,15 @@ export function EntityImage ({kind, entity, size}) {
 }
 
 /** `field`: skill, tool, language or feat. It gives the word of "any". */
-function profList (arr, field) {
+const otherWords = names => names.join(", ") || "another language";
+
+/** `others` are the names of the "other" languages, as the text gives them. */
+function profList (arr, field, others = []) {
 	if (!Array.isArray(arr)) return null;
 	return arr.map(o => Object.entries(o).map(([k, v]) => {
 		if (k === "choose") {
-			const from = (v.from || []).map(x => (typeof x === "string" ? x.split("|")[0] : profList([x], field))).join(", ");
+			const name = x => (x === "other" && field === "language" ? otherWords(others) : x.split("|")[0]);
+			const from = (v.from || []).map(x => (typeof x === "string" ? name(x) : profList([x], field))).join(", ");
 			return `choose ${v.count || 1} from ${from}`;
 		}
 		// 2024 custom background: {anyFromCategory: {category: ["O"], count: 1}} -> "1 Origin feat of your choice"
@@ -57,6 +62,7 @@ function profList (arr, field) {
 			const cats = [].concat(v.category || []).map(featCategoryName).join(" or ");
 			return `${v.count || 1} ${cats} feat of your choice`;
 		}
+		if (k === "other" && field === "language") return otherWords(others);
 		if (k.startsWith("any")) return anyOfYourChoice(k, v, field);
 		if (v === true) return k.split("|")[0];
 		if (v && typeof v === "object") return `${k.split("|")[0]} (${Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(", ")})`;
@@ -125,13 +131,13 @@ export function entityFacts (kind, e, t) {
 		if (e.darkvision) meta.push([t("fact.darkvision"), `${e.darkvision} ft.`]);
 		if (e.ability) meta.push([t("fact.abilityScores"), abilityText(e.ability)]);
 		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies, "skill")]);
-		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language")]);
+		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language", otherLanguages(e))]);
 	} else if (kind === "background") {
 		if (e.ability) meta.push([t("fact.abilityScores"), abilityText(e.ability)]);
 		if (e.feats) meta.push([t("fact.feat"), profList(e.feats, "feat")]);
 		if (e.skillProficiencies) meta.push([t("fact.skills"), profList(e.skillProficiencies, "skill")]);
 		if (e.toolProficiencies) meta.push([t("fact.tools"), profList(e.toolProficiencies, "tool")]);
-		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language")]);
+		if (e.languageProficiencies) meta.push([t("fact.languages"), profList(e.languageProficiencies, "language", otherLanguages(e))]);
 	} else if (kind === "class") {
 		// A reskinned class (for example the World of Warcraft "Druid") says which class it is based on.
 		if (e.reskinOf?.length) meta.push([t("fact.variantOf"), String(e.reskinOf[0]).split("|")[0]]);
