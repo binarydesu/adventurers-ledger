@@ -6,6 +6,7 @@
 
 - Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.
 - Inventory: "Split" divides a stack, for example 10 rations into 2 x 5, and can put the part into a bag. "Combine" puts equal stacks in the same place together again. Weight, ammunition and the starting equipment stay right.
+- Inventory: a button beside the quantity uses up one piece, such as a ration. "Equipped" stands only at items where it makes a difference. With a mouse, the rows are lower.
 - Inventory: "Add item" starts with the search only. The list and the text show as soon as there is something to read. "Magic version of a common item" explains the magic variants, and offers only the items that fit.
 - Static edition: the mouse on the name of an entry in a rules text shows the hover window of the 5etools site. A click works as before. Skills, senses and other entries that only the site has open their window with a click or a tap.
 - Static edition: the page "Roster" has buttons that open the windows of the 5etools site for homebrew and prerelease content, and a link to its blocklist.
@@ -15,6 +16,7 @@
 - Builder: a pick between skills, tools and languages has two steps. First choose the type, then the entry. A type that a pick does not offer is not in the list, and the title names only the types that it offers.
 - Builder: long lists of background features, subclasses and species variants have search and filters, as the list of feats has. The list of background features names the feature and its background.
 - Builder: a tool that you choose in a pick with skills or languages shows what you can do with it.
+- Rules version in the lists: the lists of items, monsters and NPC spells start with the rules of the character, the party or the NPC. This works in both directions. The filter "Rules" brings back the other version. When a search finds something only there, the list says so and has a button to show it. The same applies to the template of an own item and to a new item of the treasury. The 2024 rules keep an older entry that has no newer print. A book that names no version shows under both.
 - Sheet: the long jump stands below the speed. The speed has an information mark, as the hit points have, because a click on it opens a window and rolls no dice.
 - Sheet: the help for the hit points opens over the page. The row of the values keeps its height.
 - Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.

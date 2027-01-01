@@ -64,6 +64,10 @@ repository.
 - The pick of an armor model is a part of the play state. It is no open decision.
 - The inventory has no groups for equipped and other items, because a click on the shield would move its row away.
 
+- The lists of items, monsters and NPC spells start with a filter for the rules version. It is a default and blocks
+  nothing. It uses the rule of the shop: the 2024 rules leave out what has a newer print, and the 2014 rules have nothing
+  from a book of the 2024 rules. An entry that neither version takes shows under both.
+
 ## Own items
 
 - The dialog first asks what the item is. A template from the data is optional, and the form has the last word.

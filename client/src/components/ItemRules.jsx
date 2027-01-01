@@ -5,7 +5,10 @@ import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
 import {sourceText} from "../lib/source-text.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
-import {baseItemsFor, templateRules} from "@shared/engine/items.js";
+import {templateRules} from "@shared/engine/items.js";
+import {itemVersions} from "@shared/engine/rules-version.js";
+import {rulesDefault, splitByRules} from "../lib/version-filter.js";
+import {RulesHint} from "./FilterList.jsx";
 import {draftOfKind, rulesDraft} from "@shared/engine/item-form.js";
 import {
 	AMMUNITION, ARMOR_WEIGHTS, BONUS_FIELDS, ITEM_KINDS, RECHARGES, RULE_LIMITS, WEAPON_CATEGORIES, WEAPON_PROPERTIES, kindGroup,
@@ -49,15 +52,18 @@ export function ItemTemplate ({draft, ruleset, onChange, onPick}) {
 	const t = useT();
 	const {idx} = useApp();
 	const [query, setQuery] = useState("");
+	const [allRules, setAllRules] = useState(false);
 	const items = useMemo(() => [
-		...baseItemsFor(idx, ruleset), ...idx.items.values()
-	].filter(it => draft.kind === "other" || fitsKind(it, draft.kind)), [idx, ruleset, draft.kind]);
-	const matches = useMemo(() => {
+		...idx.baseitems.values(), ...idx.items.values()
+	].filter(it => draft.kind === "other" || fitsKind(it, draft.kind)), [idx, draft.kind]);
+	const {matches, others} = useMemo(() => {
 		const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-		if (!words.length) return [];
-		return items.map(it => ({it, name: String(it.name).toLowerCase()})).filter(({name}) => words.every(w => name.includes(w)))
-			.sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MATCHES).map(({it}) => it);
-	}, [items, query]);
+		if (!words.length) return {matches: [], others: 0};
+		const found = items.map(it => ({it, name: String(it.name).toLowerCase()})).filter(({name}) => words.every(w => name.includes(w)))
+			.sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).map(({it}) => it);
+		const split = allRules ? {fitting: found, others: 0} : splitByRules(found, ruleset, it => itemVersions(idx, it));
+		return {matches: split.fitting.slice(0, MATCHES), others: split.others};
+	}, [items, query, allRules, ruleset, idx]);
 	if (draft.base) {
 		const item = getAnyItem(idx, draft.base);
 		return <div className="item-template item-template--set">
@@ -85,6 +91,7 @@ export function ItemTemplate ({draft, ruleset, onChange, onPick}) {
 			})}
 			{matches.length ? null : <li className="small muted">{t("itemRules.templateNone")}</li>}
 		</ul> : null}
+		<RulesHint n={others} picked={rulesDefault(ruleset).rules} onShow={() => setAllRules(true)} />
 	</div>;
 }
 

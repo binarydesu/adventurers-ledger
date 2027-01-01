@@ -649,7 +649,23 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .inv-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-bottom: 8px; }
 .inv-top > p { margin: 0; }
 .inv-top > .inv-search { flex: 0 1 340px; margin-bottom: 0; }
-.inv-table input.inv-qty { width: 64px; }
+.inv-table input.inv-qty { width: 64px; vertical-align: middle; }
+/* Keeps the width of the column, so that the names in all bags stay in line. */
+.inv-no-toggle { display: block; width: 28px; }
+/* The button for one less stands left of the quantity. The fields stay in line where it is missing. */
+.inv-amount { white-space: nowrap; text-align: right; }
+.inv-table th.inv-amount { padding-left: 34px; text-align: left; }
+.inv-less { width: 26px; height: 26px; margin-right: 2px; padding: 0; border: 1px solid var(--c-border); border-radius: 4px; font-size: 16px; line-height: 1; vertical-align: middle; }
+.inv-less:disabled { opacity: .4; cursor: default; }
+/* With a mouse the rows are as low as the other tables. A finger needs the room. */
+@media (pointer: fine) {
+	.inv-table td { padding-top: 1px; padding-bottom: 1px; }
+	.inv-table input.inv-qty { height: 26px; min-height: 0; padding-top: 1px; padding-bottom: 1px; }
+	.inv-table .symbol-toggle { padding: 2px; }
+	.inv-table .inv-item__mark { min-height: 20px; }
+	.inv-no-toggle { width: 26px; }
+	.inv-less { width: 24px; height: 24px; }
+}
 .inv-th-icon { display: none; }
 .inv-item__over { color: var(--c-text); white-space: nowrap; }
 .inv-item__note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; }

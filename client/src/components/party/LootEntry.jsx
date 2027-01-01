@@ -1,6 +1,9 @@
 // Shared pieces of the party treasury and of the prepared loot: the form for a new item or bag, the name
 // of an entry and the button of a bag.
-import {baseItemsFor, resolveItem, shownItem} from "@shared/engine/items.js";
+import {resolveItem, shownItem} from "@shared/engine/items.js";
+import {itemVersions} from "@shared/engine/rules-version.js";
+import {rulesDefault, splitByRules} from "../../lib/version-filter.js";
+import {RulesHint} from "../FilterList.jsx";
 import {magicForms} from "@shared/engine/loot-generator.js";
 import {TREASURY_LIMITS} from "@shared/treasury.js";
 import {useMemo, useState} from "react";
@@ -23,29 +26,30 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 	const {idx} = useApp();
 	const [item, setItem] = useState(emptyItem);
 	const [own, setOwn] = useState(false);
+	const [allRules, setAllRules] = useState(false);
 
 	const allItems = useMemo(() => {
 		if (!idx) return [];
-		return [...baseItemsFor(idx, ruleset), ...idx.items.values()];
-	}, [idx, ruleset]);
-	const matches = useMemo(() => {
+		return [...idx.baseitems.values(), ...idx.items.values()];
+	}, [idx]);
+	const {matches, others} = useMemo(() => {
 		const q = item.name.trim().toLowerCase();
-		if (!idx || item.link || q.length < 2) return [];
+		if (!idx || item.link || q.length < 2) return {matches: [], others: 0};
 		const words = q.split(/\s+/);
 		const place = name => (name === q ? 0 : name.startsWith(q) ? 1 : 2);
-		return [
+		const found = [
 			...allItems, ...magicForms(idx, ruleset)
 		].map(it => ({it, name: String(it.name).toLowerCase()})).filter(({name}) => words.every(w => name.includes(w)))
-			.map(x => ({
-				...x, at: place(x.name)
-			})).sort((a, b) => a.at - b.at || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, MATCHES)
-			.map(({
-				it
-			}) => ({
-				name: String(it.name).slice(0, 80), source: it.source,
-				link: it.variant ? {variant: it.variant, base: it.base} : {key: entKey(it.name, it.source)}
-			}));
-	}, [allItems, idx, ruleset, item.link, item.name]);
+			.map(x => ({...x, at: place(x.name)}))
+			.sort((a, b) => a.at - b.at || a.name.length - b.name.length || a.name.localeCompare(b.name))
+			.map(({it}) => it);
+		// A magic form is built for these rules already.
+		const split = allRules ? {fitting: found, others: 0} : splitByRules(found, ruleset, it => (it.variant ? null : itemVersions(idx, it)));
+		return {others: split.others, matches: split.fitting.slice(0, MATCHES).map(it => ({
+			name: String(it.name).slice(0, 80), source: it.source,
+			link: it.variant ? {variant: it.variant, base: it.base} : {key: entKey(it.name, it.source)}
+		}))};
+	}, [allItems, idx, ruleset, allRules, item.link, item.name]);
 
 	const submit = async bag => {
 		const name = item.name.trim();
@@ -82,6 +86,7 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 				<button type="button" className="rd__ref" onClick={() => setItem({...item, name, link})}>{name}</button>{" "}
 				<span className="small muted">{source}</span>
 			</li>)}</ul> : null}
+		<RulesHint n={others} picked={rulesDefault(ruleset).rules} onShow={() => setAllRules(true)} />
 	</form>
 	{own ? <ItemDialog canBeBag={false} ruleset={ruleset} textMax={TREASURY_LIMITS.note} onClose={() => setOwn(false)}
 		onSave={async ({name, text, weight, qty, rules}) => {

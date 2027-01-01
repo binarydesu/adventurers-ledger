@@ -81,7 +81,8 @@ function FormPicker ({info, result, sources, onPick, onClose, t}) {
 				onClick={() => onPick({m: chosen, hpMax, pool, spend: Boolean(resource) && spend, resource})}>{t("comp.ws.assume")}</button>
 		</>}>
 			<p className="small muted picker__limits">{limitText(info, t)}</p>
-			<MonsterBrowser sources={sources} favorites="form" presetFor={presetFor} presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")}
+			<MonsterBrowser ruleset={ruleset} sources={sources} favorites="form" presetFor={presetFor}
+				presetLabel={t("comp.ws.myLimits")} clearLabel={t("comp.ws.showAll")}
 				marksFor={marksFor}
 				initialSort="cr" pickOnShow emptyText={t("comp.ws.noResults")}
 				action={{label: () => t("common.select"), active: r => chosen?.k === r.key, onClick: choose}} />

@@ -51,6 +51,7 @@ export function buildMonsterIndex (monsters) {
 			abil: ABILITIES.map(a => (Number.isInteger(m[a]) ? m[a] : 10)),
 			passive: m.passive ?? null,
 			edition: markedVersion(m),
+			reprintedAs: m.reprintedAs,
 			token: monsterToken(m),
 			places: m.environment,
 			treasure: m.treasure,
