@@ -4,6 +4,7 @@ import {displayName, slug, lc} from "../../util.js";
 import {ruleNames, isWeapon} from "../items.js";
 import {EXPERTISE_FEATURES, matchesRule} from "../curated.js";
 import {fixedValues} from "../fixed-values.js";
+import {otherLanguages} from "../other-languages.js";
 import {textProficiencies} from "../text-proficiencies.js";
 import {describeProfObject} from "../proficiency-words.js";
 import {readWeaponFilter} from "../weapon-proficiency.js";
@@ -20,6 +21,8 @@ const MIXED_KINDS = ["skill", "tool", "language"];
 const DEFENSES = [["resist", ""], ["immune", ":imm"], ["vulnerable", ":vuln"], ["conditionImmune", ":cimm"]];
 /** Keys of a grant that are no name of a proficiency. */
 const NO_NAMES = ["any", "anySkill", "other"];
+/** The longest name that a player can write for a language. */
+const LANGUAGE_NAME_LENGTH = 40;
 
 /** The ids of the Decisions of one text. Each kind that the app learned to read later has its own numbers, so old Answers stay. */
 function textIds (idPrefix) {
@@ -39,7 +42,10 @@ export class Grants {
 
 	/** Adds all that the entry gives. `idPrefix` starts the ids of its Decisions. */
 	add (ent, idPrefix, origin) {
-		for (const [kind, field] of PROFICIENCIES) this.addProficiencies(kind, ent[field], idPrefix, origin);
+		for (const [kind, field] of PROFICIENCIES) {
+			const others = kind === "language" ? () => otherLanguages(ent) : undefined;
+			this.addProficiencies(kind, ent[field], idPrefix, origin, {others});
+		}
 		this.#addMixed(ent.skillToolLanguageProficiencies, idPrefix, origin);
 		this.#addExpertise(ent.expertise, idPrefix, origin);
 		for (const [kind, idPart] of DEFENSES) this.#addDefenses(kind, ent, `${idPrefix}${idPart}`, origin);
@@ -49,9 +55,9 @@ export class Grants {
 	/**
 	 * Adds one field with proficiencies: a list of alternatives, of which the player takes one.
 	 * `kind`: skill | language | tool | weapon | armor | save. `isFirstClass`: the skills are the ones of a new character
-	 * from its class. `optional`: the Decision is never open.
+	 * from its class. `optional`: the Decision is never open. `others` reads the names of the "other" languages.
 	 */
-	addProficiencies (kind, alternatives, idPrefix, origin, {isFirstClass = false, optional = false} = {}) {
+	addProficiencies (kind, alternatives, idPrefix, origin, {isFirstClass = false, optional = false, others = () => []} = {}) {
 		const grant = this.decisions.chooseOneOf(alternatives, {id: `${idPrefix}:${kind}:alt`, labelKey: `choice.${kind}.alt`, origin},
 			alternative => describeProfObject(alternative, kind));
 		if (!grant || typeof grant !== "object") return;
@@ -65,8 +71,11 @@ export class Grants {
 			const choice = grantChoice(this.rules, kind, [key, value], {added, chosen: this.decisions.stored(id)});
 			if (choice) {
 				number++;
-				this.#choose(kind, {id, origin, ...choice, ...(optional ? {optional} : {})});
-			} else if (kind === "weapon" && key === "all" && value?.fromFilter) this.#addWeapons(value.fromFilter, origin);
+				const def = {id, origin, ...choice, ...(optional ? {optional} : {})};
+				if (kind === "language" && choice.options.some(o => o.value === "other")) this.#chooseWithOther(def, others());
+				else this.#choose(kind, def);
+			} else if (kind === "language" && key === "other" && value) this.#addOtherLanguages(others(), `${idPrefix}:${kind}`, origin);
+			else if (kind === "weapon" && key === "all" && value?.fromFilter) this.#addWeapons(value.fromFilter, origin);
 			else if (!NO_NAMES.includes(key) && (value === true || typeof value === "number")) {
 				this.#addNamed(kind, key, `${idPrefix}:${kind}`, origin, swaps);
 			}
@@ -160,6 +169,32 @@ export class Grants {
 		const picked = this.decisions.choose({id, type: "pick", params: {count}, count, origin, ...def});
 		for (const name of picked) this.proficiencies.grant(kind, name, {id, origin});
 		return picked;
+	}
+
+	/** The languages of a field "other": their names from the text, else the one that the player writes. */
+	#addOtherLanguages (names, idStart, origin) {
+		if (!names.length) return this.#addOwnLanguage(`${idStart}:name`, origin);
+		for (const name of names) this.proficiencies.grant("language", name, {origin});
+	}
+
+	/** A Choice with the option "other": it shows the names from the text, and takes the old Answer "other" for the first. */
+	#chooseWithOther ({count, id, origin, options, ...def}, names) {
+		const isListed = name => options.some(o => o.value === lc(name));
+		const read = names.filter(name => !isListed(name)).map((name, i) => ({value: lc(name), label: name, ...(i ? {} : {was: ["other"]})}));
+		const unread = {value: "other", label: "Another language", labelKey: "choice.otherLanguage"};
+		const all = options.flatMap(o => (o.value !== "other" ? [o] : read.length ? read : [unread]));
+		const picked = this.decisions.choose({...def, id, type: "pick", params: {count}, count, origin, options: all});
+		for (const name of picked) {
+			if (name === "other") this.#addOwnLanguage(`${id}:name`, origin);
+			else this.proficiencies.grant("language", name, {id, origin});
+		}
+	}
+
+	/** A language without a readable name: the player can write it. */
+	#addOwnLanguage (id, origin) {
+		const def = {id, type: "name", labelKey: "choice.languageName", origin, maxLength: LANGUAGE_NAME_LENGTH, optional: true};
+		const written = String(this.decisions.choose(def) ?? "").replaceAll("|", " ").trim();
+		this.proficiencies.grant("language", written || `another language (${origin.name})`, {id, origin});
 	}
 
 	/** All weapons of a filter. */

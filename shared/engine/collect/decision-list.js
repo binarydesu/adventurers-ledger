@@ -33,6 +33,12 @@ function readOne ({type, options}, raw) {
 	return {value: type === "alt" ? Number(value) : value, complete: true};
 }
 
+/** A short text that the player writes. It stays as stored, so the builder can show each key stroke. */
+function readName ({maxLength}, raw) {
+	const value = typeof raw === "string" && raw.trim() ? raw.slice(0, maxLength) : null;
+	return {value, complete: value !== null};
+}
+
 export class DecisionList {
 	/** @param {import("./rules.js").Rules} rules */
 	constructor ({char, freeAbilities}, notes) {
@@ -88,6 +94,7 @@ export class DecisionList {
 	#read (def, raw) {
 		switch (def.type) {
 			case "pick": return readPick(def, raw);
+			case "name": return readName(def, raw);
 			case "alt":
 			case "entity": return readOne(def, raw);
 			case "ability": return validateAbilityValue(def.spec, raw);

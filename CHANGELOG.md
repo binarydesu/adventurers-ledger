@@ -122,6 +122,7 @@
 
 **Fixed**
 
+- Languages: a species or background with a language that has no field in the data showed "Other", or gave no language at all. The builder and the sheet now show the name from its text, for example Vedalken for the Simic Hybrid. If the text does not name it, you can write the name. A character that chose "Other" before now has the name. This works for both rules versions, for partner content and for homebrew.
 - Armor class: natural armor and a bonus to the armor class of a species count under each name of the trait. Before, the app knew only six names, so homebrew species often stayed at 10 plus Dexterity. An armor class for a time, by an action or by a choice still gives nothing. This works for both rules versions.
 - Critical hits: when a feature gives additional dice only in a state, they count only while the switch of the state is on.
 - Initiative: a change that the DM made without a connection keeps the temporary hit points of the monsters after a reload.

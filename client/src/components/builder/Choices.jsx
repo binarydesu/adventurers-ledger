@@ -247,6 +247,16 @@ function PickChoice ({choice, folded, onSet}) {
 	</Fragment>);
 }
 
+/** A text that the player writes, such as a language whose name the app cannot read. */
+function NameChoice ({choice, onSet}) {
+	const t = useT();
+	return <>
+		<p className="choice__help muted">{t("choice.languageNameHelp", {name: choice.origin?.name})}</p>
+		<input type="text" value={choice.value || ""} maxLength={choice.maxLength} aria-label={t(choice.labelKey)}
+			onChange={e => onSet(e.target.value || null)} />
+	</>;
+}
+
 function AbilityChoice ({choice, onSet}) {
 	const t = useT();
 	const spec = choice.spec;
@@ -442,6 +452,7 @@ export function ChoiceCard ({choice, way = null, rule = null, folded = false, ch
 	else if (choice.type === "entity") body = <EntityChoice choice={choice} folded={folded} onSet={onSet} />;
 	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
+	else if (choice.type === "name") body = <NameChoice choice={choice} onSet={onSet} />;
 	else return null;
 	return <div className={`choice${choice.missing ? " missing" : ""}${choice.help?.optional ? " choice--optional" : ""}`} data-choice={choice.id}>
 		<div className="choice__head">
