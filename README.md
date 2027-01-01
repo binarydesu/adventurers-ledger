@@ -60,9 +60,15 @@ Your characters are only in your browser, so save them to a file from time to ti
 
 ## How this project uses AI
 
-Everything in this repository is made with AI: Claude, a model from Anthropic, writes the code, the tests and the documents, and it made the icon too. I decide what the app does, how it should feel and when a version comes out.
+Everything in this repository is made with AI: Claude, a model from Anthropic, writes the code, the tests and the documents, and it made the icon too. My part is this:
 
-I mostly check the UI: if it is easy to build a character, and if all functions work the way I imagined them. So far, I went through all of this alone. No group has played with the app yet, and there is no feedback from other DMs or players. If you try it, [tell me how it went](https://github.com/binarydesu/adventurers-ledger/issues/new/choose).
+- **Goals:** I decide what the app does. For example, the 2014 rules and homebrew must work as well as the 2024 rules and the official books.
+- **Design:** I set how the app looks and feels. The page in a 5etools site looks like 5etools, lists have column headings, and text keeps a distance from the edges.
+- **Maintenance:** I care that the project stays maintainable. I asked for a review of the whole project, for the split of large files and for readable code. I approve the plan before a large rebuild. I have looked at the code, but I do not have the skills to judge if it is good or bad.
+- **Testing:** I mostly check the UI: if it is easy to build a character, and if all functions work the way I imagined them.
+- **Releases:** I decide when a version comes out.
+
+So far, I went through all of this alone. No group has played with the app yet, and there is no feedback from other DMs or players. If you try it, [tell me how it went](https://github.com/binarydesu/adventurers-ledger/issues/new/choose).
 
 ## Development
 
