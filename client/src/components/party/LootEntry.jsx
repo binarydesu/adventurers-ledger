@@ -8,6 +8,7 @@ import {magicForms} from "@shared/engine/loot-generator.js";
 import {TREASURY_LIMITS} from "@shared/treasury.js";
 import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
+import {SourceBadge} from "../ui.jsx";
 import {useT} from "../../i18n/index.js";
 import {entKey} from "@shared/util.js";
 import {ItemDialog} from "../ItemDialog.jsx";
@@ -84,7 +85,7 @@ export function ItemForm ({ruleset, label, addLabel, onAdd, onAddBag, busy}) {
 		{matches.length ? <ul className="list-plain treasury__matches">{matches.map(({name, source, link}) =>
 			<li key={link.key || `${link.variant} ${link.base}`}>
 				<button type="button" className="rd__ref" onClick={() => setItem({...item, name, link})}>{name}</button>{" "}
-				<span className="small muted">{source}</span>
+				<SourceBadge source={source} />
 			</li>)}</ul> : null}
 		<RulesHint n={others} picked={rulesDefault(ruleset).rules} onShow={() => setAllRules(true)} />
 	</form>

@@ -2,6 +2,7 @@
 import {useMemo, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
+import {SourceBadge} from "../ui.jsx";
 import {sourceOf} from "@shared/engine/data-index.js";
 
 /** The search for entries to block shows this many hits. */
@@ -49,7 +50,7 @@ export function BlockedEntries ({policy, setPolicy}) {
 		const gone = new Set(entries.map(keyOf));
 		setEntities(policy.entities.filter(e => !gone.has(keyOf(e))));
 	};
-	const kindOf = e => <span className="small muted">{t(`content.kind.${e.kind}`, {fallback: e.kind})} · {e.source}</span>;
+	const kindOf = e => <span className="small muted">{t(`content.kind.${e.kind}`, {fallback: e.kind})} · <SourceBadge source={e.source} /></span>;
 	const hitRow = m => {
 		const key = keyOf(m);
 		const isBlocked = blockedKeys.has(key);

@@ -3,12 +3,12 @@
 import {useMemo, useState} from "react";
 import {useApp} from "../lib/app.jsx";
 import {useT} from "../i18n/index.js";
-import {sourceText} from "../lib/source-text.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
 import {templateRules} from "@shared/engine/items.js";
 import {itemVersions} from "@shared/engine/rules-version.js";
 import {rulesDefault, splitByRules} from "../lib/version-filter.js";
 import {RulesHint} from "./FilterList.jsx";
+import {SourceBadge} from "./ui.jsx";
 import {draftOfKind, rulesDraft} from "@shared/engine/item-form.js";
 import {
 	AMMUNITION, ARMOR_WEIGHTS, BONUS_FIELDS, ITEM_KINDS, RECHARGES, RULE_LIMITS, WEAPON_CATEGORIES, WEAPON_PROPERTIES, kindGroup,
@@ -87,7 +87,7 @@ export function ItemTemplate ({draft, ruleset, onChange, onPick}) {
 					setQuery("");
 					onChange(rulesDraft(rules));
 					onPick(it);
-				}}>{it.name}</button> <span className="small muted">{sourceText(idx, it.source)}</span></li>;
+				}}>{it.name}</button> <SourceBadge source={it.source} /></li>;
 			})}
 			{matches.length ? null : <li className="small muted">{t("itemRules.templateNone")}</li>}
 		</ul> : null}

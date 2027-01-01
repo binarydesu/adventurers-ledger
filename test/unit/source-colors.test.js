@@ -1,6 +1,7 @@
 // The colors of the books: from the style sheet of the 5etools site and from homebrew, and readable on each ground (rule R17).
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readdirSync, readFileSync} from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -81,4 +82,19 @@ test("in the browser, a missing style sheet changes nothing for the other files"
 		assert.equal(one.whole, true);
 	}
 	assert.equal(await new FetchLoader("https://site.test/demo/data/", {styles: false, fetchFile: () => assert.fail("no request")}).loadStyles(), null);
+});
+
+test("every short name of a book on a page takes its color, except in a plain sentence or a native list", () => {
+	const folder = new URL("../../client/src/", import.meta.url);
+	// A native list cannot color a part of an option, and the other two are one sentence with several names.
+	const plain = /<option|options?\b|BlockedParts|PrintSpells/;
+	const gray = [];
+	for (const file of readdirSync(folder, {recursive: true}).filter(f => f.endsWith(".jsx"))) {
+		for (const [i, line] of readFileSync(new URL(file.replaceAll("\\", "/"), folder), "utf8").split("\n").entries()) {
+			const badge = /className=.*\bsrc-(badge|text|inline)\b/.test(line) && !/sourceClass|<SourceText|common\.source/.test(line);
+			const text = /<(span|div|td|li|small|b)\b[^>]*>[^<]*\{([\w.]*\bsource|sourceText\(.*?\))\}/.test(line) && !/sourceClass/.test(line);
+			if ((badge || text) && !plain.test(`${file} ${line}`)) gray.push(`${file}:${i + 1}`);
+		}
+	}
+	assert.deepEqual(gray, []);
 });

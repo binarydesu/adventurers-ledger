@@ -265,9 +265,12 @@ export function RulesHint ({n, picked, onShow}) {
 	</p>;
 }
 
-/** The source of a row: the short name of a homebrew source, cut with "…" when it is long. The title has the full name. */
-function SourceText ({id, info}) {
-	return <span className={`src-text ${sourceClass(info)}`} style={sourceStyle(info)}
+/**
+ * The source of a row in its color: the short name, cut with "…" when it is long. The title has the full name.
+ * `className` says where it stands: in the column of the sources, or behind the name when the list is narrow.
+ */
+function SourceText ({id, info, className = "src-text"}) {
+	return <span className={`${className} ${sourceClass(info)}`} style={sourceStyle(info)}
 		title={info?.name && info.name !== id ? `${info.name} (${id})` : id}>{info?.abbreviation || id}</span>;
 }
 
@@ -285,10 +288,7 @@ const Row = memo(function Row ({r, columns, handlers, sources, focused, hasActio
 				{r.marks}
 				{r.sub ? <span className="flist__sub-inline small muted">{r.sub}</span> : null}
 				{r.values?.source
-					? <span className="flist__src-inline src-badge" title={String(r.values.source)}>
-						{sources?.get(String(r.values.source).toLowerCase())?.abbreviation
-							|| r.values.source}
-					</span>
+					? <SourceText className="flist__src-inline src-badge" id={r.values.source} info={sources?.get(String(r.values.source).toLowerCase())} />
 					: null}
 			</> : c.id === "source" && r.cells?.[c.id]
 				? <SourceText id={r.cells[c.id]} info={sources?.get(String(r.cells[c.id]).toLowerCase())} />

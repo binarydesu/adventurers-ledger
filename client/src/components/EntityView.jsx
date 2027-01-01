@@ -42,7 +42,9 @@ export function EntityImage ({kind, entity, size}) {
 			aria-label={t("picture.number", {n: i + 1})} onClick={() => setAt(i)}>
 			<DataImage loading="lazy" path={p} onError={() => fail(p)} />
 		</button>)}</span> : null}
-		{large && found.of ? <figcaption className="small muted">{t("picture.of", {name: found.of.name, source: found.of.source})}</figcaption> : null}
+		{large && found.of ? <figcaption className="small muted">
+			{t("picture.of", {name: found.of.name})} <SourceBadge source={found.of.source} />
+		</figcaption> : null}
 		{full ? <Modal title={entity.name} named variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
 	</figure>;
 }
