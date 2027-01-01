@@ -12,6 +12,8 @@ const EXTRA = anyOf([
 	"^you can also regain (?:uses by expending|(?:the )?use of this feature when)\\b",
 	"^(?:when|whenever|if) you roll initiative\\b[^.]*\\bregain\\b",
 	"^you (?:can )?regain one expended use when you use\\b",
+	// The player picks the feature: "When you finish a short rest, you can regain a use of a trait, such as your Loud Song."
+	"^when you finish a short rest, you can regain (?:a|one) use of (?:a|one|any) (?:feature|trait|ability)\\b",
 ]);
 /** "On a roll of 20, you regain a use of your Loud Song." Only the limit of this sentence says when, and it is no rest. */
 const GIVES_BACK = /^(?!.*\b(?:rests?|dawn|days?|minutes?|hours?|weeks?|turns?)\b).*\b(?:regain|restore|recover)\b[^.]*\b(?:uses?\b|the ability to use\b)/;

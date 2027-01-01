@@ -101,6 +101,12 @@ both("another feature gives more uses", ruleset => {
 	assert.deepEqual(counters(ruleset, features.slice(0, 1)), ["Glow 1/short"]);
 });
 
+both("a feature that gives back one use of any feature changes no counter", ruleset => {
+	const glow = named("Glow", `Once you use this feature, you can't use it again ${AGAIN}.`);
+	const any = named("Wise Nap", "When you finish a short rest, you can regain a use of a feature that only comes back on a long rest, such as your Glow.");
+	assert.deepEqual(counters(ruleset, [glow, any]), ["Glow 1/long"]);
+});
+
 both("the same feature with another number in its name has one counter", ruleset => {
 	const text = count => `You can use this feature ${count} per long rest.`;
 	for (const [second, third] of [["Glow (two uses)", "Glow (three uses)"], ["Glow (2/rest)", "Glow (3/rest)"], ["Glow (2)", "Glow (3)"]]) {
