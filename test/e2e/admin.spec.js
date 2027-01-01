@@ -1,6 +1,6 @@
 // The administration: content of the server, backup, users, and the sources of a party.
 import {expect, test} from "@playwright/test";
-import {addCharacter, addHomebrew, flow, heroJoins, page} from "../helpers/flows.mjs";
+import {addCharacter, addHomebrew, flow, heroJoins, openList, page} from "../helpers/flows.mjs";
 
 flow({hero: true, party: true});
 
@@ -47,7 +47,7 @@ test.describe("a blocked entry and its links", () => {
 		await page.reload();
 		await page.locator(".card", {hasText: "Spellbook"}).getByRole("button", {name: "Build"}).click();
 		await page.locator(".steps a", {hasText: "Spells"}).click();
-		await page.getByRole("button", {name: "Show list: Spellbook"}).click();
+		await openList("Spellbook");
 		const list = page.locator(".flist").first();
 		await list.getByRole("searchbox").fill("Practice Spell");
 		await expect(list.locator(".flist__table tbody tr")).toHaveCount(9);
@@ -76,7 +76,7 @@ test.describe("a blocked entry and its links", () => {
 		await setWebsite("https://someone:secret@5e.example.org/tools");
 		await expect(page.getByLabel("Website address")).toHaveValue("https://5e.example.org/tools");
 		await page.goto(builder);
-		await page.getByRole("button", {name: "Show list: Spellbook"}).click();
+		await openList("Spellbook");
 		const again = page.locator(".flist").first();
 		await again.getByRole("searchbox").fill("Practice Spell A");
 		await again.locator(".flist__table tbody tr", {hasText: "Practice Spell A"}).first().locator("td").first().click();

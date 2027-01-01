@@ -86,6 +86,7 @@
 
 **Changed**
 
+- Builder: the whole row with the name of a list opens and closes it, and a triangle shows the state. This replaces the small buttons "Show list" and "Change". A box without entries has no triangle.
 - Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
 - The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.
 - A character of the demo works in the app with your own data: save it to a file and load it there.

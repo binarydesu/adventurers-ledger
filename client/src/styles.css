@@ -350,6 +350,11 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .choice__head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .choice__label { font-weight: 700; flex: 1; }
 .choice > .chips + .row { margin-top: 8px; }
+/* The name of a box with a list, as a row that opens and closes the list. */
+.fold-bar { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; font: inherit; line-height: inherit; text-align: left; border: 1px solid transparent; border-radius: 4px; background: var(--c-bg-alt); color: inherit; }
+button.fold-bar { cursor: pointer; }
+button.fold-bar:hover { border-color: var(--c-link); }
+.fold-bar__sign { flex: none; width: 1em; font-size: 16px; color: var(--c-link); }
 .choice__origin { color: var(--c-muted); font-size: 12px; }
 .chip.on .src-badge { color: inherit; }
 .choice__group .src-badge { margin-left: 4px; font-weight: 400; }
@@ -1381,6 +1386,9 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 	/* The question keeps the first line, and where it comes from stands below. */
 	.choice__head { flex-wrap: wrap; gap: 2px 8px; }
 	.choice__origin { order: 1; flex-basis: 100%; }
+	/* The row of a list takes a line of its own before its name breaks into many. */
+	.choice__head > .fold-bar { flex-basis: 180px; }
+	.choice__head > .fold-bar--line { flex-basis: 100%; }
 }
 @keyframes choice-flash { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 4px var(--c-warning); } }
 .flash { animation: choice-flash 1.2s ease-out 1; }

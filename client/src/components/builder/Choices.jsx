@@ -96,28 +96,48 @@ export function EntityPickList ({options, unmet, value, limit, onToggle, kind, h
 	</>;
 }
 
-/** The chosen entries as removable chips, then the list (folds away once the choice is complete). */
-function ChosenAndList ({options, unmet, value, limit, onToggle, kind, startOpen}) {
+/**
+ * The name of a box with a list. The whole row is one button that opens and closes the list. Without `onToggle` there
+ * is nothing to open, and the row is only the name. With `line`, the row has a line of its own on a phone.
+ */
+function FoldBar ({open, onToggle, line = false, children}) {
+	if (!onToggle) return <span className="fold-bar"><span className="fold-bar__sign" aria-hidden="true" />{children}</span>;
+	return <button type="button" className={`fold-bar${line ? " fold-bar--line" : ""}`} aria-expanded={open} onClick={onToggle}>
+		<span className="fold-bar__sign" aria-hidden="true">{open ? "▾" : "▸"}</span>
+		{children}
+	</button>;
+}
+
+/** The chosen entries as removable chips, then the list, while it is open. */
+function ChosenAndList ({options, unmet, value, limit, onToggle, kind, open}) {
 	const t = useT();
-	const [open, setOpen] = useState(startOpen);
 	return <div>
-		<div className="row wrap">
-			<div className="chips grow">{value.length ? value.map(v => {
-				const o = options.find(x => x.value === v);
-				return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => onToggle(v)}>
-					{o ? optLabel(o, t) : v}{" "}
-					{"✕"}
-				</button>;
-			}) : <span className="small muted">{t("filter.nothingChosen")}</span>}</div>
-			<button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("filter.hideList") : value.length
-				? t("filter.change")
-				: t("filter.showList")}</button>
-		</div>
+		<div className="chips">{value.length ? value.map(v => {
+			const o = options.find(x => x.value === v);
+			return <button type="button" key={v} className="chip on" title={t("common.remove")} onClick={() => onToggle(v)}>
+				{o ? optLabel(o, t) : v}{" "}
+				{"✕"}
+			</button>;
+		}) : <span className="small muted">{t("filter.nothingChosen")}</span>}</div>
 		{open ? <div className="mt">
 			<EntityPickList options={options} unmet={unmet} value={value} limit={limit} onToggle={onToggle} kind={kind} hideButton={false} />
 		</div> : null}
 	</div>;
 }
+
+/** The feat of an ability score improvement. Its box has other controls first, so the list has a row of its own. */
+function AsiFeat (props) {
+	const t = useT();
+	const [open, setOpen] = useState(!props.value.length);
+	return <>
+		<div className="row mb"><FoldBar open={open} onToggle={() => setOpen(!open)}>{t(open ? "filter.hideList" : "filter.showList")}</FoldBar></div>
+		<ChosenAndList {...props} open={open} />
+	</>;
+}
+
+/** True for a decision whose box shows its options in a list with search and filters, which opens and closes. */
+const hasFoldList = choice => choice.options?.length > LIST_THRESHOLD
+	&& ((choice.type === "pick" && LIST_KINDS.has(choice.kind)) || (choice.type === "entity" && choice.kind === "feat"));
 
 function originLabel (t, o) {
 	if (!o) return "";
@@ -132,16 +152,16 @@ function originLabel (t, o) {
 	}
 }
 
-function EntityChoice ({choice, folded, onSet}) {
+function EntityChoice ({choice, open, onSet}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const kindMap = {feat: "feat", subclass: "subclass", subrace: "subrace", race: "race"};
 	const current = choice.value;
 	const lists = {subclass: idx.subclasses, subrace: idx.subraces, race: idx.races};
 	const lookup = key => (lists[choice.kind] || idx.feats).get(key);
-	if (choice.kind === "feat" && choice.options.length > LIST_THRESHOLD) {
+	if (hasFoldList(choice)) {
 		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={current ? [current] : []} limit={1} kind="feat"
-			startOpen={!current && !folded} onToggle={v => onSet(v === current ? null : v)} />;
+			open={open} onToggle={v => onSet(v === current ? null : v)} />;
 	}
 	const variants = (choice.kind === "race" || choice.kind === "subrace") && choice.options.length <= LIST_THRESHOLD;
 	const label = t(choice.labelKey, choice.params);
@@ -192,7 +212,7 @@ function optionGroups (options, t) {
 	}));
 }
 
-function PickChoice ({choice, folded, onSet}) {
+function PickChoice ({choice, open, onSet}) {
 	const t = useT();
 	const {idx} = useApp();
 	const value = choice.value || [];
@@ -201,9 +221,9 @@ function PickChoice ({choice, folded, onSet}) {
 	const known = new Set((choice.known || []).map(k => k.value)); // The character has these from somewhere else.
 	const groups = optionGroups(choice.options, t);
 	const homebrew = choice.options.filter(o => o.group === "homebrew").length;
-	if (LIST_KINDS.has(choice.kind) && choice.options.length > LIST_THRESHOLD) {
+	if (hasFoldList(choice)) {
 		return <ChosenAndList options={choice.options} unmet={choice.unmet} value={value} limit={count} kind={choice.kind} 
-			startOpen={value.length < count && !folded} onToggle={v => {
+			open={open} onToggle={v => {
 				if (value.includes(v)) onSet(value.filter(x => x !== v));
 				else if (count === 1) onSet([v]);
 				else if (value.length < count) onSet([...value, v]);
@@ -309,7 +329,7 @@ function AsiChoice ({choice, onSet}) {
 			})}>{t("choice.feat")}</button>
 		</div>
 		{v.mode === "feat" ? (feats.length > LIST_THRESHOLD
-			? <ChosenAndList options={feats} unmet={choice.unmet} value={v.feat ? [v.feat] : []} limit={1} kind="feat" startOpen={!v.feat}
+			? <AsiFeat options={feats} unmet={choice.unmet} value={v.feat ? [v.feat] : []} limit={1} kind="feat"
 				onToggle={f => onSet({mode: "feat", feat: f === v.feat ? null : f})} />
 			: <select value={v.feat || ""} onChange={e => onSet({mode: "feat", feat: e.target.value || null})}>
 				<option value="">{"—"}</option>
@@ -435,23 +455,28 @@ export function ChoiceCard ({choice, way = null, rule = null, folded = false, ch
 	const comparable = useComparable(choice);
 	const chosen = [].concat(choice.value ?? []).map(String);
 	const count = choice.count || 1;
+	const folds = hasFoldList(choice);
+	const [open, setOpen] = useState(() => !folded && chosen.length < count);
 	const fromCompare = key => onSet(choice.type === "entity" ? key : count === 1 ? [key] : [...chosen, key]);
 	let body;
-	if (choice.type === "pick") body = <PickChoice choice={choice} folded={folded} onSet={onSet} />;
+	if (choice.type === "pick") body = <PickChoice choice={choice} open={open} onSet={onSet} />;
 	else if (choice.type === "alt") body = <AltChoice choice={choice} onSet={onSet} />;
-	else if (choice.type === "entity") body = <EntityChoice choice={choice} folded={folded} onSet={onSet} />;
+	else if (choice.type === "entity") body = <EntityChoice choice={choice} open={open} onSet={onSet} />;
 	else if (choice.type === "ability") body = <AbilityChoice choice={choice} onSet={onSet} />;
 	else if (choice.type === "asi") body = <AsiChoice choice={choice} onSet={onSet} />;
 	else return null;
+	const name = <>
+		<span className="choice__label">
+			{t(choice.labelKey, choice.params)}
+			{choice.spells?.length ? <span className="muted">{" "}
+				{t("choice.forSpells", {names: choice.spells.slice(0, 4).join(", ") + (choice.spells.length > 4 ? ", …" : "")})}
+			</span> : null}
+		</span>
+		{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
+	</>;
 	return <div className={`choice${choice.missing ? " missing" : ""}${choice.help?.optional ? " choice--optional" : ""}`} data-choice={choice.id}>
 		<div className="choice__head">
-			<span className="choice__label">
-				{t(choice.labelKey, choice.params)}
-				{choice.spells?.length ? <span className="muted">{" "}
-					{t("choice.forSpells", {names: choice.spells.slice(0, 4).join(", ") + (choice.spells.length > 4 ? ", …" : "")})}
-				</span> : null}
-			</span>
-			{choice.missing ? <span className="tag tag-open">{t("choice.openTag")}</span> : null}
+			{folds ? <FoldBar open={open} onToggle={() => setOpen(!open)} line>{name}</FoldBar> : name}
 			<span className="choice__origin">{originLabel(t, choice.origin)}</span>
 			<CompareButton title={t(choice.labelKey, choice.params)} options={comparable.options} current={chosen[0]} chosen={chosen}
 			entityOf={comparable.entityOf} onChoose={count > 1 && chosen.length >= count ? null : fromCompare} />
@@ -527,21 +552,19 @@ export function PoolCard ({pool, rule = null, folded = false, char, onChange, so
 	const missing = pool.missing;
 	// The usual traits of a species, as long as the player has others.
 	const suggestion = pool.suggested?.length && pool.suggested.some(v => !value.includes(v)) ? pool.suggested : null;
-	const openText = value.length ? "filter.change" : pool.optional ? "common.add" : "filter.showList";
-	const toggleText = t(open ? "filter.hideList" : openText);
 	const emptyHint = () => {
 		if (pool.kind === "spell" && !pool.options.length) return <span className="small muted">{t("pool.selectFromBook")}</span>;
 		return value.length ? null : <span className="small muted">{t("filter.nothingChosen")}</span>;
 	};
 	return <div className={`choice${missing ? " missing" : ""}`} data-choice={pool.id}>
 		<div className="choice__head">
-			<span className="choice__label">{t(pool.labelKey, pool.params)}</span>
-			{pool.optional ? value.length ? <span className="pill">{value.length}</span> : null
-				: <span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>}
+			<FoldBar open={open} onToggle={pool.options.length ? () => setOpen(!open) : null}>
+				<span className="choice__label">{t(pool.labelKey, pool.params)}</span>
+				{pool.optional ? value.length ? <span className="pill">{value.length}</span> : null
+					: <span className={`pill${missing ? " pill--warn" : " pill--ok"}`}>{t("pool.count", {n: value.length, limit: pool.limit})}</span>}
+			</FoldBar>
 			{suggestion ? <button type="button" className="btn btn-xs" onClick={() => set(suggestion)}>{t("pool.usualTraits")}</button> : null}
 			{pool.optional ? null : <RandomButton decision={pool} ids={[pool.id]} char={char} onChange={onChange} sourcePolicy={sourcePolicy} />}
-			<button type="button" className="btn btn-xs" aria-expanded={open} aria-label={`${toggleText}: ${t(pool.labelKey, pool.params)}`}
-			onClick={() => setOpen(!open)}>{toggleText}</button>
 		</div>
 		<div className="chips chips--reserved">{value.map(v => {
 			const o = pool.options.find(x => x.value === v);

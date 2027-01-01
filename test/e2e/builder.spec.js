@@ -1,6 +1,6 @@
 // The builder: decisions, equipment and level-up.
 import {expect, test} from "@playwright/test";
-import {chip, flow, importCharacter, listRow, page, pickFromList, saved, selectMarked, startBuilder} from "../helpers/flows.mjs";
+import {chip, flow, importCharacter, listRow, openList, page, pickFromList, saved, selectMarked, startBuilder} from "../helpers/flows.mjs";
 import {DEVICES, shoot} from "../helpers/shots.mjs";
 
 flow();
@@ -629,7 +629,7 @@ test("builder: a species from a list of traits, and options from the game master
 
 		await page.goto(sheet.replace(/\/sheet.*$/, "/build/spells"));
 		const extras = page.getByTestId("extras");
-		await extras.getByRole("button", {name: "Add: Boons, transformations and other options"}).click();
+		await openList("Boons, transformations and other options", extras);
 		await chip(extras, "Ash Crown").click();
 		await expect(chip(extras, "Ash Crown ✕")).toBeVisible();
 		await saved();

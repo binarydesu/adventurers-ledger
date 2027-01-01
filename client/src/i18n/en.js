@@ -3103,7 +3103,6 @@ export default {
 	"filter.nothingChosen": "Nothing chosen yet.",
 	"filter.showList": "Show list",
 	"filter.hideList": "Hide list",
-	"filter.change": "Change",
 	"filter.level": "Level",
 	"filter.levelPrereq": "Level prerequisite",
 	"filter.cantrip": "Cantrip",
