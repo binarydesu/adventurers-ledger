@@ -216,6 +216,10 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/own-items.test.js: the contents of a pack come one by one, where the pack was, and its container stays empty
   - unit/own-items.test.js: a claimed pack comes unpacked, and the packs that were there stay whole
   - e2e/inventory.spec.js: inventory: packs unpack, items get own names, and own items have text and weight
+- Split a stack
+  - unit/stacks.test.js: a split makes a second stack right after the first one, and the weight stays
+  - unit/stacks.test.js: only equal things in the same place combine
+  - e2e/inventory.spec.js: inventory: a stack splits, a part goes into a bag, and equal stacks combine
 - Drag and drop moves items
   - e2e/inventory.spec.js: inventory: a pointer drag moves items into a bag and out again, and a bag shows load and limit
   - static/tablet.spec.js: a finger drags an item into a bag

@@ -4,6 +4,8 @@
 
 **New**
 
+- Inventory: "Split" divides a stack, for example 10 rations into 2 x 5, and can put the part into a bag. "Combine" puts equal stacks in the same place together again. Weight, ammunition and the starting equipment stay right.
+- Inventory: "Add item" starts with the search only. The list and the text show as soon as there is something to read. "Magic version of a common item" explains the magic variants, and offers only the items that fit.
 - Sheet: the long jump stands below the speed. The speed has an information mark, as the hit points have, because a click on it opens a window and rolls no dice.
 - Sheet: the help for the hit points opens over the page. The row of the values keeps its height.
 - Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.

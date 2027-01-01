@@ -676,6 +676,13 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .item-rules__line > input { flex: 0 1 64px; min-width: 0; }
 .item-rules__line > .plain-btn { flex: none; }
 .item-rules__line > select { flex: 1 1 60px; min-width: 0; }
+/* The folded part "Magic version" below the list of "Add item". */
+.variant-adder { margin-top: 10px; }
+.variant-adder > summary { width: fit-content; min-height: 24px; cursor: pointer; }
+.variant-adder > p { margin: 2px 0 8px; }
+.variant-adder > .item-dialog__row { align-items: flex-end; }
+.variant-adder > .item-dialog__row > .item-dialog__field { flex-basis: 180px; margin-bottom: 6px; }
+.variant-adder > .item-dialog__row > .btn { margin-bottom: 6px; }
 .item-dialog__check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .item-dialog__check input { flex: none; margin: 0; }
 .save-conflicts { display: flex; gap: 8px; align-items: flex-start; }
@@ -1303,6 +1310,7 @@ html.night .src-text { color: hsl(var(--h) 70% 66%); }
 .school--I { color: #1767b0; } .school--N { color: #6a12c0; } .school--T { color: #a89c00; } .school--V { color: #b01111; }
 html.night .school--A { color: #4cd96a; } html.night .school--C { color: #ff6b94; } html.night .school--D { color: #4fd8dd; } html.night .school--E { color: #ff6fd0; }
 html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff; } html.night .school--T { color: #e6d94a; } html.night .school--V { color: #ff6a66; }
+.flist__wait { margin: 0; }
 .flist__body { display: block; }
 .flist__table-wrap { container: flisttable / inline-size; max-height: 60vh; overflow: auto; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); }
 .flist__table { margin: 0; }

@@ -891,3 +891,67 @@ test("potions and ammunition: a use changes the quantity, in the inventory and i
 	await page.reload();
 	await expect(bow.getByLabel("Ammunition for Longbow")).toHaveValue("off");
 });
+
+test("inventory: \"Add item\" starts with the search only, and a magic version asks for an item that fits", async () => {
+	await importCharacter(newCharacter({ruleset: "2024", name: "Shopper"}));
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await page.getByRole("button", {name: "+ Add item"}).click();
+	const list = page.locator(".flist");
+	// Without a search there is no empty table, no empty text box and no button for them.
+	await expect(list.getByRole("searchbox")).toBeVisible();
+	await expect(list.locator(".flist__body")).toHaveCount(0);
+	await expect(list.getByRole("button", {name: /Show a random entry|Hide list/})).toHaveCount(0);
+	await list.getByRole("searchbox").fill("Dagger");
+	await expect(list.locator("tbody tr", {hasText: "Dagger"}).first()).toBeVisible();
+	await list.getByRole("searchbox").fill("");
+	await expect(list.locator(".flist__body")).toHaveCount(0);
+	await list.getByRole("button", {name: /^Show all \d+$/}).click();
+	await expect(list.locator("tbody tr").first()).toBeVisible();
+
+	const magic = page.locator("details", {hasText: "Magic version of a common item"});
+	await expect(magic.getByRole("combobox", {name: "Magic", includeHidden: true})).toBeHidden();
+	await magic.locator("summary").click();
+	const item = magic.getByRole("combobox", {name: "Item"});
+	await expect(item).toBeDisabled();
+	await magic.getByRole("combobox", {name: "Magic", includeHidden: true}).selectOption({label: "+1 Weapon"});
+	const names = await item.locator("option").allTextContents();
+	expect(names.some(n => n.startsWith("Longsword"))).toBe(true);
+	expect(names.some(n => n.startsWith("Chain Mail"))).toBe(false);
+	await item.selectOption("longsword|tst");
+	await magic.getByRole("button", {name: "+ Add"}).click();
+	await expect(page.getByRole("status").filter({hasText: "Added: +1 Longsword"})).toBeVisible();
+	await expect(page.locator(".inventory").getByRole("button", {name: "+1 Longsword", exact: true})).toBeVisible();
+});
+
+test("inventory: a stack splits, a part goes into a bag, and equal stacks combine", async () => {
+	await importCharacter({
+		...newCharacter({ruleset: "2024", name: "Stacker"}),
+		inventory: [{id: "r", custom: {name: "Ration", weight: 2}, qty: 10}, {id: "b", ref: "test backpack|tst", qty: 1}],
+	});
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	const rows = page.locator(".inventory tbody tr", {has: page.getByRole("button", {name: "Ration", exact: true})});
+	const quantities = () => rows.locator("input").evaluateAll(all => all.map(x => x.value));
+	const split = async (count, bag) => {
+		await rows.first().getByRole("button", {name: "Split Ration"}).click();
+		const dialog = page.getByRole("dialog", {name: "Split Ration"});
+		await dialog.getByLabel("How many go?").fill(String(count));
+		if (bag) await dialog.getByLabel("Where to?").selectOption({label: bag});
+		await dialog.getByRole("button", {name: "Split", exact: true}).click();
+		await expect(dialog).toHaveCount(0);
+	};
+	await expect(rows.getByRole("button", {name: "Combine Ration"})).toHaveCount(0);
+	await split(5);
+	await expect.poll(quantities).toEqual(["5", "5"]);
+	await expect(page.getByText(/^Carrying 25 \//)).toBeVisible();
+	await rows.first().getByRole("button", {name: "Combine Ration"}).click();
+	await expect.poll(quantities).toEqual(["10"]);
+	await split(4, "Test Backpack");
+	await expect.poll(quantities).toEqual(["6", "4"]);
+	await expect(page.locator(".inv-bag")).toContainText("1 inside · 8 / 30 lb.");
+	// A stack in another place stays apart.
+	await expect(rows.getByRole("button", {name: "Combine Ration"})).toHaveCount(0);
+	await saved();
+	await page.reload();
+	await page.getByRole("tab", {name: "Inventory"}).click();
+	await expect.poll(quantities).toEqual(["6", "4"]);
+});

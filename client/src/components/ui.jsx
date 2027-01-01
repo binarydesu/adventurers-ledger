@@ -272,6 +272,8 @@ const ICONS = {
 	book: <><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2z" /><path d="M12 6.5v14" /></>,
 	medal: <><circle cx="12" cy="9" r="6" /><path d="M8.5 14l-1.5 7.5 5-3 5 3-1.5-7.5" /></>,
 	list: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
+	split: <path d="M12 21v-8M12 13L5 6M12 13l7-7M5 11V6h5M19 11V6h-5" />,
+	combine: <path d="M12 3v10M5 21l7-8 7 8M8 9l4 4 4-4" />,
 	bag: <><path d="M5 21v-9a7 7 0 0 1 14 0v9z" /><path d="M9 5.5V3h6v2.5M8 14h8v7" /></>,
 };
 

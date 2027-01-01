@@ -7,12 +7,14 @@ import {moveEntry, removeEntries, canMoveEntry} from "@shared/engine/bags.js";
 import {unpackEntry} from "@shared/engine/packs.js";
 import {detailsOf} from "@shared/engine/items.js";
 import {setSpent} from "@shared/engine/counters.js";
+import {combineEntries, equalStacks, splitEntry} from "@shared/engine/stacks.js";
 import {Icon} from "../ui.jsx";
 import {BagDrag} from "./BagDrag.jsx";
 import {AddItemPanel} from "./AddItemPanel.jsx";
 import {ChargeLine, InventoryRow} from "./InventoryRow.jsx";
 import {loadReasons} from "./reason-text.js";
 import {OwnItemDialog, ScrollDialogs} from "./InventoryDialogs.jsx";
+import {SplitDialog} from "./SplitDialog.jsx";
 
 /** Bags with the same name get a number, so that the lists can tell them apart. */
 function namesOfBags (bags) {
@@ -54,6 +56,8 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 	const [itemDialog, setItemDialog] = useState(null);
 	// The open dialog of a spell scroll: {kind: "pick" | "use" | "copy", entryId, itemName, scroll}.
 	const [scrollDialog, setScrollDialog] = useState(null);
+	// The id of the stack that the open dialog splits.
+	const [splitId, setSplitId] = useState(null);
 	const [added, setAdded] = useState(null);
 	const inv = char.inventory || [];
 	const setInv = next => update({...char, inventory: next});
@@ -96,6 +100,21 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 		if (next) update(next);
 		else toast(t("sheet.unpackFull"), "error");
 	};
+	const split = (it, count, bagId) => {
+		const next = splitEntry(char, it.id, count, {container: bagId});
+		setSplitId(null);
+		if (!next) return toast(t("sheet.unpackFull"), "error");
+		// The part that left does not come back by typing a higher quantity.
+		mostSeen.set(it.id, it.qty - count);
+		update(next);
+		if (bagId) setBagOpen(bagId, true);
+	};
+	const stackOf = new Map(equalStacks(inv, sheet.inventory).flatMap(ids => ids.map(id => [id, ids])));
+	const combine = it => {
+		const next = combineEntries(char, it.id, stackOf.get(it.id));
+		if (next) update(next);
+		else toast(t("stack.tooMany"), "error");
+	};
 	const counterLine = (r, it, name) => {
 		const setUsed = n => setState(s => {
 			setSpent(s, r, n);
@@ -117,6 +136,8 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 			onFold={() => setBagOpen(it.id, !open)}
 			onShow={() => setPopover({kind: "item", entity: detailsOf(idx, inv.find(e => e.id === it.id)), about: aboutFeature({}, sheet)})}
 			onUnpack={() => unpack(it.id)}
+			onSplit={!readOnly && it.qty > 1 ? () => setSplitId(it.id) : null}
+			onCombine={!readOnly && stackOf.has(it.id) ? () => combine(it) : null}
 			onEdit={() => setItemDialog({entryId: it.id})}
 			onRemove={() => setInv(removeEntries(inv, [it.id]))}
 			onScroll={(kind, itemName) => setScrollDialog({kind, entryId: it.id, itemName, scroll: it.scroll})} />;
@@ -138,6 +159,7 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 			</section>)}</div> : null}
 		</>;
 	};
+	const splitItem = sheet.inventory.find(it => it.id === splitId && it.qty > 1);
 	return <>
 		{!readOnly && !canAdd ? <p className="small muted" data-testid="add-item-off">{t("sheet.addItemOff")}</p> : null}
 		<AddItemPanel off={readOnly || !canAdd} inv={inv} setInv={setInv} idx={idx} ruleset={char.ruleset} added={added} setAdded={setAdded}
@@ -163,6 +185,9 @@ export function InventoryTab ({char, sheet, update, change, setState, canEditSta
 		</div></div>
 		{itemDialog ? <OwnItemDialog key={itemDialog.entryId || "new"} entryId={itemDialog.entryId} inv={inv} setInv={setInv} idx={idx} ruleset={char.ruleset}
 			onAdded={setAdded} onClose={() => setItemDialog(null)} /> : null}
+		{splitItem ? <SplitDialog key={splitId} item={splitItem} name={bagNames.get(splitId) || splitItem.name}
+			places={splitItem.bag ? [] : bags.map(bag => [bag.id, bagNames.get(bag.id)])}
+			onSplit={(count, bagId) => split(splitItem, count, bagId)} onClose={() => setSplitId(null)} /> : null}
 		<ScrollDialogs dialog={scrollDialog} inv={inv} setInv={setInv} char={char} update={update} policy={policy} roll={roll} modeOf={modeOf}
 			onClose={() => setScrollDialog(null)} />
 	</>;

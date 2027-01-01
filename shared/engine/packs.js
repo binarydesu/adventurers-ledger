@@ -10,7 +10,8 @@ import {spentCharges} from "./counters.js";
 import {newItemId} from "./item-id.js";
 
 const MAX_PARTS = 60;
-const MAX_QTY = 99999;
+/** The highest quantity of an entry, as in shared/character.js. */
+export const MAX_QTY = 99999;
 /** The most entries of an inventory, as in shared/character.js. */
 export const MAX_ENTRIES = 500;
 
