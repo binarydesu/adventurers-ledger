@@ -64,7 +64,7 @@ export function MonsterView ({stat, secret = false, mask, t}) {
 	if (stat.languages) meta.push([t("comp.languages"), stat.languages]);
 	meta.push([t("comp.cr"), stat.cr ?? "—"]);
 	if (stat.sidekick) meta.push([t("side.title"), t("side.classLevel", {name: stat.sidekick.name, n: stat.sidekick.level})]);
-	return <div className="stats">
+	return <div className="stats stats--rules">
 		<div className="stats__name"><span>{stat.name}</span><span className="src"><SourceBadge source={stat.source} /></span></div>
 		<div className="stats__sub">{[stat.size, stat.type].filter(Boolean).join(" ")}</div>
 		<dl className="stats__meta">{meta.map(([k, v]) => <div key={k} style={{display: "contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
@@ -124,7 +124,7 @@ export function MonsterEntry ({k, npcId = null, fighter, forDm = false, companio
 export function MonsterModal ({k, npcId = null, fighter, name, forDm, companion, onClose}) {
 	const t = useT();
 	const {stat} = useMonsterStat(npcId ? null : k); // an NPC always comes with its name
-	return <Modal title={name || stat?.name || t("comp.fullEntry")} onClose={onClose} wide>
+	return <Modal title={name || stat?.name || t("comp.fullEntry")} named onClose={onClose} wide>
 		<MonsterEntry k={k} npcId={npcId} fighter={fighter} forDm={forDm} companion={companion} />
 	</Modal>;
 }

@@ -40,7 +40,7 @@ export function EntityImage ({kind, entity, size}) {
 			<DataImage loading="lazy" path={p} onError={() => fail(p)} />
 		</button>)}</span> : null}
 		{large && found.of ? <figcaption className="small muted">{t("picture.of", {name: found.of.name, source: found.of.source})}</figcaption> : null}
-		{full ? <Modal title={entity.name} variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
+		{full ? <Modal title={entity.name} named variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
 	</figure>;
 }
 
@@ -96,14 +96,14 @@ function WebsiteLink ({kind, entity}) {
 		title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
 }
 
-/** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. */
-export function entityFacts (kind, e, t) {
+/** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. `idx` is the data. */
+export function entityFacts (kind, e, t, idx) {
 	const meta = [];
 	let sub = null;
 	if (kind === "spell") {
 		sub = spellLevelSchool(e) + (e.meta?.ritual ? " (ritual)" : "");
 		meta.push([
-			t("fact.castingTime"), spellTime(e)
+			t("fact.castingTime"), spellTime(e, idx)
 		], [t("fact.range"), spellRange(e)], [t("fact.components"), spellComponents(e)], [t("fact.duration"), spellDuration(e)]);
 	} else if (kind === "item" || kind === "baseitem") {
 		sub = itemTypeLine(e);
@@ -143,11 +143,12 @@ export function entityFacts (kind, e, t) {
 
 export function EntityView ({kind, entity, extra, secret, about}) {
 	const t = useT();
+	const {idx} = useApp();
 	if (!entity) return null;
 	const e = entity;
-	const {sub, facts} = entityFacts(kind, e, t);
+	const {sub, facts} = entityFacts(kind, e, t, idx);
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
-	return <div className="stats">
+	return <div className="stats stats--rules">
 		<div className="stats__name">
 			<span>{e.name}</span>
 			<span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span>
@@ -168,9 +169,11 @@ export function EntityPopover () {
 	if (!popover) return null;
 	// `about`: the character whose numbers the text shows. `secret`: it comes from a stat block with secret rolls, for example a spell of a monster.
 	const {kind, entity, secret, about} = popover;
-	return <Modal title={entity.name} onClose={() => setPopover(null)}>
+	return <Modal title={entity.name} named onClose={() => setPopover(null)}>
 		{secret ? <p className="small muted">{t("comp.secret.text")}</p> : null}
-		{kind === "feature" ? <Entries entries={entity.entries} ctx={{label: entity.name, secret, about}} /> : <EntityView kind={kind} entity={entity}
+		{kind === "feature" ? <div className="stats stats--rules">
+			<Entries entries={entity.entries} ctx={{label: entity.name, secret, about}} />
+		</div> : <EntityView kind={kind} entity={entity}
 			secret={secret} about={about} />}
 	</Modal>;
 }

@@ -33,7 +33,7 @@ export function CompareDialog ({title, options, start, chosen = [], entityOf, on
 	const [onlyDifferent, setOnlyDifferent] = useState(true);
 	const columns = useMemo(() => keys.map(key => {
 		const {kind, entity} = entityOf(key) || {};
-		return {key, kind, entity, facts: entity ? entityFacts(kind, entity, t).facts : [], parts: partsOf(idx, kind, entity)};
+		return {key, kind, entity, facts: entity ? entityFacts(kind, entity, t, idx).facts : [], parts: partsOf(idx, kind, entity)};
 	}), [keys, idx, entityOf, t]);
 	const rows = useMemo(() => compareRows(columns), [columns]);
 	const hidden = [...rows.facts, ...rows.parts].filter(r => r.equal).length;

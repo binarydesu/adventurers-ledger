@@ -273,7 +273,7 @@ export const sharing = {
 
 /** The same as in `site-source.js`, or null when the user has not chosen yet. */
 export function readSource () {
-	if (DEMO) return {data: {base: new URL("demo/data/", document.baseURI).href}, images: null, website: null};
+	if (DEMO) return {data: {base: new URL("demo/data/", document.baseURI).href, styles: false}, images: null, website: null};
 	const choice = currentChoice();
 	if (!choice) return null;
 	if (choice.kind === "zip") return {data: {base: STORED_BASE, stored: true}, images: choice.images, website: null};

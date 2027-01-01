@@ -117,7 +117,7 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, attacks, mo
 				: "cast.confirm")}</button>
 		</>}>
 			<div className="cast-dialog">
-				<p>{t("cast.time", {time: spellTime(spell)})}</p>
+				<p>{t("cast.time", {time: spellTime(spell, idx)})}</p>
 				{concentration ? replaces
 					? <p className="alert alert-warning" role="alert">{t("cast.replaces", {spell: replaces})}</p>
 					: <p>{t("cast.needsConcentration")}</p> : null}

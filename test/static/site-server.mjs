@@ -35,7 +35,7 @@ async function writeSite (dir) {
 	const files = {
 		"index.html": "<!doctype html><title>5etools stand-in</title><a href=\"ledger.html\">Ledger</a>",
 		"css/bootstrap.css": ".row { margin: 0 -15px; display: block; } .row::before { content: \" \"; display: table; } .btn, .panel, .card { padding: 40px; background: red; } input, select { width: 100%; } .hidden { display: none !important; } .small { font-size: 50% !important; }",
-		"css/main.css": "body { margin: 0; } .viewport-wrapper { position: absolute; inset: 0; overflow: auto; } @media screen and (width <= 991px) { .viewport-wrapper { bottom: auto; min-height: 100vh; } } .container { box-sizing: border-box; padding: 0 15px; margin: 0 auto; } @media (width > 1200px) { .container { width: 1170px; } } .page__header { background: rgb(0, 107, 196); color: white; } table, td { border: 9px solid red; } .ve-night-mode body { background: #1c1c1c; }",
+		"css/main.css": "body { margin: 0; } .viewport-wrapper { position: absolute; inset: 0; overflow: auto; } @media screen and (width <= 991px) { .viewport-wrapper { bottom: auto; min-height: 100vh; } } .container { box-sizing: border-box; padding: 0 15px; margin: 0 auto; } @media (width > 1200px) { .container { width: 1170px; } } .page__header { background: rgb(0, 107, 196); color: white; } table, td { border: 9px solid red; } .ve-night-mode body { background: #1c1c1c; } .ve-source__TST { color: #ed7c00 !important; }",
 		"css/fontawesome.css": "",
 		"js/utils.js": `globalThis.StorageUtil = {
 			keys: () => Object.keys(localStorage).filter(k => k.startsWith("site:")).map(k => k.slice(5)),

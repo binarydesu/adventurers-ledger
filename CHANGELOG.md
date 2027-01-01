@@ -86,6 +86,11 @@
 
 **Changed**
 
+- The books have the colors of 5etools in all lists and texts. They come from the style sheet of your 5etools copy (`css/main.css`). The app makes a color darker by day or lighter at night where you could not read it. Homebrew has the color that its file names, or the one of all homebrew. A copy with the folder `data` only gives each book a color from its name.
+- By day, the text of the rules has the cream ground of 5etools. At night, nothing changes.
+- The options to choose in the builder have square corners, as in the filters and on 5etools.
+- Dialogs for a function, such as "Long rest", have a plain title. The red small capitals are for names of the game.
+- Spells of the 2024 books show "Action", "Bonus Action" and "Reaction", as these books do. Spells of the 2014 books, and homebrew without a rules version, keep "1 action". The column "Time" of a list of spells shows "Action" for both.
 - Builder: the list of a step has the filter, the search with the number of hits and the random button in the order of 5etools. The keys "j" and "k" move through the list, as the arrow keys do.
 - On a Mac, Cmd+click on a roll gives disadvantage, as on 5etools. Before, only Ctrl+click did, and a Mac opens its own menu for it.
 - Filters and the overview of the builder write skills, tools, languages and feats with capital letters, as 5etools does.

@@ -3,7 +3,7 @@ import {stripTags, fmtMod} from "@shared/util.js";
 import {DMG_TYPE_CODES} from "@shared/util.js";
 
 export {fmtMod};
-export {spellRange, spellRangeShort, spellDuration} from "@shared/spell-text.js";
+export {spellTime, spellRange, spellRangeShort, spellDuration} from "@shared/spell-text.js";
 
 const SCHOOLS = {
 	__proto__: null, A: "Abjuration", C: "Conjuration", D: "Divination", E: "Enchantment", V: "Evocation", I: "Illusion", N: "Necromancy",
@@ -19,15 +19,6 @@ export function spellLevelSchool (sp) {
 
 export function spellLevelLabel (level) {
 	return ORD[level] || String(level);
-}
-
-export function spellTime (sp) {
-	const textOf = t => {
-		const unit = t.unit === "bonus" ? "bonus action" : t.unit;
-		const plural = t.number > 1 && !["bonus", "reaction", "action"].includes(t.unit) ? "s" : "";
-		return `${t.number} ${unit}${plural}${t.condition ? `, ${stripTags(t.condition)}` : ""}`;
-	};
-	return (sp.time || []).map(textOf).join(" or ");
 }
 
 /** The material that a spell needs, for example "a bit of wool", or "" if the data does not say it. */

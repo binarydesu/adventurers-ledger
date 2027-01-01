@@ -1,5 +1,6 @@
-// Reads the data files of a 5etools copy in the browser. It has the two methods of DataLoader (server/data/loader.js)
+// Reads the data files of a 5etools copy in the browser. It has the three methods of DataLoader (server/data/loader.js)
 // that the data build uses. There is no cache here.
+import {STYLES_FILE} from "../../../../server/data/loader.js";
 import {safeJsonParse} from "../../../../server/data/sanitize.js";
 import {markOf} from "./built-data.js";
 
@@ -31,14 +32,15 @@ export class FetchLoader {
 	whole = true;
 
 	/**
-	 * `skip` lists folders that count as empty and files that count as missing. `login` is {user, pass} for Basic Auth.
+	 * `skip` lists folders that count as empty and files that count as missing. `styles` is false for data without a site. `login` is {user, pass} for Basic Auth.
 	 * The app keeps what it builds, so the browser asks the host each time whether its own copy of a file is still the
 	 * newest. `fresh` is for a build in the background. Nobody keeps it when a file is missing, so it stops at the first
 	 * one that does not load.
 	 */
-	constructor (base, {skip = [], login = null, fresh = false, fetchFile = (...args) => fetch(...args)} = {}) {
-		const options = {credentials: "same-origin", headers: loginHeaders(login), cache: "no-cache"};
-		Object.assign(this, {base, skip: new Set(skip), fresh, fetchFile, options});
+	constructor (base, options = {}) {
+		const {skip = [], login = null, styles = true, fresh = false, fetchFile = (...args) => fetch(...args)} = options;
+		const request = {credentials: "same-origin", headers: loginHeaders(login), cache: "no-cache"};
+		Object.assign(this, {base, skip: new Set(skip), styles, fresh, fetchFile, options: request});
 	}
 
 	/** Ask only for the mark of a file. */
@@ -84,6 +86,15 @@ export class FetchLoader {
 			if (optional) return null;
 			throw new Error(`${rel}: ${e.message}`, {cause: e});
 		}
+	}
+
+	/** The style sheet of the site beside the data, or null. The data is whole without it. */
+	async loadStyles () {
+		if (!this.styles) return null;
+		return this.#limited(async () => {
+			const res = await this.fetchFile(new URL(`../${STYLES_FILE}`, this.base).href, this.options);
+			return res.ok ? res.text() : null;
+		}).catch(() => null);
 	}
 
 	/** Load all files that the index of a folder lists. */

@@ -58,6 +58,7 @@ This table is the complete list. If 5etools changes one of these points, the sta
 | Address of the page | `ledger.html` is in the main folder, beside `data/`, `img/`, `js/`, `css/` and `lib/` | `static/site-source.js` |
 | Frame of the page | The elements `#navigation` and `#navbar`, the classes `page__header`, `viewport-wrapper`, `container` | `client/ledger.html` |
 | Styles | `css/bootstrap.css`, `css/main.css`, the layer `vetools` | `client/public-static/css/ledger/site.css` |
+| Colors of the books | The rules `.ve-source__…` in `css/main.css`. Without them, each book has a color from its name. | `shared/source-colors.js`, `static/fetch-loader.js` |
 | Night mode | The class `ve-night-mode` on the element `html` | `client/vite.config.js` |
 | Data | `data/**/*.json` | `static/fetch-loader.js` |
 | Pictures | `img/` | `imageUrl` in `backend/static.js` |
