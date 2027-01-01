@@ -1346,6 +1346,12 @@ html.night .school--I { color: #5ab0ff; } html.night .school--N { color: #b982ff
 .tag-off { margin-left: 8px; background: var(--c-border, #888); color: var(--c-text, inherit); }
 .row--off .brew-name b { opacity: .6; }
 .tag-optional { background: var(--c-bg-alt); color: var(--c-text); border: 1px solid var(--c-border); }
+/* One row for each pick between kinds: the kind, then the value. */
+.kind-slots { display: grid; gap: 6px; }
+.kind-slot { display: flex; gap: 6px; }
+.kind-slot > select { min-width: 0; }
+.kind-slot > .kind-slot__kind { flex: 0 0 8.5em; }
+.kind-slot > select:last-child { flex: 0 1 28em; }
 .choice__help { font-size: 13px; margin: 2px 0 6px; }
 .choice__help p { margin: 0 0 4px; }
 .unmet-sign { margin-left: 5px; }
