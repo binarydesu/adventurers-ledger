@@ -1,5 +1,6 @@
 // The Decisions of a character: each Choice and each Pool, with the Answers that count. The Answers come from a
 // document, so each one is checked against the options.
+import {capital} from "../../util.js";
 import {validateAbilityValue, validateAsiValue} from "../ability-increases.js";
 
 /** The types whose Answer is one of the options, or several of them. */
@@ -81,12 +82,12 @@ export class DecisionList {
 
 	/**
 	 * One of several alternatives of the data, or null when there is none yet. A single one needs no Choice.
-	 * `def` as for `choose`. `describe(alternative)` gives the label.
+	 * `def` as for `choose`. `describe(alternative)` gives the text of the label.
 	 */
 	chooseOneOf (alternatives, def, describe) {
 		if (!Array.isArray(alternatives) || !alternatives.length) return null;
 		if (alternatives.length === 1) return alternatives[0];
-		const options = alternatives.map((alternative, value) => ({value, label: describe(alternative)}));
+		const options = alternatives.map((alternative, value) => ({value, label: capital(describe(alternative))}));
 		const index = this.choose({type: "alt", options, ...def});
 		return index === null ? null : alternatives[index];
 	}

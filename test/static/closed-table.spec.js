@@ -80,7 +80,7 @@ for (const [name, viewport] of Object.entries(DEVICES)) test(`a player prepares 
 	await player.locator(".party-nav").getByRole("link", {name: /^Group/}).click();
 
 	await gm.getByRole("button", {name: "Open the table"}).click();
-	await expect(gm.locator(".crew-row", {hasText: "Early Bird"})).toContainText("connected", {timeout: 45_000});
+	await expect(gm.locator(".crew-row", {hasText: "Early Bird"})).toContainText("Connected", {timeout: 45_000});
 	await expect(player.getByTestId("table")).toHaveCount(0);
 	await gm.context().close();
 	await player.context().close();
