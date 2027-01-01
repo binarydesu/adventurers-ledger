@@ -101,6 +101,15 @@
 **Changed**
 
 - Builder: the whole row with the name of a list opens and closes it, and a triangle shows the state. This replaces the small buttons "Show list" and "Change". A box without entries has no triangle.
+- The books have the colors of 5etools in all lists and texts. They come from the style sheet of your 5etools copy (`css/main.css`). The app makes a color darker by day or lighter at night where you could not read it. Homebrew has the color that its file names, or the one of all homebrew. A copy with the folder `data` only gives each book a color from its name.
+- By day, the text of the rules has the cream ground of 5etools. At night, nothing changes.
+- The options to choose in the builder have square corners, as in the filters and on 5etools.
+- Dialogs for a function, such as "Long rest", have a plain title. The red small capitals are for names of the game.
+- Spells of the 2024 books show "Action", "Bonus Action" and "Reaction", as these books do. Spells of the 2014 books, and homebrew without a rules version, keep "1 action". The column "Time" of a list of spells shows "Action" for both.
+- Builder: the list of a step has the filter, the search with the number of hits and the random button in the order of 5etools. The keys "j" and "k" move through the list, as the arrow keys do.
+- On a Mac, Cmd+click on a roll gives disadvantage, as on 5etools. Before, only Ctrl+click did, and a Mac opens its own menu for it.
+- Filters and the overview of the builder write skills, tools, languages and feats with capital letters, as 5etools does.
+- At night, the lines of a rules text and of a box with values are gray, as on 5etools.
 - All pages: buttons, options, tags and states start with a capital letter, such as "One musical instrument" in the builder, "At a long rest" in the dialog for a new effect and "Bloodied" in a party. This also counts for options from homebrew. Stored characters do not change.
 - Inventory: coins have weight. 50 coins weigh 1 pound, as in both rules versions.
 - The demo of the hosted edition has the free rules (SRD 5.1 and SRD 5.2) of 2014 and 2024 in place of invented data: all 12 classes with one subclass each, and their species, spells, items and monsters. "Sources" in the line at the top names the license.
@@ -140,6 +149,8 @@
 
 **Fixed**
 
+- Static edition: on a phone or a tablet, the small button of the dice roller of the site no longer covers a part of "Next" in the builder.
+- The facts above the text of a species or a background write names with capital letters, such as "Arcana" and "Magic Initiate".
 - Languages: a species or background with a language that has no field in the data showed "Other", or gave no language at all. The builder and the sheet now show the name from its text, for example Vedalken for the Simic Hybrid. If the text does not name it, you can write the name. A character that chose "Other" before now has the name. This works for both rules versions, for partner content and for homebrew.
 - Armor class: natural armor and a bonus to the armor class of a species count under each name of the trait. Before, the app knew only six names, so homebrew species often stayed at 10 plus Dexterity. An armor class for a time, by an action or by a choice still gives nothing. This works for both rules versions.
 - Critical hits: when a feature gives additional dice only in a state, they count only while the switch of the state is on.

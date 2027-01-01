@@ -7,12 +7,12 @@ import {Icon, Spinner} from "./ui.jsx";
 import {FilterButton, FilterPills, RangeFilter, useFilters} from "./Filters.jsx";
 import {Money} from "./Coins.jsx";
 import {useApp} from "../lib/app.jsx";
-import {hueOf} from "@shared/crest.js";
 import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
 import {
 	spellFilterValues, featFilterValues, itemFilterValues, prerequisiteValues,
 	ABILITY_ORDER, AREA_ORDER, DURATIONS, NO_PREREQUISITE, RANGE_ORDER, SPELL_MISC_ORDER, TIME_ORDER
 } from "../lib/filter-values.js";
+import {sourceClass, sourceStyle} from "../lib/source-text.js";
 import {rowMatches, choiceGroup, rangeGroup} from "../lib/filter-logic.js";
 import {matchesRules, otherRules, rulesDefault, rulesFilter, rulesHidden, withoutRules} from "../lib/version-filter.js";
 import {itemVersions} from "@shared/engine/rules-version.js";
@@ -284,9 +284,8 @@ export function RulesHint ({n, picked, onShow}) {
 
 /** The source of a row: the short name of a homebrew source, cut with "…" when it is long. The title has the full name. */
 function SourceText ({id, info}) {
-	return <span className="src-text" style={{
-		"--h": hueOf(id)
-	}} title={info?.name && info.name !== id ? `${info.name} (${id})` : id}>{info?.abbreviation || id}</span>;
+	return <span className={`src-text ${sourceClass(info)}`} style={sourceStyle(info)}
+		title={info?.name && info.name !== id ? `${info.name} (${id})` : id}>{info?.abbreviation || id}</span>;
 }
 
 /**
@@ -339,7 +338,8 @@ export function spellTime (sp) {
 	const unit = {
 		__proto__: null, action: "Action", bonus: "Bonus", reaction: "Reaction", minute: "min", hour: "h", round: "rnd", day: "day"
 	}[t0.unit] || t0.unit;
-	return `${t0.number || 1} ${unit}`;
+	const number = t0.number || 1;
+	return number === 1 && ["action", "bonus", "reaction"].includes(t0.unit) ? unit : `${number} ${unit}`;
 }
 
 /** Casting time in seconds-like units for sorting: bonus < reaction < action < minutes < hours. */

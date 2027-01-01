@@ -10,6 +10,7 @@ import {itemRulesText} from "../lib/item-rules-text.js";
 import {spellLevelSchool, spellTime, spellRange, spellComponents, spellDuration, itemTypeLine, damageType} from "../lib/format.js";
 import {speedText} from "../lib/speed.js";
 import {picturesFor} from "../lib/pictures.js";
+import {displayName} from "@shared/util.js";
 import {featCategoryName, prerequisiteText} from "@shared/prerequisite.js";
 import {anyOfYourChoice} from "@shared/engine/proficiency-words.js";
 import {otherLanguages} from "@shared/engine/other-languages.js";
@@ -41,19 +42,23 @@ export function EntityImage ({kind, entity, size}) {
 			<DataImage loading="lazy" path={p} onError={() => fail(p)} />
 		</button>)}</span> : null}
 		{large && found.of ? <figcaption className="small muted">{t("picture.of", {name: found.of.name, source: found.of.source})}</figcaption> : null}
-		{full ? <Modal title={entity.name} variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
+		{full ? <Modal title={entity.name} named variant="picture" onClose={() => setFull(false)}><DataImage path={path} /></Modal> : null}
 	</figure>;
 }
 
-/** `field`: skill, tool, language or feat. It gives the word of "any". */
+/** A name of the game, which the data stores in small letters with its book: "animal handling" -> "Animal Handling". */
+const gameName = key => displayName(key.split("|")[0]);
 const otherWords = names => names.join(", ") || "another language";
 
-/** `others` are the names of the "other" languages, as the text gives them. */
+/**
+ * `field`: skill, tool, language or feat. It gives the word of "any". `others` are the names of the "other" languages, as
+ * the text gives them.
+ */
 function profList (arr, field, others = []) {
 	if (!Array.isArray(arr)) return null;
 	return arr.map(o => Object.entries(o).map(([k, v]) => {
 		if (k === "choose") {
-			const name = x => (x === "other" && field === "language" ? otherWords(others) : x.split("|")[0]);
+			const name = x => (x === "other" && field === "language" ? otherWords(others) : gameName(x));
 			const from = (v.from || []).map(x => (typeof x === "string" ? name(x) : profList([x], field))).join(", ");
 			return `choose ${v.count || 1} from ${from}`;
 		}
@@ -64,9 +69,9 @@ function profList (arr, field, others = []) {
 		}
 		if (k === "other" && field === "language") return otherWords(others);
 		if (k.startsWith("any")) return anyOfYourChoice(k, v, field);
-		if (v === true) return k.split("|")[0];
-		if (v && typeof v === "object") return `${k.split("|")[0]} (${Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(", ")})`;
-		return `${k.split("|")[0]} (${v})`;
+		if (v === true) return gameName(k);
+		if (v && typeof v === "object") return `${gameName(k)} (${Object.entries(v).map(([a, b]) => `${a}: ${b}`).join(", ")})`;
+		return `${gameName(k)} (${v})`;
 	}).join(", ")).join("; or ");
 }
 
@@ -102,14 +107,14 @@ function WebsiteLink ({kind, entity}) {
 		title={t("website.openEntry", {name: entity.name})}>{"5etools \u2197"}</a> : null;
 }
 
-/** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. */
-export function entityFacts (kind, e, t) {
+/** The short facts of an entry: {sub: line below the name, facts: [[label, text]]}. `idx` is the data. */
+export function entityFacts (kind, e, t, idx) {
 	const meta = [];
 	let sub = null;
 	if (kind === "spell") {
 		sub = spellLevelSchool(e) + (e.meta?.ritual ? " (ritual)" : "");
 		meta.push([
-			t("fact.castingTime"), spellTime(e)
+			t("fact.castingTime"), spellTime(e, idx)
 		], [t("fact.range"), spellRange(e)], [t("fact.components"), spellComponents(e)], [t("fact.duration"), spellDuration(e)]);
 	} else if (kind === "item" || kind === "baseitem") {
 		sub = itemTypeLine(e);
@@ -149,11 +154,12 @@ export function entityFacts (kind, e, t) {
 
 export function EntityView ({kind, entity, extra, secret, about}) {
 	const t = useT();
+	const {idx} = useApp();
 	if (!entity) return null;
 	const e = entity;
-	const {sub, facts} = entityFacts(kind, e, t);
+	const {sub, facts} = entityFacts(kind, e, t, idx);
 	const entries = kind === "spell" && e.entriesHigherLevel ? [...(e.entries || []), ...e.entriesHigherLevel] : e.entries;
-	return <div className="stats">
+	return <div className="stats stats--rules">
 		<div className="stats__name">
 			<span>{e.name}</span>
 			<span className="src"><SourceBadge source={e.source} /><WebsiteLink kind={kind} entity={e} /></span>
@@ -174,9 +180,11 @@ export function EntityPopover () {
 	if (!popover) return null;
 	// `about`: the character whose numbers the text shows. `secret`: it comes from a stat block with secret rolls, for example a spell of a monster.
 	const {kind, entity, secret, about} = popover;
-	return <Modal title={entity.name} onClose={() => setPopover(null)}>
+	return <Modal title={entity.name} named onClose={() => setPopover(null)}>
 		{secret ? <p className="small muted">{t("comp.secret.text")}</p> : null}
-		{kind === "feature" ? <Entries entries={entity.entries} ctx={{label: entity.name, secret, about}} /> : <EntityView kind={kind} entity={entity}
+		{kind === "feature" ? <div className="stats stats--rules">
+			<Entries entries={entity.entries} ctx={{label: entity.name, secret, about}} />
+		</div> : <EntityView kind={kind} entity={entity}
 			secret={secret} about={about} />}
 	</Modal>;
 }

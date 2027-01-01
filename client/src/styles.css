@@ -13,6 +13,7 @@
 	--c-stripe: #88888818;
 	--c-name: #822000;
 	--c-statblock: #e69a28;
+	--c-stats-edge: var(--c-statblock);
 	--c-link: #2b699f;
 	--c-primary: #337ab7;
 	--c-primary-dark: #2a6496;
@@ -24,8 +25,10 @@
 	--c-warning-text: #8a5a00;
 	--c-select: #e3eef9;
 	--c-inset: #fdf1dc;
+	--c-rules: #fdf1dc;
+	--c-rules-inset: #e9ecda;
 	--c-brew: #8c3b96;
-	--c-ua: #1d965d;
+	--c-ua: #146c43;
 	--c-roll-min: #ff3100;
 	--c-roll-max: #00b400;
 	--shadow: 0 1px 4px rgb(0 0 0 / 17.5%);
@@ -44,6 +47,7 @@ html.night {
 	--c-border-row: #444;
 	--c-stripe: #aaa2;
 	--c-name: #d29a38;
+	--c-stats-edge: #565656;
 	--c-link: #7db6e8;
 	--c-primary: #2a4e6c;
 	--c-primary-dark: #22405a;
@@ -54,8 +58,10 @@ html.night {
 	--c-success-text: #82c982;
 	--c-select: #2c3a48;
 	--c-inset: #2e2a22;
-	--c-brew: #aa40b4;
-	--c-ua: #179e50;
+	--c-rules: #222;
+	--c-brew: #d6a3de;
+	--c-ua: #5fd39a;
+	--c-rules-inset: #2e2a22;
 	color-scheme: dark;
 }
 
@@ -201,7 +207,9 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .panel__head { padding: 6px 10px; border-bottom: 1px solid var(--c-border); display: flex; align-items: center; gap: 8px; background: var(--c-bg-alt); border-radius: 4px 4px 0 0; }
 .panel__title { font-family: var(--font-name); font-variant: small-caps; font-size: 17px; color: var(--c-name); margin: 0; flex: 1; }
 .panel__body { padding: 8px 10px; }
-.stats { border-top: 2px solid var(--c-statblock); border-bottom: 2px solid var(--c-statblock); background: var(--c-bg); padding: 6px 10px; }
+.stats { border-top: 2px solid var(--c-stats-edge); border-bottom: 2px solid var(--c-stats-edge); background: var(--c-bg); padding: 6px 10px; }
+/* The text of the rules has its own ground, so it does not look like a part of the controls. */
+.stats--rules { background: var(--c-rules); }
 .stats__name { font-family: var(--font-name); font-variant: small-caps; font-size: 22px; color: var(--c-name); display: flex; align-items: baseline; gap: 10px; margin-bottom: 2px; }
 .stats__web { display: inline-block; padding: 5px 0; margin: -5px 0; }
 .stats__name .src { margin-left: auto; font-family: var(--font); font-variant: normal; font-size: 12px; color: var(--c-muted); }
@@ -223,6 +231,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .rd__h--inset { font-size: 15px; margin-top: 0; }
 .rd__inline-title { font-style: italic; }
 .rd__inset { background: var(--c-inset); border-top: 2px solid var(--c-statblock); border-bottom: 2px solid var(--c-statblock); padding: 6px 10px; margin: 8px 0; }
+.stats--rules .rd__inset { background: var(--c-rules-inset); }
 .rd__quote { font-style: italic; margin: 6px 16px; color: var(--c-muted); }
 .rd__quote footer { text-align: right; font-style: normal; }
 .rd__list { margin: 3px 0 6px; padding-left: 22px; }
@@ -300,7 +309,7 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld { display: grid; grid-template-columns: minmax(260px, 38%) 1fr; gap: 12px; align-items: start; }
 .ld__list { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); display: flex; flex-direction: column; max-height: 70vh; }
 .ld__filters { padding: 6px; border-bottom: 1px solid var(--c-border); display: flex; gap: 6px; flex-wrap: wrap; }
-.ld__filters input[type=search] { flex: 1; min-width: 120px; }
+.ld__filters .flist__search { flex: 1 1 120px; }
 /* The header and the rows share their columns. */
 .ld__rows { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-auto-rows: max-content; column-gap: 8px; overflow-y: auto; scroll-padding-top: 28px; }
 .ld__rows--value { grid-template-columns: minmax(0, 1fr) max-content max-content; }
@@ -321,8 +330,11 @@ html.night .alert-success { color: #fff; background: #00744a; border-color: #005
 .ld__detail { min-width: 0; }
 .ld__empty { grid-column: 1 / -1; padding: 12px; color: var(--c-muted); }
 .src-badge { font-size: 11px; color: var(--c-muted); white-space: nowrap; }
-.src-badge--brew { color: var(--c-brew); }
-.src-badge--ua { color: var(--c-ua); }
+.src--brew { color: var(--c-brew); }
+.src--ua { color: var(--c-ua); }
+/* A book has the color of the 5etools site, made dark enough by day and light enough at night (shared/source-colors.js). */
+.src--own { color: var(--src-day); }
+html.night .src--own { color: var(--src-night); }
 
 /* ---------- Builder ---------- */
 .builder { display: grid; grid-template-columns: 190px 1fr 260px; gap: 12px; align-items: start; }
@@ -363,7 +375,7 @@ button.fold-bar:hover { border-color: var(--c-link); }
 .choice__group .src-badge { margin-left: 4px; font-weight: 400; }
 .choice__group { margin: 8px 0 4px; color: var(--c-muted); font-size: 12px; font-weight: 700; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chip { border: 1px solid var(--c-border); border-radius: 12px; padding: 1px 9px; background: var(--c-bg); cursor: pointer; font-size: 12.5px; color: var(--c-text); }
+.chip { border: 1px solid var(--c-border); border-radius: 4px; padding: 1px 9px; background: var(--c-bg); cursor: pointer; font-size: 12.5px; color: var(--c-text); }
 .chip:hover { border-color: var(--c-link); }
 .chip.on { background: var(--c-primary); border-color: var(--c-primary-dark); color: #fff; }
 .chip:disabled { opacity: .45; cursor: not-allowed; }
@@ -1024,7 +1036,10 @@ main:has(~ .dice-panel--last .roll__text) { padding-bottom: 290px; }
 /* A dialog is never taller than the window. Its head and its buttons stay in sight, and the body scrolls. */
 .modal { background: var(--c-bg); border: 1px solid var(--c-border); border-radius: 4px; box-shadow: var(--shadow); width: min(760px, 100%); display: flex; flex-direction: column; max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); }
 .modal__head { display: flex; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--c-border); gap: 8px; }
-.modal__head h3 { flex: 1; margin: 0; font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 20px; }
+/* The red small capitals are for the names of the game, as on 5etools. The title of a function has plain letters. */
+.modal__head h3 { flex: 1; margin: 0; font-size: 18px; }
+.modal__head .modal__name { font-family: var(--font-name); font-variant: small-caps; color: var(--c-name); font-size: 20px; }
+.modal .section-title { font-family: var(--font); font-variant: normal; color: inherit; font-size: 15px; }
 .modal__body { padding: 10px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
 .modal__head, .modal__foot { flex: none; }
 .modal__foot { padding: 8px 12px; border-top: 1px solid var(--c-border); display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
@@ -1329,8 +1344,7 @@ select.frange__end { width: 96px; }
 .flist__hidebtn { display: none; }
 .wrap-any { overflow-wrap: anywhere; }
 .fgroup__quick { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
-.src-text { font-weight: 700; color: hsl(var(--h) 65% 38%); }
-html.night .src-text { color: hsl(var(--h) 70% 66%); }
+.src-text { font-weight: 700; }
 .school { font-weight: 700; }
 .school--A { color: #138a2a; } .school--C { color: #b3123f; } .school--D { color: #0b8f94; } .school--E { color: #a8137a; }
 .school--I { color: #1767b0; } .school--N { color: #6a12c0; } .school--T { color: #a89c00; } .school--V { color: #b01111; }

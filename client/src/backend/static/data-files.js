@@ -1,6 +1,6 @@
 // The files that the user gave to the hosted edition: the 5etools data of a ZIP file, and homebrew. They are in a
 // database of their own, so that nothing here can touch the characters (db.js).
-import {isAllowedDataPath} from "../../../../server/data/loader.js";
+import {STYLES_FILE, isAllowedDataPath} from "../../../../server/data/loader.js";
 import {ZipError, listZip, takeFile, unpackText} from "./zip.js";
 
 const DB = "adventurers-ledger-data";
@@ -43,7 +43,8 @@ async function transaction (store, mode, run) {
 
 /**
  * The data files of a 5etools copy in a ZIP file, still packed. The ZIP can have the whole site, with or without a
- * folder around it, or only the folder "data". Other files, such as adventures and pictures, stay out.
+ * folder around it, or only the folder "data". The style sheet with the colors of the books comes with it. Other files,
+ * such as adventures and pictures, stay out.
  */
 export async function dataOfZip (blob) {
 	const entries = await listZip(blob);
@@ -52,6 +53,8 @@ export async function dataOfZip (blob) {
 	const wanted = entries.filter(e => e.name.startsWith(root) && isAllowedDataPath(e.name.slice(root.length)));
 	if (wanted.reduce((n, e) => n + e.packed, 0) > MAX_PACKED_BYTES) throw new ZipError("The data in the ZIP file is too large");
 	const files = [];
+	const styles = /(^|\/)data\/$/.test(root) && entries.find(e => e.name === root.replace(/data\/$/, STYLES_FILE));
+	if (styles) files.push({name: STYLES_FILE, ...await takeFile(blob, styles)});
 	for (const entry of wanted) files.push({name: entry.name.slice(root.length), ...await takeFile(blob, entry)});
 	return files;
 }

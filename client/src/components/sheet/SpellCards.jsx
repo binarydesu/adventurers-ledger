@@ -40,18 +40,18 @@ function Card ({name, blocks, part = null}) {
 }
 
 /** What stands above the text: the level and the school, the marks, and the four facts. */
-function factBlocks (spell, t) {
+function factBlocks (spell, t, idx) {
 	const marks = [isRitual(spell) ? t("sheet.chip.ritual") : null, isConcentration(spell) ? t("sheet.chip.concentration") : null].filter(Boolean);
 	const line = (title, runs) => ({type: "text", indent: 0, title, runs, bullet: false, boxed: false, fact: true});
 	const facts = [
 		line(null, runsOf(spellLevelSchool(spell), "i").concat(marks.length ? runsOf(` · ${marks.join(" · ")}`, "b") : [])),
-		...entityFacts("spell", spell, t).facts.map(([label, value]) => line(runsOf(`${label}:`), runsOf(value))),
+		...entityFacts("spell", spell, t, idx).facts.map(([label, value]) => line(runsOf(`${label}:`), runsOf(value))),
 	];
 	return [...facts.slice(0, -1), {...facts.at(-1), last: true}];
 }
 
 /** Renders cards out of sight. `cards(spell)` gives the blocks of each card of a spell. */
-function makeRuler (t) {
+function makeRuler (t, idx) {
 	const host = document.createElement("div");
 	host.className = "spell-cards spell-cards--ruler";
 	host.setAttribute("aria-hidden", "true");
@@ -65,7 +65,7 @@ function makeRuler (t) {
 	};
 	return {
 		cards (spell) {
-			const blocks = [...factBlocks(spell, t), ...spellBlocks(spell)];
+			const blocks = [...factBlocks(spell, t, idx), ...spellBlocks(spell)];
 			if (fits(spell.name, blocks, null)) return [blocks];
 			// The number beside the name takes room too, and two digits need more of it.
 			const cards = splitCards(blocks, part => fits(spell.name, part, "9/9"));
@@ -79,7 +79,7 @@ function makeRuler (t) {
 }
 
 /** The cards of the chosen spells, or null while the ruler works. A spell keeps its cards while the page is open. */
-function useCards (spells) {
+function useCards (spells, idx) {
 	const t = useT();
 	const known = useRef(new Map());
 	const [, setDone] = useState(0);
@@ -91,7 +91,7 @@ function useCards (spells) {
 		(async () => {
 			await document.fonts?.ready;
 			if (stopped) return;
-			const ruler = makeRuler(t);
+			const ruler = makeRuler(t, idx);
 			try {
 				let since = performance.now();
 				for (const {key, spell} of missing) {
@@ -144,7 +144,7 @@ export function SpellCards ({result, idx, spells}) {
 		return next;
 	});
 	const list = [...new Map(sections.flatMap(s => [...s.ready, ...s.book]).filter(r => chosen.has(r.key)).map(r => [r.key, r])).values()];
-	const cards = useCards(list);
+	const cards = useCards(list, idx);
 	const pages = pagesOf(cards || []);
 	const group = (title, rows) => <div>
 		<h4><ManyBox list={rows.map(r => ({id: r.key}))} isPicked={r => chosen.has(r.id)} onPick={pick}>{title}</ManyBox></h4>

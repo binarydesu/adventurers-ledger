@@ -4,6 +4,7 @@ import {adjustRoll, d20Tags} from "@shared/engine/roll-mods.js";
 import {shoot} from "@shared/engine/consumables.js";
 import {allTexts} from "@shared/engine/feature-text.js";
 import {displayName} from "@shared/util.js";
+import {rollModeOfKeys} from "../../lib/roll-keys.js";
 
 /** The reasons for the label of a roll. When advantage and disadvantage cancel each other, each one has its sign. */
 function reasonsText (t, reasons) {
@@ -29,11 +30,7 @@ export function sheetRolls ({sheet, t, rollDice, rollMode, ignoreConditions, onR
 		onRolled();
 		return rollDice({...opts, expression: next.expression, mode: next.mode, label});
 	};
-	const modeOf = e => {
-		if (e?.shiftKey) return "advantage";
-		if (e?.ctrlKey) return "disadvantage";
-		return rollMode;
-	};
+	const modeOf = e => rollModeOfKeys(e) ?? rollMode;
 	const rollSkill = (e, sk) => {
 		const expression = d20Expr(sheet.skills[sk].dice ?? sheet.skills[sk].total);
 		const label = t(`skill.${sk}`, {fallback: displayName(sk)});

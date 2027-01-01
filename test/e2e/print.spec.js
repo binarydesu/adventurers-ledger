@@ -78,7 +78,7 @@ test("print view: spell cards, with the choice of the spells, the count and the 
 	await expect(count).toHaveText("Cards: 2 · Pages: 1");
 	await expect(cards.locator("h3")).toHaveText(["Spark", "Blur Test"]);
 	await expect(cards.nth(1)).toContainText("2nd-level illusion · Concentration");
-	for (const fact of ["Casting Time: 1 action", "Range: 60 feet", "Components: V, S", "Duration: Concentration, 1 minute"]) await expect(cards.nth(1)).toContainText(fact);
+	for (const fact of ["Casting Time: Action", "Range: 60 feet", "Components: V, S", "Duration: Concentration, 1 minute"]) await expect(cards.nth(1)).toContainText(fact);
 
 	// A long spell needs more cards. All its words are there, in their order.
 	await page.getByRole("checkbox", {name: /^Practice Spell A/}).check();

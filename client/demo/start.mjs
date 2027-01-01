@@ -36,6 +36,7 @@ async function build (rules) {
 	const loader = {
 		loadJson: async file => (rules[file] ? structuredClone(rules[file]) : null),
 		loadIndexed: async (dir, index = "index.json") => Object.values(rules[`${dir}/${index}`] || {}).map(file => structuredClone(rules[`${dir}/${file}`])),
+		loadStyles: async () => null,
 	};
 	const built = await buildCompendium(loader);
 	return {...built, idx: createIndex(built.bundle)};

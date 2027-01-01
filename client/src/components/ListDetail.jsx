@@ -1,6 +1,6 @@
 // 5etools-style list page: searchable/filterable list on the left, detail on the right.
 import {useEffect, useId, useMemo, useRef, useState} from "react";
-import {SourceBadge, DiceButton} from "./ui.jsx";
+import {SourceBadge, DiceButton, Icon} from "./ui.jsx";
 import {CompareDialog, startColumns} from "./Compare.jsx";
 import {FilterButton, FilterPills, useFilters} from "./Filters.jsx";
 import {useT} from "../i18n/index.js";
@@ -68,8 +68,12 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 	return <div className="ld" data-open={!chosenKey ? "true" : undefined}>
 		<div className="ld__list">
 			<div className="ld__filters">
-				<input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={t("common.search")} />
 				<FilterButton f={f} shown={shown.length} />
+				<div className="flist__search">
+					<span className="flist__search-icon"><Icon name="search" size={15} /></span>
+					<input type="search" placeholder={t("common.search")} value={q} onChange={e => setQ(e.target.value)} aria-label={t("common.search")} />
+					<span className="flist__count" title={t("filter.count", {n: shown.length, total: items.length})}>{shown.length}/{items.length}</span>
+				</div>
 				<DiceButton onClick={() => {
 					const pool = shown.filter(i => !i.disabled);
 					if (!pool.length) return;
@@ -88,11 +92,12 @@ export function ListDetail ({items, chosenKey, onChoose, renderDetail, filters, 
 				aria-label={listLabel || t("common.list")}
 				aria-activedescendant={shown.some(i => i.key === sel) ? rowId(sel) : undefined}
 				onKeyDown={e => {
-					// Arrow keys move through the list, Enter chooses the highlighted entry.
+					// The arrow keys, or j and k as on 5etools, move through the list. Enter chooses the highlighted entry.
 					const ix = shown.findIndex(i => i.key === sel);
 					let next;
-					if (e.key === "ArrowDown") next = shown[Math.min(shown.length - 1, ix + 1)];
-					else if (e.key === "ArrowUp") next = shown[Math.max(0, ix - 1)];
+					if (e.altKey || e.ctrlKey || e.metaKey) return;
+					if (e.key === "ArrowDown" || e.key === "j") next = shown[Math.min(shown.length - 1, ix + 1)];
+					else if (e.key === "ArrowUp" || e.key === "k") next = shown[Math.max(0, ix - 1)];
 					else if (e.key === "Home") next = shown[0];
 					else if (e.key === "End") next = shown[shown.length - 1];
 					else if (e.key === "Enter" && sel) {

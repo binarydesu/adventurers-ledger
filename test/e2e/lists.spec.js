@@ -260,6 +260,16 @@ test("builder lists: they have the filters too, and one place for the choice", a
 	const list = page.locator(".ld__list");
 	await expect(listRow("Brawler")).toBeVisible();
 	const all = await list.locator(".ld__row").count();
+	// The bar has the order of 5etools: the filters, the search with the number of entries, then a random entry.
+	const left = async part => (await part.boundingBox()).x;
+	expect(await left(filterButton(list))).toBeLessThan(await left(list.getByRole("searchbox")));
+	await expect(list.getByText(`${all}/${all}`)).toBeVisible();
+	// The keys j and k move through the list, as on 5etools.
+	await list.locator(".ld__row").first().click();
+	await page.keyboard.press("j");
+	await expect(list.locator(".ld__row").nth(1)).toHaveClass(/selected/);
+	await page.keyboard.press("k");
+	await expect(list.locator(".ld__row").first()).toHaveClass(/selected/);
 	await filterButton(list).click();
 	// A quick button of the source group selects the sources of its kind.
 	const source = page.locator("[data-group=source]");

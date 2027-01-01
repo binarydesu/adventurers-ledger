@@ -46,6 +46,8 @@ html.style-switch__wide .ledger-page #ledger-app :is(p, .rd__list li) { max-widt
 .rollbox { height: auto; max-height: 335px; }
 .rollbox .out-roll { flex: 0 1 auto; height: auto; min-height: 60px; }
 body:has(.fight-line) .rollbox { bottom: 58px; }
+/* The small button of the roller stands above the bar, so it does not cover "Next". */
+body:has(.action-bar, .fight-line) .rollbox-min { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 800px) {
 	.rollbox { bottom: 64px; max-height: 45vh; }
 }

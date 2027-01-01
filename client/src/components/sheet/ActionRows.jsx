@@ -451,7 +451,7 @@ export function SpellChips ({list, manyClasses, resourcesOf, state, onShow}) {
 /** The text of a spell from a small button. `onCast` opens the dialog "Cast". It is null for a viewer who cannot cast. */
 export function SpellPreview ({sp, onCast, onClose}) {
 	const t = useT();
-	return <Modal title={sp.name} onClose={onClose} footer={onCast
+	return <Modal title={sp.name} named onClose={onClose} footer={onCast
 		? <button type="button" className="btn btn-primary" aria-haspopup="dialog" onClick={onCast}>{t("cast.button")}</button>
 		: null}>
 		<EntityView kind="spell" entity={sp} />

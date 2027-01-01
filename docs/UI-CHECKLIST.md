@@ -63,7 +63,7 @@ Use this list to check a change of the user interface, or to review the app. It 
 
 **Same as the site**
 
-- R14. The page looks and works like the other pages of 5etools: compact, same colors, same kind of lists and filters. The same control looks the same everywhere. In a 5etools site, a part of the site, such as its filters or its dice roller, comes before an own one.
+- R14. The page looks and works like the other pages of 5etools: compact, same colors, same kind of lists and filters. The same control looks the same everywhere. Red small capitals are for names of the game, and the text of the rules has its own ground (`.stats--rules`). The title of a dialog for a function has plain letters. In a 5etools site, a part of the site, such as its filters or its dice roller, comes before an own one.
 
 **Reach**
 

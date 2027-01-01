@@ -26,6 +26,8 @@ const STATIC_FILES = new Set([
 	"loot.json", "book/book-phb.json", "book/book-xphb.json", "book/book-xdmg.json", "book/book-dmg.json", "book/book-xmm.json",
 	"fluff-races.json", "fluff-backgrounds.json", "fluff-feats.json", "fluff-items.json", "fluff-optionalfeatures.json",
 ]);
+/** The style sheet of the site, which has the colors of the books. It lies beside the folder "data". */
+export const STYLES_FILE = "css/main.css";
 const INDEXED_DIRS = new Set(["class", "spells", "bestiary"]);
 /** Fetch a picture of homebrew. The address comes from the build, on a host that the operator allows. A redirect is refused. */
 export async function fetchBrewImage (url) {
@@ -183,11 +185,13 @@ export class DataLoader {
 	}
 
 	async loadText (rel) {
-		if (!isAllowedDataPath(rel)) throw new DataError(`Path not allowed: ${rel}`);
+		const isStyles = rel === STYLES_FILE;
+		if (!isStyles && !isAllowedDataPath(rel)) throw new DataError(`Path not allowed: ${rel}`);
 		if (this.mode === "dir") {
 			const dataDir = await this._resolveDataDir();
-			const full = path.resolve(dataDir, rel);
-			if (!full.startsWith(dataDir + path.sep)) throw new DataError("Path outside data directory");
+			const folder = isStyles ? this._rootDir : dataDir;
+			const full = path.resolve(folder, rel);
+			if (!full.startsWith(folder + path.sep)) throw new DataError("Path outside data directory");
 			const stat = await fs.stat(full);
 			if (stat.size > MAX_FILE_BYTES) throw new DataError(`${rel} is too large`);
 			return fs.readFile(full, "utf8");
@@ -210,8 +214,8 @@ export class DataLoader {
 				} catch { meta = null; }
 			}
 		}
-		const url = new URL(`data/${rel}`, this.base);
-		const extra = {"Accept": "application/json"};
+		const url = new URL(isStyles ? rel : `data/${rel}`, this.base);
+		const extra = {"Accept": isStyles ? "text/css" : "application/json"};
 		if (meta?.etag) extra["If-None-Match"] = meta.etag;
 		if (meta?.lastModified) extra["If-Modified-Since"] = meta.lastModified;
 		try {
@@ -252,6 +256,11 @@ export class DataLoader {
 			if (optional) return null;
 			throw e;
 		}
+	}
+
+	/** The style sheet of the site, or null. A copy can have the data only. */
+	loadStyles () {
+		return this.loadText(STYLES_FILE).catch(() => null);
 	}
 
 	/** Load all files listed in an index.json (e.g. class/index.json). */
