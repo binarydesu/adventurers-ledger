@@ -40,6 +40,8 @@ export function buildMonsterIndex (monsters) {
 			source: m.source,
 			cr: (typeof m.cr === "object" ? m.cr?.cr : m.cr) ?? null,
 			crNum: crToNumber(m.cr),
+			xp: m.cr?.xp, // only when the data gives the monster its own experience points
+			xpFactor: m.cr?.xpFactor,
 			size: Array.isArray(m.size) ? m.size.join("/") : m.size || null,
 			type: typeof m.type === "object" ? m.type?.type : m.type || null,
 			ac: acNumber(m.ac),

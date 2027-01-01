@@ -1,6 +1,8 @@
 // The encounter planner: difficulty, benchmark, hints, suggestions, the stored form and the combatants. All numbers are invented.
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {decodeMonsterList} from "../../client/src/lib/monster-list.js";
+import {withFacts} from "../../client/src/components/party/encounter-monsters.js";
 import {assess, benchmark, budgets, carriesTreasure, coreMonsters, groupFactor, suggestEncounters, suggestionPool, xpTable} from "../../shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, fighters, parseEncounter} from "../../shared/encounter-plan.js";
 import {TreasuryError} from "../../shared/treasury.js";
@@ -59,6 +61,24 @@ test("without tables, only the benchmark counts, and nothing breaks", () => {
 	}
 	assert.equal(xpTable(tables)(null), null);
 	assert.equal(rate([3, 3], [{key: "x|t", name: "X", cr: null, count: 2}]).unknown, 2);
+});
+
+test("a monster with its own experience points counts with them, in both rules versions", () => {
+	const own = xp => ({...m("1", 2), xp});
+	for (const ruleset of ["2014", "2024"]) {
+		const of = monster => assess({levels: [3, 3], monsters: [monster], ruleset, tables}).xp;
+		assert.deepEqual([of(own(0)), of(own(70)), of(own(undefined))], [0, 140, of(m("1", 2))]);
+	}
+	assert.equal(rate([3, 3], [{key: "x|t", name: "X", cr: null, xp: 0, count: 2}]).unknown, 0);
+	const pool = suggestionPool([entry("Frog", "1", "beast", {xp: 0}), entry("Odd", "1", "beast", {xp: 77})], {ruleset: "2024", yearOf: () => "2024", xpOf: xpTable(tables)});
+	assert.deepEqual(pool.map(x => [x.name, x.xp]), [["Odd", 77]]);
+});
+
+test("the planner takes the own experience points from the list of the monsters, also for a saved encounter", () => {
+	const [listed] = decodeMonsterList({monsters: [["Frog", "T24", "0", "T", "beast", 1, "", null, [], [], "", 0]]});
+	assert.equal(listed.xp, 0);
+	assert.equal(withFacts({key: listed.k, name: "Frog", cr: "0", count: 1}, new Map([[listed.k, listed]])).xp, 0);
+	assert.equal(decodeMonsterList({monsters: [["Frog", "T24", "0", "T", "beast", 1, "", null, [], [], "", "<b>"]]})[0].xp, undefined);
 });
 
 test("hints name what goes wrong at the table", () => {

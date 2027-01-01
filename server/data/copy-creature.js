@@ -182,8 +182,15 @@ export const CREATURE_MODS = {
 	},
 	scalarAddHit: addToTags(/\{@(hit) ([-+]?\d+)\}/g),
 	scalarAddDc: addToTags(/\{@(dc) (\d+)(?:\|[^}]+)?\}/g),
-	/** The app has no experience points but those of the challenge rating, and it shows none that the data sets for one creature. */
-	scalarMultXp () {},
+	/** The points of a challenge rating come from a table of a book, so a creature without own points keeps the factor. */
+	scalarMultXp ({copyTo, modInfo}) {
+		const cr = isObject(copyTo.cr) ? {...copyTo.cr} : {cr: copyTo.cr};
+		const factor = Number(modInfo.scalar);
+		if (!Number.isFinite(factor)) return;
+		if (cr.xp) cr.xp = Math.floor(cr.xp * factor);
+		else cr.xpFactor = (cr.xpFactor ?? 1) * factor;
+		copyTo.cr = cr;
+	},
 	calculateProp ({copyTo, at, set, modInfo}) {
 		const values = {__proto__: null, prof_bonus: crToPb(copyTo.cr), dex_mod: abilityMod(copyTo.dex)};
 		const result = calculate(String(modInfo.formula).replace(/<\$([^$]+)\$>/g, (all, name) => `(${values[name] ?? all})`));

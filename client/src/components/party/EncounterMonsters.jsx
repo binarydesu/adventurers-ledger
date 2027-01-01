@@ -4,7 +4,7 @@ import {Modal} from "../ui.jsx";
 import {MonsterBrowser} from "../MonsterBrowser.jsx";
 import {BrowserFavorites} from "../sheet/Favorites.jsx";
 import {kindsOf} from "./encounter-monsters.js";
-import {xpTable} from "@shared/engine/encounter.js";
+import {monsterXp, xpTable} from "@shared/engine/encounter.js";
 import {ENCOUNTER_LIMITS, monsterId, rowId} from "@shared/encounter-plan.js";
 
 /**
@@ -79,8 +79,9 @@ export function MonsterTable ({encounter, monsters, tables, tokenOf, changes, on
 			const same = rowsOfKind(m);
 			const name = same.length > 1 ? t("enc.wave", {name: m.name, n: m.arrives || 1}) : m.name; // the labels of two rows must differ
 			// The key does not have the round, so that a field keeps the focus after a new round.
-			return <MonsterRow key={`${monsterId(m)}|${same.indexOf(m)}`} monster={m} name={name} xp={xpTable(tables)(m.cr)} token={tokenOf(m.npc?.token)}
-				onRead={onRead} onArrival={arrives => changes.setArrival(encounter, id, arrives)} onSplit={() => changes.split(encounter, id)}
+			return <MonsterRow key={`${monsterId(m)}|${same.indexOf(m)}`} monster={m} name={name} xp={monsterXp(m, xpTable(tables))}
+				token={tokenOf(m.npc?.token)} onRead={onRead} onArrival={arrives => changes.setArrival(encounter, id, arrives)}
+				onSplit={() => changes.split(encounter, id)}
 				onCount={by => changes.changeCount(encounter.id, id, by)} onRemove={() => remove(id)} t={t} />;
 		})}</tbody>
 	</table>;

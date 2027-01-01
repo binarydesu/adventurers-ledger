@@ -442,7 +442,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, optio
 	return {
 		bundle, json, gzip, etag, sources, monsterIndex, monsterStats,
 		// The monster browser gets this list in one request.
-		monsterList: precompressed(JSON.stringify(monsterListAnswer(monsterIndex, raws))),
+		monsterList: precompressed(JSON.stringify(monsterListAnswer(monsterIndex, raws, tables.xp))),
 		gameTables: precompressed(JSON.stringify({tables})),
 		// The image endpoint serves only pictures that the served data refers to.
 		imagePaths: [...new Set([...Object.values(images).flat(), ...imagePathsIn(lists), ...tokens])],

@@ -10,6 +10,8 @@ import {DataLoader} from "../../server/data/loader.js";
 import {buildCompendium} from "../../server/data/compendium.js";
 import {calculate, fillVariables} from "../../server/data/copy-creature.js";
 import {applyCopy} from "../../server/data/copy.js";
+import {buildMonsterIndex} from "../../server/data/monster-index.js";
+import {monsterListRows} from "../../server/data/monster-stat.js";
 import {formProblems} from "../../shared/engine/companions.js";
 
 const cat = source => ({name: "Mock Cat", source, size: ["L"], type: "beast", ac: [12], hp: {average: 20, formula: "3d10 + 4"}, speed: {walk: 40}, cr: "2",
@@ -88,6 +90,13 @@ test("the numbers of a template come from the creature", () => {
 test("a formula has numbers and signs only", () => {
 	assert.deepEqual(["2+3*4", "(2+3)*4", "-2+5", "7/2", "2.5+-1"].map(calculate), [14, 20, 3, 3.5, 1.5]);
 	for (const bad of ["", "alert(1)", "2+", "(2", "1/0", "2**3", "1 2)", `${"(".repeat(200)}1`]) assert.equal(calculate(bad), null, bad);
+});
+
+test("a template can change the experience points, which the list of the monsters then has", () => {
+	const half = {mode: "scalarMultXp", scalar: 0.5, floor: true};
+	const rows = [...["2", {cr: "2", xp: 25}].map(cr => mod("_", half, {cr})), {...cat("TST"), name: "Plain"}, {...cat("TS1"), cr: {cr: "0", xp: 0}}];
+	assert.deepEqual(monsterListRows(buildMonsterIndex(rows.map((m, i) => ({...m, name: `M${i}`}))), [["2", 451]]).map(row => row[11]), [225, 12, undefined, 0]);
+	assert.equal(monsterListRows(buildMonsterIndex([rows[0]]))[0][11], undefined, "without the table of the books");
 });
 
 /** A monster after one `_mod`, as 5etools does it. */
