@@ -69,3 +69,34 @@ export const layoutProblems = page => page.evaluate(sideScroll => {
 	});
 	return [...problems];
 }, SIDE_SCROLL);
+
+/**
+ * Text that comes too close to the side of its box, as lines of text. An empty list is good. A box is the nearest element
+ * with a border at a side, or a cell of the values of a fight. Rule R27 of docs/UI-CHECKLIST.md. `scope` is a selector.
+ */
+export const tightText = (page, scope, min = 3) => page.evaluate(({scope, min}) => {
+	const problems = new Set();
+	const isBox = el => el.matches(".stat-strip > .stat") || ["Left", "Right"].some(side => {
+		const style = getComputedStyle(el);
+		return parseFloat(style[`border${side}Width`]) > 0 && !style[`border${side}Color`].endsWith(", 0)");
+	});
+	for (const root of document.querySelectorAll(scope)) {
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			const el = node.parentElement;
+			const text = node.data.trim();
+			if (!text || el.closest("svg, option") || !el.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
+			let box = el;
+			while (box !== root && !isBox(box)) box = box.parentElement;
+			const edge = box.getBoundingClientRect();
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			for (const rect of range.getClientRects()) {
+				if (rect.width <= 1) continue;
+				const gap = Math.min(rect.left - edge.left, edge.right - rect.right);
+				if (gap < min) problems.add(`${Math.round(gap * 10) / 10} px: "${text.slice(0, 40)}" in .${[...box.classList].join(".")}`);
+			}
+		}
+	}
+	return [...problems];
+}, {scope, min});

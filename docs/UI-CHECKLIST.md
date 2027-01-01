@@ -59,6 +59,8 @@ Use this list to check a change of the user interface, or to review the app. It 
 - R12. Fields, tables and boxes of one page share their edges. Table lines have no gaps.
 - R13. The page has no horizontal scroll at 390 px, and no text is cut off without a way to read it. No text lies on top of other text, also with long names. `test/helpers/phone-pages.mjs` checks this on a touch screen in all editions, in the sizes of a phone and a tablet. Add each new page and dialog there. A unit test fails for a dialog that is not in the list `DIALOGS` of this file. `test/static/tablet.spec.js` opens the same dialogs on a tablet and turns it, and it plays on a tablet with a finger only.
 
+- R27. Text keeps a distance from the sides of its box: at least 3 px, also in a narrow box. A box that gets too narrow shows the short name or leaves out what only adds to the value. `tightText` in `test/helpers/layout.mjs` measures this.
+
 **Same as the site**
 
 - R14. The page looks and works like the other pages of 5etools: compact, same colors, same kind of lists and filters. The same control looks the same everywhere.

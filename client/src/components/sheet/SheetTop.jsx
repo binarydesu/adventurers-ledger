@@ -7,7 +7,7 @@ import {ABILITIES, fmtMod, profBonus} from "@shared/util.js";
 import {MAX_SCORE, MIN_SCORE, abilitiesOf} from "@shared/engine/more-abilities.js";
 import {d20Expr} from "@shared/dice.js";
 import {d20Tags} from "@shared/engine/roll-mods.js";
-import {DieIcon, Icon, Pips} from "../ui.jsx";
+import {Icon, Pips} from "../ui.jsx";
 import {RollBonus, rollBonusText} from "../RollBonus.jsx";
 
 const FORM_ABILITIES = ["str", "dex", "con"];
@@ -55,15 +55,26 @@ export function MoreMenu ({children, label, name, variant = "", disabled}) {
 }
 
 /** The name of a value. A phone shows the short one. */
-function Label ({name}) {
+function Label ({name, children}) {
 	const t = useT();
 	return <span className="label">
 		<span className="label__long">{t(`sheet.${name}`)}</span>
 		<span className="label__short" aria-hidden="true">{t(`sheet.short.${name}`)}</span>
+		{children}
 	</span>;
 }
 
-/** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. A click on the speed calls `onMovement`. */
+/** The long jump with a running start, below the speed. A narrow cell leaves out the unit. */
+function JumpLine ({feet}) {
+	const t = useT();
+	return <span className="sub stat-jump">
+		<span className="stat-jump__long">{t("sheet.jumpLine", {n: feet})}</span>
+		<span className="stat-jump__short">{t("sheet.short.jumpLine", {n: feet})}</span>
+	</span>;
+}
+
+/** Armor class, initiative, speed, proficiency and the spell values in one strip with equal cells. A click on the speed calls `onMovement`.
+ * The speed does not look like the values that roll dice: it has an information mark, and its button covers the cell. */
 export function StatStrip ({sheet, roll, modeOf, onMovement}) {
 	const t = useT();
 	// A class with an unknown spellcasting ability has no numbers to show.
@@ -84,11 +95,15 @@ export function StatStrip ({sheet, roll, modeOf, onMovement}) {
 		<Label name="initiative" />
 			<span className="value"><RollBonus value={sheet.initiativeDice ?? sheet.initiative} mods={sheet.rollMods} tags={d20Tags.initiative} /></span>
 		</button>
-		<button type="button" className="stat stat--btn" aria-haspopup="dialog" title={t("movement.open")} onClick={onMovement}>
-			<Label name="speed" />
+		<div className="stat stat--info">
+			<Label name="speed">
+				<button type="button" className="plain-btn stat__info" aria-haspopup="dialog" aria-label={t("movement.open")} title={t("movement.open")}
+					onClick={onMovement}>ⓘ</button>
+			</Label>
 			<span className="value">{sheet.speed.walk}</span>
-			{sheet.speedZero || others ? <span className="sub">{sheet.speedZero || others}</span> : <span className="sub sub--quiet">{t("common.ft")}</span>}
-		</button>
+			{sheet.speedZero || others ? <span className="sub">{sheet.speedZero || others}</span> : null}
+			{sheet.speed.walk ? <JumpLine feet={sheet.jumps.long.run} /> : null}
+		</div>
 		<div className="stat" title={sheet.pbDie ? t("sheet.pbDieHelp", {bonus: fmtMod(sheet.pb)}) : undefined}>
 			<Label name="pb" />
 			<div className="value">{sheet.pbDie || fmtMod(sheet.pb || profBonus(1))}</div>
@@ -113,7 +128,7 @@ export function StatStrip ({sheet, roll, modeOf, onMovement}) {
 	</div>;
 }
 
-/** One line for each size of hit die. The die opens the short rest. */
+/** One line for each size of hit die. The die opens the short rest, so it has no icon of a roll. */
 export function HitDice ({sheet, st, setState, canEdit, onRest}) {
 	const t = useT();
 	return <div className="stat hitdice-box"><div className="label">{t("sheet.hitDice")}</div><div className="hitdice-groups">
@@ -124,7 +139,7 @@ export function HitDice ({sheet, st, setState, canEdit, onRest}) {
 			const title = t("sheet.hitDiceLeft", {left, total: n, die});
 			return <div key={die} className="hitdice-group" title={title}>
 				{canEdit && left > 0 ? <button type="button" className="btn btn-xs hitdice-group__die" aria-haspopup="dialog" onClick={onRest}
-					title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}><DieIcon /> {die}</button>
+					title={t("sheet.rest.openForDie", {die})} aria-label={t("sheet.rest.openForDie", {die})}>{die}</button>
 					: <b className="hitdice-group__die">{die}</b>}
 				{many ? <span className="pips" role="img" aria-label={title}><span className="pip pip--gem" /></span>
 					: <Pips variant="gem" max={n} used={used} label={t("sheet.hitDice")} onSet={v => setState(s => {

@@ -459,7 +459,8 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .hp-bar span.crit { background: var(--c-danger); }
 .hp-bar span.hp-bar__temp { background: repeating-linear-gradient(45deg, #5aa9e6 0 4px, #3a7fc0 4px 8px); }
 .hp-temp-badge { margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 700; color: #1f4f8f; background: #d8ebff; }
-.hp-legend { margin: 4px 4px 0; line-height: 1.3; font-size: 11px; }
+/* The help for the hit points lies over what follows the box. */
+.hp-legend { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; width: max-content; max-width: min(300px, 100%); padding: 8px; border: 1px solid var(--c-border); border-radius: 6px; background: var(--c-bg); box-shadow: 0 4px 14px rgb(0 0 0 / 30%); line-height: 1.3; font-size: 11px; text-transform: none; letter-spacing: normal; font-weight: 400; }
 /* The buttons with the signs and the field are one control. */
 .hp-entry { position: relative; display: inline-flex; }
 .hp-hits { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: max-content; max-width: min(300px, calc(100vw - 40px)); padding: 8px; border: 1px solid var(--c-border); border-radius: 6px; background: var(--c-bg); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
@@ -476,7 +477,7 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .sheet-vitals .stat .value { min-height: 30px; }
 .label__short { display: none; }
 .hp-help { min-width: 0; min-height: 0; padding: 0 4px; font-size: 13px; vertical-align: baseline; }
-.sheet-vitals .hp-box { justify-content: space-between; align-items: stretch; text-align: left; }
+.sheet-vitals .hp-box { position: relative; justify-content: space-between; align-items: stretch; text-align: left; }
 .hp-fields { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .hp-field__row { display: inline-flex; align-items: center; gap: 6px; }
 .hp-fields .btn, .hp-fields input[type="text"], .hp-fields input[type="number"] { height: 36px; min-height: 36px; }
@@ -487,12 +488,31 @@ input.invalid { border-color: var(--c-danger); box-shadow: 0 0 0 1px var(--c-dan
 .hp-box .hp-bar { margin: 6px 0 2px; }
 /* One box with thin lines between the cells: the gap shows the color of the lines. */
 .stat-strip { display: grid; grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-border-row); }
-.stat-strip .stat { border: 0; border-radius: 0; justify-content: center; padding: 6px 2px; }
+.stat-strip .stat { border: 0; border-radius: 0; justify-content: center; padding: 6px 4px; container-type: inline-size; }
+/* Text keeps its distance from the sides of a cell. A narrow cell has the short name, and no room for what only adds to the value. */
+.stat-jump__short { display: none; }
+@container (max-width: 80px) {
+	.stat-strip .label__long { display: none; }
+	.stat-strip .label__short { display: inline; }
+}
+@container (max-width: 60px) {
+	.stat-strip .sub--quiet { visibility: hidden; } /* it keeps its room, so the values stay in one line */
+	.stat-strip .stat-jump__long { display: none; }
+	.stat-strip .stat-jump__short { display: inline; }
+}
 .stat-strip .stat .value { font-size: 24px; }
 /* Proficiency dice: "+3+1d4" needs more room than "+5". It breaks before a die where the cell is narrow. */
 .stat-strip .value:has(.bonus-dice) { font-size: 17px; line-height: 1.05; text-align: center; }
 .stat-strip .stat .sub { min-height: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .stat-strip .stat:not(:has(.sub))::after { content: ""; min-height: 13px; }
+/* A cell that opens a dialog. The button is the mark beside the name, and a tap anywhere on the cell hits it. */
+.stat--info { position: relative; }
+.stat__info { min-width: 0; min-height: 0; margin-left: 3px; padding: 0; font-size: 1.2em; line-height: 1; vertical-align: baseline; }
+.stat__info::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+/* With other speeds, the speed has one line more. Where the cells are centered, the others leave the same room, so the values stay in one line. */
+@media (min-width: 601px) {
+	.stat-strip:has(.stat--info .sub ~ .sub) .stat:not(.stat--info) { padding-bottom: 21px; }
+}
 .sheet-vitals__side { display: flex; gap: 12px; }
 .sheet-vitals__side .stat--inspiration { width: 92px; }
 .hitdice-box { flex: 1; }
@@ -2354,11 +2374,15 @@ html.night .cast__time--reaction { color: #d58be0; }
 	.sheet-vitals .stat .label, .ability-card .abbr { font-size: 10px; }
 	.sheet-vitals .label__long, .ability-card .label__long, .sheet-vitals .sub--quiet { display: none; }
 	.sheet-vitals .label__short, .ability-card .label__short { display: inline; }
-	.stat-strip .stat { justify-content: flex-start; padding: 5px 1px; }
+	.stat-strip .stat { justify-content: flex-start; padding: 5px 3px; }
 	.stat-strip .stat .value { min-height: 26px; font-size: 20px; }
 	.stat-strip .value:has(.bonus-dice) { font-size: 14px; }
 	.stat-strip .stat .sub { min-height: 0; font-size: 10px; }
 	.stat-strip .stat:not(:has(.sub))::after { content: none; }
+	/* The name and the mark of the speed stay in one line, and the jump fits below in a small type. */
+	.stat-strip .stat--info .label { white-space: nowrap; }
+	.stat__info { margin-left: 1px; }
+	.stat-strip .stat .stat-jump { font-size: 9px; white-space: nowrap; }
 	.sheet-vitals__side { grid-column: auto; display: flex; gap: 4px; }
 	.sheet-vitals__side .stat { flex-flow: column nowrap; justify-content: flex-start; gap: 2px; padding: 5px 2px; }
 	.sheet-vitals__side .stat--inspiration { width: 44px; }
@@ -2366,7 +2390,6 @@ html.night .cast__time--reaction { color: #d58be0; }
 	/* The number stands for the dice. The button opens the rest that spends them. */
 	.hitdice-group .pips { display: none; }
 	.hitdice-group__die.btn { min-width: 0; padding: 0 5px; }
-	.hitdice-group__die .icon, .hitdice-group__die svg { display: none; }
 	.hitdice-group .hitdice-group__count { display: inline; }
 	/* At 0 hit points, the death saves come right after the hit points. */
 	.sheet-vitals .death-saves { order: 0; }
@@ -2392,6 +2415,8 @@ html.night .cast__time--reaction { color: #d58be0; }
 @media (max-width: 370px) {
 	.sheet-vitals .stat .label { font-size: 9px; letter-spacing: 0; }
 	.sheet-vitals__side .stat--inspiration { width: 34px; }
+	.stat-strip .stat .stat-jump { white-space: normal; }
+	.stat-strip .stat--info { padding-inline: 1px; }
 	.hitdice-group { gap: 2px; }
 	.hitdice-group__count { font-size: 11px; }
 }
