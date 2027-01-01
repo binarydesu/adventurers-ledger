@@ -319,6 +319,11 @@ export const siteStorage = null;
 /** This page has no dice roller of a site, so the app shows its own dice log. */
 export const findRoller = async () => null;
 
+/** What else only a 5etools site around the page has: hover windows, pages for its content, and lists of monsters. */
+export const siteHover = () => null;
+export const contentManager = null;
+export const siteEncounters = null;
+
 /** What "Save all to a file" has besides the documents. */
 export const gameData = DEMO ? null : gameDataFile({
 	currentChoice, brewIds, takeBrews, readBrews: storedBrews,

@@ -97,6 +97,7 @@ The parts of the static edition are in these places:
 | `client/public-static/css/ledger/site.css` | The border between the styles of the site and of the app |
 | `client/src/backend/static.js` | The entry: data, requests, pictures |
 | `client/src/backend/static/site-source.js`, `site-content.js` | What the app reads from the site |
+| `client/src/backend/static/site-hover.js`, `site-manager.js`, `site-encounters.js`, `site-roller.js` | The parts of the site that the pages use: hover windows, the windows for homebrew, the lists of the Bestiary and the dice roller |
 | `client/src/backend/static/` | Store, API and direct connection in the browser |
 | `client/vite.config.js` | The build, with the changes of names and styles |
 | `test/static/` | The browser tests and the small test site |

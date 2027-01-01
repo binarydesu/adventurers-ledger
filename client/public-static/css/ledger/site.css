@@ -59,3 +59,11 @@ body:has(.fight-line) .rollbox { bottom: 58px; }
 @media (pointer: coarse) {
 	.ledger-roll__show, .ledger-roll-who label { min-height: 32px; }
 }
+
+/* In a panel of the DM Screen, the page around the frame has the header and the menu already. */
+html.ledger-in-dm-screen :is(.page__header, .page__nav#navigation) { display: none; }
+
+/* The window of the site for its homebrew. On a phone, the site cuts off the first of its buttons. */
+@media (max-width: 768px) {
+	.ve-ui-modal__inner .ve-mobile-sm__flex-col > .ve-flex-v-center { flex-wrap: wrap; justify-content: center; gap: 4px 0; max-width: 100%; }
+}

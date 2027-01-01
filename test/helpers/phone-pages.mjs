@@ -196,6 +196,7 @@ const blocklist = {fileType: "content-blocklist", moduleVersion: "3.15.6-test", 
 export const DIALOGS = {
 	"ActionPicker.jsx sheet.actions.choose": "choose actions",
 	"ActionRows.jsx sp.name": "a spell from a small button",
+	"BestiaryLists.jsx enc.bestiary.title": "encounter, lists of the Bestiary",
 	"BackupPanel.jsx backup.confirmTitle": "admin, restore a backup",
 	"BlocklistImport.jsx content.import": "import a blocklist",
 	"BrewSelection.jsx brew.delete.title": "delete homebrew files",

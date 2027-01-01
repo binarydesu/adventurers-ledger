@@ -48,6 +48,13 @@ async function writeSite (dir) {
 			},
 		};`,
 		"js/utils-brew.js": "const read = key => JSON.parse(localStorage.getItem(key) || \"[]\"); globalThis.BrewUtil2 = {pGetBrew: async () => read(\"test-brew\"), pGetSourceUrl: async source => (source in JSON.parse(localStorage.getItem(\"test-brew-repo\") || \"{}\") ? source : null), pAddBrewFromUrl: async url => localStorage.setItem(\"test-brew\", JSON.stringify([...read(\"test-brew\"), {head: {}, body: JSON.parse(localStorage.getItem(\"test-brew-repo\"))[url]}]))}; globalThis.PrereleaseUtil = {pGetBrew: async () => read(\"test-prerelease\")}; globalThis.ExcludeUtil = {pInitialise: async () => {}, getList: () => read(\"test-blocklist\")};",
+		"js/render.js": await fs.readFile(path.join(import.meta.dirname, "fake-hover.js"), "utf8"),
+		"js/utils-brew/utils-brew-ui-manage.js": `export const ManageBrewUi = {pDoManageBrew: async ({brewUtil}) => {
+			document.body.insertAdjacentHTML("beforeend", \`<div id="site-window">\${brewUtil === BrewUtil2 ? "homebrew" : "prerelease"}</div>\`);
+		}};`,
+		"bestiary.html": "<!doctype html><title>Bestiary stand-in</title>",
+		"managebrew.html": "<!doctype html><title>Homebrew stand-in</title>",
+		"dmscreen.html": "<!doctype html><title>DM Screen stand-in</title><iframe src=\"ledger.html\" style=\"width: 600px; height: 600px\"></iframe>",
 		"js/render-dice.js": await fs.readFile(path.join(import.meta.dirname, "fake-roller.js"), "utf8"),
 		"lib/peerjs.js": await fs.readFile(process.env.PEERJS_FILE || path.join(import.meta.dirname, "fake-peer.js"), "utf8"),
 		"js/navigation.js": "addEventListener(\"DOMContentLoaded\", () => { document.getElementById(\"navbar\").innerHTML = \"<li><a href='index.html'>Home</a></li>\"; });",

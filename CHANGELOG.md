@@ -7,6 +7,10 @@
 - Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.
 - Inventory: "Split" divides a stack, for example 10 rations into 2 x 5, and can put the part into a bag. "Combine" puts equal stacks in the same place together again. Weight, ammunition and the starting equipment stay right.
 - Inventory: "Add item" starts with the search only. The list and the text show as soon as there is something to read. "Magic version of a common item" explains the magic variants, and offers only the items that fit.
+- Static edition: the mouse on the name of an entry in a rules text shows the hover window of the 5etools site. A click works as before. Skills, senses and other entries that only the site has open their window with a click or a tap.
+- Static edition: the page "Roster" has buttons that open the windows of the 5etools site for homebrew and prerelease content, and a link to its blocklist.
+- Static edition: the encounter planner can make an encounter from a monster list of the Bestiary of the site. It names what it does not take, such as a changed challenge rating.
+- Static edition: in a panel of the DM Screen, the Ledger has no second header and menu. The README says how to add the panel.
 - Static edition: the rolls of the app stand in the dice roller of the 5etools site, so the page has one dice log. The dice roller also shows who sees your rolls, and it has the switch "Secret" of the DM. In a party, the others also see dice that you type into its field. If the site has no such dice roller, the app shows its own dice log.
 - Builder: a pick between skills, tools and languages has two steps. First choose the type, then the entry. A type that a pick does not offer is not in the list, and the title names only the types that it offers.
 - Builder: long lists of background features, subclasses and species variants have search and filters, as the list of feats has. The list of background features names the feature and its background.

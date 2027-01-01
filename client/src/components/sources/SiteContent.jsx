@@ -1,14 +1,31 @@
 // The homebrew in use, without a Ledger server. A page of a 5etools site takes it, and the blocklist, from that site.
 // In the hosted edition, the user adds the files on the page "Game data".
-import {siteContentInfo} from "@backend";
+import {contentManager, siteContentInfo} from "@backend";
 import {HOSTED} from "../../lib/edition.js";
 import {useT} from "../../i18n/index.js";
+
+/** The pages of the site for its content. Two of them open as a window of the site over this page. */
+function ManageContent () {
+	const t = useT();
+	const open = async (e, kind) => {
+		if (e.ctrlKey || e.metaKey || e.shiftKey) return; // the user wants the page in a new tab
+		e.preventDefault();
+		if (!await contentManager.open(kind)) location.assign(contentManager.pages[kind]);
+	};
+	return <div className="row site-manage">
+		<span>{t("site.manage")}</span>
+		{["homebrew", "prerelease"].map(kind => <a key={kind} className="btn btn-sm" href={contentManager.pages[kind]} onClick={e => open(e, kind)}>
+			{t(`site.manage.${kind}`)}</a>)}
+		<a className="btn btn-sm" href={contentManager.pages.blocklist}>{t("site.manage.blocklist")}</a>
+	</div>;
+}
 
 /** The line with the number of the homebrew files. */
 export function SiteContent () {
 	const t = useT();
 	const info = siteContentInfo();
-	if (!info || !(info.files || info.blocked || info.problems.length || info.other?.length)) return null;
+	const some = info && (info.files || info.blocked || info.problems.length || info.other?.length);
+	if (!some) return contentManager ? <div className="site-content"><ManageContent /></div> : null;
 	return <div className="site-content" data-testid="site-content">
 		{HOSTED ? <>
 			{t("source.brewInUse", {files: info.files})}{" "}
@@ -19,6 +36,7 @@ export function SiteContent () {
 			<p>{t("site.otherHint")}</p>
 			<ul>{info.other.map((name, i) => <li key={i}>{name}</li>)}</ul>
 		</details> : null}
+		{contentManager ? <ManageContent /> : null}
 	</div>;
 }
 
