@@ -54,7 +54,8 @@ body:has(.fight-line) .rollbox { bottom: 58px; }
 .ledger-roll__show { margin: 3px 0 1px; }
 .ledger-roll-who { display: flex; flex-shrink: 0; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 4px 8px; }
 .ledger-roll-who label { display: inline-flex; flex: none; align-items: center; gap: 4px; margin: 0; cursor: pointer; }
-.ledger-roll-who input { margin: 0; }
+/* The size does not come from the site: a width in percent is 0 in Safari here. */
+.ledger-roll-who input { flex: none; width: 14px; height: 14px; margin: 0; }
 @media (pointer: coarse) {
 	.ledger-roll__show, .ledger-roll-who label { min-height: 32px; }
 }
