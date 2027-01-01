@@ -2,6 +2,7 @@
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
 import fs from "node:fs/promises";
+import {chooseCharacterFile} from "../helpers/character-file.mjs";
 import {addCharacter, cardMenu, flow, listRow, page} from "../helpers/flows.mjs";
 
 flow({hero: true, party: true});
@@ -115,7 +116,7 @@ test.describe("from the builder to the trash", () => {
 		await dialog.getByRole("button", {name: "Close"}).first().click();
 		actor.name = "Foundry Copy";
 		await page.goto("/#/new");
-		await page.locator("input[type=file]").setInputFiles({name: "actor.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(actor))});
+		await chooseCharacterFile(page, {name: "actor.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(actor))});
 		await expect(page.locator(".sheet-name")).toHaveText("Foundry Copy");
 		await expect(page.getByText("Imported from Foundry VTT.")).toBeVisible();
 		await page.goto("/#/");

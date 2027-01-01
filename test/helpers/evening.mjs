@@ -2,6 +2,7 @@
 // the rules, and the steps that more than one test plays. Every content is invented.
 import {expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
+import {chooseCharacterFile} from "./character-file.mjs";
 
 /** Homebrew of the site for the 2014 rules: a caster, because the test data have none, and a spell that needs concentration. */
 const BREW_2014 = {head: {filename: "seer.json"}, body: {
@@ -100,7 +101,7 @@ export async function openTable (dm) {
 
 export async function importHero (page, data) {
 	await openPage(page, "/new");
-	await page.locator("input[type=file]").setInputFiles({name: "hero.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data))});
+	await chooseCharacterFile(page, {name: "hero.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data))});
 	await expect(page.locator(".sheet-name")).toHaveText(data.name);
 	return page.url().split("/c/")[1].split("/")[0];
 }

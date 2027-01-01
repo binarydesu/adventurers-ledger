@@ -1,6 +1,7 @@
 // The lists of the app: filters, search and the choice of an entry.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
+import {chooseCharacterFile} from "../helpers/character-file.mjs";
 import {doneButton, filterButton, flow, groupChip, listRow, page, selectMarked} from "../helpers/flows.mjs";
 
 flow({hero: true});
@@ -9,7 +10,7 @@ test("species: one decision for the variant, large pictures, and a comparison", 
 	const context = await browser.newContext({storageState: await page.context().storageState()});
 	const p = await context.newPage();
 	await p.goto("/#/new");
-	await p.locator("input[type=file]").setInputFiles({name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(newCharacter({ruleset: "2024", name: "Fork Test"})))});
+	await chooseCharacterFile(p, {name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(newCharacter({ruleset: "2024", name: "Fork Test"})))});
 	await expect(p.locator(".sheet-name")).toHaveText("Fork Test");
 	await p.goto(`/#/c/${new URL(p.url()).hash.split("/")[2]}/build/species`);
 	const list = p.getByRole("listbox");

@@ -2,6 +2,7 @@
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {defaultCoreSources} from "../../shared/engine/core-books.js";
+import {chooseCharacterFile} from "./character-file.mjs";
 import {ACCOUNT, HEADERS, useServer} from "./server.mjs";
 
 /** The page of the DM, who is also the admin. Each file has one, and `flow` opens it. */
@@ -158,7 +159,7 @@ export function priestCharacter (name, extraLevels = [], extraPools = {}) {
 
 export async function importCharacter (character) {
 	await page.goto("/#/new");
-	await page.locator("input[type=file]").setInputFiles({name: "character.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(character))});
+	await chooseCharacterFile(page, {name: "character.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(character))});
 	await expect(page.locator(".sheet-name")).toHaveText(character.name);
 	await page.getByRole("tab", {name: "Spells"}).click();
 }

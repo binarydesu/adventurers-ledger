@@ -2,6 +2,7 @@
 // while a dialog is open. The walk over the pages of `phone.spec.js` has the width of a tablet already.
 import {test, expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
+import {chooseCharacterFile} from "../helpers/character-file.mjs";
 import {BREW, LONG, json, onlyChromium, openPhone, walkDialogs, walkPages} from "../helpers/phone-pages.mjs";
 
 const PAGE = "/ledger.html";
@@ -61,7 +62,7 @@ const fighter = {
 async function loadFighter (page) {
 	await open(page);
 	await page.goto(`${PAGE}#/new`);
-	await page.locator("input[type=file]").setInputFiles(json("fighter", fighter));
+	await chooseCharacterFile(page, json("fighter", fighter));
 	await expect(page.locator(".sheet-name")).toHaveText(fighter.name);
 }
 

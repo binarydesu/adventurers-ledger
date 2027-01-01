@@ -1,5 +1,6 @@
 // The start of a walk: the device, the characters and the first page. All of it comes from the seed.
 import {fixtureIndex} from "../helpers/helpers.mjs";
+import {chooseCharacterFile} from "../helpers/character-file.mjs";
 import {madeCharacters} from "../helpers/made-characters.mjs";
 import * as character from "../../shared/character.js";
 import * as decisions from "../../shared/engine/decisions.js";
@@ -53,7 +54,7 @@ async function charactersOf (start) {
 
 async function importCharacter (page, home, character) {
 	await page.goto(`${home}#/new`);
-	await page.locator("input[type=file]").first().setInputFiles({name: "hero.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(character))});
+	await chooseCharacterFile(page, {name: "hero.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(character))});
 	await page.locator(".sheet-name").waitFor();
 }
 

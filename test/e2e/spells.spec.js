@@ -1,6 +1,7 @@
 // The tab with the spells.
 import {newCharacter} from "../../shared/character.js";
 import {expect, test} from "@playwright/test";
+import {chooseCharacterFile} from "../helpers/character-file.mjs";
 import {addHomebrew, doneButton, filterButton, flow, groupChip, importCharacter, noSideScrollNow, page, priestCharacter, saved, spellRows} from "../helpers/flows.mjs";
 
 flow({hero: true});
@@ -10,7 +11,7 @@ test("a spell that the data does not have stands on the Spells tab with its reas
 	const p = await context.newPage();
 	await p.goto("/#/new");
 	const char = {...newCharacter({ruleset: "2014", name: "Moss Test"}), species: {key: "forkling|ts1"}, levels: [{class: "fighter|tst", hp: null}]};
-	await p.locator("input[type=file]").setInputFiles({name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(char))});
+	await chooseCharacterFile(p, {name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(char))});
 	await expect(p.locator(".sheet-name")).toHaveText("Moss Test");
 	await expect(p.getByText("Song of Moss").first()).toBeVisible();
 	await expect(p.getByText("(Spell, Long rest)")).toBeVisible();
@@ -36,7 +37,7 @@ test("spells: C starts and ends concentration with feedback, and the properties 
 		},
 	};
 	await page.goto("/#/new");
-	await page.locator("input[type=file]").setInputFiles({name: "wizard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(wizard))});
+	await chooseCharacterFile(page, {name: "wizard.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(wizard))});
 	await expect(page.locator(".sheet-name")).toHaveText("Spell Table");
 	await page.getByRole("tab", {name: "Spells"}).click();
 	const table = page.locator(".spell-table").first();

@@ -4,6 +4,7 @@ import {expect} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {modeCharacter, modeData} from "../fixtures/mode-fixtures.mjs";
 import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
+import {chooseCharacterFile} from "./character-file.mjs";
 import {layoutProblems} from "./layout.mjs";
 
 export const WIDTHS = [320, 360, 412];
@@ -242,11 +243,10 @@ export const DIALOGS = {
 	"ui.jsx common.delete": "delete a clock",
 };
 
-/** Loads the file of a character on the page for a new one. The roster has file fields too, and it can still be there for a moment. */
+/** Loads the file of a character on the page for a new one. */
 async function loadCharacter (page, app, name, doc) {
 	await page.goto(`${app}#/new`);
-	await expect(page.getByRole("heading", {name: "Create a character"})).toBeVisible();
-	await page.locator("input[type=file]").setInputFiles(json(name, doc));
+	await chooseCharacterFile(page, json(name, doc));
 }
 
 /** The dialogs that the walk over the pages does not open. It needs the data with `BREW`, like `walkPages`. */
