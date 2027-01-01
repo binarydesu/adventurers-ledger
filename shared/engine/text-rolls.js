@@ -2,6 +2,7 @@
 // roll of 9 or lower as a 10", "you can reroll the die". Features, states and items use the same sentences. A text that
 // names a condition for the roll ("against being frightened") gives the condition too, and then the player decides. A
 // sentence with another form gives nothing.
+import {concentrationBonus} from "./text-concentration.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
@@ -129,6 +130,8 @@ function rollsIn (text) {
 
 /** The note for a bonus that counts only for some rolls of a kind, in the form of `rollsOf`, or null. */
 function bonusOf (line) {
+	const note = concentrationBonus(line);
+	if (note) return {changes: [], notes: [note]};
 	const [, value, about] = BONUS.exec(line) || [];
 	const {targets, condition} = (about && advantageOf(`You have advantage on ${about}`)) || {};
 	return PURPOSE.test(condition || "") ? {changes: [], notes: [{targets, condition, kind: "bonus", value: Number(value)}]} : null;
@@ -157,7 +160,7 @@ function fromModes (modes) {
  * What a sentence says about the rolls of the character: {changes, notes}, or null. `changes` are advantages, disadvantages and dice that always
  * count, in the form of an effect. `notes` are for the player: {targets, kind, condition, value?}. `kind` is "advantage", "disadvantage",
  * "lowest" (a lower roll counts as `value`), "lucky" (a 1 can be rolled again) or "failed" (a failed roll can be rolled
- * again) or "bonus" (`value` is added). The target "proficient" stands for the skills and tools with a proficiency.
+ * again) or "bonus" (`value` is added, and it can be a function for the number). The target "proficient" stands for the skills and tools with a proficiency.
  */
 export function rollsOf (sentence) {
 	const modes = modesOf(sentence);

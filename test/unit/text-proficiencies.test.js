@@ -191,3 +191,16 @@ test("another place of the apostrophe names the same tools", () => {
 	assert.deepEqual(gains("You gain proficiency with light armor and improvised weapons."), {armor: ["light"]});
 	assert.deepEqual(gains("You gain proficiency with thieves' tools."), {tools: ["thieves' tools"]});
 });
+
+test("a class that has a feature of another class picks its Expertise too, and only in the rules that know it", () => {
+	const ofWizard = {name: "Scholar", source: "XPHB", className: "Wizard", classSource: "XPHB", level: 1, entries: ["You know a lot."]};
+	const change = data => {
+		data.classFeature.push(ofWizard);
+		data.class.find(({name}) => name === "Keeper").classFeatures.push("Scholar|Wizard|XPHB|1");
+	};
+	const poolsOf = (ruleset, more) => runKeeper({ruleset, features: ["You gain proficiency in the Arcana skill."], ...more}).pools.filter(({kind}) => kind === "expertise")
+		.map(({limit, options}) => [limit, options.map(({value}) => value)]);
+	assert.deepEqual(poolsOf("2024", {change}), [[1, ["arcana"]]]);
+	assert.deepEqual(poolsOf("2014", {change}), []);
+	assert.deepEqual(poolsOf("2024", {features: [{...ofWizard, source: "HB"}]}), [], "a feature of this class with the same name is another one");
+});

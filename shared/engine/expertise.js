@@ -1,6 +1,6 @@
 // Expertise: the Pools for it, from the features of classes and from grants of the data.
 import {displayName, slug} from "../util.js";
-import {EXPERTISE_FEATURES, matchesRule} from "./curated.js";
+import {EXPERTISE_FEATURES, matchesRuleOfOwner} from "./curated.js";
 import {toolsForExpertise} from "./tools.js";
 
 /**
@@ -9,7 +9,7 @@ import {toolsForExpertise} from "./tools.js";
  * `proficient` are the names of the skills, and `optionOf(skill)` makes an option.
  */
 export function pickExpertise ({named, grants, proficient, tools, ruleset, optionOf}, addPool) {
-	const rules = named.map(n => EXPERTISE_FEATURES.find(rule => matchesRule(rule, {...n, ruleset}))).filter(Boolean);
+	const rules = named.map(n => EXPERTISE_FEATURES.find(rule => matchesRuleOfOwner(rule, {...n, ruleset}))).filter(Boolean);
 	const free = [...rules.filter(rule => !rule.from), ...grants];
 	const picked = [];
 	const open = (id, limit, skills, more = []) => {

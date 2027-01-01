@@ -5,8 +5,11 @@ import {lc} from "../util.js";
 
 const LISTS = [...DEFENSE_KINDS, "skills", "expertise", "saves"];
 
-/** The number of a bonus for a character. `given` is {mod, pb, attuned}. */
+/** The number of a bonus for a character. `given` is from sheet/given.js. */
 const numberOf = (bonus, given) => (typeof bonus === "function" ? bonus(given) : bonus);
+/** The notes for rolls with the numbers of their bonuses. The player adds no bonus of 0 or less. */
+export const notesWithNumbers = (notes, given) => notes.map(note => (note.value ? {...note, value: numberOf(note.value, given)} : note))
+	.filter(({kind, value}) => kind !== "bonus" || value > 0);
 
 /** What changes for some attacks. `of` is "melee" or "ranged" when the boost is for all attacks of this kind. */
 const rowOfBoost = ({attack, damage, ability, dice, type, on, words}, given) => ({
@@ -66,7 +69,7 @@ export function stateRows (values, given) {
 		if (armorClass) rows.push({kind: "armorClass", value: armorClass.base + armorClass.abilities.reduce((all, ab) => all + (given.mod?.[ab] || 0), 0)});
 		rows.push(...senses.map(({sense, feet}) => ({kind: "sense", names: [sense], feet})));
 		rows.push(...speeds.map(({mode, feet, times}) => ({kind: mode, feet, ...(times ? {times} : {})})));
-		rows.push(...notes.map(note => ({...note, kind: "note", roll: note.kind})));
+		rows.push(...notesWithNumbers(notes, given).map(note => ({...note, kind: "note", roll: note.kind})));
 		rows.push(...rules.flatMap(rule => rowsOfRule(rule, given)));
 	}
 	return rows;

@@ -2,7 +2,7 @@
 // backgrounds, feats, optional features and features of classes have the same fields.
 import {displayName, slug, lc} from "../../util.js";
 import {ruleNames, isWeapon} from "../items.js";
-import {EXPERTISE_FEATURES, matchesRule} from "../curated.js";
+import {EXPERTISE_FEATURES, matchesRuleOfOwner} from "../curated.js";
 import {fixedValues} from "../fixed-values.js";
 import {otherLanguages} from "../other-languages.js";
 import {textProficiencies} from "../text-proficiencies.js";
@@ -111,8 +111,8 @@ export class Grants {
 		});
 		if (fields.expertise?.length) return;
 		for (const name of expertise) this.proficiencies.addExpertise(name);
-		const about = {name: ent.name, cls: lc(cls?.name), ruleset: this.rules.ruleset, origin: "class"};
-		const isInTable = EXPERTISE_FEATURES.some(rule => matchesRule(rule, about));
+		const about = {name: ent.name, cls: lc(cls?.name), ruleset: this.rules.ruleset, origin: "class", feature: {ref: ent}};
+		const isInTable = EXPERTISE_FEATURES.some(rule => matchesRuleOfOwner(rule, about));
 		if (anyExpertise && !isInTable) this.proficiencies.expertise.push({count: anyExpertise, origin});
 	}
 

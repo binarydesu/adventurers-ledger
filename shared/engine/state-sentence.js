@@ -4,13 +4,18 @@ import {sentenceValues} from "./sentence-values.js";
 import {pickedValues} from "./state-picks.js";
 import {criticalRuleOf} from "./text-criticals.js";
 import {DEPENDS, GRANTING, NEXT_PART, isAboutOthers, withYou} from "./state-words.js";
+import {concentrationBonus} from "./text-concentration.js";
 import {advantageOf} from "./text-rolls.js";
 import {weaponAbility} from "./weapon-ability.js";
 import {lc} from "../util.js";
 
 /** "You gain a bonus to damage rolls against the cursed target. The bonus equals your proficiency bonus." is one value. */
-const BONUS_EQUALS = /\b(you gain a bonus to [^.]{3,80})\. The bonus equals (your [^.]{3,60})\./gi;
-export const inOneSentence = text => text.replace(BONUS_EQUALS, "$1 equal to $2.");
+const BONUS_EQUALS = /\b(you gain a bonus to [^.]{3,120})\. The bonus equals (your [^.]{3,60})\./gi;
+/** "You gain a +1 bonus to AC, as your skin hardens. This bonus increases to +2 when you reach Ranger level 11." is one value too. */
+const LOOKS = "(?:,? as (?!long\\b|if\\b|though\\b)[^.]{3,120})?";
+const BONUS_GROWS = new RegExp(`\\b(you gain a \\+\\d bonus to (?:your )?(?:AC|Armor Class))${LOOKS}\\. `
+	+ "This bonus increases to (\\+\\d) when you reach ([a-z' -]{3,30}) level (\\d+)\\.", "gi");
+export const inOneSentence = text => text.replace(BONUS_EQUALS, "$1 equal to $2.").replace(BONUS_GROWS, "$1, or $2 at $3 level $4.");
 
 const THE_TARGET = "(?:the|your) (?:[a-z]+ )?(?:target|creature|foe|enemy|quarry)";
 /** What counts only against the target of the state. The player switches the state off for another target. */
@@ -71,6 +76,8 @@ export function readSentence (text, readMore) {
 	if (attackBoost) return {values: {rules: [{attackBoost}]}, options: null};
 	const critical = criticalRuleOf(text); // "When you score a critical hit, ..." depends on nothing else
 	if (critical) return {values: {rules: [critical]}, options: null};
+	const note = concentrationBonus(text);
+	if (note) return {values: {notes: [note]}, options: null};
 	if (DEPENDS.test(text)) return null;
 	const options = pickedValues(text);
 	if (options) return {values: null, options};

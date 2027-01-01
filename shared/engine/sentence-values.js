@@ -28,10 +28,12 @@ const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
-const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons)(?: that aren't silvered)?)$/i;
-const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage (?:from|of|dealt by) spells$/i;
+const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons)(?: that aren't silvered)?|falling)$/i;
+const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage of spells$/i;
+const DAMAGE_FROM = "(?:from|dealt by|caused by|(?:that )?you take from)";
 /** "resistance to nonmagical damage", "resistance to all damage dealt by ranged weapon attacks": the sheet shows the words. */
-const RESISTS_SOME = /^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all )?damage (?:from|dealt by) (ranged weapon attacks|nonmagical weapons|other creatures))$/i;
+const RESISTS_SOME = new RegExp(`^you (?:have|gain) resistance (?:to|against) (?:(nonmagical damage)|(?:all |any |the )*damage ${DAMAGE_FROM} `
+	+ "(ranged weapon attacks|weapon attacks|opportunity attacks|nonmagical weapons|other creatures|spells|traps|falling))$", "i");
 const CANNOT_BE = /^you (?:can['’]t|cannot|can not) be (?!.* by )([a-z, ]{1,60})$/i;
 const LIMITED_IMMUNITY = /^you (?:are immune|(?:have|gain) immunity) to ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons))$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;

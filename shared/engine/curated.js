@@ -400,6 +400,12 @@ export function matchesRule (rule, {name, cls, ruleset, origin}) {
 	return true;
 }
 
+/** The same for `named` of namedFeatures. A rule for a class also counts for another class that has the same feature. */
+export function matchesRuleOfOwner (rule, named) {
+	const owner = named.origin === "class" && named.feature?.ref?.className;
+	return matchesRule(rule, named) || Boolean(owner && matchesRule(rule, {...named, cls: String(owner).toLowerCase()}));
+}
+
 /**
  * Tasha's Cauldron of Everything optional class features that replace a standard feature. The book
  * says so in a line that the 5etools data does not keep. Key: "name|source" of the optional feature.

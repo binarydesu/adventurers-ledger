@@ -1,6 +1,6 @@
 // The sheet: the values of a character, from what `evaluate.js` has collected from species, class levels, feats and items.
 // Each module of this folder computes one part from the facts.
-import {stateRows} from "../state-values.js";
+import {notesWithNumbers, stateRows} from "../state-values.js";
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
 import {buildCounters} from "../counters.js";
@@ -18,6 +18,7 @@ import {armorClass} from "./armor-class.js";
 import {attackRows, attacksWithLimit} from "./attacks.js";
 import {deathSave, initiativeRoll, passiveValues, savingThrows, skillChecks} from "./checks.js";
 import {coverOf} from "./cover.js";
+import {givenFor} from "./given.js";
 import {factsInForm, formFields} from "./form.js";
 import {heldScrolls} from "./held-scrolls.js";
 import {attunement, inventoryRows} from "./inventory.js";
@@ -148,28 +149,33 @@ function proficiencyLists ({prof}) {
 /** The targets of an effect that the attacks of a form need, because the stat block has their numbers. */
 const FORM_TARGETS = ["attack"];
 
-function effectFields ({char, activeEffects, spellEffects, rollMods, withoutEffect, rollNotes, mod, pb, attunedCount}) {
+function effectFields (facts) {
+	const {char, activeEffects, spellEffects, rollMods, withoutEffect, rollNotes} = facts;
+	const given = givenFor(facts);
+	const notes = notesWithNumbers(rollNotes, given);
 	const own = Array.isArray(char.effects) ? char.effects : [];
 	return {
 		effects: own.map(e => ({...e, on: activeEffects.includes(e)})),
-		spellEffects: spellEffects.map(({values, ...one}) => ({...one, gives: stateRows(values, {mod, pb, attuned: attunedCount})})),
+		spellEffects: spellEffects.map(({values, ...one}) => ({...one, gives: stateRows(values, given)})),
 		// The own values have these numbers already.
 		effectBonus: Object.fromEntries(FORM_TARGETS.map(target => [target, sum(effectValues(activeEffects, target))])),
 		rollMods,
 		// Only a character with such a condition or such armor has the field.
 		...(withoutEffect.length ? {withoutEffect} : {}),
 		// Only a character with such a feature has the field.
-		...(rollNotes.length ? {rollNotes} : {}),
+		...(notes.length ? {rollNotes: notes} : {}),
 	};
 }
 
 /** The switches for the states of the character. Only a character with one has the field. */
-function stateFields ({states, mod, pb, attunedCount}, resources) {
+function stateFields (facts, resources) {
+	const {states} = facts;
 	if (!states.length) return {};
+	const given = givenFor(facts);
 	return {states: states.map(({values, options, ...one}) => ({
 		...one,
 		options: options.map(({value, label}) => ({value, label})),
-		gives: stateRows(values, {mod, pb, attuned: attunedCount}),
+		gives: stateRows(values, given),
 		changes: values.flatMap(more => more.changes || []),
 		cost: stateCost(one, resources),
 	}))};

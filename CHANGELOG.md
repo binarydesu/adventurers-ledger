@@ -4,6 +4,8 @@
 
 **New**
 
+- Sheet: many more features from homebrew and partner content have a counter for their uses, because the app knows more wordings, such as "once per long rest, you can …" or "you may use this ability twice between rests". Dice and points with a name of their own have a counter too. More uses at a higher level count. If a text is not clear, there is still no counter.
+- Sheet: a resistance to damage from one source, such as traps or falling, is in the list of resistances. A bonus to keep the concentration on a spell is in the notes for rolls, with its number. A bonus to the armor class that grows with the level has the right number. A class that has "Scholar" from the wizard picks its Expertise.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".

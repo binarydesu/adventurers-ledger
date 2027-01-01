@@ -190,3 +190,16 @@ both("advantage that counts only while something is so is a note", ruleset => {
 	const bag = {name: "Bag", entries: ["You gain a +1 bonus to Dexterity ({@skill Sleight of Hand}) checks made while wearing this bag."]};
 	assert.equal(sheetOf(ruleset, {items: [bag]}).rollNotes, undefined, "a number that counts is no note too");
 });
+
+both("a resistance to damage from one source is on the sheet with its words", ruleset => {
+	const resistOf = (...entries) => sheetOf(ruleset, {species: {entries: [block("Moss Coat", ...entries)]}}).resist;
+	for (const [text, words] of [
+		["You have resistance to the damage dealt by traps.", "damage from traps"],
+		["You have {@variantrule Resistance|XPHB} to Bludgeoning damage from falling.", "bludgeoning from falling"],
+		["You have resistance to damage you take from falling.", "damage from falling"],
+		["You are resistant to damage from opportunity attacks.", "damage from opportunity attacks"],
+		["You have resistance to all damage from spells.", "damage from spells"],
+	]) assert.deepEqual(resistOf(text), [words], text);
+	assert.deepEqual(resistOf("You can use your reaction to gain resistance to the damage from that attack."), []);
+	assert.deepEqual(resistOf("For 1 minute, you have resistance to damage from spells."), []);
+});

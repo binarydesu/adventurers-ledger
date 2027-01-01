@@ -242,3 +242,30 @@ test("wings that grow for a time are a switch, in both rules", () => {
 	const wings = named("Wings", "As a bonus action, your small wings grow for 10 minutes. While your wings are grown, you have a fly speed equal to your speed.");
 	for (const ruleset of RULESETS) assert.deepEqual([{}, {"state-wings": "on"}].map(modes => sheet([wings], modes, {ruleset}).speed.fly), [undefined, 30]);
 });
+
+test("a bonus to armor class that grows with the class has the number of the level, in both rules", () => {
+	const bark = named("Bark", "As a bonus action, you grow bark for 1 minute, gaining the following benefits:",
+		{type: "entries", name: "Hard Skin", entries: ["You gain a +1 bonus to AC, as moss covers your arms. This bonus increases to +2 when you reach Keeper level 11."]});
+	for (const ruleset of RULESETS) {
+		const gain = level => sheet([bark], {"state-bark": "on"}, {ruleset, level}).ac.value - sheet([bark], {}, {ruleset, level}).ac.value;
+		assert.deepEqual([10, 11].map(gain), [1, 2], ruleset);
+	}
+	const limited = named("Bark", "For 1 minute, you gain a +1 bonus to AC as long as you stand still.");
+	assert.equal(sheet([limited]).states, undefined, "a condition is no description");
+});
+
+test("a bonus to keep the concentration is a note with its number, in both rules", () => {
+	const abilities = {method: "manual", base: {str: 10, dex: 10, con: 10, int: 16, wis: 8, cha: 10}};
+	const numbersOf = (ruleset, text, modes = {}) => (run({ruleset, features: [named("Calm", ...text)], char: {abilities, ...withPicks(modes)}}).sheet.rollNotes || [])
+		.map(({targets, kind, condition, value}) => [targets.join(), kind, condition, value]);
+	const note = value => [["save.con", "bonus", "to maintain concentration on a spell", value]];
+	const old = ability => `You gain a bonus to any Constitution saving throws you make to maintain {@status concentration} on a spell. The bonus equals your ${ability} modifier (minimum of +1).`;
+	const recent = "When you make a Constitution saving throw to maintain {@status Concentration|XPHB}, you can add your Intelligence modifier to the total.";
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(numbersOf(ruleset, [old("Intelligence")]), note(3));
+		assert.deepEqual(numbersOf(ruleset, [old("Wisdom")]), note(1));
+		assert.deepEqual(numbersOf(ruleset, [recent.replace("Intelligence", "Wisdom")]), [], "nobody adds a penalty");
+		const song = ["As a bonus action, you hum for 1 minute. While the hum is active, you gain the following benefits:", {type: "list", items: [recent]}];
+		assert.deepEqual([numbersOf(ruleset, song), numbersOf(ruleset, song, {"state-calm": "on"})], [[], note(3)]);
+	}
+});

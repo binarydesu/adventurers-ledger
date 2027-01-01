@@ -9,6 +9,7 @@ import {adjustRoll, d20Tags} from "../roll-mods.js";
 import {textProficiencies} from "../text-proficiencies.js";
 import {coverParts} from "./cover.js";
 import {abilityPart, orPrinted} from "./form.js";
+import {givenFor} from "./given.js";
 import {ruleFor} from "../rule-differences.js";
 
 const has = (effects, field) => effects.find(e => e.rule[field]);
@@ -28,9 +29,9 @@ const PHYSICAL = ["str", "dex", "con"];
 export const checkParts = facts => [...itemParts(facts.inventory, "bonusAbilityCheck"), ...facts.modifierParts("check"), ...facts.d20Parts];
 
 /** What the features and the texts add to saving throws: [{saves, part}]. `saves` are the abilities, or undefined for all. */
-function saveEffects ({mod, pb, totalLevel, attunedCount, effects}) {
-	const given = {mod, pb, totalLevel, attuned: attunedCount};
-	return effects.filter(e => e.rule.saveBonus).map(({rule, named: {name}}) => ({saves: rule.saves, part: part(name, rule.saveBonus(given))}));
+function saveEffects (facts) {
+	const given = givenFor(facts);
+	return facts.effects.filter(e => e.rule.saveBonus).map(({rule, named: {name}}) => ({saves: rule.saves, part: part(name, rule.saveBonus(given))}));
 }
 
 /** Each ability with a saving throw: {[ability]: {prof, total, parts, dice?}}. */

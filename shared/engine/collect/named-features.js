@@ -1,7 +1,7 @@
 // The features in the form that the tables of curated.js and the counters read: by name, origin and class. The features
 // are what `FeatureList` has, `modes` is the ModePicks of the character, and `classes` its ClassProgress.
 import {unarmoredMovement} from "../class-table.js";
-import {FLAT_EFFECTS, matchesRule} from "../curated.js";
+import {FLAT_EFFECTS, matchesRule, matchesRuleOfOwner} from "../curated.js";
 import {criticalRules} from "../text-criticals.js";
 import {gearRules} from "../text-gear.js";
 import {lc} from "../../util.js";
@@ -67,9 +67,7 @@ export function idleParts (features, modes, classes) {
  * the one for a class also for another class that has the same feature.
  */
 function isRuleFor (rule, named, ruleset) {
-	if (matchesRule(rule, {...named, ruleset})) return true;
-	const ownClass = named.origin === "class" && named.feature?.ref?.className;
-	if (ownClass && matchesRule(rule, {...named, ruleset, cls: lc(ownClass)})) return true;
+	if (matchesRuleOfOwner(rule, {...named, ruleset})) return true;
 	return rule.origin === "feat" && named.origin === "optionalfeature" && matchesRule(rule, {...named, ruleset, origin: "feat"});
 }
 

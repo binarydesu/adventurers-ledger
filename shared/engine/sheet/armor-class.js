@@ -6,6 +6,7 @@ import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propert
 import {sum} from "../numbers.js";
 import {coverParts} from "./cover.js";
 import {formArmor} from "./form.js";
+import {givenFor} from "./given.js";
 import {labeled, named as part, shownParts, totalOf} from "../parts.js";
 import {lc} from "../../util.js";
 import {ruleFor} from "../rule-differences.js";
@@ -98,6 +99,7 @@ function armorWarnings (gear, forbiddenBy, {prof, ruleset}) {
  */
 export function armorClass (facts) {
 	const {mod, effects, modifierParts} = facts;
+	const given = givenFor(facts);
 	const gear = wornGear(facts);
 	const {armor, shield} = gear;
 	// Some natural armor also counts beside worn armor, and some leaves worn armor without a benefit.
@@ -106,7 +108,7 @@ export function armorClass (facts) {
 
 	const always = [...gear.parts, ...modifierParts("ac"), ...coverParts(facts)];
 	const counts = effectCheck(facts, armor);
-	const bonusOf = ({ac = 0, acBonus}) => ac + (acBonus ? acBonus({mod, pb: facts.pb}) : 0);
+	const bonusOf = ({ac = 0, acBonus}) => ac + (acBonus ? acBonus(given) : 0);
 	const fromEffects = inArmor => effects.filter(({rule}) => counts(rule, inArmor)).map(({rule, named: {name}}) => part(name, bonusOf(rule)));
 	const withBonuses = (ways, inArmor) => ways.map(({label, value}) => {
 		const parts = [label === "unarmored" ? labeled(label, value) : part(label, value), ...always, ...fromEffects(inArmor)];

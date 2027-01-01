@@ -10,7 +10,7 @@ import {ABILITIES, SKILLS, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
 /** "your Charisma modifier (minimum of +1)" */
-const AMOUNT = `(?:your )?(proficiency(?: bonus)?|${ABILITY} modifier)( \\((?:a )?minimum (?:bonus )?of \\+?1\\))?`;
+export const AMOUNT = `(?:your )?(proficiency(?: bonus)?|${ABILITY} modifier)( \\((?:a )?minimum (?:bonus )?of \\+?1\\))?`;
 const INITIATIVE = "(?:your )?initiative(?: rolls?)?";
 const SAVES = `(?:all (?:of )?your |all |your )?((?:${ABILITY}(?:,? and |, )?)*) ?saving throws`;
 const ARMOR_CLASS = "(?:your )?(?:ac|armor class)";
@@ -29,7 +29,7 @@ const SPELL_DC = "(?:the |your )?(?:spell )?sav(?:e|ing throw) dcs?(?: of your s
 const abilityOf = word => ABILITIES.find(ability => word.startsWith(ability));
 
 /** What "your proficiency bonus" or "your Wisdom modifier" is for a character: a function for a rule. */
-function amountOf (words, minimum) {
+export function amountOf (words, minimum) {
 	const least = minimum ? 1 : -Infinity;
 	const ability = abilityOf(words);
 	return ability ? c => Math.max(least, c.mod[ability]) : c => c.pb;
@@ -83,6 +83,11 @@ const FORMS = [
 		([amount, minimum, names]) => saveRule(names, amountOf(amount, minimum)),
 	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS), ([bonus]) => ({ac: Number(bonus)})],
+	// One sentence from two, see `inOneSentence` in state-sentence.js
+	[
+		form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS, ", or \\+(\\d+) at ([a-z' -]{3,30}) level (\\d+)"),
+		([bonus, more, className, level]) => ({acBonus: c => Number(c.levelOf(className) >= Number(level) ? more : bonus)}),
+	],
 	[
 		form("you (?:gain|have) a bonus to ", ARMOR_CLASS, " equal to ", AMOUNT),
 		([amount, minimum]) => ({acBonus: amountOf(amount, minimum)}),
