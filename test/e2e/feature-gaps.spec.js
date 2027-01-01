@@ -2,6 +2,7 @@
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, page, pickFromList, saved, send, startBuilder} from "../helpers/flows.mjs";
+import {openNumbers} from "../helpers/phone-pages.mjs";
 
 flow({hero: true});
 
@@ -84,7 +85,7 @@ test("why: the attacks, the skills and the death saves name their parts", async 
 		abilities: {method: "manual", base: {str: 16, dex: 12, con: 14, int: 8, wis: 10, cha: 10}},
 		state: {...newCharacter().state, exhaustion: 2},
 	}));
-	await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+	await openNumbers(page);
 	const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 	const row = name => numbers.locator(".number-list > li", {hasText: name}).first();
 	await expect(row("Longsword")).toContainText("Strength +3");

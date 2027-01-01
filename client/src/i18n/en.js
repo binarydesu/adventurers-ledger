@@ -1379,8 +1379,6 @@ export default {
 	"states.vulnerable": "vulnerable to {names}",
 	"states.conditionImmune": "cannot be {names}",
 	"states.skills": "proficient in {names}",
-	"why.open": "Why?",
-	"why.openLabel": "Why? Where the numbers come from",
 	"why.untrained": "no training: disadvantage on rolls with Strength and Dexterity",
 	"why.title": "Where the numbers come from",
 	"why.help": "Each value with its parts, and each roll with what gives advantage or disadvantage.",

@@ -3,6 +3,7 @@
 import {expect, test} from "@playwright/test";
 import {newCharacter} from "../../shared/character.js";
 import {addHomebrew, flow, importCharacter, noSideScrollNow, page, saved} from "../helpers/flows.mjs";
+import {openNumbers} from "../helpers/phone-pages.mjs";
 
 flow();
 
@@ -59,7 +60,7 @@ for (const ruleset of RULESETS) {
 		else await expect(page.getByTestId("form-hp-box")).toContainText("/ 34");
 		await noSideScrollNow();
 		await shoot(`form-phone-${ruleset}`);
-		await page.getByRole("button", {name: "Why? Where the numbers come from"}).click();
+		await openNumbers(page);
 		const numbers = page.getByRole("dialog", {name: "Where the numbers come from"});
 		await expect(numbers).toContainText("Mock Bear 11, Bark Hide +2");
 		await expect(numbers).toContainText("Strength (Mock Bear) +4");
