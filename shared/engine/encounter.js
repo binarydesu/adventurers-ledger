@@ -18,6 +18,9 @@ export function xpTable (tables) {
 	return cr => (cr == null ? null : map.get(String(cr)) ?? null);
 }
 
+/** The experience points of one monster: its own ones when the data has them, else those of its challenge rating. */
+export const monsterXp = (m, xpOf) => m.xp ?? xpOf(m.cr);
+
 /** The factor of the 2014 rules for a number of monsters. A small group counts one step up, a large group one step down. */
 export function groupFactor (tables, count, characters) {
 	const table = tables?.multipliers;
@@ -55,14 +58,14 @@ export function benchmark (levels, monsters) {
 }
 
 /**
- * How hard the fight is. `levels` are the levels of the characters, `monsters` are [{key, cr, count, legendary?}].
+ * How hard the fight is. `levels` are the levels of the characters, `monsters` are [{key, cr, count, legendary?, xp?}].
  * Returns {count, xp, each, adjusted, factor, budgets, rating, benchmark, unknown, hints}. `rating` is a difficulty,
  * "trivial" (2014, below the lowest), "over" (2024, above the highest) or null.
  */
 export function assess ({levels, monsters, ruleset, tables}) {
 	const xpOf = xpTable(tables);
 	const count = sum(monsters.map(m => m.count));
-	const xp = sum(monsters.map(m => (xpOf(m.cr) ?? 0) * m.count));
+	const xp = sum(monsters.map(m => (monsterXp(m, xpOf) ?? 0) * m.count));
 	const factor = ruleFor(ruleset, "crowdsCountMore") ? groupFactor(tables, count, levels.length) : 1;
 	const adjusted = Math.round(xp * factor);
 	const limits = tables?.xp ? budgets(tables, ruleset, levels) : null;
@@ -75,7 +78,7 @@ export function assess ({levels, monsters, ruleset, tables}) {
 		count, xp, adjusted, factor, budgets: limits, rating,
 		each: levels.length ? Math.floor(xp / levels.length) : 0,
 		benchmark: benchmark(levels, monsters),
-		unknown: sum(monsters.filter(m => m.cr == null).map(m => m.count)),
+		unknown: sum(monsters.filter(m => m.cr == null && m.xp == null).map(m => m.count)),
 		hints: hintsFor(levels, monsters, count),
 	};
 }
@@ -116,7 +119,7 @@ export const coreMonsters = (entries, {ruleset, bookOf}) => entries.filter(m => 
 export function suggestionPool (entries, {ruleset, yearOf, xpOf}) {
 	const best = new Map();
 	for (const m of entries) {
-		const xp = xpOf(m.cr);
+		const xp = monsterXp(m, xpOf);
 		if (!xp || m.cr === "0" || m.named) continue;
 		const name = m.name.toLowerCase();
 		const have = best.get(name);

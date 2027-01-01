@@ -44,7 +44,7 @@ function decodeDetails (detail, words) {
 
 /**
  * The answer of /api/data/monsters?list=1 as entries: {k, name, source, cr, crNum, type, sizes, hp, speed, numbers,
- * tags, places?, treasure?, named?, legendary?, rules?}.
+ * tags, places?, treasure?, named?, legendary?, rules?, xp?}. `xp` is there only when the monster has its own points.
  * The row format is described at monsterListRows (server/data/monster-stat.js). `speed` has only the ways to
  * move besides walking, so that formProblems can read it.
  */
@@ -52,7 +52,7 @@ export function decodeMonsterList (payload) {
 	const out = [];
 	for (const [i, row] of (Array.isArray(payload?.monsters) ? payload.monsters : []).entries()) {
 		if (!Array.isArray(row)) continue;
-		const [name, source, cr, sizes, type, hp, move, key, places, treasure, marks] = row;
+		const [name, source, cr, sizes, type, hp, move, key, places, treasure, marks, xp] = row;
 		if (!isText(name) || !name || !isText(source) || !source) continue;
 		out.push({
 			k: isText(key) ? key : entKey(name, source),
@@ -72,6 +72,7 @@ export function decodeMonsterList (payload) {
 			...(isText(marks) && marks.includes("l") ? {legendary: true} : {}),
 			...(isText(marks) && marks.includes("o") ? {rules: "2014"} : {}),
 			...(isText(marks) && marks.includes("w") ? {rules: "2024"} : {}),
+			...(Number.isFinite(xp) && xp >= 0 ? {xp} : {}),
 		});
 	}
 	return out;

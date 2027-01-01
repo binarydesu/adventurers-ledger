@@ -65,6 +65,7 @@ const FILES = {
 	fluffClasses: fluffOf("class"),
 	fluffSpells: fluffOf("spells"),
 	bestiary: loader => loader.loadIndexed("bestiary").catch(e => ({error: e})),
+	monsterTemplates: optional("bestiary/template.json"),
 	actions: optional("actions.json"),
 	loot: optional("loot.json"),
 	bookXdmg: optional("book/book-xdmg.json"),
@@ -141,9 +142,9 @@ const COPY_KEYS = new Map(Object.entries({
 }));
 
 /** The entries of a kind after their `_copy`. A homebrew entry keeps its mark and its source: a copy can bring the ones of its origin. */
-function withoutCopies (list, kind, warnings) {
+function withoutCopies (list, kind, warnings, creatures = null) {
 	const key = COPY_KEYS.get(kind) || nameSource;
-	return resolveCopies(list, key, key, warnings).map((e, i) => {
+	return resolveCopies(list, key, key, warnings, creatures).map((e, i) => {
 		const {_brew, source} = list[i];
 		return _brew && e !== list[i] ? {...e, _brew, source} : e;
 	});
@@ -295,11 +296,14 @@ function withTypeNames (features, brews) {
 // --- Monsters and tables: they are not in the bundle -------------------------------------------------------
 
 /** All monsters after their `_copy`, or the reason why there are none: {monsters, error}. */
-function readBestiary (files, homebrew) {
+function readBestiary (files, templateFile, homebrew) {
 	try {
 		if (files?.error) throw files.error;
 		const raw = [...files.flatMap(f => f.monster || []), ...homebrew.entries("monster")];
-		return {monsters: withoutCopies(raw, "monster", []), error: null};
+		// Official templates come last: homebrew cannot replace one.
+		const allTemplates = withoutCopies([...homebrew.entries("monsterTemplate"), ...templateFile?.monsterTemplate || []], "monsterTemplate", []);
+		const templates = new Map(allTemplates.map(t => [entKey(t.name, t.source), t]));
+		return {monsters: withoutCopies(raw, "monster", [], {templates}), error: null};
 	} catch (error) {
 		return {monsters: [], error};
 	}
@@ -386,7 +390,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, optio
 	logFindings(report, log);
 
 	// The bestiary is no part of the bundle, but its sources belong in the source list.
-	const bestiary = readBestiary(files.bestiary, homebrew);
+	const bestiary = readBestiary(files.bestiary, files.monsterTemplates, homebrew);
 	const {subclass, background, feat, optionalfeature, spell} = all;
 	const allSources = buildSources({
 		lists: {class: all.class, subclass, race: all.race.concat(all.subrace), background, feat, optionalfeature, spell, item: all.item.concat(all.baseitem)},
@@ -438,7 +442,7 @@ export async function buildCompendium (loader, brews = [], log = () => {}, optio
 	return {
 		bundle, json, gzip, etag, sources, monsterIndex, monsterStats,
 		// The monster browser gets this list in one request.
-		monsterList: precompressed(JSON.stringify(monsterListAnswer(monsterIndex, raws))),
+		monsterList: precompressed(JSON.stringify(monsterListAnswer(monsterIndex, raws, tables.xp))),
 		gameTables: precompressed(JSON.stringify({tables})),
 		// The image endpoint serves only pictures that the served data refers to.
 		imagePaths: [...new Set([...Object.values(images).flat(), ...imagePathsIn(lists), ...tokens])],

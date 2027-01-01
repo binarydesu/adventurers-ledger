@@ -554,7 +554,7 @@ test("effects and conditions: the numbers and rolls follow, a critical hit doubl
 	await picker.getByRole("button", {name: "Change Blessed"}).click();
 	const change = page.getByRole("dialog", {name: "Change the effect"});
 	await change.getByLabel("Change 2: bonus").fill("3");
-	await change.getByRole("button", {name: "Save"}).click();
+	await change.getByRole("button", {name: "Done"}).click();
 	await expect(ac).toHaveText(String(before + 3));
 	await panel.getByRole("button", {name: "+ Effect"}).click();
 	await picker.getByRole("button", {name: "Remove: Blessed"}).click();

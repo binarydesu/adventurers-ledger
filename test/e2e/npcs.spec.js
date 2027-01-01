@@ -74,7 +74,7 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await entry.getByRole("button", {name: "Change to an attack"}).click();
 	await expect(entry.getByLabel("Range (ft.)")).toHaveValue("30");
 
-	// A wrong field stops the save, and the message is at the field.
+	// A wrong field stops the save of a new NPC, and the message is at the field.
 	await form.getByLabel("Hit points", {exact: true}).fill("many");
 	await save.click();
 	await expect(form.locator(".field", {hasText: "Hit points"}).getByText("must be a whole number")).toBeVisible();
@@ -82,18 +82,31 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await form.getByLabel("Hit points", {exact: true}).fill("31");
 	await page.keyboard.press("Enter"); // Enter saves
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	// A new NPC is confirmed once. From now on it has no "Save", and a wrong field waits.
+	await expect(save).toHaveCount(0);
+	await form.getByLabel("Hit points", {exact: true}).fill("many");
+	await expect(form.getByRole("status").filter({hasText: "Not saved"})).toHaveText("Not saved: a field is wrong.");
+	await form.getByLabel("Hit points", {exact: true}).fill("31");
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 
-	// "Back", Escape and a reload do not lose a change.
-	await form.getByLabel("STR", {exact: true}).fill("19");
+	// "Back", Escape and a reload do not lose a change that is not saved.
+	await form.getByLabel("STR", {exact: true}).fill("x");
 	const question = page.getByRole("dialog", {name: "Discard the changes"});
 	await page.evaluate(() => window.history.back());
 	await question.getByRole("button", {name: "Cancel"}).click();
 	await expect(partyPage("Prepare")).toHaveAttribute("aria-current", "page");
-	await expect(form.getByLabel("STR", {exact: true})).toHaveValue("19");
+	await expect(form.getByLabel("STR", {exact: true})).toHaveValue("x");
 	await page.keyboard.press("Escape");
 	await expect(question).toBeVisible();
 	await page.keyboard.press("Escape");
 	await expect(question).toHaveCount(0);
+	await form.getByLabel("STR", {exact: true}).fill("19");
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	// "Undo changes" takes back all of them since the form opened, also the stored ones.
+	await form.getByRole("button", {name: "Undo changes"}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await expect(form.getByLabel("STR", {exact: true})).not.toHaveValue("19");
+	await expect(form.getByRole("button", {name: "Undo changes"})).toBeDisabled();
 
 	// A second tab saves first. Then this tab does not overwrite it, and can keep its own state as a new NPC.
 	const context = await browser.newContext({storageState: await page.context().storageState()});
@@ -101,10 +114,9 @@ test("NPCs: the DM copies a monster, changes the copy, and does not lose a chang
 	await other.goto(page.url());
 	await other.getByRole("region", {name: "NPCs", exact: true}).getByRole("button", {name: "Snik the Sly", exact: true}).click();
 	await other.locator(".modal--npc").getByLabel("Name", {exact: true}).fill("Snik the Second");
-	await other.locator(".modal--npc").getByRole("button", {name: "Save", exact: true}).click();
 	await expect(other.locator(".modal--npc").getByText("Saved", {exact: true})).toBeVisible();
 	await context.close();
-	await save.click();
+	await form.getByLabel("STR", {exact: true}).fill("20");
 	await expect(form.getByRole("alert")).toContainText("changed in another tab");
 	await form.getByRole("button", {name: "Save as a new NPC"}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
@@ -202,7 +214,6 @@ test("NPCs: an empty form computes its values, and the DM overwrites one and tak
 	await expect(stealth).toHaveValue("+1");
 	await form.getByRole("button", {name: "Stealth is overwritten. Compute it again"}).click();
 	await expect(stealth).toHaveValue("+11");
-	await form.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 	await page.keyboard.press("Escape");
 	await npcs.getByRole("button", {name: "Delete Vess"}).click();
@@ -365,7 +376,6 @@ test("NPCs: a sidekick gets a class, levels with old and new values, and keeps t
 	await expect(stat).toContainText("Lantern Bearer, level 4");
 	await expect(form.getByRole("button", {name: "Change the challenge rating"})).toHaveCount(0); // its level says how strong it is
 	await expect(form.getByLabel("Proficiency bonus", {exact: true})).toHaveValue("+2");
-	await form.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 	await page.keyboard.press("Escape");
 	await npcs.getByRole("button", {name: "Delete Tib"}).click();
@@ -497,7 +507,6 @@ test("NPCs: the page says when a sidekick is behind the party where it travels, 
 		await expect(hint).toHaveCount(0); // it does not travel with this party
 		await expect(form.getByLabel("Hint Harbor")).toBeChecked();
 		await form.getByLabel("Hint Hill").check();
-		await form.getByRole("button", {name: "Save", exact: true}).click();
 		await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 		await dm.keyboard.press("Escape");
 		await expect(hint).toContainText("Hint Hill has an average level of 2.");
@@ -599,7 +608,6 @@ test("NPCs: a spell goes into a text at the place of the cursor, and the stat bl
 	await expect(text).toHaveValue("Casts [Bolt] and [2d4] at will.\nOnce a day: [Lost Test Spell].");
 	await text.fill("Casts at will.");
 	await expect(stat.getByRole("button", {name: "Bolt"})).toHaveCount(0);
-	await form.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 	await page.keyboard.press("Escape");
 	await npcs.getByRole("button", {name: "Delete Vess"}).click();
@@ -837,7 +845,6 @@ test("NPCs in a fight: the DM plans one and runs it, and the player sees only wh
 	await expect(picture.locator(".token")).toHaveCount(0);
 	await picture.getByRole("button", {name: "Take it from a monster"}).click();
 	await use("Test Goblin");
-	await form.getByRole("button", {name: "Save", exact: true}).click();
 	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
 	await dm.keyboard.press("Escape");
 	await expect(npcs.locator("tr", {hasText: "Baron Vesper"})).toContainText("Players see: Masked guest");

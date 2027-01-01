@@ -2,13 +2,17 @@
 // Behaviour follows the reference implementation in 5etools (js/utils.js, DataUtil.generic.copyApplier),
 // MIT License, (c) TheGiddyLimit and contributors. Re-implemented here without 5etools runtime dependencies.
 
-import {deepClone} from "../../shared/util.js";
+import {deepClone, entKey} from "../../shared/util.js";
+import {CREATURE_MODS, fillVariables} from "./copy-creature.js";
 
 // Properties that are only inherited when explicitly listed in `_preserve`.
 const PRESERVE_ONLY = new Set([
 	"page", "otherSources", "referenceSources", "srd", "srd52", "basicRules", "basicRules2024", "reprintedAs",
 	"hasFluff", "hasFluffImages", "hasToken", "tokenCredit", "tokenCustom", "foundryTokenScale", "altArt", "_versions",
 ]);
+
+/** What a creature also inherits only with `_preserve`. */
+const CREATURE_PRESERVE_ONLY = new Set(["legendaryGroup", "environment", "soundClip", "variant", "dragonCastingColor", "familiar"]);
 
 // Props targeted by the "*" wildcard (creature-centric in 5etools).
 const COPY_ENTRY_PROPS = ["action", "bonus", "reaction", "trait", "legendary", "mythic", "variant", "spellcasting",
@@ -292,7 +296,11 @@ const MODS = {
 		const target = getPath(copyTo, propPath);
 		if (!target || typeof target !== "object") return;
 		const apply = k => {
-			if (Object.hasOwn(target, k) && typeof target[k] === "number") target[k] += Number(modInfo.scalar) || 0;
+			if (!Object.hasOwn(target, k)) return;
+			const sum = Number(target[k]) + (Number(modInfo.scalar) || 0);
+			// The bonus of a save or a skill is a text, such as "+6".
+			if (typeof target[k] === "number") target[k] = sum;
+			else if (typeof target[k] === "string" && Number.isFinite(sum)) target[k] = sum >= 0 ? `+${sum}` : String(sum);
 		};
 		if (modInfo.prop === "*") Object.keys(target).forEach(apply);
 		else apply(modInfo.prop);
@@ -322,24 +330,48 @@ function applyModsForProp ({copyTo, modInfos, prop, warnings, label, untrusted})
 			if (modInfo === "remove" && propPath) deletePath(copyTo, propPath);
 			continue;
 		}
-		const fn = MODS[modInfo?.mode];
+		const fn = MODS[modInfo?.mode] || CREATURE_MODS[modInfo?.mode];
 		if (!fn) {
 			warnings?.push(`${label}: _mod "${modInfo?.mode}" not supported`);
 			continue;
 		}
 		try {
-			fn({copyTo, modInfo, propPath, untrusted});
+			const place = {at: () => getPath(copyTo, propPath), set: value => setPath(copyTo, propPath, value)};
+			fn({copyTo, modInfo, propPath, untrusted, ...place, mapTexts: walkStrings});
 		} catch (e) {
 			warnings?.push(`${label}: _mod "${modInfo.mode}" failed (${e.message})`);
 		}
 	}
 }
 
+/** The templates that a `_copy` names, such as "Skeleton" of the DMG: {applied, missing}. `missing` has the names without a template. */
+function templatesOf (meta, templates) {
+	const named = asArray(meta._templates ?? []).filter(t => t && typeof t === "object");
+	const applied = [];
+	const missing = [];
+	for (const {name, source} of named) {
+		const found = templates?.get(entKey(name, source))?.apply;
+		if (found) applied.push(deepClone(found));
+		else missing.push(`${name}|${source}`);
+	}
+	return {applied, missing};
+}
+
+/** All `_mod` of a copy by property: first its own, then the ones of its templates. "*" and "_" come last. */
+function modsOf (meta, applied) {
+	const all = new Map();
+	for (const mods of [meta._mod, ...applied.map(t => t._mod)]) {
+		for (const [prop, infos] of Object.entries(mods || {})) all.set(prop, [...all.get(prop) || [], ...asArray(infos)]);
+	}
+	const isLast = prop => (prop === "*" || prop === "_" ? 1 : 0);
+	return [...all].sort(([a], [b]) => isLast(a) - isLast(b));
+}
+
 /**
- * Apply a `_copy` block: `copyTo` inherits from a deep copy of `copyFrom`.
- * Returns a new object; inputs are not mutated.
+ * Apply a `_copy` block: `copyTo` inherits from a deep copy of `copyFrom`. `creatures` is set for monsters: {templates}, with
+ * the key of each template -> template. Returns a new object; inputs are not mutated.
  */
-export function applyCopy (copyFrom, copyToIn, warnings) {
+export function applyCopy (copyFrom, copyToIn, warnings, creatures = null) {
 	const copyTo = deepClone(copyToIn);
 	const meta = copyTo._copy || {};
 	const preserve = meta._preserve || {};
@@ -355,20 +387,23 @@ export function applyCopy (copyFrom, copyToIn, warnings) {
 			continue;
 		}
 		if (copyTo[k] == null) {
-			if (PRESERVE_ONLY.has(k)) {
+			if (PRESERVE_ONLY.has(k) || (creatures && CREATURE_PRESERVE_ONLY.has(k))) {
 				if (preserve["*"] || preserve[k]) copyTo[k] = parent[k];
 			} else copyTo[k] = parent[k];
 		}
 	}
 
-	const found = [];
-	if (meta._mod) {
-		const entries = Object.entries(meta._mod).sort(([a], [b]) => (a === "*" || a === "_" ? 1 : 0) - (b === "*" || b === "_" ? 1 : 0));
-		for (const [prop, modInfos] of entries) {
-			if (prop === "*") COPY_ENTRY_PROPS.forEach(p => applyModsForProp({copyTo, modInfos, prop: p, warnings: found, label, untrusted}));
-			else if (prop === "_") applyModsForProp({copyTo, modInfos, prop: null, warnings: found, label, untrusted});
-			else applyModsForProp({copyTo, modInfos, prop, warnings: found, label, untrusted});
-		}
+	const {applied, missing} = templatesOf(meta, creatures?.templates);
+	for (const {_root} of applied) {
+		// What the copy itself says counts more than its template.
+		for (const [k, v] of Object.entries(_root || {})) if (!UNSAFE_SEGMENTS.has(k) && !Object.hasOwn(copyToIn, k)) copyTo[k] = v;
+	}
+
+	const found = missing.map(name => `${label}: template "${name}" not found`);
+	const mods = modsOf(meta, applied).map(([prop, infos]) => [prop, creatures ? walkStrings(infos, s => fillVariables(s, copyTo)) : infos]);
+	for (const [prop, modInfos] of mods) {
+		const props = prop === "*" ? COPY_ENTRY_PROPS : [prop === "_" ? null : prop];
+		props.forEach(p => applyModsForProp({copyTo, modInfos, prop: p, warnings: found, label, untrusted}));
 	}
 	// The data check reports the entry that is not complete (see shared/engine/data-check.js).
 	if (found.length) {
@@ -386,8 +421,9 @@ export function applyCopy (copyFrom, copyToIn, warnings) {
  * @param {object[]} list
  * @param {(ent: object) => string} identity   identity of an entity
  * @param {(copyMeta: object, ent: object) => string} copyIdentity identity of the `_copy` target
+ * @param {{templates: Map}} [creatures] for monsters, see `applyCopy`
  */
-export function resolveCopies (list, identity, copyIdentity, warnings) {
+export function resolveCopies (list, identity, copyIdentity, warnings, creatures = null) {
 	const byId = new Map();
 	list.forEach(ent => {
 		const id = identity(ent);
@@ -411,7 +447,7 @@ export function resolveCopies (list, identity, copyIdentity, warnings) {
 			warnings?.push(`_copy target not found for ${id}`);
 			out = {...ent, _copyIssue: `${ent._copy.name}|${ent._copy.source || ""}`.slice(0, 80)};
 			delete out._copy;
-		} else out = applyCopy(resolve(parentRaw), ent, warnings);
+		} else out = applyCopy(resolve(parentRaw), ent, warnings, creatures);
 		resolving.delete(id);
 		resolved.set(id, out);
 		return out;

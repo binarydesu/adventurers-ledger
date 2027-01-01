@@ -7,6 +7,8 @@ import {MOVES, isObj, moveValue, num, text} from "../../shared/monster-stat.js";
 
 export {STAT_LIMITS, buildMonsterStat, initiativeBonus, speedLine, speedNumbers} from "../../shared/monster-stat.js";
 
+const MAX_MONSTER_XP = 1e6;
+
 // --- The light list of the monster browser ------------------------------------------------------------
 
 /** "1/4" or "12". Anything else ("Unknown", "None", markup) counts as no CR. */
@@ -44,6 +46,12 @@ function placeWord (word) {
 }
 const placeWords = v => [...new Set(listWords(v).map(placeWord))];
 
+/** The own experience points of a monster, or null when those of its challenge rating count. */
+function ownXp (m, xpByCr) {
+	const table = m.xpFactor ? xpByCr.get(listCr(m.cr)) : null;
+	return num(m.xp, 0, MAX_MONSTER_XP) ?? num(table == null ? null : table * m.xpFactor, 0, MAX_MONSTER_XP);
+}
+
 /** "w" for a monster of the 2024 rules, "o" for one of the 2014 rules: by its mark, or because the list has a newer print. */
 function rulesMark (m, keys) {
 	if (m.edition) return m.edition === "2024" ? "w" : "o";
@@ -57,9 +65,11 @@ function rulesMark (m, keys) {
  *  movement besides walking (f fly, s swim, c climb, b burrow)] and, only when name and source do not give the
  * key of the stat block, the key. A monster that the encounter planner knows more about has four more values:
  * [key or null, places, kinds of treasure, marks (n a single person, l legendary actions,
- * o of the 2014 rules, w of the 2024 rules)].
+ * o of the 2014 rules, w of the 2024 rules)]. A monster with own experience points has them as one more value.
+ * `xpTable` has the pairs [CR, experience points] of the books.
  */
-export function monsterListRows (index) {
+export function monsterListRows (index, xpTable = null) {
+	const xpByCr = new Map(xpTable || []);
 	const rows = new Map();
 	const keys = new Set((index || []).map(m => m?.k));
 	for (const m of index || []) {
@@ -73,7 +83,9 @@ export function monsterListRows (index) {
 		const key = entKey(name, source) !== m.k ? String(m.k) : null;
 		const marks = `${m.named ? "n" : ""}${m.legendary ? "l" : ""}${rulesMark(m, keys)}`;
 		const more = [placeWords(m.places), listWords(m.treasure), marks];
-		if (more.some(v => v.length)) row.push(key, ...more);
+		const xp = ownXp(m, xpByCr);
+		if (xp != null) row.push(key, ...more, xp);
+		else if (more.some(v => v.length)) row.push(key, ...more);
 		else if (key) row.push(key);
 		rows.set(m.k, row); // a later entry with the same key replaces the first one, as in the stat blocks
 	}
@@ -188,8 +200,8 @@ export function monsterTags (m) {
  * A word is "group:word". So the list stays small, although many monsters share their words. `raws` maps the key of
  * a monster to its raw entry.
  */
-export function monsterListAnswer (index, raws) {
-	const monsters = monsterListRows(index);
+export function monsterListAnswer (index, raws, xpTable = null) {
+	const monsters = monsterListRows(index, xpTable);
 	const byKey = new Map((index || []).filter(isObj).map(m => [m.k, m]));
 	const tags = new Map(); // word -> its number
 	const details = monsters.map(row => {

@@ -3,6 +3,8 @@
 import {useId, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {Confirm} from "../ui.jsx";
+import {EditButtons} from "../EditSave.jsx";
+import {useRecordSave} from "../../lib/use-autosave.js";
 import {CLOCK_LIMITS} from "@shared/clocks.js";
 
 const STEPS = Array.from({length: CLOCK_LIMITS.maxSteps - CLOCK_LIMITS.minSteps + 1}, (_, i) => CLOCK_LIMITS.minSteps + i);
@@ -44,29 +46,54 @@ export function ClockRow ({clocks}) {
 	return <ul className="clock-row" aria-label={t("clocks.title")}>{visible.map(c => <li key={c.id}><ClockFace clock={c} /></li>)}</ul>;
 }
 
-function ClockForm ({initial, submitLabel, onSave, onCancel = null}) {
+function ClockFields ({id, draft, change, focus}) {
+	const t = useT();
+	return <>
+		<div className="field clock-form__name">
+			<label htmlFor={`${id}-name`}>{t("clocks.name")}</label>
+			<input id={`${id}-name`} type="text" autoComplete="off" autoFocus={focus} required maxLength={CLOCK_LIMITS.name}
+				placeholder={t("clocks.nameHint")} value={draft.name} onChange={e => change({name: e.target.value})} />
+		</div>
+		<div className="field">
+			<label htmlFor={`${id}-steps`}>{t("clocks.steps")}</label>
+			<select id={`${id}-steps`} value={draft.steps} onChange={e => change({steps: Number(e.target.value)}, 0)}>{STEPS.map(n => <option key={n}
+				value={n}>{n}</option>)}</select>
+		</div>
+	</>;
+}
+
+/** The form for a new clock. */
+function NewClockForm ({onSave}) {
 	const t = useT();
 	const id = useId();
-	const [draft, setDraft] = useState({name: initial.name, steps: initial.steps});
+	const [draft, setDraft] = useState(NEW);
 	const [busy, setBusy] = useState(false);
 	return <form className="clock-form" onSubmit={async e => {
 		e.preventDefault();
 		setBusy(true);
-		if (await onSave({name: draft.name.trim(), steps: draft.steps}) && !onCancel) setDraft(NEW);
+		if (await onSave({name: draft.name.trim(), steps: draft.steps})) setDraft(NEW);
 		setBusy(false);
 	}}>
-		<div className="field clock-form__name">
-			<label htmlFor={`${id}-name`}>{t("clocks.name")}</label>
-			<input id={`${id}-name`} type="text" autoComplete="off" autoFocus={Boolean(onCancel)} required maxLength={CLOCK_LIMITS.name}
-				placeholder={t("clocks.nameHint")} value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} />
-		</div>
-		<div className="field">
-			<label htmlFor={`${id}-steps`}>{t("clocks.steps")}</label>
-			<select id={`${id}-steps`} value={draft.steps} onChange={e => setDraft({...draft, steps: Number(e.target.value)})}>{STEPS.map(n => <option key={n}
-				value={n}>{n}</option>)}</select>
-		</div>
-		<button className="btn btn-sm" disabled={busy || !draft.name.trim()}>{submitLabel}</button>
-		{onCancel ? <button type="button" className="btn btn-sm" onClick={onCancel}>{t("common.cancel")}</button> : null}
+		<ClockFields id={id} draft={draft} change={part => setDraft(now => ({...now, ...part}))} />
+		<button className="btn btn-sm" disabled={busy || !draft.name.trim()}>{t("clocks.create")}</button>
+	</form>;
+}
+
+/** The form of a clock that exists. It saves each change by itself. */
+function ClockEditForm ({clock, clocks, onDone}) {
+	const t = useT();
+	const id = useId();
+	const {values, change, undo, canUndo, state, problem} = useRecordSave({
+		record: clock,
+		problemOf: (key, value) => (key === "name" && !value.trim() ? t("clocks.nameMissing") : null),
+		send: next => clocks.store({...next, name: next.name.trim()}),
+	});
+	return <form className="clock-form" onSubmit={e => {
+		e.preventDefault(); // saved already, so Enter closes
+		onDone();
+	}}>
+		<ClockFields id={id} draft={values} change={change} focus />
+		<EditButtons size="btn-sm" state={state} problem={problem} canUndo={canUndo} onUndo={undo} onDone={onDone} />
 	</form>;
 }
 
@@ -76,11 +103,7 @@ function ClockLine ({clock, clocks, onDelete}) {
 	const [editing, setEditing] = useState(false);
 	const {name} = clock;
 	if (editing) {
-		return <li className="clock-line"><ClockForm initial={clock} submitLabel={t("common.save")} onCancel={() => setEditing(false)} onSave={async fields => {
-			const saved = await clocks.save({...clock, ...fields});
-			if (saved) setEditing(false);
-			return saved;
-		}} /></li>;
+		return <li className="clock-line clock-line--edit"><ClockEditForm clock={clock} clocks={clocks} onDone={() => setEditing(false)} /></li>;
 	}
 	return <li className="clock-line">
 		<ClockFace clock={clock} />
@@ -117,7 +140,7 @@ export function Clocks ({clocks, isDm}) {
 			<p className="small muted clocks__intro">{t("clocks.introDm")}</p>
 			{list.length ? <ul className="clock-lines">{list.map(c => <ClockLine key={c.id} clock={c} clocks={clocks} onDelete={setConfirm} />)}</ul> : null}
 			{list.length < CLOCK_LIMITS.count
-				? <ClockForm initial={NEW} submitLabel={t("clocks.create")} onSave={clocks.add} />
+				? <NewClockForm onSave={clocks.add} />
 				: <p className="small muted">{t("clocks.max", {n: CLOCK_LIMITS.count})}</p>}
 		</div>
 		{confirm ? <Confirm message={t("common.confirmDelete", {name: confirm.name})} onNo={() => setConfirm(null)} onYes={() => {

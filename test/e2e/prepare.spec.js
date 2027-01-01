@@ -334,7 +334,7 @@ test("roll tables: the DM pastes a list, rolls in secret and shows the result", 
 	await expect(p.locator("main")).toContainText("Only the DM");
 	await expect(p.getByRole("region", {name: "Roll tables"})).toHaveCount(0);
 
-	// The other party of this DM has the table too. A change in another tab stops the first save, and the next one replaces it.
+	// The other party of this DM has the table too. A change in another tab stops the save, and the DM decides which state counts.
 	await dm.goto(`/#/party/${second.id}/prepare`);
 	await box.getByRole("button", {name: "Edit: Rumors"}).click();
 	await expect(results).toHaveValue("1-4 The well\n5-8 The well");
@@ -342,10 +342,11 @@ test("roll tables: the DM pastes a list, rolls in secret and shows the result", 
 	await call(dm, `/api/roll-tables/${table.id}`, {...table, name: "Gossip"}, "PUT");
 	await results.fill("3 wolves\n2 bears");
 	await expect(form).toContainText("This table rolls a d2. Each line counts once.");
-	await save.click();
 	await expect(form.getByRole("alert")).toContainText("changed in another tab");
 	await expect(box.locator(".rtab__name")).toHaveText("Gossip");
-	await save.click();
+	await form.getByRole("button", {name: "Replace with mine"}).click();
+	await expect(form.getByText("Saved", {exact: true})).toBeVisible();
+	await form.getByRole("button", {name: "Done"}).click();
 	await expect(form).toHaveCount(0);
 	await expect(box.locator(".rtab__name")).toHaveText("Rumors");
 	await expect(box.getByRole("button", {name: "Roll d2: Rumors"})).toBeVisible();

@@ -7,7 +7,10 @@ import {ENCOUNTER_LIMITS, monsterId, rowId} from "../../../../shared/encounter-p
  * NPC has its name and its rating of now. A deleted one has `deleted` and keeps the last ones.
  */
 export function withFacts (m, byKey, npcs) {
-	if (!m.npcId) return {...m, entry: byKey.get(m.key), legendary: byKey.get(m.key)?.legendary};
+	if (!m.npcId) {
+		const entry = byKey.get(m.key);
+		return {...m, entry, legendary: entry?.legendary, xp: entry?.xp};
+	}
 	const npc = npcs?.get(m.npcId);
 	return npc ? {...m, npc, name: npc.name, cr: npc.cr, legendary: npc.legendary} : {...m, deleted: Boolean(npcs)};
 }

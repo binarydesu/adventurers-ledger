@@ -5,7 +5,7 @@
 **New**
 
 - A guide with pictures shows the main functions (`docs/guide`). The README has new pictures of the static edition in night mode.
-
+- A change of something that exists saves itself: an own item, an own effect, an NPC, a roll table, a clock and a party note have no button "Save" for it. "Undo changes" takes the changes back, "Done" closes. A wrong value is not saved, and the form says why. Something new is confirmed once, as before.
 - Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.
 - Inventory: "Split" divides a stack, for example 10 rations into 2 x 5, and can put the part into a bag. "Combine" puts equal stacks in the same place together again. Weight, ammunition and the starting equipment stay right.
 - Inventory: a button beside the quantity uses up one piece, such as a ration. "Equipped" stands only at items where it makes a difference. With a mouse, the rows are lower.
@@ -153,6 +153,9 @@
 
 **Fixed**
 
+- Monsters: a monster that a book makes from another one with a template now has the changes of the template, as on 5etools. This counts for 187 official monsters, such as "Cat Skeleton", for both rules versions and for homebrew. Type, size, speed, senses, skills, resistances and actions were missing. An undead copy of a beast is no form for Wild Shape any more. Companions, forms and encounters that you saved get the correct values by themselves.
+- Encounter planner: a monster that has its own experience points in the book, such as the harmless Frog with 0, counts with them. Before, the planner took those of the challenge rating.
+- Monsters: changed spells, skills and saves of such copies are correct too. A copy does not take the environment of its original, if the book does not say so.
 - Static edition: on a phone or a tablet, the small button of the dice roller of the site no longer covers a part of "Next" in the builder.
 - The facts above the text of a species or a background write names with capital letters, such as "Arcana" and "Magic Initiate".
 - Languages: a species or background with a language that has no field in the data showed "Other", or gave no language at all. The builder and the sheet now show the name from its text, for example Vedalken for the Simic Hybrid. If the text does not name it, you can write the name. A character that chose "Other" before now has the name. This works for both rules versions, for partner content and for homebrew.
