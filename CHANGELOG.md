@@ -4,6 +4,8 @@
 
 **New**
 
+- A guide with pictures shows the main functions (`docs/guide`). The README has new pictures of the static edition in night mode.
+
 - Builder: some books have one weapon several times, once for each reload number, such as the tommybows of "Heliana's Guide to Monster Hunting". The starting equipment lists such a weapon once, and a second list beside it has the reload number. This works for homebrew too.
 - Inventory: "Split" divides a stack, for example 10 rations into 2 x 5, and can put the part into a bag. "Combine" puts equal stacks in the same place together again. Weight, ammunition and the starting equipment stay right.
 - Inventory: "Add item" starts with the search only. The list and the text show as soon as there is something to read. "Magic version of a common item" explains the magic variants, and offers only the items that fit.

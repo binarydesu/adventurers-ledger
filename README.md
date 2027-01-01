@@ -9,13 +9,17 @@ D&D 5e character builder, sheet and party tracker for the 2014 and 2024 rules, w
 
 It runs in the browser. The goal is that every page works well and looks right on a computer, a tablet and a phone, in all common browsers. [Tested versions](docs/FEATURES.md#what-version-1-promises) shows what the tests cover today. The app contains no game content. It reads all game data from a 5etools copy that you choose.
 
-**[Try the demo](https://binarydesu.github.io/adventurers-ledger/?demo#/c/demo-mara/sheet)** · **[Open the app](https://binarydesu.github.io/adventurers-ledger/)** · [Download](https://github.com/binarydesu/adventurers-ledger/releases/latest) · [All features](docs/FEATURES.md) · [Changes](CHANGELOG.md)
+**[Try the demo](https://binarydesu.github.io/adventurers-ledger/?demo#/c/demo-mara/sheet)** · **[Open the app](https://binarydesu.github.io/adventurers-ledger/)** · [Download](https://github.com/binarydesu/adventurers-ledger/releases/latest) · [Guide with pictures](docs/guide/README.md) · [All features](docs/FEATURES.md) · [Changes](CHANGELOG.md)
 
-| Builder | Party |
+| Builder | Sheet |
 |---|---|
-| ![The builder with its steps on the left, a list of classes with a description in the middle, and the live preview of the character on the right](docs/screenshots/1-builder.png) | ![The page of a party with two characters, their hit points, armor class, passive values, spell slots and resources](docs/screenshots/3-party-table.png) |
+| ![The builder with its steps on the left, the list of classes, and the preview of the character on the right](docs/screenshots/1-builder.png) | ![The sheet of a fighter with hit points, ability scores, skills and the list of actions](docs/screenshots/2-sheet.png) |
 
-The pictures show synthetic test data. The demo has the free rules (SRD) of 2014 and 2024, so it needs no 5etools copy. [NOTICE.md](NOTICE.md) names their license.
+| Party | Initiative |
+|---|---|
+| ![The page of a party with two characters and their values](docs/screenshots/3-party-table.png) | ![The initiative with monsters and characters](docs/screenshots/5-initiative.png) |
+
+The pictures show the static edition with the free rules (SRD 5.2, CC BY 4.0), see [NOTICE.md](NOTICE.md). The [guide](docs/guide/README.md) explains the functions with more pictures. The demo has the free rules of 2014 and 2024, so it needs no 5etools copy.
 
 ## Start
 

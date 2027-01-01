@@ -7,6 +7,7 @@
 | [hosted/README.md](hosted/README.md) | Hosted edition: first start, parties, backup, own copy |
 | [server/README.md](server/README.md) | Server edition: installation, settings, backup, updates |
 | [static/README.md](static/README.md) | Static edition: installation in a 5etools site |
+| [guide/README.md](guide/README.md) | The main functions with pictures |
 | [FEATURES.md](FEATURES.md) | All features, tested versions and the promises of version 1 |
 | [FOUNDRY.md](FOUNDRY.md) | Export to Foundry VTT and import from it |
 | Security: [hosted](hosted/SECURITY.md), [server](server/SECURITY.md), [static](static/SECURITY.md) | Threats, protections and limits of each edition |
