@@ -9,6 +9,8 @@ repository.
 ## Project
 
 - The project says openly how it uses AI. The history of the commits stays as it is.
+- The static edition, the page of a 5etools site, is the most important one. The hosted edition and the server edition are
+  extras ([ADR 0006](adr/0006-other-editions-are-extras.md)).
 - The static edition is a prototype until two real game evenings without lost data.
 - The hosted edition is a prototype until a test of its own. Version 1.0 does not wait for this test.
 - Free rules (SRD) under the license CC BY 4.0 may be in the repository, only for the demo of the hosted edition. All other

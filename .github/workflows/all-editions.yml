@@ -1,0 +1,35 @@
+name: All editions
+
+# All browser tests of the hosted edition and the server edition in all browsers, each night and by hand. The workflow "CI"
+# runs only a part of them. This is not a part of "CI", so a problem here stops no push and no deployment of the page. A
+# release needs a green run, see scripts/ci-is-green.sh.
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: all-editions-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browsers:
+    name: Browsers
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [hosted, server]
+        browser: [chromium, webkit, firefox]
+        include:
+          # Outside Chromium, the server edition runs the walks over all pages in the sizes of a phone and a tablet.
+          - {edition: server, browser: webkit, tests: phone}
+          - {edition: server, browser: firefox, tests: phone}
+    uses: ./.github/workflows/browser-tests.yml
+    with:
+      edition: ${{ matrix.edition }}
+      browser: ${{ matrix.browser }}
+      tests: ${{ matrix.tests || '' }}
+    secrets: inherit

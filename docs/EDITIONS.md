@@ -1,13 +1,13 @@
 # The three editions
 
-One repository builds all editions from the same code. A new feature of the rules, the sheet or the party page comes to
-all of them. The first part of this page helps you to choose an edition. The other parts are for a person who reads or
+One repository builds all editions from the same code. Most new features of the rules, the sheet and the party page
+come to all of them. The first part of this page helps you to choose an edition. The other parts are for a person who reads or
 changes the code: they show what the editions share, and what each one does in its own way.
 
 ## Which edition to take
 
-The first edition in this list gets new work first ([ADR 0005](adr/0005-static-edition-first.md)). All of them work after
-each change.
+The first edition in this list is the most important one. The other two are extras, and they get what comes with the same
+code ([ADR 0006](adr/0006-other-editions-are-extras.md)).
 
 - Take the **static edition** if you have a 5etools site and do not want to run a Ledger server.
 - Take the **hosted edition** if you want to start at once, or if you want one page for everybody.

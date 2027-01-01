@@ -40,7 +40,7 @@ For the server edition with hot reload, run `FIVETOOLS_DIR=/path/to/5etools npm 
 | The demo of the hosted edition | `client/demo`, `client/src/lib/demo.js`, the free rules in `scripts/srd`, tests in `test/unit/demo.test.js` and `test/hosted/demo.spec.js` |
 | The service worker of the hosted edition | `client/hosted-sw.js`, `scripts/hosted-sw.mjs`, tests in `test/hosted/offline.spec.js` |
 
-A change of a page, a rule or a route comes to all editions. Use the switches of `client/src/lib/edition.js` only where the editions must differ.
+The static edition comes first ([ADR 0006](docs/adr/0006-other-editions-are-extras.md)). A change of a page, a rule or a route comes to the other editions too when that needs no more work. Use the switches of `client/src/lib/edition.js` where the editions differ.
 
 ## Make a change
 
@@ -68,11 +68,11 @@ A change of a page, a rule or a route comes to all editions. Use the switches of
 
 The linter finds errors such as an unknown name, an unused import or a wrong hook. `eslint.config.mjs` has its rules. If a rule is wrong at one place, write a comment with the reason there. A function has at most 150 lines, and a line of code at most 160 characters. When the linter names a function, split it.
 
-For the browser tests, the files that your change touches are enough on your computer. The CI runs all of them, in all editions and browsers. Wait until it is green for your last commit.
+For the browser tests, the files that your change touches are enough on your computer. The CI runs all tests of the static edition in all browsers. Of the server edition it runs all tests in Chromium, without the walks over all pages on phones and tablets. Of the hosted edition it runs the start and the main functions. Wait until it is green for your last commit. The workflow "All editions" runs all tests of the other two editions each night. If you change something that only they have, start it by hand on your branch.
 
 The browser tests need `npx playwright install chromium` once.
 
-The CI also runs the hosted edition, the static edition and the phone tests of the server edition in WebKit and Firefox. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/helpers/phone-pages.mjs`.
+The CI runs the static edition in WebKit and Firefox too, and "All editions" does this with the hosted edition and the phone tests of the server edition. To do this on your computer, run `npx playwright install --with-deps webkit firefox` once, and then for example `PW_BROWSER=webkit npm run test:hosted`. A test that needs a function of Chromium says so with `onlyChromium` from `test/helpers/phone-pages.mjs`.
 
 The computers of GitHub are slower than yours. Run a new browser test many times under load before you push it, for example `npm run test:hosted -- -g "name of the test" --repeat-each 10 --workers 4`. A test that fails one time in ten waits for the wrong thing: wait for what the user sees or for the saved value, not for a time.
 

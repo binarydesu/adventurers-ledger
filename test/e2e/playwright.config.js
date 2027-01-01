@@ -12,7 +12,7 @@ export default defineConfig({
 	outputDir: "../../test-results/e2e",
 	use: {
 		baseURL: `http://127.0.0.1:${PORT}`,
-		// PW_BROWSER=webkit or firefox. The CI runs the hosted edition and all phone walks in these too.
+		// PW_BROWSER=webkit or firefox. The workflow "All editions" runs the phone walks in these too.
 		browserName: process.env.PW_BROWSER || "chromium",
 		channel: process.env.PW_CHANNEL || undefined,
 		screenshot: "only-on-failure",

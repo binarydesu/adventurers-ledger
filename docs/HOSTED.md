@@ -401,7 +401,7 @@ The edition has no pages for accounts, users and administration.
 
 | Workflow | What it does |
 |---|---|
-| `.github/workflows/ci.yml` | Runs all tests. For the branch `main`, it then gives the tested folder to `pages.yml`. |
+| `.github/workflows/ci.yml` | Runs the tests. For the branch `main`, it then gives the tested folder to `pages.yml`. |
 | `.github/workflows/pages.yml` | Puts the folder on GitHub Pages |
 | `.github/workflows/test-page.yml` | Puts a branch into the folder `test/` beside the real page |
 

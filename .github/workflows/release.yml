@@ -45,8 +45,8 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      # The browser tests and the test of the Docker image run only in ci.yml. The newest run of this commit counts.
-      - name: Check that the CI of this commit is green
+      # The browser tests and the test of the Docker image do not run here. The newest runs for this commit count.
+      - name: Check that the tests of this commit are green
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci-is-green.sh
