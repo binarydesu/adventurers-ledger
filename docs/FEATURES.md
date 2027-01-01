@@ -27,7 +27,8 @@ All editions have the features on this page. What only one edition has is in its
 - Allowed sources for each character without a party: all, only some, or all except some. The list has a search and filters for the kind of source and the rules version.
 - Starting equipment with item groups, such as your druidic focus, arcane focus or holy symbol.
 - Name generator and backstory generator from the tables of your data.
-- A character editor in pixel art for the picture, a crest editor, or an own picture.
+- A character editor in pixel art and a crest editor for the picture, in the hosted edition and the server edition.
+- An own picture for each character. In a 5etools site, a character without one shows the initials of its name, and a drawing from another edition stays.
 - A window compares species, variants, classes, subclasses, feats and other options side by side.
 - Species that you build from a list of traits, as in some homebrew books. One button takes the usual traits.
 - A part "From your DM" for boons, transformations, bonus feats and other options that no class gives.

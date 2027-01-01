@@ -15,6 +15,7 @@
 - Builder: a pick between skills, tools and languages has two steps. First choose the type, then the entry. A type that a pick does not offer is not in the list, and the title names only the types that it offers.
 - Builder: long lists of background features, subclasses and species variants have search and filters, as the list of feats has. The list of background features names the feature and its background.
 - Builder: a tool that you choose in a pick with skills or languages shows what you can do with it.
+- Static edition: the window for the picture has no character editor and no crest editor any more. Upload an own picture. Without one, a character shows the initials of its name on a color. A drawing that you made before stays until an own picture covers it. The hosted and the server edition keep the editors.
 - Sheet: the long jump stands below the speed. The speed has an information mark, as the hit points have, because a click on it opens a window and rolls no dice.
 - Sheet: the help for the hit points opens over the page. The row of the values keeps its height.
 - Critical hits: a party can play another rule for the damage. For 1d8+4, the standard rules give 2d8+4, "Perkins crits" give 8+1d8+4, and "Crits double everything" give (1d8+4) × 2. The DM chooses the rule in the settings of the party, and it counts for all characters and for the monsters. A character without a party has its own choice in the tab "Modifiers". Nothing changes without a choice.

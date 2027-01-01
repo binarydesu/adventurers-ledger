@@ -386,6 +386,7 @@ html.night .chips--one > .chip:not(.on, .chip--granted):not(:hover, :focus-visib
 .card { border: 1px solid var(--c-border); border-radius: 4px; background: var(--c-bg); display: flex; gap: 10px; padding: 8px; position: relative; }
 .card__portrait { width: 64px; height: 64px; border-radius: 4px; background: var(--c-bg-alt); flex-shrink: 0; object-fit: cover; display: flex; align-items: center; justify-content: center; font-family: var(--font-name); font-size: 28px; color: var(--c-name); border: 1px solid var(--c-border); }
 .card__portrait.crest { display: block; background: none; border: 0; border-radius: 0; }
+.card__portrait.initials { display: block; }
 /* The labels and buttons are at the bottom edge, so that they are on one line in a row of cards. */
 .card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .card__name { display: block; font-family: var(--font-name); font-variant: small-caps; font-size: 18px; color: var(--c-name); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

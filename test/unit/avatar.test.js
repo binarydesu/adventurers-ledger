@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {AVATAR_COLORS, AVATAR_GROUPS, AVATAR_NAMES, AVATAR_PARTS, avatarFor, cleanAvatar, hiddenParts, pictureKind, shuffleAvatar} from "../../shared/avatar.js";
+import {AVATAR_COLORS, AVATAR_GROUPS, AVATAR_NAMES, AVATAR_PARTS, avatarFor, cleanAvatar, hiddenParts, initialsOf, pictureKind, shuffleAvatar} from "../../shared/avatar.js";
 import {AVATAR_PALETTE, GHOST, SIZE, drawAvatar, drawPart, partView} from "../../client/src/lib/avatar-art.js";
 import {newCharacter, validateCharacter} from "../../shared/character.js";
 import en from "../../client/src/i18n/en.js";
@@ -92,4 +92,25 @@ test("picture: the choice of the player counts, and an old crest stays", () => {
 	const c = validateCharacter({...newCharacter({name: "A"}), avatar: {hat: "crown", bad: 1}, picture: "nope"});
 	assert.deepEqual([c.avatar, c.picture], [{hat: "crown"}, null]);
 	assert.equal(validateCharacter({...c, picture: "crest"}).picture, "crest");
+});
+
+test("picture: without drawings by default, only a drawing that the player made stays", () => {
+	const kind = char => pictureKind(char, {automatic: "initials"});
+	assert.equal(kind({}), "initials");
+	assert.equal(kind({picture: "portrait", portrait: false}), "initials", "the uploaded picture is gone");
+	assert.equal(kind({picture: "initials"}), "initials", "not a kind that a character stores");
+	assert.equal(kind({avatar: {hat: "crown"}}), "avatar");
+	assert.equal(kind({picture: "avatar"}), "avatar");
+	assert.equal(kind({crest: {figure: "owl"}}), "crest");
+	assert.equal(kind({picture: "crest"}), "crest");
+	assert.equal(kind({crest: {figure: "owl"}, portrait: true}), "portrait");
+});
+
+test("picture: the initials are the first letters of the first and the last word of the name", () => {
+	assert.equal(initialsOf("ada"), "A");
+	assert.equal(initialsOf("Ada of the Lake"), "AL");
+	assert.equal(initialsOf("  Jean-Luc  Picard "), "JP");
+	assert.equal(initialsOf('Bo "the Bear" (2)'), "B2");
+	assert.equal(initialsOf("Élodie ßen"), "ÉS");
+	for (const name of ["", "  ", "?!", null, undefined, "\u0000\u202e"]) assert.equal(initialsOf(name), "?");
 });

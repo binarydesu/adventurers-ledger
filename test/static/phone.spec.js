@@ -34,7 +34,7 @@ for (const width of WIDTHS) {
 		const {page, check, done} = await openPhone(browser, width);
 		await page.goto("/ledger.html");
 		await expect(page.getByText("No characters yet.")).toBeVisible();
-		await walkDialogs(page, check, "/ledger.html");
+		await walkDialogs(page, check, "/ledger.html", {editors: false});
 		// The lists of the Bestiary of the site, with a long name and with each of the notes.
 		await page.evaluate(() => StorageUtil.pSet("sublist_bestiary.html", {name: "Bartholomew-Maximilian von und zu Hohenstauffenberg-Lichtenfels", items: [
 			{h: "test%20goblin_tst", c: 40, customHashId: "x"}, {h: "donaudampfschifffahrtsgesellschaftskapitaen%20ghost_xyz", c: 1},
