@@ -57,7 +57,7 @@ jobs:
   # in the sizes of a phone and a tablet. The hosted edition shows that it starts and keeps characters. The workflow
   # "All editions" runs the rest each night. No job waits for another one, so a run takes as long as its slowest job.
   browsers:
-    name: Browsers
+    name: Browser tests (${{ matrix.edition }}, ${{ matrix.browser }})
     if: ${{ !inputs.repeat }}
     strategy:
       fail-fast: false

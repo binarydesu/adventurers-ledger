@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   browsers:
-    name: Browsers
+    name: Browser tests (${{ matrix.edition }}, ${{ matrix.browser }})
     strategy:
       fail-fast: false
       matrix:

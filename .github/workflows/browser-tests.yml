@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   browser:
-    name: ${{ inputs.edition }}, ${{ inputs.browser }}
+    name: Run
     runs-on: ubuntu-latest
     env:
       PW_BROWSER: ${{ inputs.browser }}
