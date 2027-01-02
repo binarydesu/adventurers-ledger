@@ -5,6 +5,7 @@ import {fixtureIndex, seededRand} from "../helpers/helpers.mjs";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {fill, fitsCaps} from "../../shared/engine/decisions.js";
 import {meleeOnlyMastery} from "../../shared/engine/items.js";
+import {masteriesIn} from "../../shared/engine/weapon-mastery.js";
 import {classFeatureId, parseClassFeatureRef} from "../../shared/engine/data-index.js";
 import {newCharacter} from "../../shared/character.js";
 
@@ -89,4 +90,27 @@ test("with a second class, as many ranged weapons are possible as the other clas
 	const over = evaluate(hero(["wizard|tst", "fighter|tst"], ["longbow|tst", "test sling|tst"]), idx);
 	assert.ok(over.warnings.some(w => w.key === "warn.masteryRanged"));
 	idx.classes.get("fighter|tst").itemMasteriesProgression = {1: 3, 4: 4};
+});
+
+test("a class without the field of the data has the number from its table or from its text, and only with the 2024 rules", () => {
+	const wizard = idx.classes.get("wizard|tst");
+	const {itemMasteriesProgression, classTableGroups} = wizard;
+	delete wizard.itemMasteriesProgression;
+	const levels = n => Array.from({length: n}, () => "wizard|tst");
+	const text = kinds => `Your training allows you to use the mastery properties of two kinds of ${kinds}weapons of your choice, such as Oak and Ash.`;
+	wizardMastery(text(""));
+	assert.equal(poolOf(hero(levels(1))).limit, 2);
+	assert.equal(poolOf({...hero(levels(1)), ruleset: "2014"}), undefined);
+	wizard.classTableGroups = [...classTableGroups || [], {colLabels: ["Weapon Mastery"], rows: [["2"], ["2"], ["3"]]}];
+	assert.deepEqual([1, 3].map(n => poolOf(hero(levels(n))).limit), [2, 3]);
+	wizardMastery(text("Simple or Martial Melee "));
+	assert.equal(poolOf(hero(levels(1))).meleeOnly, true);
+	wizardMastery(text("Simple or Martial Ranged "));
+	assert.ok(poolOf(hero(levels(1))).options.every(({value}) => RANGED.includes(value)));
+	Object.assign(wizard, {itemMasteriesProgression, classTableGroups});
+});
+
+test("the text of another feature gives kinds of weapons too", () => {
+	assert.deepEqual(masteriesIn(["Your power allows you to use the mastery property of one kind of weapon of your choice, such as Oak."]), {count: 1, meleeOnly: false, rangedOnly: false});
+	assert.equal(masteriesIn(["You can't use the Oak mastery property with these attacks."]), null);
 });

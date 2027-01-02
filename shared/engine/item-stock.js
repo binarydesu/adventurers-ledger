@@ -12,12 +12,12 @@ export function highestOf (text) {
 }
 
 const NUMBER = "(?<count>\\d+d\\d+(?: ?\\+ ?\\d+)?|\\d+|[a-z]{3,9})";
-const UNIT = "(?<unit>uses|doses|servings|pinches|charges|beads|film cards|pages|sheets)";
+const UNIT = "(?<unit>uses|doses|servings|pinches|charges|beads|film cards|cakes|pages|sheets)";
 /** A plant that the player eats or spends leaf by leaf. */
 const LEAVES = "(?:matured )?(?<unit>leaves)[.]$";
 const WHO = "(?:this|the|a|an|each|it)\\b(?! full)[^.;:]{0,60}?";
 const FORMS = [
-	`^(?:when found, )?${WHO} (?:has|contains?|is (?:filled|typically found) with) (?:about )?`
+	`^(?:when found, )?${WHO} (?:has|contains?(?: a maximum of)?|is (?:filled|typically found) with) (?:about )?`
 		+ `${NUMBER} (?:magic |magical |blank |remaining )?${UNIT}\\b(?! each\\b)(?!,? (?:and|which|but) [^.]*\\bregain)`,
 	`\\b(?:vial|bottle|jar|box|pouch) containing ${NUMBER} ${UNIT}[.]$`,
 	`^${WHO} (?:fully )?(?:dissolves|crumbles|is (?:destroyed|used up)) after ${NUMBER} ${UNIT}[.]$`,

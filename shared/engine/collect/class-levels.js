@@ -1,5 +1,6 @@
 // The class levels of a character: hit points, proficiencies, the features of the class and of its subclass.
 import {progressionAt, slug, stripTags, summarizeEntries, lc} from "../../util.js";
+import {columnNumber} from "../class-table.js";
 import {OPTIONAL_FEATURE_REPLACES} from "../curated.js";
 import {classKey, getClassFeature} from "../data-index.js";
 import {boundByState, collectRefs, stateOf} from "../feature-refs.js";
@@ -11,6 +12,7 @@ import {ClassFeatures} from "./class-features.js";
 import {chooseSubclass} from "./subclass-choice.js";
 import {SubclassFeatures} from "./subclass-features.js";
 import {ruleFor} from "../rule-differences.js";
+import {masteriesIn} from "../weapon-mastery.js";
 
 /** Sources whose class features belong to this class: its own, and those of the class it reskins. */
 function ownSources (cls) {
@@ -42,10 +44,22 @@ function featuresAt (cls, level, idx) {
 	return rows.filter(({uid}) => Number(uid.split("|")[3]) === level).map(row => ({...row, feat: getClassFeature(idx, row.uid)}));
 }
 
-/** Whether the "Weapon Mastery" feature of a class allows melee weapons only. */
-function isMeleeOnly (cls, idx) {
-	const uid = (cls.classFeatures || []).map(uidOf).find(ref => lc(ref.split("|")[0]) === "weapon mastery");
-	return Boolean(uid) && meleeOnlyMastery(getClassFeature(idx, uid));
+/** The "Weapon Mastery" feature that a class has at a level, or null. */
+function masteryFeature (cls, level, idx) {
+	const uid = (cls.classFeatures || []).map(uidOf).find(ref => lc(ref.split("|")[0]) === "weapon mastery" && Number(ref.split("|")[3]) <= level);
+	return uid ? getClassFeature(idx, uid) : null;
+}
+
+/**
+ * The kinds of weapons for Weapon Mastery at a level: {count, meleeOnly, rangedOnly}. The official classes have the number in a field. Other
+ * classes have it only in the class table or in the text.
+ */
+function masteriesAt (cls, level, idx) {
+	const feature = masteryFeature(cls, level, idx);
+	const inText = masteriesIn(feature?.entries);
+	const count = cls.itemMasteriesProgression ? progressionAt(cls.itemMasteriesProgression, level)
+		: feature && (columnNumber(cls, "weapon mastery", level) || inText?.count);
+	return {meleeOnly: false, rangedOnly: false, ...inText, ...(meleeOnlyMastery(feature) ? {meleeOnly: true} : {}), count: count || 0};
 }
 
 /** The hit points of a level without the modifier: the first level has the maximum, the others a roll or the fixed value. */
@@ -64,7 +78,7 @@ export class ClassLevels {
 		this.askedSubclass = new Set(); // class keys: the classes with a Decision for the subclass
 		this.subclasses = new Map(); // class key -> SubclassFeatures
 		this.hitPoints = []; // {level, classKey, faces, value, rolled} for each level
-		this.masteries = new Map(); // class key -> {count, meleeOnly}: the kinds of weapons for Weapon Mastery
+		this.masteries = new Map(); // class key -> {count, meleeOnly, rangedOnly}: the kinds of weapons for Weapon Mastery
 		this.named = new Set(); // the entries of the data that only the text of another feature of a class names
 		this.isMulticlass = false;
 	}
@@ -103,9 +117,8 @@ export class ClassLevels {
 		// Optional feature pools (invocations, metamagic, maneuvers, ...)
 		this.optionPools.open(cls, key, level, {type: "class", name: cls.name, classKey: key});
 		// The number of this class at this level replaces the number at the level before.
-		if (cls.itemMasteriesProgression) {
-			this.masteries.set(key, {meleeOnly: isMeleeOnly(cls, idx), count: progressionAt(cls.itemMasteriesProgression, level)});
-		}
+		const masteries = masteriesAt(cls, level, idx);
+		if (masteries.count) this.masteries.set(key, masteries);
 	}
 
 	/** The notes and the proficiencies of a new class. A character that multiclasses gets fewer than a new one. */

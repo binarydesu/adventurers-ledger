@@ -10,7 +10,7 @@ const COUNT = "(two|three|four|five|six|seven|eight|nine|ten|\\d{1,2})";
 const REST = "(?:(?:you|the wielder|the wearer) (?:have )?(?:finish|take|complete)(?:es|ed)? |(?<=\\bafter ))"
 	+ "(a short or long rest|a long or short rest|a short rest|a long rest)";
 const AMOUNT = `(?:\\d+(?:d\\d+)?(?: \\+ \\d+)?|${COUNT.slice(1, -1)}|an?|one)`;
-const TIME = `${AMOUNT} (?:hours?|days?|years?)`;
+const TIME = `${AMOUNT} (?:hours?|days?|weeks?|months?|years?)`;
 /** "Until 7 days have passed", "until dawn seven days later" */
 const DAYS = `(?:(?:at least )?${TIME} (?:have|has) (?:passed|elapsed)|dawn ${TIME} later)`;
 const DAWN = "(?:the )?(next (?:dawn|dusk|sunrise|sunset|midnight|day)|following dawn)";
@@ -20,7 +20,7 @@ const OTHER = "(?!(?:a|an|that|each|the|its) (?:creature|target|humanoid|ally|cu
 const CANT = "(?:can't|can not|may not|shouldn't) ";
 /** "it can't be used", "you can't use this property", "the horn can't be blown", "it can't do so" */
 const SUBJECT = `(?:${OTHER}|(?=a set of ))(?:it|you|they|(?:this|these|the|that|a set of) [a-z' -]{2,60}?)`;
-const NOT_AGAIN = `${SUBJECT} ${CANT}(?!be (?:affected|targeted|charmed|frightened)\\b)[a-z' ,-]{2,90}? ?${UNTIL}`;
+const NOT_AGAIN = `${SUBJECT} ${CANT}(?!be (?:affected|targeted|charmed|frightened)\\b|benefit from an? (?:short|long) rest\\b)[a-z' ,-]{2,90}? ?${UNTIL}`;
 /** "Once you have used it three times, ", "Once three objects have been pulled from the bag, " */
 const AFTER = `(?:(?:once|after|when) (?:(?:${COUNT} [a-z' -]{3,60}|[^.;:]{2,120}? ${COUNT} times)|[^.;:]{2,200}?)(?:, |(?<=\\bin this way) )|once used )`;
 
@@ -55,7 +55,7 @@ const LIMITED = [
 		new RegExp(`^(?:additionally, as an? [a-z ]{3,20} )?${OFTEN} (?:per|a|each) day,? (?:when [^.;:]{3,80}, )?you can .{5,300}$`),
 		([number]) => ({count: numberOfTimes(number), dawn: true}),
 	],
-	[/^(?:once per week, you can .{5,300}|(?:this|the) [a-z' -]{3,40} can only be used once per week)\.$/, () => ({count: 1, days: true})],
+	[/^(?:once per week, you can .{5,300}|(?:this|the) [a-z' -]{3,40} can only be used once per week)\.$/, () => ({count: 1, time: true})],
 	[
 		new RegExp(`\\b(?:can be used) ${OFTEN} per day and recharges at (?:midnight|dawn|dusk)\\.$`),
 		([number]) => ({count: numberOfTimes(number), dawn: true}),
@@ -108,7 +108,9 @@ const HOLDS = new RegExp(`\\bcan hold up to ${COUNT} uses at a time and regains 
  * "These bracers have six charges, and regain all expended charges each day at dawn", "The banner has 3 charges and regains 1d3 expended
  * charges daily at dawn".
  */
-const CHARGES = new RegExp(`\\b(?:has|have) ${COUNT} charges,? and regains? (all|\\d+d\\d+(?: ?\\+ ?\\d+)?) expended charges (?:daily|each day) at dawn[.]$`);
+const CHARGES = new RegExp(`\\b(?:has|have) (?:a (?:collective|combined|total of) )?${COUNT} charges,? `
+	+ "and regains? (all|\\d+d\\d+(?: ?\\+ ?\\d+)?) expended charges "
+	+ "(?:daily|each day) at (?:dawn|dusk|noon|midday|midnight)[.]$");
 
 /**
  * What an item measures in something else than uses: [form, match => {count, unit, ...time}]. "The ring can store up to 5 levels worth of spells at a

@@ -19,6 +19,29 @@ const groupsOf = caster => [...(caster.classTableGroups || []), ...(caster.subcl
 /** The number in a cell, such as 3 in 3 and "3rd". 0 for a dash and for an empty cell. */
 const numberIn = cell => (typeof cell === "number" ? cell : parseInt(stripTags(String(cell ?? "")), 10) || 0);
 
+/** The number in a column of the class at a level, or 0. `label` is in lower case. */
+export const columnNumber = (cls, label, level) => numberIn(tableValue(cls, label, level));
+
+/** The label of a column that links to a list of options: "{@filter Maneuvers Known|optionalfeatures|source=…|feature type=MV:BB}". */
+const OPTIONS_LINK = /^\{@filter ([^|}]+)\|optionalfeatures\|(?:[^}]*\|)?feature type=([^|}]+)[^}]*\}(?: known)?$/i;
+/** Such columns count something else than the options that the character has. */
+const NO_PICKS = /\b(?:level|slots?|draws?|inscribed|held|bound|max(?:imum)?)\b|^\d/i;
+const LEVELS = 20;
+
+/**
+ * The lists of options that only the table of a class or a subclass has, in the form of `optionalfeatureProgression`. Partner content and
+ * homebrew often leave this field out. Options never become fewer, so a column with a lower number later is no such list.
+ */
+export function optionColumns (caster) {
+	return groupsOf(caster).flatMap(({colLabels, rows}) => (colLabels || []).flatMap((label, column) => {
+		const [, name, types] = (typeof label === "string" && OPTIONS_LINK.exec(label.trim())) || [];
+		if (!name || NO_PICKS.test(name) || rows?.length !== LEVELS) return [];
+		const progression = rows.map(row => numberIn(row?.[column]));
+		const isRising = progression.every((n, i) => !i || n >= progression[i - 1]);
+		return isRising && progression.at(-1) ? [{name: name.trim(), featureType: types.split(";").map(type => type.trim()), progression}] : [];
+	}));
+}
+
 /** The slots in a cell. "2+1" is 3: homebrew writes slots with an extra use apart, and they also cast every other spell. */
 const slotsIn = cell => String(cell ?? "").split("+").reduce((sum, part) => sum + numberIn(part), 0);
 

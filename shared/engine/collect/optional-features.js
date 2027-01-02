@@ -1,6 +1,6 @@
 // Optional features: the Pools that offer them, what each one gives, and how often the character has it.
 import {isInfusion} from "../infused-items.js";
-import {entKey, progressionAt, slug, stripTags} from "../../util.js";
+import {entKey, lc, progressionAt, slug, stripTags} from "../../util.js";
 import {optionTimes, picksOf, pickId, pickName} from "../option-picks.js";
 import {comesFromOption} from "../origins.js";
 import {chosenIncrease, scoreIncreases} from "../score-texts.js";
@@ -91,6 +91,8 @@ export class OptionalFeatures {
 		for (let pool = this.optionPools.next(); pool; pool = this.optionPools.next()) {
 			const {id, name, types, limit, origin} = pool;
 			const options = this.#poolOptions(pool);
+			// A table can name a kind of options that the data does not have.
+			if (pool.isFromTable && !options.length) continue;
 			const shown = {id, kind: "optionalfeature", labelKey: "pool.optionalfeature", params: {name}, origin, types};
 			const value = this.decisions.addPool({...shown, limit, options});
 			const picks = this.#picks(options, value);
@@ -107,7 +109,9 @@ export class OptionalFeatures {
 	#poolOptions ({id, types, origin}) {
 		const stored = this.decisions.storedPool(id);
 		const options = [];
-		for (const of of this.#find(({featureType}) => (featureType || []).some(type => types.includes(type)))) {
+		// Links in a text write the types also in small letters.
+		const wanted = types.map(lc);
+		for (const of of this.#find(({featureType}) => (featureType || []).some(type => wanted.includes(lc(type))))) {
 			const key = entKey(of.name, of.source);
 			const isStored = stored.includes(key);
 			// A Pool that exists only through an option does not offer this option.

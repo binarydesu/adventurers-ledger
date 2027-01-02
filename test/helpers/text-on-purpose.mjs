@@ -52,6 +52,11 @@ const TEXTS = {
 	"revenant blade|erlw": {ac: "needs"},
 	// The spells come from the dragonmark of the character.
 	"potent dragonmark|efa": {spell: "needs"},
+	// The DC is the one of the breath weapon of the character.
+	"helm of the broken dragon|griffonssaddlebag2": {saveDc: "needs"},
+	// The book gives no DC for these saving throws.
+	"touch of sorrow|bookofebontides": {saveDc: "unclear"},
+	"curse of corruption|wow": {saveDc: "unclear"},
 	// Each portal has its own limit.
 	"planar wanderer|sato": {uses: "story"},
 	// Partner books. The creature, the companion or an ally has the value.

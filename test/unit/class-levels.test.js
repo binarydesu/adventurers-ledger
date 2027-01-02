@@ -62,7 +62,7 @@ test("each level has its hit points, and a class that comes later gives fewer pr
 	assert.deepEqual(classLevels.hitPoints.map(h => [h.classKey, h.value, h.rolled]), [["guard|hb", 10, false], [TINKER, 5, true], [TINKER, 5, true]]);
 	assert.deepEqual([[...proficiencies.saves], [...proficiencies.armor].sort()], [["str"], ["heavy", "shield"]]);
 	assert.deepEqual(notes.list.filter(n => n.key === "warn.unknownClass"), [{key: "warn.unknownClass", params: {level: 4, key: "lost|hb"}}]);
-	assert.deepEqual([...classLevels.masteries], [[TINKER, {meleeOnly: false, count: 2}]]);
+	assert.deepEqual([...classLevels.masteries], [[TINKER, {meleeOnly: false, rangedOnly: false, count: 2}]]);
 });
 
 test("a character with two classes needs the scores of both", () => {

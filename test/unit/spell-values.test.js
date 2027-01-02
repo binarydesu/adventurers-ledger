@@ -161,3 +161,26 @@ test("the text says how long an effect lasts when the data calls it special or i
 	assert.equal(read("You have advantage on Dexterity saving throws.", {duration: [{type: "instant"}]}), null);
 	assert.deepEqual(read("For the duration of the spell, you gain a flying speed of 60 feet and a new attack action: Moss Breath.").values, {speeds: [{mode: "fly", feet: 60}]});
 });
+
+test("a spell gives immunity to all damage but some types", () => {
+	for (const text of ["The target is immune to all damage types except psychic.", "Choose a creature you can see. It is immune to all damage types except psychic.",
+		"You have immunity to all damage except psychic damage."]) assert.deepEqual(read(text).values, {immune: ["all damage except psychic"]}, text);
+	assert.deepEqual(read("You have immunity to all damage.").values, {immune: ["all damage"]});
+	// A feature in the same words, in both rules.
+	for (const ruleset of ["2014", "2024"]) {
+		const ward = spell("Ward", "The target is immune to all damage types except psychic.");
+		assert.deepEqual(sheetWith([ward], {ruleset, on: {"ward|hb": null}}).sheet.immune, ["all damage except psychic"]);
+	}
+});
+
+test("a bonus to the AC against some attackers is a note", () => {
+	assert.deepEqual(read("You gain a +2 Bonus to your AC against attacks made by Large creatures, and you do not provoke attacks from them.").values, {
+		notes: [{targets: ["ac"], kind: "bonus", value: 2, condition: "against attacks made by large creatures"}],
+	});
+});
+
+test("when the caster gets worse and the other creature better, the better half is the effect", () => {
+	const found = read("While another creature carries the oak, that creature has Advantage on D20 Tests, and you have Disadvantage on D20 Tests.");
+	assert.equal(found.harmful, undefined);
+	assert.ok(found.changes.length && found.changes.every(({mode}) => mode === "advantage"));
+});

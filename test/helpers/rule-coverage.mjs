@@ -131,6 +131,17 @@ export const MORE = {
 			form: /\b(?:takes?|taking|deals?|dealing)\b[^.]{0,20}?\b\d+d\d+[^.]{0,60}\bdamage\b|\b(?:takes?|deals?)\b[^.]{0,30}\bdamage equal to (?!the\b|this\b|half the\b)/i,
 			facets: ["amounts", "attacks", "classDice"],
 		},
+		// Another creature rolls against a DC of the character or of the item. The reader is moment-saves.js, and this form does not use it.
+		saveDc: {
+			form: new RegExp([
+				raw`\bdc \d+ (?:${ABILITY}) (?:saving throws?|saves?)\b`,
+				raw`\bmust (?:[a-z]+ )?(?:make|succeed on|roll)\b[^.]{0,30}\b(?:${ABILITY}) (?:saving throws?|saves?)\b`,
+				raw`\b(?:${ABILITY}) (?:saving throws?|saves?)\b[^.]{0,30}\bagainst your\b`,
+			].join("|"), "i"),
+			not: /\byou (?:must|have to|can|may|need to|make|take|receive|fail|succeed)\b|\bthe pc\b|\b(?:wielder|wearer|user|owner|drinker)\b|\bspell save dc (?:increases|is increased)\b/i,
+			facets: ["saveDcs", "attacks"],
+		},
+		reroll: {form: /\byou (?:can |may |must )?(?:[a-z]+ )?(?:reroll|roll (?:it|the (?:die|d20|dice)) again)\b/i, facets: ["rolls", "classDice"]},
 		reduction: {form: /\breduces? [^.]{0,50}\bdamage\b[^.]{0,50}\bby\b[^.]{0,20}(?:\d|\byour\b)/i, facets: ["amounts"]},
 		score: {
 			form: new RegExp(raw`\byour (?:${ABILITY})\b[^.]{0,60}\bscores?\b[^.]{0,25}\b(?:increases?|is|are|becomes?)\b[^.]{0,12}\d`, "i"),
@@ -147,9 +158,10 @@ export const MORE = {
 			scores, rollNotes.filter(({targets}) => targets[0] === "score"), states.map(({changes}) => changes.filter(({target}) => /^ability\./.test(target))),
 		],
 		amounts: ({rollNotes = [], states = []}) => [rollNotes.filter(({kind}) => MOMENT_NOTES.has(kind)), states.map(({gives}) => gives)],
+		saveDcs: ({rollNotes = []}) => rollNotes.filter(({targets}) => targets[0] === "dc"),
 		spells: ({spellcasting: {classes, other, itemSpells = []}}) => [
 			itemSpells.map(({key, usage, from}) => [key, usage, from?.name]),
-			classes.map(({cantrips, prepared, known, grants}) => [cantrips, prepared, known, grants]),
+			classes.map(({cantrips, prepared, known, grants, spellbook}) => [cantrips, prepared, known, grants, spellbook]),
 			other.map(({key, kind, uses}) => [key, kind, uses]),
 		],
 	},
@@ -158,6 +170,8 @@ export const MORE = {
 		healing: isInRow,
 		harm: (...given) => isInRow(...given) || isDieOfClass(...given),
 		reduction: isInRow,
+		saveDc: isInRow,
+		reroll: isInRow,
 		// The builder has the picks: of the spellcasting of a class, of the data of a species or a feat, or of an item with one spell.
 		spellPick: (sheet, sentence, {name, origin}) => /^(?:spellcasting|pact magic)$/i.test(name)
 			|| spellsOf(sheet).some(one => one.origin?.name === origin?.name) || sheet.inventory.some(({scroll}) => scroll?.isHolder),
@@ -194,8 +208,12 @@ export function rulesetOf ({edition, source}, idx) {
  */
 function classesWithOptions (idx) {
 	const found = new Map();
-	const read = ({source, optionalfeatureProgression}, cls, fields) => {
-		if (!idx.classes.has(cls) || !Array.isArray(optionalfeatureProgression)) return;
+	// Without the field, a column of the table or a text links to the list of the options.
+	const linked = (...parts) => [...JSON.stringify(parts).matchAll(/\|optionalfeatures\|[^}]*?feature type=([^|}]+)/gi)].map(([, types]) => ({featureType: types.split(";")}));
+	const read = (ent, cls, fields, texts = []) => {
+		if (!idx.classes.has(cls)) return;
+		const {source, optionalfeatureProgression = linked(ent, texts)} = ent;
+		if (!Array.isArray(optionalfeatureProgression)) return;
 		const ruleset = rulesetOf(idx.classes.get(cls), idx);
 		for (const type of optionalfeatureProgression.flatMap(({featureType}) => featureType || [])) {
 			// Two books can have a subclass for the same options. The one in the book of the option comes first.
@@ -205,7 +223,11 @@ function classesWithOptions (idx) {
 	for (const [key, cls] of idx.classes) read(cls, key, {});
 	for (const [key, sub] of idx.subclasses) {
 		const cls = lc(`${sub.className}|${sub.classSource || "PHB"}`);
-		read(sub, cls, {subclasses: {[cls]: key}});
+		const isOwn = ({className, subclassShortName, subclassSource}) => (
+			lc(className) === lc(sub.className) && lc(subclassShortName) === lc(sub.shortName) && lc(subclassSource || "PHB") === lc(sub.source)
+		);
+		const texts = [...idx.subclassFeatures.values()].filter(isOwn);
+		read(sub, cls, {subclasses: {[cls]: key}}, texts);
 	}
 	const versions = ruleset => (ruleset === "2024" ? ["2024", "2014"] : ["2014", "2024"]);
 	return ({source, featureType}, ruleset) => {

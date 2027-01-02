@@ -73,6 +73,10 @@ const FORMS = [
 		([count, die, what]) => changesOf(what, {dice: `-${dice(count, die)}`}),
 	],
 	[
+		form("you (?:gain|have) a \\+(\\d{1,2}) bonus to (?:your )?(?:ac|armor class) (against [^,]{5,90})(?:, and .{5,120})?"),
+		([value, condition]) => ({notes: [{targets: ["ac"], kind: "bonus", value: Number(value), condition}]}),
+	],
+	[
 		form("you (?:gain|have|take|suffer) an? ([+-]\\d{1,2}) (?:bonus|penalty) (?:to|on) (.{2,120})"),
 		([value, what]) => changesOf(what, {value: Number(value)}),
 	],

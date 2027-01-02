@@ -44,6 +44,9 @@ const WORDING = [
 	[/(?<=\bbonus to )their (?=ac\b|armor class\b)/gi, "your "],
 	[/,? and makes ([a-z() ]{4,40} checks) with (advantage|disadvantage)\b/gi, ", and you have $2 on $1"],
 	[/\bimmune to all damage types except\b/gi, "immune to all damage except"],
+	[/\bimmune to all but (?=[a-z, ]{4,60} damage\b)/gi, "immune to all damage except "],
+	// Two creatures: the one with the better half has the effect.
+	[/(\b(?:that|the) creature has advantage on [^.]{5,90}?), and you have disadvantage on [^.]*/gi, "$1"],
 	[/\bthe (?:target|creature)'s speed doubles\b/gi, "your speed is doubled"],
 	[/,? and creatures that make opportunity attacks\b.*$/i, ""],
 	[/;(?= it (?:has|gains|is|can)\b)/gi, ", and"],
@@ -99,9 +102,9 @@ function withoutTurns (lines) {
 }
 
 /** What says that "it" at the start of the next sentence is the creature: "The target can't stand heavy clothing.", "You touch a willing creature." */
-const NAMES_CREATURE = new RegExp(`^${CREATURE}\\b(?!'s )|\\bwilling creature\\b`, "i");
-const IT_GETS = new RegExp("^it (?:also |grows [^.,]{3,40} and )?(has|gains) (?=an? (?:fly|flying|swim|swimming|climb|climbing|burrow|burrowing) speed\\b"
-	+ "|(?:resistance|immunity|vulnerability|(?:dis)?advantage)\\b)", "i");
+const NAMES_CREATURE = new RegExp(`^${CREATURE}\\b(?!'s )|\\bwilling creature\\b|\\bchoose (?:a|one) creature\\b`, "i");
+const IT_GETS = new RegExp("^it (?:also |grows [^.,]{3,40} and )?(has|gains|is) (?=an? (?:fly|flying|swim|swimming|climb|climbing|burrow|burrowing) speed\\b"
+	+ "|(?:resistance|immunity|vulnerability|(?:dis)?advantage)\\b|immune to\\b)", "i");
 /** The sentences with the creature in place of "it". */
 function withCreature (lines) {
 	let isCreature = false;

@@ -32,7 +32,7 @@ const FORMS = [
 	["language", "\\bgrants you (?<value>telepathy (?:for as long as|while|with|within|out to) [^.]{4,120})"],
 	// Without a condition, the language is a proficiency.
 	["language", "^(?:while|as long as) [^,.]{3,80}, you can (?<value>speak, read,? and write (?!(?:all|any|every|it|them)\\b)[a-z' ]{3,40})$"],
-	["magic", "\\b(?<value>the number of [a-z]+ spells you can prepare increases by \\d+)$"],
+	["magic", "\\b(?<value>the number of (?:[a-z]+ )?spells you can (?:learn and can have prepared|prepare|have prepared) increases by \\d+)$"],
 	["hp", "\\b(?<value>your current and maximum hit points are reduced by \\d*d?\\d+)\\b"],
 	["language", `${SEES}(?<value>(?:speak|communicate) telepathically (?:to|with) (?!(?:it|them|each other)\\b)[^.]{4,160})`],
 	["language", `${SEES}(?<value>telepathically speak to [^.]{4,160})`],
@@ -45,6 +45,7 @@ const FORMS = [
 	["dice", "\\byou (?:can |may )?(?<value>treat (?:any|a) (?:roll of (?:an? )?)?\\d(?! or lower\\b)(?: or (?:\\d|less))? [^.]{0,80}?\\bas an? \\d+\\b)"],
 	["magic", "\\byou (?<value>(?:can't|cannot) be [a-z]+ by magical effects)"],
 	["magic", "\\byou are (?<value>immune to the [a-z]+ condition from magical effects)"],
+	["dice", "\\byou can choose to take (?<value>an? [-−–]\\d+ penalty to the attack roll(?: for an? [^.,]{4,60})?)"],
 	["speed", "\\byou (?:can )?(?<value>move an (?:additional|extra) \\d+ feet (?:when(?:ever)? you take the dash action)?)$"],
 	["speed", "\\bwhen(?:ever)? you (?:take|use) the dash action\\b[^.]{0,80}, you (?:can )?(?<value>move an (?:additional|extra) \\d+ feet)"],
 	["speed", "\\bwhen(?:ever)? you (?:take|use) the dash action, your speed (?<value>increases by \\d+ feet for that action)"],
@@ -54,6 +55,10 @@ const FORMS = [
 	["damage", "\\b(?<value>increasing the [a-z]+ damage by \\d*d\\d+)"],
 	["damage", "^(?<value>the damage that the creature takes increases by an amount equal to that total)"],
 	["dice", "\\byou (?:can )?(?<value>roll \\d*d\\d+ instead of \\d*d\\d+)$"],
+	["damage", "\\byou gain (?<value>an? \\+\\d+ bonus to your rage damage)\\b"],
+	["damage", "\\bthe attack deals (?<value>(?:one|two) extra di(?:c?e) of its damage)\\b"],
+	["damage", "\\byou can (?<value>roll \\d*d\\d+ in place of the normal damage of your unarmed strikes?)\\b"],
+	["damage", "\\byou can (?<value>deal your extra sneak attack damage twice, instead of once)\\b"],
 	["damage", "^(?<value>reduce the damage die for fall damage from an? d\\d+ to an? d\\d+)"],
 	["damage", "^you (?<value>do not take damage for the first \\d+ feet of your fall)"],
 	["hp", "^your hit points (?<value>instead (?:change to|become) [^.]{4,60})"],
@@ -64,8 +69,16 @@ const FORMS = [
 	["hp", `\\bdice to restore hit points\\b${HIGHEST}`],
 	["hitDice", `\\bhit (?:point )?dice\\b${HIGHEST}`],
 	["damage", `\\b(?:damage roll|poison damage|to determine the damage)\\b${HIGHEST}`],
-	// A roll of a d20 is a note of text-rolls.js.
-	["dice", "\\b(?:damage die|hit die|(?:feed|martial arts) die|die to determine the)\\b[^.]{0,160}, you can "
+	// Most rolls of a d20 are notes of text-rolls.js.
+	["save", "\\byou can (?<value>reroll a saving throw that you fail)\\b"],
+	["attack", "\\bmiss(?:es)? (?:a|the|with)\\b[^.]{0,80}, you can (?<value>(?:reroll|roll) (?:it|the attack(?: roll)?)(?: again)?(?: with advantage)?)"],
+	["attack", "\\byou can (?:each )?(?<value>reroll a single missed [a-z ]{0,20}attack roll(?: once per turn)?)\\b"],
+	["damage", "\\byou can (?<value>reroll (?:(?:one|two|up to [a-z]+|any number)(?: of)? )?(?:the |your )?(?:attack's |weapon's |spell's )?damage dice)\\b"
+		+ "(?!,? and use either)"],
+	["initiative", "\\bwhen you roll initiative, you can (?<value>reroll the (?:check|roll))\\b"],
+	["check", "^after failing [^.]{5,120}, you can (?<value>reroll the check and take the higher result)"],
+	["dice", "\\bwhen you roll [^.]{5,60}?,? you can (?<value>reroll the result and choose the (?:lower|higher) number)"],
+	["dice", "\\b(?:damage die|hit die|die for your [a-z ]{3,30} feature|(?:feed|martial arts) die|die to determine the)\\b[^.]{0,160}, you can "
 		+ "(?<value>reroll the die(?: if it rolls an? \\d(?: or \\d)?)?)\\b"],
 	["hitDice", "\\byou (?:also )?(?<value>regain (?:\\d+|an) (?:additional|extra) hit points? "
 		+ "(?:per|for (?:each|every)) hit (?:point )?di(?:c?e)\\b[^.]{0,40})"],

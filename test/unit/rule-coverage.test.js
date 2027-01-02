@@ -125,3 +125,18 @@ test("hit points, damage and ability scores at a moment count, in the notes, in 
 		]);
 	}
 });
+
+test("the saving throw of another creature and a roll that you can repeat count", () => {
+	const features = [
+		{name: "Creak", entries: ["When you fell a tree, each creature near it must succeed on a DC 13 Dexterity saving throw or fall."]},
+		{name: "Groan", entries: ["When you fell a tree, each creature near it must succeed on a Dexterity saving throw with a DC that the DM picks."]},
+		{name: "Second Look", entries: ["When you roll a 1 on an attack roll, you can reroll the die."]},
+	];
+	for (const edition of RULESETS) {
+		const found = homebrewOf(homebrewCase({edition, features}));
+		assert.deepEqual(features.map(({name}) => {
+			const {promised, state} = found.find(one => one.name === name);
+			return [promised.join(), state];
+		}), [["saveDc", "full"], ["saveDc", "text"], ["reroll", "full"]]);
+	}
+});

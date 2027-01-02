@@ -439,7 +439,7 @@ Exports: `addClass`, `setClassLevel`, `removeClass`
 
 The values that a class has only in its table: spell slots, the Pact Magic slots, and columns such as "Martial Arts". `level` is the class level.
 
-Exports: `slotRowAt`, `pactSlotsAt`, `unarmoredMovement`, `martialArtsDie`, `casterOf`, `isPactCaster`, `slotLevelOf`
+Exports: `columnNumber`, `optionColumns`, `slotRowAt`, `pactSlotsAt`, `unarmoredMovement`, `martialArtsDie`, `casterOf`, `isPactCaster`, `slotLevelOf`
 
 ### companion-notes.js
 
@@ -1339,7 +1339,7 @@ Exports: `pickedWeaponBonus`
 
 Weapon Mastery: the player picks kinds of weapons, and each weapon of these kinds has its mastery property.
 
-Exports: `masteryNames`, `pickMasteries`
+Exports: `masteryNames`, `masteriesIn`, `pickMasteries`
 
 ### weapon-options.js
 

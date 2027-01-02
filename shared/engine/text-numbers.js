@@ -31,6 +31,16 @@ const namedSaveDcs = features => features.flatMap(f => entriesOfType(f.entries, 
 	.filter(entry => typeof entry.name === "string" && Array.isArray(entry.attributes))
 	.map(({name, attributes}) => ({name: lc(name), abilities: attributes.filter(a => ABILITIES.includes(a))}));
 
+/** The stage of each transformation: the highest one that the options of the character need. */
+function stagesOf (features) {
+	const stages = new Map();
+	for (const {transformation} of features) {
+		const {name, stage} = transformation || {};
+		if (name) stages.set(name, Math.max(stage, stages.get(name) || 0));
+	}
+	return stages;
+}
+
 /** What the formulas need from a character: its sheet, its features, its increases of abilities and its classes with their data. */
 export function textOwner (sheet, {features, increases, classes}) {
 	const own = sheet.classDice.map(({name, value, dice}) => ({name: lc(name), value, dice}));
@@ -48,6 +58,7 @@ export function textOwner (sheet, {features, increases, classes}) {
 		bonuses: values.filter(x => !x.dice).map(({name, value}) => ({name, value: Number(value)})),
 		raised: increases.filter(({origin}) => origin?.type === "feat").map(({ability, origin}) => ({feat: lc(origin.name), ability})),
 		saveDcs: namedSaveDcs(features),
+		stages: stagesOf(features),
 	};
 }
 
@@ -95,7 +106,8 @@ const UNITS = [
 	[String.raw`(your )?hit point maximum\b`, (m, {owner}) => owner.hpMax],
 	[String.raw`(your )([a-z]+ damage)(?: bonus)?\b`, (m, {owner}) => owner.bonuses.find(x => x.name === m[2])?.value ?? null],
 	[String.raw`(your )?(?:proficiency (?:bonus|modifier)|pb)\b`, (m, {owner}) => owner.pb],
-	[String.raw`(your )?(${ABILITIES_IN_TEXT}) (?:ability )?modifier\b`, (m, about, behind) => modifierOf(about, m[2], behind)],
+	[String.raw`(your )?(${ABILITIES_IN_TEXT}) (?:ability )?modifier\b`
+		+ String.raw`(?: \((?:your choice|whichever is (?:higher|greater))\)(?=,? (?:and|plus|\+) ))?`, (m, about, behind) => modifierOf(about, m[2], behind)],
 	[String.raw`(your )?(${ABILITY})(?: ability)? score\b`, (m, {owner}) => owner.scores[abilityOf(m[2])] ?? null],
 	[String.raw`(your )?spell ?casting (?:ability )?modifier\b`
 		+ String.raw`(?: for (?:the |this )?[a-z' ]{2,30}? (?:spell|feat|trait)\b)?`, (m, about) => casterOf(about)?.casting ?? null],
@@ -106,6 +118,7 @@ const UNITS = [
 			return ability && owner.mod[ability];
 		}],
 	[String.raw`(your )((?:[a-z][a-z']* ){0,3}?)save dc\b`, (m, about) => saveDcOf(about, m[2].trim())],
+	[String.raw`(your )(?:[a-z-]+ )?transformation stage\b`, (m, {owner, transformation}) => owner.stages?.get(transformation) ?? null],
 	[String.raw`(your )level in this class\b`, (m, about) => levelOf(about, "class")],
 	[String.raw`(your )level in (?:the )?([a-z][a-z' -]{0,30}?)(?: class)?\b(?=[ .,;)]|$)`, (m, about) => levelOf(about, m[2])],
 	[String.raw`(your )?((?:[a-z][a-z'-]* ){0,3}?)level\b(?! of\b| in\b| spell\b| or (?:higher|lower)\b)`, (m, about) => levelOf(about, m[2].trim())],
@@ -218,6 +231,7 @@ function readSum (text, start, about) {
 const GOES_ON = new RegExp([
 	String.raw`^,? ?(?:\+|plus\b|minus\b|-(?! )|−|×|\*|\/|x \d|times\b|multiplied\b|per\b|for (?:each|every)\b)`,
 	String.raw`^ divided\b`,
+	String.raw`^ \([^()]{1,40}\),? (?:and|plus|\+) `,
 	String.raw`^,? (?:and|or) (?:the (?:number|amount|total|result|roll|modifier)|half\b|twice\b|\d)`,
 	String.raw`^,? (?:and|or) your (?:[a-z']+ ){0,4}(?:modifier|bonus|level|score|dc|die)\b`,
 	String.raw`^,? (?:and|or) (?:the|its|their) [a-z' ]{0,20}(?:modifier|bonus|level)\b`,
@@ -244,7 +258,7 @@ function limited (value, behind) {
 
 const signed = n => (n < 0 ? ` - ${-n}` : n > 0 ? ` + ${n}` : "");
 
-const DC_BEFORE = /\bdc(?: for [a-z ]{0,40})?(?: ?(?:=|equals?|is|equal to|of))? ?(?:to )?$/;
+const DC_BEFORE = /\bdc(?: for [a-z ]{0,80})?(?: ?(?:=|equals?|is equal|is|equal to|of))? ?(?:to )?$/;
 
 /** What the number is, from the words before it: "dc", "temp", "healing", "damage", "reduction" (of damage) or null. */
 function kindOf (before, formula) {
@@ -380,10 +394,11 @@ export function withNumbers (entries, about, depth = 0) {
 }
 
 /** What `withNumbers` needs for a feature or for a row of the actions of a sheet. */
-export const aboutFeature = ({origin}, sheet) => ({
+export const aboutFeature = ({origin, transformation}, sheet) => ({
 	owner: sheet.textOwner,
 	classKey: origin?.classKey || origin?.from?.classKey || null,
 	feat: origin?.type === "feat" ? lc(origin.name) : null,
+	transformation: transformation?.name || null,
 });
 
 /** The save DCs, the healing, the temporary hit points, the damage and the reduction of damage in the entries: [{kind, text, ability?}], each once. */

@@ -7,6 +7,10 @@ import {spellsInText} from "../../shared/engine/text-spells.js";
 import {chosenIncrease} from "../../shared/engine/score-texts.js";
 import {describeAbilityAlt, validateAbilityValue} from "../../shared/engine/ability-increases.js";
 import {itemUses} from "../../shared/engine/item-uses.js";
+import {stockOf} from "../../shared/engine/item-stock.js";
+import {momentSavesIn} from "../../shared/engine/moment-saves.js";
+import {momentValuesIn} from "../../shared/engine/moment-values.js";
+import {wordValuesIn} from "../../shared/engine/word-values.js";
 import {damageTypeInText} from "../../shared/engine/item-text-fixes.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {keeperCase, runKeeper} from "../helpers/keeper.mjs";
@@ -167,5 +171,84 @@ test("more wordings for the uses of a feature and of an item have a counter", ()
 		["Twice per day you can use your action to open this small cube.", "2/day"],
 		["Once per week, you can walk on such a river for 8 hours.", "1/none"],
 		["On a 1-5, this property can't be used again until the next dusk.", null],
+		// Another limit is none for the item, and a use each week does not hide the one for each day.
+		["Once you regain hit points in this way, you can't benefit from a short rest until the next dawn. Once this property has been used, it can't be used again until the next dawn.", "1/day"],
+		["Once this action is used, it can't be used again until the next dawn. Once per week, you can walk on such a river for 8 hours.", "1/day"],
+		["The swords have a collective 10 charges and regain 1d6 + 4 expended charges daily at midday.", "10/day"],
+		["Once you use the pot to brew tea, you can't do so again for 1 month.", "1/none"],
 	]) assert.equal(ofItem(text), uses, text);
+});
+
+const ABOUT = {classKey: null, feat: null, owner: {
+	level: 5, pb: 3, hpMax: 40, scores: {}, mod: {str: 0, dex: 0, con: 0, int: 0, wis: 2, cha: 0}, classes: [], dice: [], raised: [], saveDcs: [], bonuses: [], casters: [],
+}};
+test("the area does not hide who rolls a saving throw, and the one with the item is the character", () => {
+	const savesOf = text => momentSavesIn([text], ABOUT).map(({value, condition}) => `${value} / ${condition}`);
+	for (const [text, notes] of [
+		["Each creature in that area must make a {@dc 15} Dexterity saving throw.", ["Dexterity save DC 15 / for each creature in that area"]],
+		["Each creature in a 5-foot Sphere centered on that point makes a DC 12 Dexterity saving throw.", ["Dexterity save DC 12 / for each creature in a 5-foot Sphere centered on that point"]],
+		["All living creatures within 60 feet of you must succeed on a DC 20 Constitution saving throw.", ["Constitution save DC 20 / for all living creatures within 60 feet of you"]],
+		["If the sword tastes no sap, its wielder must make a DC 15 Charisma saving throw.", []],
+		["When you fall, you must succeed on a DC 15 Dexterity saving throw.", []],
+		["A creature that makes a DC 15 Wisdom saving throw has advantage.", []],
+		["When a beast attacks you, that creature must make a DC 14 Wisdom saving throw.", ["Wisdom save DC 14 / when a beast attacks you"]],
+		["Any creature that starts its turn in the aura must succeed on a DC 15 Wisdom save.", ["Wisdom save DC 15 / for any creature that starts its turn in the aura"]],
+		["When the bolt hits a creature, it is stunned unless they succeed on a DC 15 Constitution saving throw.",
+			["Constitution save DC 15 / when the bolt hits a creature, it is stunned"]],
+		["A creature can resist the smoke. If it does not want to sleep, it can resist the effect by succeeding on a DC 16 Constitution saving throw.",
+			["Constitution save DC 16 / if it does not want to sleep"]],
+		["A successful DC 12 Dexterity saving throw halves the damage.", ["Dexterity save DC 12 / null"]],
+	]) assert.deepEqual(savesOf(text), notes, text);
+});
+
+test("more wordings for a moment have a note", () => {
+	for (const [text, value] of [
+		["While you are Raging, you gain a +1 Bonus to your Rage Damage.", "a +1 Bonus to your Rage Damage"],
+		["The first attack has twice its range, and on a hit, the attack deals one extra die of its damage.", "one extra die of its damage"],
+		["You can choose to take a -5 penalty to the attack roll.", "a -5 penalty to the attack roll"],
+		["The number of spells you can learn and can have prepared increases by 4.", "the number of spells you can learn and can have prepared increases by 4"],
+	]) assert.deepEqual(wordValuesIn([text]).map(note => note.value), [value], text);
+	for (const [text, value, condition] of [
+		["Beginning at 9th level, you can reroll a saving throw that you fail.", "reroll a saving throw that you fail", null],
+		["If you miss with an attack roll, you can roll it again with advantage.", "roll it again with advantage", "if you miss with an attack roll"],
+		["Once per turn when you hit a creature, you can reroll one of the attack's damage dice.", "reroll one of the attack's damage dice", "once per turn when you hit a creature"],
+		["When you roll Initiative, you can reroll the check but must use the new result.", "reroll the check", "when you roll Initiative"],
+	]) assert.deepEqual(wordValuesIn([text]).map(note => [note.value, note.condition]), [[value, condition]], text);
+	const [climb] = momentValuesIn(["This +1 blade grants its wielder advantage on Strength (Athletics) checks to climb."]);
+	assert.equal(climb.value, "advantage on Strength (Athletics) checks to climb");
+	assert.deepEqual(stockOf(["A pack contains a maximum of 10 cakes."]), {count: 10, unit: "cakes"});
+});
+
+/** Gives the Keeper a list of options that only a column of its table names, and the options themselves. */
+function withTricks (data) {
+	const rows = Array.from({length: 20}, (_, i) => [i < 2 ? "—" : i < 5 ? 2 : 3, 1]);
+	const column = name => `{@filter ${name}|optionalfeatures|source=HB|feature type=tk}`;
+	data.class.find(({name}) => name === "Keeper").classTableGroups = [{colLabels: [column("Tricks Known"), column("Max Trick Level")], rows}];
+	data.optionalfeature.push({name: "Snare", source: "HB", featureType: ["TK"], entries: ["The target must succeed on a Strength saving throw or fall."]},
+		{name: "Glare", source: "HB", featureType: ["TK"], entries: ["The target must succeed on a Wisdom saving throw against your trick save DC."]});
+}
+
+both("a column of the table with a link to options is a choice, and the options have the DC of the class", ruleset => {
+	const features = [["If a trick requires a saving throw, the DC equals 8 plus your Strength or Dexterity modifier (your choice) and Proficiency Bonus."]];
+	const run = (level, pools) => {
+		const {char, idx} = keeperCase({ruleset, level, features, change: withTricks, char: {pools, abilities: {method: "manual", base: {str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10}}}});
+		return evaluate(char, idx);
+	};
+	const poolsAt = level => run(level, {}).pools.filter(({id}) => id.startsWith("opt:")).map(({params, limit}) => [params.name, limit]);
+	assert.deepEqual([1, 3, 6].map(poolsAt), [[], [["Tricks Known", 2]], [["Tricks Known", 3]]]);
+	const dcsWith = pools => run(6, pools).sheet.rollNotes.filter(({targets}) => targets[0] === "dc").map(({name, value}) => `${name}: ${value}`).sort();
+	const own = run(6, {}).pools.find(({id}) => id.startsWith("opt:")).id;
+	const expected = ["Glare: Wisdom save DC 13", "Snare: Strength save DC 13"];
+	assert.deepEqual(dcsWith({[own]: ["snare|hb", "glare|hb"]}), expected);
+	// The DM can give an option too. It has no class, but the character has only one such DC.
+	assert.deepEqual(dcsWith({"extra:options": ["snare|hb", "glare|hb"]}), expected);
+});
+
+test("a DC can depend on the stage of a transformation", () => {
+	const option = (name, stage) => ({name, source: "HB", featureType: ["TB"], prerequisite: [{other: `Stage ${stage} of the Oak Transformation`}],
+		entries: ["A creature must succeed on a Wisdom saving throw. The DC for the saving throw is 8 plus your Proficiency Bonus plus your Transformation Stage."]});
+	const change = data => data.optionalfeature.push(option("Bark", 1), option("Root", 3));
+	const dcWith = picks => runKeeper({change, char: {pools: {"extra:options": picks}}}).sheet.rollNotes.find(({name}) => name === "Bark").value;
+	assert.equal(dcWith(["bark|hb"]), "Wisdom save DC 12");
+	assert.equal(dcWith(["bark|hb", "root|hb"]), "Wisdom save DC 14");
 });

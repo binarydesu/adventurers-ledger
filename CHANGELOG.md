@@ -162,6 +162,12 @@
 - Sheet: an infusion of the artificer is a switch. While the infused item is on the character, its bonus, its speed or its resistance counts. The number of items that an artificer can keep at the same time has a counter.
 - Spells: the free spells of the wizard subclasses of the 2024 rules, such as the ones of Evocation Savant, stand in the spellbook. Before, they were always prepared. A spell that a feature of 2014 adds to the spellbook, such as Animate Dead, is in the book too.
 - Sheet: more rare wordings count, such as a curse that takes speed, light that gives advantage, a larger die of a later feat, a reroll in a rage and a spell from a table of an item. Gaseous Form leaves only its flying speed. A bonus "for every two allies" is now a note and no fixed number.
+- Builder: classes of partner content and homebrew whose text gives Weapon Mastery have the choice of the weapons, also if their data does not have the number. The number grows with the table or the text of the class.
+- Builder: if only the table of a class has the number of options that it knows, such as the maneuvers of the Blade Breaker or the discoveries of an alchemist, these options are a choice now. About 30 classes and subclasses of partner content and homebrew have such a table.
+- Sheet: maneuvers, Arcane Shots, traps and other options that make a creature roll a saving throw show the DC of the character. The DC of the maneuvers in the 2024 rules has the ability modifier and the Proficiency Bonus. Before, it was 8.
+- Sheet: features and items that let you roll again, such as Indomitable (2014), Piercer or Master Duelist, have a note.
+- Spells and items: "immune to all damage except …" counts. A bonus to the armor class against one kind of attack is a note.
+- Sheet: an item that recharges after weeks or months, or at noon or dusk, has a counter. A second limit in the text of an item no longer hides the counter of the first.
 
 **Changed**
 

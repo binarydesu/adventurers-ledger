@@ -47,6 +47,9 @@ const IMMUNE_IN_WORDS = /^you (?:are immune|(?:have|gain) immunity) to ((?!(?:th
 const NOT_AGAINST_WILL = /^you (?:can['’]t|cannot) be (?:subjected to the )?([a-z]+)(?: condition)? against your will$/i;
 /** "If you already have resistance to necrotic damage, you gain immunity instead", behind the sentence with the resistance. */
 const IMMUNE_INSTEAD = /^if you already have (?:this |that )?resistance(?: to [a-z ]{3,30})?, you (?:instead )?(?:gain|have) immunity(?: to (?:it|[a-z]+ damage|that damage(?: type)?))?(?: instead)?$/i;
+/** "You are immune to all damage except psychic damage" */
+const IMMUNE_ALL = new RegExp("^you (?:are (?:also )?immune|(?:also )?(?:have|gain) immunity) to (?:all (?:types of )?damage|every damage type)"
+	+ "(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$", "i");
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
@@ -163,6 +166,11 @@ const VALUES = [
 		const types = damageTypes(m[1]);
 		if (types) out.immune.push(`${types.join(", ")} from ${lc(m[2])}`);
 		return Boolean(types);
+	}],
+	[IMMUNE_ALL, (m, out) => {
+		const words = allDamageBut(m[1]);
+		if (words) out.immune.push(words);
+		return Boolean(words);
 	}],
 	[IMMUNITY, (m, out, clause) => readImmunity(m, out) || readWords(IMMUNE_IN_WORDS.exec(clause), out)],
 	[NOT_AGAINST_WILL, readImmunity],

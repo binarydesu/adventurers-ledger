@@ -37,6 +37,8 @@ const FORMS = [
 	["rolls", `${HAVE}(?: yourself)? (?<value>advantage\\b(?! or disadvantage).*)`],
 	["rolls", `(?:${YOU}|\\bto )(?:give|grant) yourself (?<value>advantage\\b.{5,})`],
 	["rolls", `\\byou (?:can )?make (?<value>(?:all|any|this|that|the|your|each|an?)\\b[^,.]{3,80} with advantage\\b.*)`],
+	["rolls", "\\b(?:gives?|grants?) (?:its|the|an?) (?:wielder|wearer|bearer|owner|user) (?<value>advantage on .{5,})"],
+	["rolls", "\\bit (?:can )?(?:choose to )?make (?<value>the [a-z ]{4,40} with advantage)\\b"],
 	["rolls", "\\bconferring (?<value>advantage on .{5,})"],
 	["rolls", `\\bgranting you (?:${SENSE} [^.,]{3,40}? and )?(?<value>advantage on .{5,})`],
 	["rolls", "^(?<value>(?:ranged |melee )?(?:weapon )?attack rolls made with this (?:magic )?(?:ammunition|weapon|[a-z]+) have advantage against .{5,})"],
