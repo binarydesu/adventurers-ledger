@@ -63,8 +63,10 @@ export function rollsIn (words) {
 	return plural ? {targets: plural, kindOf: /\b(?:next|first)\b/.test(list) ? `only ${list.replace(/^your/, "the")}` : null} : null;
 }
 
+/** Without the sentence before it, this says nothing. The note is open then, and the sheet sends the player to the text. */
+const POINTS_BACK = /^(?:when|whenever|if|once) you do(?: so| this)?$/i;
 const noteOf = ({kind, rolls, conditions}) => {
-	const [behind, first] = conditions;
+	const [behind, first] = conditions.map(words => (POINTS_BACK.test(words || "") ? "" : words));
 	const condition = [[rolls.kindOf, behind].filter(Boolean).join(" "), first].filter(Boolean).join(", ");
 	return {targets: rolls.targets, kind: lc(kind), condition: condition || null, ...(condition ? {} : {isOpen: true})};
 };

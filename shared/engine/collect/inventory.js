@@ -156,5 +156,5 @@ const knownFields = item => Object.keys(GROUPS_OF_FIELDS)
 export const itemsAsFeatures = items => items.filter(({entries}) => entries?.length).map(item => ({
 	name: item.name, origin: "item", entries: itemValues(item).texts,
 	feature: {name: item.name, source: item.source, origin: {type: "item", name: item.name}, entries: item.entries},
-	known: knownFields(item).flatMap(field => GROUPS_OF_FIELDS[field]),
+	known: [...knownFields(item).flatMap(field => GROUPS_OF_FIELDS[field]), ...itemValues(item).rules.flatMap(rule => Object.keys(rule))],
 }));

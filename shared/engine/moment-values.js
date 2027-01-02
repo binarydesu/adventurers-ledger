@@ -53,7 +53,7 @@ const FORMS = [
 	["sense", `\\b(?<value>(?:the )?(?:range|radius) of your ${SENSE} (?:increases|is increased|becomes) .+)`],
 	["sense", `\\b(?<value>your ${SENSE}(?:'s)?(?: range)? (?:increases|is increased|becomes) .+)`],
 	["speed", `${WITH_MORE} (?<value>(?:an? )?${MODE} speed (?:of|equal to|up to) .+)`],
-	["speed", "\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
+	["speed", "(?<!\\b(?:while|if|when|unless) )\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
 		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?(?:\\d+|a number of feet equal to ).*)"],
 	["speed", `(?:${BY_ACTION}|\\b(?:charges?|action)(?: to)?,? (?:and |to )?gain(?:ing)?) (?<value>an? ${MODE} speed (?:of|equal to) .+)`],
 	["speed", "\\b(?<value>doubles? your (?:walking )?speed)\\b"],
@@ -74,7 +74,7 @@ const FORMS = [
 	["damage", `\\b(?<value>${ADD} (?:your |the |its |an? )?[^.,]{2,70} ${TO}damage\\b.*)`],
 	["save", "\\b(?<value>\\+\\d+ bonus to (?:your )?(?:ac|armor class) and [a-z]+ saving throws\\b.*)"],
 	["save", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}(?:saving throws?|saves?)\\b.*)`],
-	["save", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bsaving throws?\\b.*)`],
+	["save", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bsaving throws?\\b(?! dcs?\\b).*)`],
 	["check", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{3,70} ${TO}(?:\\([a-z ]+\\) )?checks?\\b.*)`],
 	["check", `(?:${HAVE}|${YOU}give yourself) (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bchecks?\\b.*)`],
 	["attack", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}attack(?: rolls?)?\\b(?!'s).*)`],
@@ -130,7 +130,7 @@ const LIMITS = /^(?:you lose (?:this|these) [^.]{3,160}|this (?:benefit|bonus|sp
 const ACTS = /^(?:as an?|you can (?:take|use) (?:an?|your)) (?:magic |bonus )?(?:action|reaction)\b[^.]{3,200}$/i;
 /** This opens the benefits after it: "While you are in the form, you gain the following benefits:" */
 const OPENS = /\bfollowing (?:benefits?|effects?|features?|traits?|abilities|properties)\b|\byour choice of the\b|:$/i;
-const SAYS_NOTHING = /^(?:when|once|if) you (?:do(?: so| this)?$|use this (?:feature|trait)$|(?:choose|reach|gain|take this (?!trait twice)|select|learn|adopt|finish|join)\b)/i;
+const SAYS_NOTHING = /^if (?:your|the) attunement\b.*\bends$|^(?:when|once|if) you (?:do(?: so| this)?$|use this (?:feature|trait)$|(?:choose|reach|gain|take this (?!trait twice)|select|learn|adopt|finish|join)\b)/i;
 /** "You gain one of the following benefits of your choice:" */
 const CHOOSES = new RegExp("\\b(?:choos(?:e|ing)|select(?:ing)?|gain|have) (?:your choice of )?(?:one|an? [a-z ]{3,40}) (?:of (?:the|these) |of your choice )?"
 	+ "(?:following|from the (?:list|options))\\b|\\bchoosing from the (?:list|options) below\\b|\\bone of (?:the following|these) [a-z]+ of your choice\\b"

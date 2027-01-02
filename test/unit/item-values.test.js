@@ -270,6 +270,11 @@ both("what an item gives after an action is a note with the action", ruleset => 
 	assert.deepEqual([value, target], ["doubles your walking speed", "speed"]);
 	assert.match(condition, /bonus action/);
 	assert.deepEqual(notesOf("As an action, you can grant a +2 bonus to the saving throws of your twin."), [], "the bonus of somebody else");
+	assert.deepEqual(notesOf("You gain a +1 bonus to ability checks and saving throws while you wear this charm."), [], "the numbers have it");
+	assert.deepEqual(notesOf("If you take damage, the glow ends. It does nothing while your speed is 0."), []);
+	assert.deepEqual(notesOf("If your attunement to the vial ends, it breaks. You gain a +1 bonus to the saving throw DCs of your spells."), []);
+	const [[, , open]] = notesOf("You can read the book whenever you make an Intelligence check about moss. When you do so, you gain advantage on the check.");
+	assert.equal(open, null, "the sheet sends the player to the text");
 });
 
 both("the sheet names the bonus to unarmed strikes of an item once", ruleset => {

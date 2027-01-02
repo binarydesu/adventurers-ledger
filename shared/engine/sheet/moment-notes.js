@@ -21,7 +21,7 @@ const FIELDS = {
 	reach: ["reach"],
 	initiative: ["initiative"],
 	save: ["save", "saves", "saveBonus", "deathSave", "deathSaveBonus"],
-	check: ["check", "skill", "skills", "skillBonus", "halfProficiency", "jackOfAllTrades", "remarkableAthlete", "expertise"],
+	check: ["check", "checkBonus", "skill", "skills", "skillBonus", "halfProficiency", "jackOfAllTrades", "remarkableAthlete", "expertise"],
 	resist: ["resist"],
 	immune: ["immune", "conditionImmune"],
 	sense: ["sense", "senses"],
@@ -119,8 +119,10 @@ function knownGroups (sheet, effects) {
 export function addMomentNotes (sheet, named, effects, onlyInState = new Map()) {
 	const inStates = [...onlyInState].flatMap(([feature, rules]) => rules.map(rule => ({rule, named: feature})));
 	const known = knownGroups(sheet, [...effects, ...inStates]);
-	// The fields of an item say what the sheet has from it.
-	for (const {name, known: fields} of named.filter(one => one.known)) known.set(plainName(name), new Set([...known.get(plainName(name)) || [], ...fields]));
+	// The fields of an item and the values of its text say what the sheet has from it.
+	for (const {name, known: fields} of named.filter(one => one.known)) {
+		known.set(plainName(name), new Set([...known.get(plainName(name)) || [], ...fields.map(field => groupOf(field) || field)]));
+	}
 	const withOptions = new Set((sheet.states || []).filter(({options}) => options.length).map(({name}) => plainName(name)));
 	const withTexts = namesWithTexts(sheet.states || []);
 	const ofPicks = notesOfPicks(sheet.states || []);
