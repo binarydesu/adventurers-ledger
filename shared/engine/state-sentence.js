@@ -34,12 +34,16 @@ const FASTER_THAN_WALK = /^you (?:have|gain) an? (climb|swim|fly)(?:m?ing)? spee
 const SAVE_PROFICIENCY = new RegExp(`^you (?:have|gain) proficiency in (${ABILITY}) saving throws(?: and one of the following benefits\\b.*)?$`, "i");
 /** "Darkvision with a range of 60 feet or increases the range of its Darkvision by 60 feet" */
 const WIDER_DARKVISION = /^you gain darkvision with a range of (\d+) feet or increases the range of its darkvision by (\d+) feet$/i;
+/** "Your Strength and Constitution scores both increase by 2 until the effects wear off", for a drink. A score of its own has its maximum elsewhere. */
+const SCORES = new RegExp(`^your (${ABILITY})(?: and (${ABILITY}))?(?: ability)? scores? (?:both |each )?`
+	+ `increases? by (\\d)(?: (?:until|for) [^.]{3,60})?$`, "i");
 /** [form, match => values] */
 const ONLY_IN_STATES = [
 	[DAMAGE_TO_TARGET, () => ({changes: [{target: "damage", by: "pb"}]})],
 	[CRITICAL_AT_TARGET, ([, roll]) => ({rules: [{criticalFrom: Number(roll)}]})],
 	[FASTER_THAN_WALK, ([, mode]) => ({speeds: [{mode: lc(mode), feet: null, times: 2}]})],
 	[WIDER_DARKVISION, ([, feet, more]) => ({senses: [{sense: "darkvision", feet: Number(feet), more: Number(more)}]})],
+	[SCORES, ([, one, two, amount]) => ({changes: [one, two].filter(Boolean).map(name => ({target: `ability.${abilityOf(name)}`, value: Number(amount)}))})],
 	[SAVE_PROFICIENCY, ([, ability]) => ({saves: [abilityOf(ability)]})],
 ];
 

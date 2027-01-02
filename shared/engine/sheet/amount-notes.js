@@ -18,6 +18,11 @@ export function addAmountNotes (sheet, named) {
 	const states = (sheet.states || []).filter(({changes, gives}) => (
 		[...changes, ...gives].some(({target, kind}) => groupOf(target || kind || "") === "damage")
 	));
+	/** The attack with the item has these dice already. */
+	const inAttack = (name, {value, condition}) => ON_HIT.test(condition || "") && sheet.attacks.some(attack => (
+		plainName(attack.name) === plainName(name) && !value.includes(" + ")
+			&& JSON.stringify([attack.damage, attack.versatile, attack.extra]).includes(value.split(/[ +]/)[0])
+	));
 	const dealsIt = name => [sheet.hitDamage, sheet.classDice, states].some(list => has(list, name));
 	const rows = [...sheet.actions.rows, ...sheet.actions.more].filter(row => !row.spell);
 	const inRow = (name, {kind, value}) => rows.filter(row => [row.name, row.from].some(own => own && plainName(own) === plainName(name)))
@@ -26,7 +31,7 @@ export function addAmountNotes (sheet, named) {
 	const known = sheet.rollNotes || [];
 	const notes = named.filter(({name}) => !isInClassTable(name)).flatMap(({name, entries, feature}) => {
 		const own = momentAmountsIn(entries, aboutFeature(feature, sheet)).filter(note => {
-			if (note.kind === "harm" && (dealsIt(name) || (has(sheet.attacks, name) && ON_HIT.test(note.condition || "")))) return false;
+			if (note.kind === "harm" && (dealsIt(name) || inAttack(name, note))) return false;
 			return !inRow(name, note) && !known.some(one => one.name === name && one.targets[0] === note.targets[0]);
 		});
 		return own.length > MAX_AMOUNTS ? [] : own.map(note => ({name, ...note}));

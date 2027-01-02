@@ -58,7 +58,7 @@ from the data, or `{label, value}` for a word of the app. A field that only some
 | `attacks`, `attacksPerAction`, `attacksWithPact` (some) | One row for each attack: `toHit`, `toHitParts`, `damage`, `damageType`, `properties`, `mastery`, `critical` (some) |
 | `criticalFrom`, `criticalRule`, `spellCritical` (some), `formCritical` (some) | Critical hits |
 | `spellcasting` | `classes` (DC, attack bonus, numbers of spells), `slots`, `pact`, `points` (some), `other` (spells from features, some with `castLevel`), `itemSpells`, `missing` |
-| `resources`, `modes` (some), `idleCounters` (some) | Counters: `{id, name, max, recharge, origin}`. `recharge` is `short`, `short1`, `long`, `day` or `none`. With `short1`, a short rest gives back one use, or `atShortRest` uses. |
+| `resources`, `modes` (some), `idleCounters` (some) | Counters: `{id, name, max, recharge, origin}`. `recharge` is `short`, `short1`, `long`, `day` or `none`. With `short1`, a short rest gives back one use, or `atShortRest` uses. `amount` is what a new day gives back, if that is not everything. An item has a mode when the player chooses the ability score that it changes. |
 | `classDice`, `hitDamage` | Dice that grow with a class, and extra damage of a hit |
 | `actions`, `standardActions` | Actions, bonus actions and reactions with their texts |
 | `inventory`, `attunement`, `carry`, `jumps`, `falls`, `cover` (some) | Items, load and movement. An item that holds a spell has `scroll` |

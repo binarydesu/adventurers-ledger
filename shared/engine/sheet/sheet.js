@@ -74,6 +74,7 @@ import {characterSpells} from "./spellcasting.js";
  * @property {object} defenseSources the names of what gives them: {[kind]: {[value]: names}}
  *
  * @property {{entry: object, item: object, active: boolean, bag: boolean, container: string|null}[]} inventory
+ * @property {object[]} scorePicks the ability scores that the player chooses for an item, see item-score-picks.js
  * @property {number} attunedCount
  * @property {object[]} itemSpells the spells of active items: {item, entryId, spells, ability, numbers}
  * @property {object[]} spellGrants the spells that features give
@@ -102,9 +103,14 @@ function countersAndModes (facts, {grants, spellcasting: {itemSpells}}) {
 	const {char, ruleset, mod, pb, totalLevel, classes, withUses, idleParts, inventory, raised} = facts;
 	const ofClasses = {ruleset, mod, pb, totalLevel, classes, raised};
 	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, itemSpells, own: char.customResources || []});
+	const ofItems = facts.scorePicks.map(({id, name, value, options, item}) => ({
+		id, name, value, options, rests: [],
+		origin: {type: "item", name: item.name},
+		feature: {name: item.name, source: item.source, entries: item.entries},
+	}));
 	// Only a character with a Mode has the other two fields.
-	if (!facts.modes.size) return {resources};
-	const modes = [...facts.modes.values()].map(({id, name, rule, classKey, options, value, feature}) => ({
+	if (!facts.modes.size) return ofItems.length ? {resources, modes: ofItems} : {resources};
+	const ofClass = [...facts.modes.values()].map(({id, name, rule, classKey, options, value, feature}) => ({
 		id,
 		name,
 		value,
@@ -114,7 +120,7 @@ function countersAndModes (facts, {grants, spellcasting: {itemSpells}}) {
 		feature: {name: feature.name, source: feature.source, entries: feature.entries},
 	}));
 	const all = buildCounters({...ofClasses, features: [...withUses, ...idleParts]});
-	return {resources, modes, idleCounters: all.filter(c => !resources.some(r => r.id === c.id))};
+	return {resources, modes: [...ofClass, ...ofItems], idleCounters: all.filter(c => !resources.some(r => r.id === c.id))};
 }
 
 function originFields ({char, species, background, size}) {

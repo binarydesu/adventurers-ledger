@@ -74,3 +74,25 @@ test("a magic variant keeps its spell in the character and on the way through th
 	const {taken} = takeEntry([loot], {itemId: "l1", qty: 1});
 	assert.equal(creditEntry({...char, inventory: []}, taken, 1, () => "n").inventory[0].spell, "spark one|tst");
 });
+
+test("an item can hold a spell from the lists of some classes, free once for each long rest", () => {
+	const PRIMER = {name: "Oak Primer", entries: [
+		"If you study the primer at the end of a long rest, you can choose one 1st-level spell from the keeper or oak singer spell list.",
+		"Before you finish your next long rest, you can cast the chosen spell once without a spell slot if you are holding the primer.",
+	]};
+	assert.equal(spellHolder(PRIMER), null, "the name of a class is one word");
+	const entries = [PRIMER.entries[0].replace("oak singer", "singer"), PRIMER.entries[1]];
+	assert.deepEqual(spellHolder({entries}), {least: 1, most: 1, charges: null, schools: null, classes: ["keeper", "singer"], isOnceARest: true});
+	for (const ruleset of ["2014", "2024"]) {
+		const {char, idx} = keeperCase({ruleset, items: [{...PRIMER, entries}], change});
+		idx.spells.get("spark one|tst")._classes = ["singer|tst"];
+		const found = scrollSpells(idx, {ruleset: "2024", policy: null, level: 1, classes: ["keeper", "singer"]}).map(({spell: {name}}) => name);
+		assert.ok(found.includes("Spark One") && !found.includes("Ward One"), ruleset);
+		char.inventory[0].spell = "ward one|tst";
+		assert.equal(evaluate(char, idx).sheet.inventory[0].scroll.state, "none");
+		char.inventory[0].spell = "spark one|tst";
+		const {sheet} = evaluate(char, idx);
+		assert.equal(sheet.spellcasting.itemSpells[0].name, "Spark One");
+		assert.deepEqual(sheet.resources.map(({name, max, recharge}) => [name, max, recharge]), [["Oak Primer: Spark One", 1, "long"]]);
+	}
+});

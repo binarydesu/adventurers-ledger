@@ -30,6 +30,9 @@ const FORMS = [
 	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) ${WHO}(?:an? )?(?:extra |additional )?`
 		+ `(?<sum>${NUMBER}(?: \\+ your [^,.;]{3,50}?)?) (?:points of |magical )?`
 		+ `(?<type>${TYPE} )damage(?<behind>.*)`],
+	// "1d8 extra damage when you hit", "3d6 damage of that type": only dice, because a plain number can be anything.
+	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) (?!by\\b)${WHO.replace("damage|", "damage|by|")}(?:an? )?(?:extra |additional )?`
+		+ `(?<sum>\\d{1,2}d\\d{1,3}(?: ?\\+ ?\\d{1,3}| \\+ your [^,.;]{3,50}?)?) (?:(?:extra|additional) )?(?<type>${TYPE} )?damage(?<behind>.*)`],
 	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) ${WHO}(?:extra |additional )?(?<type>${TYPE} )?damage${EQUAL}`],
 	["less", "\\bdamage\\b[^.;]{0,60}? (?:is )?reduced by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
 	["less", "\\b(?:reduces?|reducing) [^.;]{0,50}?\\bdamage\\b[^.;]{0,50}? by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
@@ -44,15 +47,21 @@ const TARGETS = {temp: ["hp"], heal: ["hp"], harm: ["damage"], less: ["resist"]}
 const NOT_OURS = new RegExp("\\b(?:homunculus|companion|familiar|servant|steed|mount|drake|beast|cannon|defender|eidolon)(?:'s)? "
 	+ "(?:[a-z]+ )?(?:has|have|gains?|regains?|deals?|takes?)\\b"
 	+ "|\\b(?:can't|cannot|don't|doesn't|no longer|would|must have) (?:[a-z]+ )?(?:regain|gain|take|deal|restore|heal)"
+	+ "(?! (?:an? |any )?(?:bonus |re)?actions?\\b)(?![^.]*, that creature takes \\d)"
+	+ "|\\bits (?:claws?|fangs?|bite|jaws|talons|tail|attacks?) (?:deals?|causes?)\\b"
 	+ "|\\binstead of (?:taking|dealing|regaining)\\b|^for example\\b", "i");
 /** "Starting at 6th level, when you": the sheet has the feature only from this level on. */
 const OPENING = /^(?:(?:starting|beginning) (?:at|when)|at|when you (?:reach|choose)|from|by) [^,]{3,70}(?:level|archetype|origin|path|domain|patron)[^,]{0,20}, (?=[a-z])/i;
+/** "taking (6d6) force damage" */
+const DICE_IN_BRACKETS = /(?<=\b(?:taking|takes?|deals?|dealing) )\((\d{1,2}d\d{1,2})\)/g;
 const AVERAGE = /\b\d{1,3} \((\d{1,2}d\d{1,3}(?: ?\+ ?\d{1,3})?)\)/g;
 /** "until the creature regains", "if you take": the amount is only a condition. */
 const IS_CONDITION = /\b(?:until|unless|if|when|whenever|while|once|after|who|which|time) (?:(?:an?|the|that|this|your|each) )?(?:[a-z'-]+ )?$|\bthat $/i;
 const OPEN_END = /(?:^|(?<!\bother than),? )(?:it|its|which|and|or|(?:for )?that creature|you|you can|with|for|tries to wield)$/i;
+/** "when you hit with {the name of an item}" */
+const DANGLES = /(?:^|(?<=\bhit) )(?:with|for|using)\s*$/i;
 /** "if a creature is frightened of you, its speed is reduced to 0 while in the aura, and": the end has a rule of its own. */
-const OTHER_RULE = /, its speed is reduced [^,]{3,60}(?:, and)?$/i;
+const OTHER_RULE = /, its speed is reduced [^,]{3,60}(?:, and)?$|(?:^|, )until [^,]{3,50}, its speed is halved[^,]{0,60}/i;
 /** Where the words of an amount end: "the damage dealt, and", "your level until". */
 const END = /,|;|\(|\b(?:and (?!half|twice|your|the)|when|whenever|if|until|while|at the (?:start|end)|for (?:the|each|every|\d)|once|as long as|unless|from|against|to)\b/i;
 const WHEN = /^[^,.;]{0,40}?,? ?\b((?:when|whenever|if|until|while|at the|for|once|as long as|unless|from|against|on|within|every|after|before)\b.*)$/i;
@@ -62,6 +71,12 @@ const MAX_WORDS = 70;
 /** "1d6+2 fire", "(half the damage you take) radiant" */
 const withType = (amount, type) => (type ? `${/^[a-z]/i.test(amount) ? `(${amount})` : amount} ${type}` : amount);
 const MAX_CONDITION = 200;
+/** "deals 1d4 bludgeoning damage and 3d4 thunder damage": the second half. */
+const AND_MORE = new RegExp(`^ (?:and|plus) (\\d{1,2}d\\d{1,2} ${TYPE}) damage\\b`, "i");
+/** "a melee weapon with the Light property that deals 1d4 damage", "arrows that deal piercing damage equal to" */
+const OF_WEAPON = /\b(?:used as an? [^.,]{0,20}weapon[^.,]{0,40}|unarmed strike|arrows) that $/i;
+/** A drink "that heals 1d4 hit points" gives them to the one who drinks it. */
+const OF_DRINK = /\b(?:potion|drink|tea|brew|tonic|elixir) (?=(?:that |which )(?:heals|restores) $)/i;
 
 /** "the number rolled", "the roll's total", "that total": the dice stand in the words before. */
 const ROLLED = /^(?:the (?:number|total|amount|result)(?: you)? (?:rolled|on the (?:die|dice))(?: on the (?:die|dice))?|the (?:roll|die|dice)(?:'s total)?|(?:that|the) (?:total|number|amount|roll))(?= (?:\+|plus)|$|[ ,.;(])/;
@@ -105,7 +120,7 @@ function otherIn (start) {
 }
 
 function notesOf ({line: written, before}, about) {
-	const line = plain(written).replace(AVERAGE, "$1").replace(OPENING, "");
+	const line = plain(written).replace(AVERAGE, "$1").replace(DICE_IN_BRACKETS, "$1").replace(/\bthe wielder's\b/gi, "your").replace(OPENING, "");
 	if (NOT_OURS.test(line)) return [];
 	const notes = [];
 	for (const [kind, form] of FORMS) {
@@ -115,16 +130,23 @@ function notesOf ({line: written, before}, about) {
 		const amount = amountOf(sum ?? formula, [line.slice(0, match.index), ...before.map(plain)].map(lc), about);
 		if (!amount) continue;
 		const start = line.slice(0, match.index);
-		if (IS_CONDITION.test(start)) continue;
+		const isOfWeapon = OF_WEAPON.test(start);
+		if (IS_CONDITION.test(start) && !OF_DRINK.test(`${start}${match.groups.verb} `) && !isOfWeapon) continue;
 		const rest = formula ? formula.slice(Math.max(0, formula.search(END))) : behind;
 		const [, later = ""] = WHEN.exec(rest.replace(ENDS_WITH_ACT, "")) || [];
-		const time = timeIn(`${start}${/, $/.test(start) ? "" : " "}`, before, later);
+		const time = isOfWeapon ? null : timeIn(`${start}${/, $/.test(start) ? "" : " "}`, before, later);
 		const onSave = kind === "harm" && !later && SAVE_BEFORE.test(start) ? "on a failed save" : null;
 		const when = [onSave, inWords(later), time].filter(Boolean);
-		const condition = [kind === "harm" && when.length ? null : otherIn(start), ...when].filter(Boolean).join(", ")
-			.replace(OPEN_END, "").replace(OTHER_RULE, "");
-		if (condition.length > MAX_CONDITION) continue;
-		notes.push({targets: TARGETS[kind], kind, value: withType(amount, lc(type).trim()), condition: condition || null});
+		const said = parts => parts.filter(Boolean).join(", ").replace(OPEN_END, "").replace(OTHER_RULE, "").replace(DANGLES, "").replace(/^, /, "").trim();
+		const whole = said([(kind === "harm" && when.length) || isOfWeapon ? null : otherIn(start), ...when]);
+		// The words before the sentence can be a story. The ones of the sentence itself are enough.
+		const candidates = [said([onSave, inWords(later), timeIn(start, [], later)]), said([onSave, inWords(later)])];
+		const shorter = candidates.find(one => one && one.length <= MAX_CONDITION);
+		const condition = whole.length > MAX_CONDITION && shorter ? shorter : whole;
+		// Dice without a type and a moment belong to each hit, and hit-damage.js has those.
+		if (condition.length > MAX_CONDITION || (kind === "harm" && !type && !formula && !condition)) continue;
+		const value = [withType(amount, lc(type).trim()), lc(AND_MORE.exec(behind)?.[1])].filter(Boolean).join(" + ");
+		notes.push({targets: TARGETS[kind], kind, value, condition: condition || null});
 	}
 	return notes;
 }

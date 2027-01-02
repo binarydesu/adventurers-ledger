@@ -7,6 +7,7 @@ import {PICKS_SOME} from "./pick-words.js";
 import {addsUses} from "./more-uses.js";
 import {aboutOthers, changesOthers} from "./uses/other-features.js";
 import {rechargeOf} from "./uses/phrases.js";
+import {itemCharges} from "./uses/item-charges.js";
 import {readPart} from "./uses/read-part.js";
 import {tablePool} from "./uses/table-pools.js";
 import {lc} from "../util.js";
@@ -140,6 +141,7 @@ function countEach (uses, byClass) {
  * - `plus` and `factor` change this number. `roundUp` rounds a half up, and not down as usual. `steps` has the numbers of higher levels as [level, count].
  * - `minLevel` is the level with the first use, when the character has the feature before.
  * - `recharge` is the rest, and `spells` has the names of the spells in the text.
+ * - `amount` is what a new day gives back, when it is not everything.
  * - `part` is the name of the block that has the limit, and `label` the name of the dice or the points.
  * - A feature with uses of their own in several named blocks has `parts`, with one of these objects for each.
  * - `isChanged` says that another feature changes the uses in a way that no rule reads.
@@ -155,7 +157,7 @@ export function textUses (features) {
 	for (const all of byClass.values()) {
 		// The text of such a feature has no number, so nothing else could read it.
 		for (const one of all.filter(({f, text}) => !text.own && Array.isArray(f.entries))) {
-			const own = tablePool(one.f.entries, all.filter(o => o !== one).map(({f}) => f.entries));
+			const own = tablePool(one.f.entries, all.filter(o => o !== one).map(({f}) => f.entries)) || itemCharges(one.f.entries);
 			if (own) one.text = {...one.text, own};
 		}
 		for (const {f, name} of all) {

@@ -13,6 +13,9 @@ test("a text says how much an item holds", () => {
 		["When found, the bag contains 2d6 + 8 pinches of salt.", {count: 20, unit: "pinches"}],
 		["It comes in a small vial containing 20 uses.", {count: 20}],
 		["The sweet fully dissolves after 30 uses.", {count: 30}],
+		["An oak key begins existence with {@dice 1d4 + 1} charges and cannot regain charges.", {count: 5, unit: "charges"}],
+		["However, an oakleaf is a magical plant that grows near water and has 5 leaves.", {count: 5, unit: "leaves"}],
+		["Oak plants are found in the wild with {@dice 1d4} matured leaves.", {count: 4, unit: "leaves"}],
 		["A full deck has 34 cards.", null],
 		["The orb is destroyed after one use.", null],
 		["The case holds up to 10 sheets of paper.", null],
@@ -44,3 +47,17 @@ for (const ruleset of ["2014", "2024"]) {
 		assert.deepEqual(found.sort(), [["Charm", 4, "none"], ["Salve (doses)", 5, "none"]]);
 	});
 }
+
+test("charges that only the text has, also of several things in one item", () => {
+	const DAWN = {part: null, count: 3, recharge: "day"};
+	assert.deepEqual(itemUses(["The banner has 3 charges and regains 1d3 expended charges daily at dawn."]), [{...DAWN, amount: "1d3"}]);
+	assert.deepEqual(itemUses(["The vial has 3 charges and can store thoughts. It regains all its charges daily at dusk."]), [DAWN]);
+	assert.deepEqual(itemUses(["The banner has 3 charges and regains 1d3 expended charges daily at dawn."], new Set(), {hasCharges: true}), []);
+	// Another limit next to the charges does not take them away.
+	assert.deepEqual(itemUses([
+		"The cube has 3 charges and regains all expended charges daily at dawn. Once this property has been used, it can't be used again until the next dusk.",
+	]), [DAWN]);
+	assert.deepEqual(itemUses(["The two rings each contain 2 charges and regain all expended charges when you finish a Long Rest."]), [
+		{part: "ring 1", count: 2, recharge: "long"}, {part: "ring 2", count: 2, recharge: "long"},
+	]);
+});

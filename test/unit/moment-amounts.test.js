@@ -65,3 +65,20 @@ both("a later feature gives the earlier one a larger die", ruleset => {
 	assert.equal(value(4), "1d4");
 	assert.equal(value(5), "1d8");
 });
+
+both("damage of two types has both parts, and dice without a type count too", ruleset => {
+	assert.deepEqual(notes(ruleset, "Each creature there must make a Dexterity saving throw, taking 2d6 slashing damage and 4d6 fire damage on a failed save."), [
+		["harm", "2d6 slashing + 4d6 fire", "on a failed save"],
+	]);
+	assert.deepEqual(notes(ruleset, "Each creature there takes (6d6) force damage on a failed save."), [["harm", "6d6 force", "on a failed save"]]);
+	assert.deepEqual(notes(ruleset, "On a failure, a creature takes 6d6 cold damage and it can't take reactions."), [["harm", "6d6 cold", "on a failure"]]);
+	const [[, value]] = notes(ruleset, "Each creature there must make a Dexterity saving throw, taking 3d8 damage of the chosen type on a failed save.");
+	assert.equal(value, "3d8");
+});
+
+both("a long story in front of the damage does not hide it", ruleset => {
+	const story = `When you throw the oak ${"over the old and crooked fence of the garden ".repeat(5)}and say its word, it grows.`;
+	assert.deepEqual(notes(ruleset, [`${story} Each creature there must make a Dexterity saving throw, taking 4d6 thunder damage on a failed save.`]), [
+		["harm", "4d6 thunder", "on a failed save"],
+	]);
+});

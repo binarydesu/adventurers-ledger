@@ -34,6 +34,10 @@
 - Spells: spells that let you spend and roll Hit Dice, such as Arcane Vigor, roll your own Hit Dice. Twenty more spells have a ready-made effect.
 - Builder: a feature that lets you learn a spell from the list of another class is a choice, also if only its text says so.
 - Sheet: more wordings of partner content count: languages that no book lists, vulnerabilities, a lower speed, increases of ability scores, and more dice for Sneak Attack.
+- Sheet: an item that changes an ability score of your choice, such as a magic book or a robe, has this choice as a switch on the sheet. Scores that only the text of a worn item or a list in a feature gives count too.
+- Sheet: the notes name damage of two types completely, such as "1d4 bludgeoning + 3d4 thunder". Before, the second part was missing in about 40 texts. Damage without a type, dice in brackets and ability scores that change only for a time have a note too.
+- Sheet: the charges of an infusion, such as Mind Sharpener, and charges that only the text of an item has are counters now. A new day gives back the dice of the text.
+- Spells: an item that lets you choose a spell from the list of some classes, such as the primers of Strixhaven, has this choice and its free cast. Some species of partner content have the spell pick that only their text has.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".

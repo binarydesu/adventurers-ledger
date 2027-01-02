@@ -131,17 +131,21 @@ export function scrollInfo (idx, {entry, item, casters, ruleset, features, check
 	return out;
 }
 
+/** Whether a spell is on the list of one of the classes, by their names. */
+const isOfClasses = (spell, names) => [...(spell._classes || []), ...(spell._classVariants || [])].some(key => names.includes(key.split("|")[0]));
+
 /** Whether a scroll or another item can hold this spell of the data. */
-export const canHold = ({least, most, schools}, spell) => spell.level >= least && spell.level <= most && (!schools || schools.includes(spell.school));
+export const canHold = ({least, most, schools, classes}, spell) => spell.level >= least && spell.level <= most
+	&& (!schools || schools.includes(spell.school)) && (!classes || isOfClasses(spell, classes));
 
 /**
  * The spells that a scroll of a level can hold: from the allowed sources, in the version of the rules year. Another item can
- * hold the spells of several levels (`least` to `level`), or only those of some schools.
+ * hold the spells of several levels (`least` to `level`), or only those of some schools or classes.
  */
-export function scrollSpells (idx, {ruleset, policy, level, least = level, schools = null}) {
+export function scrollSpells (idx, {ruleset, policy, level, least = level, schools = null, classes = null}) {
 	const allowed = makeSourceFilter(policy);
 	return [...idx.spells]
-		.filter(([, spell]) => canHold({least, most: level, schools}, spell) && allowed(spell.source) && spellFitsRuleset(idx, spell, ruleset))
+		.filter(([, spell]) => canHold({least, most: level, schools, classes}, spell) && allowed(spell.source) && spellFitsRuleset(idx, spell, ruleset))
 		.map(([key, spell]) => ({key, spell}))
 		.sort((a, b) => a.spell.name.localeCompare(b.spell.name));
 }

@@ -139,6 +139,9 @@ export const READERS = {
 	"roll-extras": (m, one) => m.rollExtrasIn?.(one.entries, ABOUT) ?? null,
 	"later-dice": (m, one) => m.laterDice?.([one]) ?? null,
 	"cast-levels": (m, one) => (m.castLevels ? [...m.castLevels(one.entries || [])] : null),
+	"item-uses": (m, one) => m.itemUses?.(one.entries || []) ?? null,
+	"item-scores": (m, one) => (m.scoresInText ? [m.scoresInText(one), m.chosenIncrease(one)] : null),
+	"spell-list-picks": (m, one) => (m.traitSpellBlock ? [m.spellListPicks(one.entries || [], {slotLevel: 3}), m.traitSpellBlock(one.entries || [])] : null),
 	"spell-holders": (m, one) => m.spellHolder?.(one) ?? null,
 	"item-weapon-text": (m, one) => m.weaponInText?.(SOME_WEAPONS, one)?.base.name ?? null,
 	"item-spell-numbers": (m, one) => m.itemSpellNumbers?.(one.entries || []) ?? null,
@@ -166,7 +169,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "fixed-values", "moment-values", "moment-amounts", "word-values", "roll-extras", "later-dice", "cast-levels", "spell-holders", "roll-hints", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "item-weapon-text", "text-rolls", "feature-text",
+	"natural-armor", "fixed-values", "moment-values", "moment-amounts", "word-values", "roll-extras", "later-dice", "cast-levels", "item-uses", "item-score-picks", "spell-list-picks", "spell-holders", "roll-hints", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "item-weapon-text", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

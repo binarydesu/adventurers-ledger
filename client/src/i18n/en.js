@@ -1628,6 +1628,7 @@ export default {
 	"effects.short.hp": "hit point maximum",
 	"effects.short.speed": "speed",
 	"effects.short.reach": "reach",
+	"effects.short.score": "ability scores",
 	"effects.short.spellDc": "spell save DC",
 	"effects.short.passive": "passive Perception",
 	"effects.short.advantage": "advantage on {what}",

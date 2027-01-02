@@ -58,8 +58,13 @@ const GRANTING = /^(?:the|this|your) [^.;:]{1,100}, granting (?:you |its (?:wear
 const SAYS_LITTLE = new RegExp(" determined by the [a-z' -]{3,40} rarity\\b|,? and you can use the following properties(?=[.:]?$)"
 	+ "|(?<=^you )can use (?:it|this [a-z]+|the [a-z]+) as a spellcasting focus for your spells,(?: and)? you (?=gain\\b)"
 	+ "|(?<=^you )can stand on and move across [^,]{3,60}, (?:you can hold your breath [^,]{3,50}, )?and you (?=gain\\b)"
-	+ "|(?<=\\bbonus to (?:ac|armor class)) and gain \\d+ temporary hit points, which last until [^.]{3,80}(?=\\.?$)"
 	+ "|^you are always under the effect of the [^,]{3,60} spell, (?=your\\b)|,? and it can be used as an? [^.]{3,90}(?=\\.?$)", "gi");
+/** What is a sentence of its own: "a +5 bonus to AC and gain 5 temporary hit points", "+1 to AC, and it can be used as a weapon that deals 1d4 damage". */
+const OWN_SENTENCE = [
+	[/(?<=\bbonus to (?:ac|armor class)) and (?=gain \d+ temporary hit points\b)/gi, ". You "],
+	[/,? and (?=it can be used as an? [^.]{3,60}weapon[^.]{3,60} damage\b)/gi, ". Also, "],
+];
+const inOwnSentences = line => OWN_SENTENCE.reduce((words, [form, start]) => words.replace(form, start), line).split(/(?<=\.) (?=(?:You|Also,) )/);
 
 /** "a passive +5 to Charisma (Persuasion) checks" */
 const PASSIVE = /\ba passive (\+\d{1,2}) to (?=[^.]{3,60} checks?\b)/i;
@@ -106,7 +111,7 @@ const ATTUNED = /^(in addition, )?(?=attuned to (?:the|this) [a-z' -]{3,40}, you
 const REACHED = /^when the [^,.:]{3,60} reaches an? (?:awakened|exalted) state, (?=you\b)/i;
 /** The sentences of one text: {text, isOwn}. `isOwn` says that the sentence names the use of the item as its condition. */
 function linesOf (text) {
-	return sentences(text).map(line => line.replace(ATTUNED, "$1while ")).flatMap(sentence => {
+	return sentences(text).flatMap(inOwnSentences).map(line => line.replace(ATTUNED, "$1while ")).flatMap(sentence => {
 		const isOwn = BEFORE.test(sentence) || BEHIND.test(sentence) || REACHED.test(sentence);
 		const line = toFeature(sentence.replace(REACHED, ""))
 			.replace(SUCH_WEAPONS, (_, names, middle) => `proficiency with ${names}, and${middle} made with ${names}`);

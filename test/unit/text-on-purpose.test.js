@@ -2,10 +2,11 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {allReasons, REASONS, reasonFor} from "../helpers/text-on-purpose.mjs";
+import {MORE} from "../helpers/rule-coverage.mjs";
 import {PROMISES} from "../../shared/engine/promises.js";
 
 /** The values of promises.js, and the ones that the count finds in another way. */
-const KINDS = new Set([...Object.keys(PROMISES), "uses", "spell", "action", "bonusAction", "reaction", "healing", "higherLevel", "spellDamage"]);
+const KINDS = new Set([...Object.keys(PROMISES), ...Object.keys(MORE.kinds), "uses", "spell", "action", "bonusAction", "reaction", "healing", "higherLevel", "spellDamage"]);
 
 test("each entry has a name, a source, a kind that the count knows, and one of the reasons", () => {
 	assert.ok(allReasons().length);

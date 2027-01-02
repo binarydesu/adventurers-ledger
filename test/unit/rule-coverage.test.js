@@ -109,3 +109,19 @@ test("a value behind a Decision counts when an option gives it, also after one m
 		assert.deepEqual(features.map(({name}) => stateOf(found, name)), ["full", "text"]);
 	}
 });
+
+test("hit points, damage and ability scores at a moment count, in the notes, in a row or in the scores", () => {
+	const features = [
+		{name: "Sap", entries: ["When you fell a tree, you gain 5 temporary hit points."]},
+		{name: "Bark", entries: ["As an action, you regain 2d6 hit points."]},
+		{name: "Thorn", entries: ["When you fall, each creature near you takes 2d6 piercing damage."]},
+		{name: "Crown", entries: ["Your Strength score increases by 4, to a maximum of 24."]},
+	];
+	for (const edition of RULESETS) {
+		const found = homebrewOf(homebrewCase({edition, features}));
+		const lineOf = name => found.find(one => one.name === name);
+		assert.deepEqual(["Sap", "Bark", "Thorn", "Crown"].map(name => [lineOf(name).promised.at(-1), lineOf(name).state]), [
+			["tempHp", "full"], ["healing", "full"], ["harm", "full"], ["score", "full"],
+		]);
+	}
+});

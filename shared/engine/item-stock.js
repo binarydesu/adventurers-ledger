@@ -13,6 +13,8 @@ export function highestOf (text) {
 
 const NUMBER = "(?<count>\\d+d\\d+(?: ?\\+ ?\\d+)?|\\d+|[a-z]{3,9})";
 const UNIT = "(?<unit>uses|doses|servings|pinches|charges|beads|film cards|pages|sheets)";
+/** A plant that the player eats or spends leaf by leaf. */
+const LEAVES = "(?:matured )?(?<unit>leaves)[.]$";
 const WHO = "(?:this|the|a|an|each|it)\\b(?! full)[^.;:]{0,60}?";
 const FORMS = [
 	`^(?:when found, )?${WHO} (?:has|contains?|is (?:filled|typically found) with) (?:about )?`
@@ -20,9 +22,10 @@ const FORMS = [
 	`\\b(?:vial|bottle|jar|box|pouch) containing ${NUMBER} ${UNIT}[.]$`,
 	`^${WHO} (?:fully )?(?:dissolves|crumbles|is (?:destroyed|used up)) after ${NUMBER} ${UNIT}[.]$`,
 	`^(?:this|the|a|an) [^.;:]{3,40} begins existence with ${NUMBER} ${UNIT} and cannot regain charges\\b`,
+	`^(?:however, )?(?:a|an|this|the|[a-z]+) [^.;:]{3,160} (?:and has|in the wild with) ${NUMBER} ${LEAVES}`,
 ].map(form => new RegExp(form));
 /** "The book regains all its charges at dawn": another reader knows such a number, or nobody does. */
-const COMES_BACK = /\bregains?\b[^.]{0,60}\b(?:charges?|uses?|doses)\b/;
+const COMES_BACK = /(?<!\bcannot )(?<!\bcan't )\bregains?\b[^.]{0,60}\b(?:charges?|uses?|doses)\b/;
 
 const cache = new WeakMap();
 /** {count, unit?} of an item that is used up, or null. `unit` is what the number counts when it is no use. */

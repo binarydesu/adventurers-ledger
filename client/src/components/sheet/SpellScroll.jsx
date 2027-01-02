@@ -79,8 +79,8 @@ export function ScrollPicker ({itemName, scroll, ruleset, policy, onPick, onClos
 	const t = useT();
 	const {idx, setPopover} = useApp();
 	const rows = useMemo(() => {
-		const {level, least, schools} = scroll;
-		return scrollSpells(idx, {ruleset, policy, level, least, schools}).map(({key, spell}) => spellRow(spell, key));
+		const {level, least, schools, classes} = scroll;
+		return scrollSpells(idx, {ruleset, policy, level, least, schools, classes}).map(({key, spell}) => spellRow(spell, key));
 	}, [idx, ruleset, policy, scroll]);
 	// When all spells have the same level, the list needs no column and no filter for it.
 	const isOneLevel = (scroll.least ?? scroll.level) === scroll.level;

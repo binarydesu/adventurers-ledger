@@ -3,6 +3,7 @@
 // of the rule that say when it counts. Values that always count, or that a switch turns on, belong to fixed-values.js and
 // text-states.js.
 import {MAX_DEPTH, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
+import {ABILITY} from "./ability-words.js";
 import {NEXT, WHEN, inWords} from "./roll-hints.js";
 import {TYPES} from "./damage-words.js";
 import {lc} from "../util.js";
@@ -25,6 +26,8 @@ const WITH_MORE = `${HAVE}(?:(?!\\b(?:the|that|each|any) (?:target|creature)|;)[
 
 /** "you can take a Reaction to gain", and not "the ally can use its reaction to gain" */
 const BY_ACTION = "\\b(?:an?|your) (?:bonus |magic )?(?:action|reaction) to gain";
+
+const ABILITY_SCORES = `(?:${ABILITY})(?:(?:, | and |, and )(?:${ABILITY}))*(?: ability)? scores?`;
 
 /** "a +4 bonus to AC, and you have advantage on saving throws" has no bonus to saving throws. */
 const NO_ADVANTAGE = "(?:(?!\\badvantage\\b)[^.])";
@@ -95,6 +98,7 @@ const FORMS = [
 	["initiative", "^you (?<value>double your bonus to initiative)$"],
 	["hp", "\\b(?<value>your hit points? maximum and current hit points (?:each )?increases? by .+)"],
 	["hp", "\\b(?<value>your hit points? maximum (?:also )?(?:increases|is increased) by .+)"],
+	["score", `\\b(?<value>your ${ABILITY_SCORES} (?:both |each )?(?:increases?|(?:is|are) (?:increased|reduced)) by \\d+.*)`],
 	["reach", "\\b(?<value>your reach (?:(?:for|with) [a-z ]{3,40} )?(?:also )?(?:increases|is increased) by .+)"],
 ].map(([target, form]) => [target, new RegExp(form, "i")]);
 

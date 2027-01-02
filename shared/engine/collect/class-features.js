@@ -3,7 +3,7 @@ import {slug, stripTags, summarizeEntries} from "../../util.js";
 import {getClassFeature, getSubclassFeature} from "../data-index.js";
 import {collectOptionBlocks} from "../feature-refs.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
-import {scoreIncreases} from "../score-texts.js";
+import {chosenIncrease, scoreIncreases} from "../score-texts.js";
 import {chooseNamedOptions} from "./trait-choices.js";
 
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
@@ -31,6 +31,7 @@ export class ClassFeatures {
 		this.increases.add(ent.ability, id, origin);
 		this.grants.add(this.#withLastingDefenses(ent), id, origin);
 		if (!isBound) {
+			this.increases.add(chosenIncrease(ent), id, origin);
 			for (const {amounts, max} of scoreIncreases(ent)) this.increases.addEach(amounts, origin, max);
 			this.values.addFromText(ent, extra.classKey);
 			this.grants.addResistanceFromText(ent, id, origin);

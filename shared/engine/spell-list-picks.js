@@ -53,3 +53,26 @@ export function spellListPicks (entries, {own = "", slotLevel = 0} = {}) {
 		});
 	});
 }
+
+const FIXED_LIST = /\bchoose (?:a|one) cantrip from the following list: ([^.]{5,900})[.]/i;
+const CANTRIP_OF_SCHOOL = /^you (?:learn|know) (?:a|one) cantrip of your choice from that school[.]$/;
+const LATER_OF_SCHOOL = /\bwhen you reach (\d+)(?:st|nd|rd|th) level, choose an? (\d)(?:st|nd|rd|th)-level spell from the same school\b/g;
+const SPELL = /\{@spell ([^{}|]+)(?:\|([^{}|]*))?[^{}]*\}/g;
+
+/**
+ * The spells that a trait lets the player choose from names in its text, or from one school of magic, as a block in the form of
+ * the field `additionalSpells`. Null without such a pick. The text asks for the school, and the player follows it in each pick.
+ */
+export function traitSpellBlock (entries) {
+	const texts = blocksOf(null, entries, READING.asWritten);
+	const listed = texts.flatMap(({raw}) => raw).map(text => FIXED_LIST.exec(text)?.[1]).find(Boolean);
+	const from = listed ? [...listed.matchAll(SPELL)].map(([, name, source]) => lc(source ? `${name}|${source}` : name)) : [];
+	if (from.length > 1) return {known: {_: [{choose: {from, count: 1}}]}};
+	const lines = texts.flatMap(({lines: written}) => written.map(lc));
+	if (!lines.some(line => CANTRIP_OF_SCHOOL.test(line))) return null;
+	const later = lines.flatMap(line => [...line.matchAll(LATER_OF_SCHOOL)]);
+	return {
+		known: {1: [{choose: "level=0"}]},
+		...(later.length ? {innate: Object.fromEntries(later.map(([, at, level]) => [at, {daily: {"1e": [{choose: `level=${level}`}]}}]))} : {}),
+	};
+}

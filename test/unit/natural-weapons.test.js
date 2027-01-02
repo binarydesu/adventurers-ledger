@@ -216,6 +216,7 @@ test("texts that improve the unarmed strike without a weapon", () => {
 	assert.deepEqual(better("Your damage for an unarmed strike is {@damage 1d4} piercing damage."), [0, [["1d4", "piercing"]]]);
 	assert.deepEqual(better("The damage die for your unarmed strikes is a {@dice d6}."), [0, [["1d6", null]]]);
 	assert.deepEqual(better("You can use a {@dice d6} in place of the normal damage of your unarmed strikes."), [0, [["1d6", null]]]);
+	assert.deepEqual(better("You have claws or some other natural weapon that you can use to make unarmed strikes that deal {@damage 1d8} damage."), [0, [["1d8", null]]]);
 	assert.deepEqual(better("While you rage, you glow. The damage die for your unarmed strikes is a {@dice d6}."), [0, []]);
 });
 

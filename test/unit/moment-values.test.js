@@ -101,3 +101,12 @@ both("words that say nothing without the text, or that count already, are no not
 		"Whenever the spirit makes two attacks against the same target, its claws deal an extra 1d6 damage.",
 	]) assert.deepEqual(notes(ruleset, text), [], text);
 });
+
+test("an ability score that changes only for a time is a note, and the score stays", () => {
+	for (const ruleset of ["2014", "2024"]) {
+		const text = "When you fell a tree, your Strength score increases by 2 until the next dawn.";
+		const [plain, {scores, rollNotes}] = [[], [{name: "Oak Gift", entries: [text]}]].map(features => runKeeper({ruleset, features}).sheet);
+		assert.deepEqual(rollNotes.map(({targets}) => targets), [["score"]], ruleset);
+		assert.equal(scores.str, plain.scores.str);
+	}
+});

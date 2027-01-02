@@ -5,24 +5,43 @@ import {numberOf} from "./number-words.js";
 import {ABILITIES, lc} from "../util.js";
 
 const LEVEL_OF = "(?:(?:(?:starting|beginning) )?at (\\d+)(?:st|nd|rd|th) level,? )?";
-const SCORES = `your ((?:${ABILITY_NAMES})(?:(?:, | and |, and )(?:${ABILITY_NAMES}))*)(?: ability)? scores?(?: each| both)? increases? by (\\w+)`;
+const SCORES = `your ((?:${ABILITY_NAMES})(?:(?:, | and |, and )(?:${ABILITY_NAMES}))*)(?: ability)? scores?(?: each| both)? increases? by (\\w+)(?: points)?`;
 const NEW_MAXIMUM = "your maximum for (?:(?:this|that|those|these)(?: ability)? scores?|[a-z]+) is now (\\d+)";
 /** "Your Strength and Constitution scores increase by 4, to a maximum of 25.", also with the maximum behind it. */
 const SCORES_AND_MAXIMUM = new RegExp(
-	`^${LEVEL_OF}${SCORES}(?:,? (?:(?:up )?to a maximum of|but can(?:'t|not) increase above) (\\d+)(?: in this way)?|[,;]? and ${NEW_MAXIMUM})\\.$`, "i",
+	`^${LEVEL_OF}${SCORES}(?:,? ?(?:(?:up )?to a maximum of|but can(?:'t|not) increase above) (\\d+)(?: in this way)?|[,;]? and ${NEW_MAXIMUM})\\.$`, "i",
 );
 const SCORES_ONLY = new RegExp(`^${LEVEL_OF}${SCORES}\\.$`, "i");
-const MAXIMUM_ONLY = new RegExp(`^${NEW_MAXIMUM.replace("your", "(?:your|the)")}\\.$`, "i");
+const MAXIMUM_ONLY = new RegExp(`^(?:${NEW_MAXIMUM.replace("your", "(?:your|the)")}`
+	+ `|(?:your (?:${ABILITY_NAMES}) score can(?:not|'t)|neither score can) exceed (\\d+) with this feature)\\.$`, "i");
 
 /** "You gain the following features:", and nothing before it says that the list ends after a time. */
-const OPENS_LIST = /^(?![^]*\b(?:while|until|when|choose|minutes?|hours?|rounds?|action)\b)[^]*\byou gain the following (?:features|benefits|traits):$/i;
+const OPENS_LIST = /^(?![^]*\b(?:while|until|when|choose|minutes?|hours?|rounds?|action)\b)[^]*\byou (?:gain|have) the following (?:features|benefits|traits)[.:]$/i;
 /** The texts of an entry outside of named blocks, with the points of a list that always count. */
 function ownLines (entries) {
 	const isOpen = at => typeof entries[at] === "string" && OPENS_LIST.test(entries[at].trim());
 	return entries.flatMap((entry, i) => {
 		if (/^ability score (?:increase|improvement)s?\.?$/i.test(entry?.name || "")) return entry.entries || [];
-		return entry?.type === "list" && isOpen(i - 1) ? entry.items : [entry];
+		if (!isOpen(i - 1)) return [entry];
+		if (entry?.type === "list") return entry.items;
+		const isOfBlocks = entry?.type === "entries" && !entry.name && Array.isArray(entry.entries);
+		return isOfBlocks ? entry.entries.flatMap(block => (block?.type === "entries" && Array.isArray(block.entries) ? block.entries : [block])) : [entry];
 	}).filter(entry => typeof entry === "string");
+}
+
+/** "Choose Strength or Dexterity. Your Intelligence and the chosen ability score increase by 2, to a maximum of 23." */
+const AND_CHOSEN = new RegExp(`^your (${ABILITY_NAMES}) and the chosen ability scores? increase by (\\w+), to a maximum of (\\d+)\\.$`, "i");
+const CHOOSE_ABILITY = new RegExp(`^choose ((?:${ABILITY_NAMES})(?:(?:, | or |, or )(?:${ABILITY_NAMES}))+)\\.$`, "i");
+/** The increase with one score of the player's choice, in the form of the field `ability` of the data, or null. */
+export function chosenIncrease ({ability, entries}) {
+	if (ability || !Array.isArray(entries)) return null;
+	const lines = ownLines(entries).flatMap(sentences);
+	const at = lines.findIndex(line => AND_CHOSEN.test(line));
+	const [, names] = CHOOSE_ABILITY.exec(lines[at - 1] || "") || [];
+	if (!names) return null;
+	const [, fixed, number, max] = AND_CHOSEN.exec(lines[at]);
+	const amount = numberOf(number);
+	return [{[abilityOf(fixed)]: amount, max: Number(max), choose: {from: names.match(new RegExp(ABILITY_NAMES, "gi")).map(abilityOf), amount}}];
 }
 
 /**
@@ -36,7 +55,7 @@ export function scoreIncreases ({ability, level, entries}) {
 		return lines.flatMap((line, i) => {
 			const whole = SCORES_AND_MAXIMUM.exec(line);
 			const [, from, names, number] = whole || SCORES_ONLY.exec(line) || [];
-			const max = Number(whole ? whole[4] || whole[5] : MAXIMUM_ONLY.exec(lines[i + 1] || "")?.[1]);
+			const max = Number(whole ? whole[4] || whole[5] : MAXIMUM_ONLY.exec(lines[i + 1] || "")?.slice(1).find(Boolean));
 			const amount = numberOf(number);
 			if (!amount || !max || (from && Number(from) !== level)) return [];
 			const named = names.match(new RegExp(ABILITY_NAMES, "gi")).map(abilityOf);
@@ -45,7 +64,7 @@ export function scoreIncreases ({ability, level, entries}) {
 	});
 }
 
-const ABILITY_BONUS = /^(?:(?:while|when) [^,]{1,100}, )?your (strength|dexterity|constitution|intelligence|wisdom|charisma)(?: score)? increases by (\w+), to a maximum of (\d+)(?=[.,]| while |$)/i;
+const ABILITY_BONUS = /^(?:(?:while|when|after) [^,]{1,100}, )?(?:your (strength|dexterity|constitution|intelligence|wisdom|charisma)(?: score)?|one ability score of your choice) increases by (\w+), to a maximum of (\d+)(?=[.,]| while |$)/i;
 /** "Your Strength score increases by 4 and can exceed 20, but not 30": it counts on top of the fixed score of a belt. */
 const OVER_FIXED_SCORE = /\byour (?:strength|dexterity|constitution|intelligence|wisdom|charisma) score increases by \w+ and can exceed 20, but not (\d+)/i;
 /** The maximum of a bonus to an ability score that counts after the fixed scores of other items, or 0. */
@@ -62,7 +81,8 @@ export function abilityMaximum (entries, ability, amount) {
 	const found = [];
 	const readLine = line => {
 		const [, name, bonus, maximum] = ABILITY_BONUS.exec(line) || [];
-		if (name && ABILITIES.find(ab => lc(name).startsWith(ab)) === ability && numberOf(bonus) === amount) found.push(Number(maximum));
+		const isOurs = !name || ABILITIES.find(ab => lc(name).startsWith(ab)) === ability;
+		if (maximum && isOurs && numberOf(bonus) === amount) found.push(Number(maximum));
 	};
 	allTexts(entries).flatMap(sentences).forEach(readLine);
 	return found.length ? Math.max(...found) : Infinity;

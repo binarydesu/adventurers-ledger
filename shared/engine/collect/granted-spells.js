@@ -5,7 +5,7 @@ import {slotLevelOf} from "../class-table.js";
 import {ownEntries} from "../named-options.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
-import {spellListPicks} from "../spell-list-picks.js";
+import {spellListPicks, traitSpellBlock} from "../spell-list-picks.js";
 import {preparesSpellsOfMark, spellAbilityInText, spellPicksInText, spellTableInText, spellsInText, taggedSpellPick} from "../text-spells.js";
 import {followsSpellLevels, spellLists} from "./spell-lists.js";
 import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
@@ -319,6 +319,7 @@ export class GrantedSpells {
 	#addPicks ({feature, origin, classKey}) {
 		this.#addTaggedPick({feature, origin, classKey});
 		this.#addListPicks({feature, origin, classKey});
+		this.#addTraitPick({feature, origin, classKey});
 		const picks = classKey && spellPicksInText(feature.entries);
 		if (!picks) return;
 		const {cls, subclass} = this.classes.of(classKey);
@@ -356,6 +357,14 @@ export class GrantedSpells {
 			const id = `txt:${slug(classKey || origin.type)}:${slug(feature.name)}:list${i || ""}`;
 			this.add([{[isPrepared ? "prepared" : "known"]: {_: [{choose: filter, count}]}}], id, origin, {classKey, entries: feature.entries});
 		});
+	}
+
+	/** "Choose a cantrip from the following list", "You learn a cantrip of your choice from that school." */
+	#addTraitPick ({feature, origin, classKey}) {
+		const block = traitSpellBlock(feature.entries);
+		if (!block) return;
+		const ability = spellAbilityInText(feature.entries);
+		this.add([{...block, ...(ability ? {ability} : {})}], `txt:${slug(classKey || origin.type)}:${slug(feature.name)}:trait`, origin, {classKey});
 	}
 
 	/** A pick that only the text has. */

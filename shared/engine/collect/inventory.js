@@ -5,11 +5,12 @@ import {castLevels} from "../cast-levels.js";
 import {getAnyItem} from "../data-index.js";
 import {allTexts, plainTexts, sentenceReader, sentences} from "../feature-text.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
+import {scorePicksOf, scoresInText, withPickedScores} from "../item-score-picks.js";
 import {makesShield, withLastingBonuses} from "../item-limits.js";
 import {itemValues, ownCriticalRanges} from "../item-values.js";
 import {itemSpellsInText} from "../text-spells.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
-import {heldSpell} from "../spell-holders.js";
+import {heldSpell, spellHolder} from "../spell-holders.js";
 import {itemSpellNumbers, parseAttachedSpells} from "../spell-list.js";
 import {lc, stripTags} from "../../util.js";
 
@@ -63,9 +64,9 @@ function afterLongRest (entries) {
 }
 
 /** The spells of an item with what only its text says: the level of the cast, and a long rest for the uses. */
-function withTexts (spells, {entries}, rules) {
-	const inText = castLevels(entries);
-	const isLong = spells.some(({limit}) => limit?.recharge === "day") && afterLongRest(entries);
+function withTexts (spells, item, rules) {
+	const inText = castLevels(item.entries);
+	const isLong = spells.some(({limit}) => limit?.recharge === "day") && (spellHolder(item)?.isOnceARest || afterLongRest(item.entries));
 	return spells.map(one => {
 		const level = one.castLevel ? null : inText.get(lc(one.uid.split("|")[0]));
 		return {
@@ -76,15 +77,18 @@ function withTexts (spells, {entries}, rules) {
 	});
 }
 
-/** An item with the score that only its text sets: "your Strength is 20". */
-function withScore (item) {
+/** An item with the scores that only its text gives ("your Strength is 20") or that the player has picked. */
+function withScore (item, picks) {
 	const rule = itemValues(item).rules.find(({score}) => score);
-	return rule ? {...item, ability: {static: {[rule.scoreOf]: rule.score}}} : item;
+	if (rule) return {...item, ability: {static: {[rule.scoreOf]: rule.score}}};
+	const ability = scoresInText(item);
+	return ability ? {...item, ability} : withPickedScores(item, picks);
 }
 
 /**
  * - `rows`: {entry, item, active, bag, container}
  * - `active`: the items that count
+ * - `scorePicks`: the ability scores that the player chooses for the active items, see item-score-picks.js
  * - `attunedCount`
  * - `spells`: the spells of the active items, as {item, entryId, spells, ability, numbers}
  * - `defenses`: their resistances, immunities and vulnerabilities, as {kind, value, from, onlyFor}. `onlyFor` has the species, when nobody else gets it.
@@ -92,9 +96,11 @@ function withScore (item) {
 export function readInventory (rules, notes) {
 	const rows = inventoryRows(rules, notes);
 	const inUse = rows.filter(row => row.active);
+	const scorePicks = inUse.flatMap(row => scorePicksOf(row, rules.char.state));
 	return {
 		rows,
-		active: inUse.map(row => withScore(row.item)),
+		active: inUse.map(({entry, item}) => withScore(item, scorePicks.filter(pick => pick.entryId === entry.id))),
+		scorePicks,
 		attunedCount: rows.filter(({entry, item}) => entry.attuned && item.reqAttune).length,
 		spells: inUse.map(withSpells(rules.idx)).filter(({attached}) => attached).map(({entry, item, attached}) => {
 			const {ability, spells} = parseAttachedSpells(attached);
@@ -225,6 +231,7 @@ export function addItemValues ({values, proficiencies, grants}, inventory, speci
 const GROUPS_OF_FIELDS = {
 	bonusWeapon: ["attack", "damage"], bonusWeaponAttack: ["attack"], bonusWeaponDamage: ["damage"], bonusAc: ["ac"], bonusSavingThrow: ["save"],
 	bonusAbilityCheck: ["check"], bonusSpellAttack: ["attack"], bonusSpellSaveDc: ["spellDc"], modifySpeed: ["speed"], critThreshold: ["critical"],
+	ability: ["score"],
 };
 /** The sheet adds the bonus of a weapon only to the attacks with it, so another item needs its text. */
 const OF_WEAPON = /^bonusWeapon/;

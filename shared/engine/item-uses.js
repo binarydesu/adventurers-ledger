@@ -1,8 +1,9 @@
 // How often a character can use an item, when only its text says it: "Once used, it can't be used again until the next
 // dawn." The data has a field only for charges. A limit in another form gives nothing: no counter is better than a wrong one.
-import {blocksOf, READING} from "./feature-text.js";
+import {blocksOf, plainTexts, READING} from "./feature-text.js";
 import {stockOf} from "./item-stock.js";
 import {numberOf} from "./number-words.js";
+import {itemCharges} from "./uses/item-charges.js";
 import {lc} from "../util.js";
 
 const COUNT = "(two|three|four|five|six|seven|eight|nine|ten|\\d{1,2})";
@@ -79,8 +80,11 @@ const OF_BONUS = new RegExp("(?:^|[.] )you can (?:use|cast|do) [^.;:]{2,60}? a n
 const IN_TOTAL = new RegExp(`\\bcan be used a (?:combined )?total of ${COUNT} times,? and regain all expended uses daily at dawn[.]$`);
 /** "It can hold up to 4 uses at a time and regains 1d4 expended uses daily at dawn." The player counts them back. */
 const HOLDS = new RegExp(`\\bcan hold up to ${COUNT} uses at a time and regains \\d+d\\d+ expended uses daily at dawn[.]$`);
-/** "These bracers have six charges, and regain all expended charges each day at dawn." */
-const CHARGES = new RegExp(`\\b(?:has|have) ${COUNT} charges,? and regains? all expended charges (?:daily|each day) at dawn[.]$`);
+/**
+ * "These bracers have six charges, and regain all expended charges each day at dawn", "The banner has 3 charges and regains 1d3 expended
+ * charges daily at dawn".
+ */
+const CHARGES = new RegExp(`\\b(?:has|have) ${COUNT} charges,? and regains? (all|\\d+d\\d+(?: ?\\+ ?\\d+)?) expended charges (?:daily|each day) at dawn[.]$`);
 
 /**
  * What an item measures in something else than uses: [form, match => {count, unit, ...time}]. "The ring can store up to 5 levels worth of spells at a
@@ -150,8 +154,8 @@ function limitOf (line, before, earlier) {
 	if (total) return {count: numberOf(total), recharge: "day"};
 	const [, held] = HOLDS.exec(line) || [];
 	if (held) return {count: numberOf(held), recharge: "none"};
-	const [, charges] = CHARGES.exec(line) || [];
-	if (charges) return {count: numberOf(charges), recharge: "day", isCharges: true};
+	const [, charges, back] = CHARGES.exec(line) || [];
+	if (charges) return {count: numberOf(charges), recharge: "day", isCharges: true, ...(back === "all" ? {} : {amount: back.replace(/ /g, "")})};
 	for (const [form, read] of LIMITED) {
 		const match = form.exec(line);
 		if (match) {
@@ -187,6 +191,22 @@ function withoutPauses (limits) {
 	return real.length ? real : limits;
 }
 
+/** "The four rings each contain 2 charges and regain all expended charges when you finish a Long Rest." */
+const OF_EACH = /\bthe (two|three|four|five|six) ([a-z]{3,12})s each (?:contain|have|hold) (\d{1,2}) charges and regain all expended charges when you finish a (short|long) rest\b/;
+/** The charges of several things that are one item, with a counter for each. */
+function usesOfEach (entries) {
+	const found = plainTexts(entries).map(text => OF_EACH.exec(lc(text))).find(Boolean);
+	if (!found) return [];
+	const [, things, name, count, rest] = found;
+	return Array.from({length: numberOf(things)}, (_, i) => ({part: `${name} ${i + 1}`, count: Number(count), recharge: rest}));
+}
+
+/** The limits that count: the only one, or the charges next to a use without a charge. */
+function clearLimit (limits) {
+	const charges = limits.filter(({isCharges}) => isCharges);
+	return limits.length === 1 ? limits : charges.length === 1 ? charges : [];
+}
+
 const cache = new WeakMap();
 /** All limits of a text: [{part, limits}]. */
 function readParts (entries) {
@@ -204,9 +224,10 @@ function readParts (entries) {
 }
 
 /**
- * The limits in the entries of an item: [{part, count, recharge, unit?}].
- * `unit` says what the number counts, when it is no use, such as "minutes". `part` is the name of the block with the limit, or
- * null. A block with two limits gives none, because nobody can say which use has which limit. `counted` are the names of
+ * The limits in the entries of an item: [{part, count, recharge, unit?, amount?}].
+ * `unit` says what the number counts, when it is no use, such as "minutes". `amount` is what a new day gives back, when
+ * it is not everything. `part` is the name of the block with the limit, or
+ * null. A block with two limits gives only its charges, because nobody can say which use has which limit. `counted` are the names of
  * the spells that have a counter from the data already: what the text says about them does not count again.
  * `count` is "pb" for the proficiency bonus. `hasCharges`: the data has the charges of the item, so the text does not count them again.
  * An item without a limit can have a stock that the player uses up, see item-stock.js.
@@ -220,6 +241,9 @@ export function itemUses (entries, counted = new Set(), {hasCharges = false} = {
 	const last = parts.findLastIndex(({limits}) => limits.some(({isRaised}) => isRaised));
 	const stock = !hasCharges && parts.every(({limits}) => !limits.length) && stockOf(entries);
 	if (stock) return [{part: null, recharge: "none", ...stock}];
-	return parts.slice(Math.max(0, last)).filter(({limits}) => limits.length === 1)
-		.map(({part, limits: [{count, recharge, unit}]}) => ({part, count, recharge, ...(unit ? {unit} : {})}));
+	const found = parts.slice(Math.max(0, last)).flatMap(({part, limits}) => clearLimit(limits)
+		.map(({count, recharge, unit, amount}) => ({part, count, recharge, ...(unit ? {unit} : {}), ...(amount ? {amount} : {})})));
+	if (found.length || hasCharges) return found;
+	const charges = parts.every(({limits}) => !limits.length) && itemCharges(entries);
+	return charges ? [{part: null, ...charges}] : usesOfEach(entries);
 }

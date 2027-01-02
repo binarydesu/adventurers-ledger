@@ -57,6 +57,8 @@ const BETTER_STRIKES = [
 	`${STRIKES}${DEAL}${DIE} damage (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
 	// "The damage your unarmed strikes deal is now 1d6 + your Strength modifier"
 	`^the damage your unarmed strikes deal is (?:now )?${DIE} (?:\\+|plus) ${STRIKE_ABILITY}${STRIKE_END}`,
+	// "You have claws or some other natural weapon that you can use to make unarmed strikes that deal 1d8 damage on a hit"
+	`^you have [a-z, ]{3,80} (?:that )?you can use to make unarmed strikes that deal ${DIE} (?:${TYPE} )?damage${STRIKE_END}`,
 	// "You can roll a d6 in place of the normal damage of your unarmed strike"
 	`^you can (?:roll|use) (?:an? )?(?:${DIE}|your (?<column>[a-z' ]{1,40}?) die)`
 		+ ` in place of the normal damage (?:of|for) your unarmed strikes?\\b`,

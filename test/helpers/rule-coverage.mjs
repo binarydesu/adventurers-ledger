@@ -8,7 +8,7 @@ import {createIndex} from "../../shared/engine/data-index.js";
 import {evaluate} from "../../shared/engine/evaluate.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {newCharacter} from "../../shared/character.js";
-import {entKey, lc} from "../../shared/util.js";
+import {entKey, lc, stripTags} from "../../shared/util.js";
 import {reasonFor} from "./text-on-purpose.mjs";
 
 /** Values that a feature can give for good. The other kinds, such as advantage, mostly count only at a moment. */
@@ -68,6 +68,18 @@ const hasRowOfItem = type => ({actions: {rows, more}}, sentence, {origin}) => (
 	["item", "magicvariant"].includes(origin?.type) && [...rows, ...more].some(row => row.type === type && row.origin?.type === "item")
 );
 
+/** "4d6", "10", or "a number of": what stands between the verb and the hit points. */
+const AMOUNT = raw`[^.]{0,20}?(?:\b\d|\bhalf your\b|\bnumber of\b)[^.]{0,40}?`;
+/** "equal to the damage dealt": the table knows the number, the sheet does not. */
+const OF_THE_MOMENT = raw`\bequal to (?:the|this|that|half (?:of )?the|twice the)\b`;
+const ABILITY = "strength|dexterity|constitution|intelligence|wisdom|charisma";
+const MOMENT_NOTES = new Set(["temp", "heal", "harm", "less"]);
+
+const lettersOf = text => lc(stripTags(text)).replace(/[^a-z0-9]+/g, " ").trim();
+/** A row in "Actions" has the sentence, and the row writes the numbers of the character into it. */
+const isInRow = ({actions: {rows, more}}, sentence) => [...rows, ...more].some(row => !row.spell && lettersOf(JSON.stringify(row.entries)).includes(lettersOf(sentence)));
+const isDieOfClass = ({classDice}, sentence, {name}) => classDice.some(die => lc(die.name) === lc(name));
+
 /** These are no values, so the sheet does not mark them with "see text". For the count, they are a part of the rules. */
 export const MORE = {
 	kinds: {
@@ -93,12 +105,47 @@ export const MORE = {
 			not: /\bif another\b/i,
 			facets: ["spells"],
 		},
+		/** The player learns a spell from a list. */
+		spellPick: {
+			form: new RegExp([
+				raw`\byou (?:learn|know|gain|prepare)\b[^.]{0,20}\b(?:cantrips?|spells?)\b[^.]{0,40}\b(?:of your choice|from (?:any|the [a-z, ]+) spell list)\b`,
+				raw`\bchoose (?:an?|one|two|three) (?:cantrips?|level \d spells?|\d[a-z]{2}-level spells?) from (?:any|the)\b`,
+			].join("|"), "i"),
+			not: /\bwhen(?:ever)? you (?:learn|gain)\b|\breplace\b/i,
+			facets: ["spells"],
+		},
+		/** What an item holds, such as doses. */
+		stock: {
+			form: /\b(?:has|have|holds?|contains?|comes with) (?:only )?(?:\d+|\d+d\d+(?: ?\+ ?\d+)?|ten|five|six|three) (?:[a-z]+ )?(?:uses|doses|charges|beads|pinches|servings|applications|sips|leaves|petals)\b(?! that\b)/i,
+			facets: ["counters"],
+		},
+		// Hit points and damage at a moment. The reader is moment-amounts.js, and these forms do not use it.
+		tempHp: {form: new RegExp(raw`\b(?:gains?|have|has|grants?|gives?|receives?)\b${AMOUNT}temporary hit points?\b(?! (?:from|and lose))|\btemporary hit points equal to\b`, "i"), not: new RegExp(OF_THE_MOMENT, "i"), facets: ["amounts"]},
+		healing: {
+			form: new RegExp(raw`\b(?:regains?|restores?|heals?|recovers?)\b${AMOUNT}hit points?\b|\bregains? (?:a number of )?hit points equal to\b`, "i"),
+			not: new RegExp(raw`\btemporary hit points?\b|\bhit points? maximum\b|\bcan't regain\b|\b(?:it|item|object) regains\b|${OF_THE_MOMENT}`, "i"),
+			facets: ["amounts"],
+		},
+		harm: {
+			form: /\b(?:takes?|taking|deals?|dealing)\b[^.]{0,20}?\b\d+d\d+[^.]{0,60}\bdamage\b|\b(?:takes?|deals?)\b[^.]{0,30}\bdamage equal to (?!the\b|this\b|half the\b)/i,
+			facets: ["amounts", "attacks", "classDice"],
+		},
+		reduction: {form: /\breduces? [^.]{0,50}\bdamage\b[^.]{0,50}\bby\b[^.]{0,20}(?:\d|\byour\b)/i, facets: ["amounts"]},
+		score: {
+			form: new RegExp(raw`\byour (?:${ABILITY})\b[^.]{0,60}\bscores?\b[^.]{0,25}\b(?:increases?|is|are|becomes?)\b[^.]{0,12}\d`, "i"),
+			not: /\b(?:prerequisite|if your|or higher|at least|lower than|unless)\b/i,
+			facets: ["scores"],
+		},
 	},
 	facets: {
 		counters: sheet => sheet.resources.map(({name, max, recharge}) => [name, max, recharge]),
 		actions: rowsOf("action"),
 		bonusActions: rowsOf("bonus"),
 		reactions: rowsOf("reaction"),
+		scores: ({scores, rollNotes = [], states = []}) => [
+			scores, rollNotes.filter(({targets}) => targets[0] === "score"), states.map(({changes}) => changes.filter(({target}) => /^ability\./.test(target))),
+		],
+		amounts: ({rollNotes = [], states = []}) => [rollNotes.filter(({kind}) => MOMENT_NOTES.has(kind)), states.map(({gives}) => gives)],
 		spells: ({spellcasting: {classes, other, itemSpells = []}}) => [
 			itemSpells.map(({key, usage, from}) => [key, usage, from?.name]),
 			classes.map(({cantrips, prepared, known, grants}) => [cantrips, prepared, known, grants]),
@@ -106,6 +153,13 @@ export const MORE = {
 		],
 	},
 	alsoFrom: {
+		tempHp: isInRow,
+		healing: isInRow,
+		harm: (...given) => isInRow(...given) || isDieOfClass(...given),
+		reduction: isInRow,
+		// The builder has the picks: of the spellcasting of a class, of the data of a species or a feat, or of an item with one spell.
+		spellPick: (sheet, sentence, {name, origin}) => /^(?:spellcasting|pact magic)$/i.test(name)
+			|| spellsOf(sheet).some(one => one.origin?.name === origin?.name) || sheet.inventory.some(({scroll}) => scroll?.isHolder),
 		action: hasRowOfItem("action"),
 		bonusAction: hasRowOfItem("bonus"),
 		reaction: hasRowOfItem("reaction"),

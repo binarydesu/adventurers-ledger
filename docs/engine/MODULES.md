@@ -711,6 +711,12 @@ What an own item is and what it does by the rules: `rules` at an own item of a c
 
 Exports: `BONUSES`, `BONUS_FIELDS`, `ITEM_KINDS`, `kindGroup`, `ARMOR_WEIGHTS`, `WEAPON_CATEGORIES`, `WEAPON_PROPERTIES`, `AMMUNITION`, `RECHARGES`, `RULE_LIMITS`, `signed`, `codeOf`, `diceText`, `wholeIn`, `parseItemRules`, `readItemRules`, `isMagic`, `extraDamageText`
 
+### item-score-picks.js
+
+The ability scores that an item changes: the ones that only its text names, and the ones that the player chooses, such as "one ability score of your choice increases by 2". Such a choice is play state like a Mode (modes.js): the player makes it when the character has the item, and not in the builder.
+
+Exports: `scoresInText`, `scorePicksOf`, `withPickedScores`
+
 ### item-stock.js
 
 What an item holds when the character finds it: "The kit has ten uses", "This jar contains 1d4 + 1 doses". The player counts it down. A number of dice gives the highest number, and the player marks at once what the own one does not have.
@@ -1033,7 +1039,7 @@ Exports: `RULESETS`, `markedVersion`, `bookVersion`, `isBookOf`, `isNewerBook`, 
 
 The increases of ability scores that stand only in a text, and their maximum.
 
-Exports: `scoreIncreases`, `maximumOverFixed`, `abilityMaximum`
+Exports: `chosenIncrease`, `scoreIncreases`, `maximumOverFixed`, `abilityMaximum`
 
 ### scrolls.js
 
@@ -1111,7 +1117,7 @@ Exports: `spellHolder`, `heldSpell`, `holderInfo`
 
 The spells that a text lets the player learn from the list of another class: "You learn one cantrip of your choice from the Artificer, Cleric, or Wizard spell list", "choose a level 1 spell from the Warlock spell list. You always have it prepared."
 
-Exports: `spellListPicks`
+Exports: `spellListPicks`, `traitSpellBlock`
 
 ### spell-list.js
 
@@ -1750,6 +1756,12 @@ Exports: `BONUS`, `AMOUNT`, `COUNT`, `SEVERAL`, `TIMES`, `countOf`, `amountOf`, 
 Sentences that let the character cast a spell some times without a spell slot. Their counter has `isCast`, because the free use of a granted spell can have a counter already.
 
 Exports: `CASTING`, `isCasting`
+
+### item-charges.js
+
+The charges of an item in two sentences: "The shield has 4 charges. … The shield regains 1d4 expended charges daily at dawn." A feature makes such an item, for example an infusion, and then the feature has the counter. Some items have them only in the text.
+
+Exports: `itemCharges`
 
 ### no-limit.js
 

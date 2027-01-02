@@ -155,6 +155,7 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, in
 		conditionImmune: values.conditionImmune,
 		defenseSources: values.allSources(),
 		inventory: inventory.rows,
+		scorePicks: inventory.scorePicks,
 		attunedCount: inventory.attunedCount,
 		itemSpells: inventory.spells,
 		spellGrants: spells.list,

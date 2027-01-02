@@ -235,6 +235,7 @@ function textCounter (feature, uses, values, isOneOf) {
 		id: `res:${slug(name)}:${classKey || feature.origin}${isOneOf ? `:${slug(uses.part)}` : ""}`,
 		name: uses.part && !uses.label ? `${shown}: ${uses.part}` : shown,
 		...valuesOf(uses, values, values.classes.find(c => c.key === classKey)),
+		...(uses.amount ? {amount: uses.amount} : {}),
 		origin: {type: feature.origin, name: feature.of || feature.name, ...(part ? {part} : {}), ...(classKey ? {classKey} : {})},
 		owner: classKey || "",
 	};
@@ -316,8 +317,9 @@ function itemUseCounters (inventory, itemSpells, pb) {
 		const same = limited.filter(other => other.label === label);
 		const name = same.length > 1 ? `${label} (${same.indexOf(one) + 1})` : label;
 		const nameOf = part => (part && !lc(label).includes(lc(part)) ? `${name}: ${part}` : name);
-		return uses.map(({part, count, recharge, unit}) => ({
+		return uses.map(({part, count, recharge, unit, amount}) => ({
 			id: itemUseId(id, part), name: unit ? `${nameOf(part)} (${unit})` : nameOf(part), max: count === "pb" ? pb : count, recharge,
+			...(amount ? {amount} : {}),
 			origin: {type: "item", name: label, entryId: id, ...(part ? {part} : {})},
 		}));
 	});
@@ -354,7 +356,7 @@ function counterList (ruleset, own) {
 	const taken = new Set();
 	const hasName = (name, owner) => names.has(`${lc(name)}|${owner}`);
 	/** With an `owner` (a class), a name counts once: a feature adds nothing to a column of the class table. */
-	const add = ({id, name, max, recharge, origin, owner = ""}) => {
+	const add = ({id, name, max, recharge, amount, origin, owner = ""}) => {
 		if (!max || ids.has(id) || (owner && hasName(name, owner))) return;
 		ids.add(id);
 		if (owner) names.add(`${lc(name)}|${owner}`);
@@ -363,7 +365,7 @@ function counterList (ruleset, own) {
 		// Another class can have this counter already. Then the first one keeps its id, and the higher number counts.
 		const isShared = owner && ruleFor(ruleset, "sharedCounters").includes(lc(name));
 		const first = isShared ? counters.find(c => lc(c.name) === lc(name)) : null;
-		if (!first) counters.push({id: mine ? `${OWN}${mine.id}` : id, name, max, recharge, origin});
+		if (!first) counters.push({id: mine ? `${OWN}${mine.id}` : id, name, max, recharge, ...(amount ? {amount} : {}), origin});
 		else if (!first.unlimited && max > first.max) Object.assign(first, {max, recharge});
 	};
 	const addUnlimited = ({id, name, recharge, origin, owner}) => {

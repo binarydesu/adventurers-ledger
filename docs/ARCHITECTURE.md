@@ -130,12 +130,15 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `later-dice.js` reads a larger die that a later feature gives to an earlier one. The notes and the effects of spells then
   have the larger die. `more-uses.js` reads the additional uses that a feature or a worn item gives to another feature.
 - `item-stock.js` reads what an item holds until it is used up, such as the uses of a healer's kit. `item-uses.js` takes it
-  only if the item has no other limit.
+  only if the item has no other limit. `uses/item-charges.js` reads the charges that stand in two sentences, also for an item
+  that a feature makes, such as an infusion.
+- `item-score-picks.js` reads the ability scores that only the text of a worn item gives. If the player chooses the score, it
+  makes a Mode with the id `item:<entry>:increase` or `item:<entry>:decrease`.
 - `spell-hit-dice.js` reads the Hit Dice that a spell lets the caster roll. `spell-list-picks.js` reads the spells that a
-  feature lets the player learn from the list of another class.
+  feature lets the player learn from the list of another class, from names in the text or from one school of magic.
 - `cast-levels.js` reads the level at which a feature or an item casts a spell. `spell-amounts.js` reads the amounts of a
   spell that have no dice, such as "70 hit points".
-- `spell-holders.js` finds the items that hold one spell of choice, besides the spell scrolls. The entry of the inventory has
+- `spell-holders.js` finds the items that hold one spell of choice, besides the spell scrolls. The text can name the classes. The entry of the inventory has
   the spell (`entry.spell`), and the character casts it like the other spells of its items.
 - `attack-boosts.js` reads what changes only some attacks: a lower attack roll for more damage, and one better weapon.
   `sheet/attacks.js` computes the rows once, finds the rows that fit the words, and then computes these rows again.

@@ -1,7 +1,7 @@
 // Spells from the list of another class that only the text of a feature offers. All texts are invented.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {spellListPicks} from "../../shared/engine/spell-list-picks.js";
+import {spellListPicks, traitSpellBlock} from "../../shared/engine/spell-list-picks.js";
 import {runKeeper} from "../helpers/keeper.mjs";
 
 test("a text lets the player learn spells of other lists", () => {
@@ -36,3 +36,33 @@ for (const ruleset of ["2014", "2024"]) {
 		assert.ok(JSON.stringify(sheet.spellcasting).includes("Oak Light"));
 	});
 }
+
+test("a trait offers cantrips by name, or spells of one school with higher levels later", () => {
+	assert.deepEqual(traitSpellBlock(["Choose a cantrip from the following list: {@spell Oak Light|HB}, {@spell Guidance} (self only)."]), {
+		known: {_: [{choose: {from: ["oak light|hb", "guidance"], count: 1}}]},
+	});
+	assert.deepEqual(traitSpellBlock([
+		"Choose a school of magic. You learn a cantrip of your choice from that school. When you reach 3rd level, choose a 1st-level spell from the same school, "
+			+ "and when you reach 5th level, choose a 3rd-level spell from the same school.",
+	]), {
+		known: {1: [{choose: "level=0"}]},
+		innate: {3: {daily: {"1e": [{choose: "level=1"}]}}, 5: {daily: {"1e": [{choose: "level=3"}]}}},
+	});
+	assert.equal(traitSpellBlock(["Choose a cantrip that you know."]), null);
+});
+
+test("the builder offers the spells of a species that only its text names", () => {
+	const change = data => {
+		const [spell] = data.spell;
+		const classes = {fromClassList: [{name: "Keeper", source: "HB"}]};
+		for (const [name, level] of [["Oak Light", 0], ["Oak Dark", 0], ["Oak Step", 1]]) data.spell.push({...spell, name, source: "HB", level, classes});
+	};
+	const entries = [{type: "entries", name: "Oak Blood", entries: ["Choose a cantrip from the following list: {@spell Oak Light|HB}, {@spell Oak Dark|HB}."]}];
+	for (const ruleset of ["2014", "2024"]) {
+		const given = {ruleset, change, species: {name: "Oakling", entries}, char: {species: {key: "oakling|hb"}}};
+		const pick = runKeeper(given).choices.find(({id}) => id.startsWith("txt:species:oak-blood"));
+		assert.deepEqual([pick.count, pick.options.map(({label}) => label)], [1, ["Oak Dark", "Oak Light"]]);
+		const {sheet} = runKeeper({...given, char: {...given.char, choices: {[pick.id]: ["oak dark|hb"]}}});
+		assert.ok(JSON.stringify(sheet.spellcasting).includes("Oak Dark"), ruleset);
+	}
+});

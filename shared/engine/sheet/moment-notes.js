@@ -29,6 +29,7 @@ const FIELDS = {
 	rolls: ["rolls"],
 	attack: ["attack", "spellAttack", "rangedAttack", "strikeAttack", "naturalAttack"],
 	hp: ["hp", "hpPerLevel", "hpPerClassLevel", "hpFlat"],
+	score: ["score"],
 	proficiency: ["proficiency"],
 	// Dueling and Two-Weapon Fighting count in the rows of the attacks.
 	damage: ["note", "offhandAbility"],

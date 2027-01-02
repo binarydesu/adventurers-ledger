@@ -20,6 +20,15 @@ export const REASONS = {
 /** "name|source" of a feature -> {kind: reason} */
 const TEXTS = {
 	__proto__: null,
+	// Hit points, damage and ability scores. The sentence names a number that only the table knows, or that somebody else has.
+	"arcane cannon|egw": {harm: "others"},
+	"triage expert|grimhollowpg24": {healing: "others"},
+	"heavenly chalice|griffonssaddlebag2": {healing: "story"},
+	"dämglesvir (master)|grimhollowcg24": {tempHp: "story"},
+	"mutt with moxie|pugilist2024": {tempHp: "others"},
+	// The builder has the pick from the data of the species or of its version.
+	"variant feature; cantrip|scag": {spellPick: "elsewhere"},
+	"nature's gift|northlandsworldbook": {spellPick: "elsewhere"},
 	"overchannel|phb": {uses: "noLimit"},
 	"overchannel|xphb": {uses: "noLimit"},
 	"protection of the talisman|tce": {save: "others"},
@@ -126,7 +135,7 @@ const TEXTS = {
 	"hone the blade|uathemysticclass": {damage: "playtest"},
 	"strength of mind|uathemysticclass": {proficiency: "playtest"},
 	"elemental mastery|uathemysticclass": {immune: "playtest"},
-	"arcane dabbler|uathemysticclass": {spell: "playtest"},
+	"arcane dabbler|uathemysticclass": {spell: "playtest", spellPick: "playtest"},
 	// ---------- Items ----------
 	// The attack with the weapon has the bonus while this ammunition is loaded.
 	...Object.fromEntries(["+1", "+2", "+3"].flatMap(bonus => ["dmg", "xdmg"].map(book => [`${bonus} ammunition|${book}`, {damage: "elsewhere"}]))),
@@ -139,8 +148,8 @@ const TEXTS = {
 	"thayan spell tattoo|frhof": {spell: "story"},
 	// Chance says what a card gives.
 	"deck of many things|dmg": {check: "story", proficiency: "story"},
-	"deck of many things|xdmg": {advantage: "story", proficiency: "story"},
-	"deck of many more things|bmt": {speed: "story", immune: "story", proficiency: "story"},
+	"deck of many things|xdmg": {tempHp: "story", advantage: "story", proficiency: "story"},
+	"deck of many more things|bmt": {score: "story", speed: "story", immune: "story", proficiency: "story"},
 	"deck of several things|llk": {advantage: "story", proficiency: "story", check: "story"},
 	"deck of wonder|bmt": {hp: "story", damage: "story", resist: "story", initiative: "story", sense: "story"},
 	"gambler's blade|llk": {damage: "story"},
@@ -223,7 +232,7 @@ const TEXTS = {
 	// The rules have no such skill, or the value needs a speed, a level or an upgrade.
 	"welders shawl|obojimatalesyatamon": {check: "needs"},
 	"ring of the diving bird|northlandsworldbook": {speed: "needs"},
-	"gorget of the holy soldier|griffonssaddlebag2": {ac: "needs", speed: "needs", immune: "needs", advantage: "needs"},
+	"gorget of the holy soldier|griffonssaddlebag2": {ac: "needs", speed: "needs", immune: "needs", advantage: "needs", score: "needs"},
 	// The words of a rest say how long something lasts, or how often a drug is safe.
 	"withered hand|crookedmoon24": {uses: "noLimit"},
 	"aether blood|grimhollowcg24": {uses: "noLimit"},

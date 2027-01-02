@@ -6,6 +6,7 @@ import {itemValues} from "../../shared/engine/item-values.js";
 import {scoreIncreases} from "../../shared/engine/score-texts.js";
 import {textProficiencies} from "../../shared/engine/text-proficiencies.js";
 import {rollsOf} from "../../shared/engine/text-rolls.js";
+import {momentAmountsIn} from "../../shared/engine/moment-amounts.js";
 import {readLasting} from "../../shared/engine/text-states.js";
 import {wordValuesIn} from "../../shared/engine/word-values.js";
 import {runKeeper} from "../helpers/keeper.mjs";
@@ -88,4 +89,10 @@ test("the flaw of an item counts also when a use of the item before it ends", ()
 	const {states, always} = readLasting({name: "Oak", entries});
 	assert.deepEqual(states, []);
 	assert.deepEqual(always.notes.map(({targets, kind}) => [targets, kind]), [[["skill.intimidation"], "disadvantage"]]);
+});
+
+test("a second value of an item behind its armor class is a sentence of its own", () => {
+	const amounts = text => momentAmountsIn(itemValues(entity(text)).texts, {}).map(({kind, value}) => [kind, value]);
+	assert.deepEqual(amounts("While holding this oak, you receive a +5 bonus to AC and gain 5 temporary hit points, which last until you rest."), [["temp", "5"]]);
+	assert.deepEqual(amounts("While worn, it gives you +1 to AC, and it can be used as a martial melee weapon that deals 1d4 bludgeoning damage."), [["harm", "1d4 bludgeoning"]]);
 });
