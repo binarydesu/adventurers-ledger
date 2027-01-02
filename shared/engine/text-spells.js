@@ -8,6 +8,8 @@ import {lc, stripTags} from "../util.js";
 /** A name of a spell without its tag, between signs that no text has. */
 const SPELL_TAG = /\{@spell ([^|}]{1,80})(\|[^|}]*)?[^}]*\}/g;
 const NAMED = /«([^»]{1,120})»/g;
+/** Each text on its own: homebrew can have a tag without its end, and such a tag must not take in what comes after the text. */
+const withMarks = text => text.replace(SPELL_TAG, (_, name, source = "") => `«${name}${source.replace("|", "^")}»`);
 
 /** "without expending a spell slot", "without using a 3rd-level spell slot" */
 const NO_SLOT = "without (?:(?:expending|using|spending|needing|requiring|consuming) )?(?:a|any|one of your|your)? ?(?:\\d\\w\\w-level )?(?:spell )?slots?\\b";
@@ -69,7 +71,7 @@ function freeCast (line, last) {
  */
 export function spellsInText (entries) {
 	if (!JSON.stringify(entries ?? null).includes("{@spell ")) return [];
-	const marked = JSON.parse(JSON.stringify(entries).replace(SPELL_TAG, (_, name, source = "") => `«${name}${source.replace("|", "^")}»`));
+	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? withMarks(value) : value));
 	const found = [];
 	const hasLimit = A_LIMIT.test(lc(stripTags(JSON.stringify(entries))));
 	for (const {name: block, lines} of blocksOf(null, marked, READING.asWritten)) {

@@ -38,6 +38,8 @@ test("spells in a text: other sentences give nothing", () => {
 		"The {@spell fog} spell ends.",
 	]) assert.deepEqual(read(text), [], text);
 	assert.deepEqual(spellsInText(undefined), []);
+	const broken = ["You can cast {@spell fog|tst|it without expending a spell slot.", {type: "entries", name: "Glow", entries: ["You glow."]}];
+	assert.deepEqual(spellsInText(broken), [], "a tag without its end gives nothing, and it stops nothing");
 });
 
 test("spells in a text: the ability", () => {
