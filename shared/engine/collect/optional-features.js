@@ -201,6 +201,7 @@ export class OptionalFeatures {
 	/** The values and the proficiencies that a text gives for good, as with a feature of a class. `fields` count first. */
 	#addText (of, idPrefix, origin, {pick, fields}) {
 		this.grants.addFromText(of, idPrefix, origin, null, fields);
+		if (!fields.resist) this.grants.addResistanceFromText(of, idPrefix, origin);
 		// The collector reads each entry once, so a further pick with the same effect needs an entry of its own.
 		this.values.addFromText(pick > 1 ? {...of} : of);
 	}

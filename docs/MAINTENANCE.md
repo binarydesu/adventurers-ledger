@@ -309,7 +309,7 @@ The numbers are not exact in these points:
 - The count shows that something changes, not that the number is right. The unit tests check the numbers.
 - One kind counts once for each feature. If a text gives two resistances and the sheet has one, the count sees no gap.
 - A rule in unusual words stays in `no value`. This column also has texts without a rule, such as the introduction of a subclass.
-- Most values that count only in a moment are `only text` on purpose, because the sheet does not know the moment. So 100 % is not the goal.
+- A value that counts only for a moment is on the sheet when "Notes for rolls and values" names it with its condition.
 - Some sentences look like a value and are none, such as an action of another creature.
 - Spells of a subclass count when the sheet has them, also when they come from a field of the data and not from the text.
 - Spells, items, backgrounds and sidekicks do not count. The list below has them.
@@ -338,6 +338,8 @@ The script keeps the lines of the last run. An entry counts again only in these 
 | First run, or `--all` | 90 seconds |
 | After a change of a reader | 12 to 27 seconds |
 | Without a change | 3 seconds |
+
+While you work on one kind of rule, `--open` counts again only the entries that missed a value.
 
 A change outside of the readers, such as in `shared/engine/collect`, does not show in the results of the readers. The last line of the script then says how many entries have a result from older code. Run it with `--all` before you trust the numbers or finish the work.
 

@@ -82,6 +82,19 @@ const PER_TURN = "(?: but only once per turn| \\(but no more than once per turn\
 const AT_NO_COST = "(?: (?:at no cost|for free|with no penalty|without penalty))?"
 	+ "(?:(?:,? (?:unless|or)|[,;]? (?:after (?:that|which)|at which point|additional uses)\\b),? [^.]{1,160})?";
 
+const ONE_OF_THEM = "(?:one of (?:these|the) [a-z ]{3,30}|an? [a-z' -]{3,30})";
+/** Each block of the feature with a name has these uses for itself. */
+const EACH = [
+	[`once you use ${THIS} a second time, you can't use it again until you finish ${REST}`, ([, rest]) => ({times: "twice", rest})],
+	// "You can use one trick each turn, and once you use a trick, you can't use that trick again until you finish a long rest."
+	[
+		`(?:you can use [^,.]{3,40} (?:each|per) turn, and )?once you use ${ONE_OF_THEM}, `
+		+ `you can't use that [a-z ]{3,30} again until you finish ${REST}`,
+		([, rest]) => ({times: "once", rest, isEach: true}),
+	],
+	[`you can use each [a-z]{3,20} ${TIMES},? and (?:you )?${ALL_BACK} ${AT_REST}`, ([, times, rest]) => ({times, rest, isEach: true})],
+];
+
 const NUMBER_AND_REST = [
 	// "You can use this feature twice, and you regain all expended uses when you finish a long rest."
 	[
@@ -177,11 +190,15 @@ const GROWTH = [
 
 /** Words behind the number that do not change it. */
 const NOT_ALWAYS = `(?:${[
-	", but you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll)", ", but no more than once per damage roll",
+	", but you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll)", ",? but no more than once per damage roll",
 	", but a use is expended only if [^,.]{1,40}", ", expending one use for each [^,.]{1,60}",
 ].join("|")})?`;
 
 const ONE_OF_BOTH = [
+	[`you can add this damage ${TIMES}${NOT_ALWAYS}`, onlyNumber],
+	// "You can drink a number of potions up to one plus your Constitution modifier. Once you reach this limit, ..."
+	[`you can [a-z]+ a number of [a-z' -]{3,40} up to ${AMOUNT}`, ([, amount]) => ({times: `a number of times equal to ${amount}`})],
+	[`once you reach this limit, you can't (?:benefit from|use|[a-z]+) (?:any )?more [a-z' -]{3,40} until you finish ${REST}`, onlyRest],
 	// "You can use this feature again when you finish a long rest."
 	[
 		`you (?:can use ${THIS} again|regain (?:the )?(?:use of |ability to use )?${THIS}|regain the ability to do so) when you finish ${REST}`,
@@ -199,4 +216,4 @@ const ONE_OF_BOTH = [
 ];
 
 /** The first rule for a sentence counts, so a more exact one stands before a more general one. */
-export const RULES = complete([...CASTING, ...ONE_USE, ...GROWTH, ...NUMBER_AND_REST, ...ONE_USE_AFTER_TEXT, ...ONE_OF_BOTH]);
+export const RULES = complete([...CASTING, ...EACH, ...ONE_USE, ...GROWTH, ...NUMBER_AND_REST, ...ONE_USE_AFTER_TEXT, ...ONE_OF_BOTH]);

@@ -45,6 +45,20 @@ function saveRule (names, saveBonus) {
 const skillRule = (skill, bonus) => (SKILLS[skill] ? {skillBonus: bonus, skills: [skill]} : null);
 /** "Strength, Dexterity, or Constitution" as short names. */
 const abilitiesIn = names => names.match(new RegExp(ABILITY, "g")).map(abilityOf);
+const ONE_ROLL = new RegExp(`^(${ABILITY})(?: \\(([a-z ]{4,20})\\))? (checks|saving throws)$`);
+/** A bonus to "Intelligence checks, Wisdom (Perception) checks, and Intelligence saving throws", or null for other words. */
+function rollsRule (list, amount, isHalf) {
+	const bonus = isHalf ? c => Math.floor(amount(c) / 2) : amount;
+	const rolls = list.split(/,? and |, /).map(one => ONE_ROLL.exec(one.trim()));
+	if (!rolls.every(roll => roll && (!roll[2] || (SKILLS[roll[2]] && roll[3] === "checks")))) return null;
+	const of = (kind, isSkill) => rolls.filter(([, , skill, what]) => what === kind && Boolean(skill) === isSkill);
+	const [checks, skills, saves] = [of("checks", false), of("checks", true), of("saving throws", false)];
+	return {
+		...(checks.length ? {checkBonus: bonus, checks: checks.map(([, name]) => abilityOf(name))} : {}),
+		...(skills.length ? {skillBonus: bonus, skills: skills.map(([, , skill]) => skill)} : {}),
+		...(saves.length ? {saveBonus: bonus, saves: saves.map(([, name]) => abilityOf(name))} : {}),
+	};
+}
 const spellRule = bonus => ({spellAttack: Number(bonus), spellDc: Number(bonus)});
 
 const strikeRule = (bonus, andNatural) => ({
@@ -70,6 +84,10 @@ const FORMS = [
 		([amount, minimum]) => ({initiative: amountOf(amount, minimum)}),
 	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", INITIATIVE), ([bonus]) => ({initiative: () => Number(bonus)})],
+	[
+		form("you (?:gain|have) a bonus to ((?:[a-z() ]+(?:checks|saving throws)(?:,? and |, )?){2,5}) equal to (half )?", AMOUNT),
+		([list, half, amount, minimum]) => rollsRule(list, amountOf(amount, minimum), Boolean(half)),
+	],
 	[
 		form("you (?:gain|have) a bonus to ", SAVES, " equal to ", AMOUNT),
 		([names, amount, minimum]) => saveRule(names, amountOf(amount, minimum)),

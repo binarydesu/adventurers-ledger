@@ -203,6 +203,7 @@ function otherSpells (grants, boxes, hasSlots, numbersOf) {
 		source: g.source,
 		kind: g.kind,
 		uses: g.uses || null,
+		...(g.isInText ? {isInText: true} : {}),
 		origin: g.origin,
 		minLevel: g.minLevel,
 		...(g.slots && hasSlots ? {slots: true} : {}),

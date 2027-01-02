@@ -155,7 +155,7 @@ const AT_CHOICE = `when you (?:choose|select|join|adopt|take|enter|reach|gain) [
 /** Words before the value that change nothing: "At 6th level, ", "When you choose this domain at 1st level, ". */
 const LEAD = new RegExp([
 	`^(?:also |additionally )?(?:starting |beginning )?(?:at|from|by) ${LEVEL}(?: ${AT_CHOICE},|,| (?=you ))`, `^${AT_CHOICE},`,
-	`^upon choosing [a-z' ]{1,60}?(?: at ${LEVEL})?,`,
+	`^upon choosing [a-z' ]{1,60}?(?: at ${LEVEL})?,`, "^in your [a-z' ]{3,40},", "^when [a-z' ]{2,30} accepts you as (?:his|her|its|their) [a-z' ]{3,30},",
 	"^(?:in addition|additionally|also|moreover|furthermore|trained for [a-z]+),", "^you learn [a-z ,]{3,90}, and(?= you )",
 ].map(form => `${form} ?`).join("|"));
 const ALREADY = /,? if you (?:don't|do not|didn't|did not|aren't|are not) (?:already )?(?:have (?:it|them|this proficiency|these proficiencies)|proficient(?: (?:in|with) (?:it|them))?)(?: already| before)?$/;
@@ -164,8 +164,11 @@ const GIVES = /^(?:you (?:also |now |instead |then )*(?:gain|have|choose to gain
 const NEXT = /,? and (?:you (?:also )?(?:gain|have) )?(?=(?:proficiency |training )?(?:in|with) )/;
 const OBJECT = /^(?:(?:proficiency|proficiencies|training) )?(?:in|with) (.+)$/;
 /** Something else that the sentence also gives. */
-const REST = new RegExp(",? (?:and (?:you|your|have|can(?:'t|not)?|may|add|learn|increase|immediately|gain (?!(?:saving throw )?proficiency\\b))\\b"
-	+ "|which\\b|along with the\\b).*$");
+const REST = new RegExp(",? "
+	+ "(?:and (?:the following|you|your|when|have|can(?:'t|not)?|may|add|learn|increase|immediately|gain (?!(?:saving throw )?proficiency\\b))\\b"
+	+ "|which\\b|along with the\\b|and (?:darkvision|resistance|immunity|advantage)\\b).*$");
+/** "You can take this Bonus Action only if you haven't moved" limits the action, and not the proficiency before it. */
+const LIMITS_ACTION = /^you can (?:take|use) this (?:bonus )?(?:action|reaction) only\b/i;
 const BOUND = /\b(?:while|until|unless|when|whenever|during|only|if|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/;
 /** "When the cleric chooses this domain, he or she gains": old books speak of the character by its class. */
 function addressed (text, className) {
@@ -208,7 +211,8 @@ const LANGUAGES = [
 		new RegExp(`^(?:you (?:also )?(?:know|learn)|${LEARN}) ${COUNT} (?:other |additional |extra |new |more )?languages? of your choice$`),
 		m => ({grant: {any: countOf(m[1])}}),
 	],
-	[new RegExp(`^${LEARN} ${LANGUAGE} or one other language of your choice$`), () => ({grant: {any: 1}})],
+	[new RegExp(`^(?:${LEARN}|you learn|you know) ${LANGUAGE} or (?:one other|another) language of your choice$`), () => ({grant: {any: 1}})],
+	[/^this feature grants you (another|one more|an additional) language\b/, () => ({grant: {any: 1}})],
 	[
 		new RegExp(`^${LEARN} ${LANGUAGE} or one other language of your choice if you already know \\1$`),
 		m => ({grant: {[m[1]]: true}, instead: {any: 1}}),
@@ -238,17 +242,21 @@ function readLanguages (text) {
 
 const PICKS_SKILL = new RegExp(`^choose ${COUNT} of the following skills: (.{5,300})$`);
 const HAS_PICKED_SKILL = /^you (?:gain|have) proficiency (?:in|with) (?:that|the chosen) skill$/;
+const PICKS_SAVE = /^choose one (?:ability in which you lack saving throw proficiency|saving throw in which you lack proficiency)$/;
+const HAS_PICKED_SAVE = /^you (?:gain|have) (?:saving throw proficiency (?:in|with) the chosen ability|proficiency in (?:that|the chosen) saving throw)$/;
 const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} of your skill proficiencies(?: with which you lack expertise)?$`);
 const PICKED_SKILLS = "(?:that|(?:either of )?(?:the chosen|those)) (?:skills?|proficienc(?:y|ies))";
 const HAS_PICKED_EXPERTISE = new RegExp("^(?:you (?:gain|have) expertise (?:in|with)|your proficiency bonus is doubled for any"
 	+ ` ability checks? you make (?:that uses?|using)) ${PICKED_SKILLS}$`);
-/** What a sentence lets the player choose, for the next sentence: {skills} or {expertise}, or null. */
+const SOME_EXPERTISE = new RegExp(`^you (?:also )?(?:gain|have) expertise in ${COUNT} of your skill proficiencies(?: of your choice)?$`);
+/** What a sentence lets the player choose, for the next sentence: {skills}, {save} or {expertise}, or null. */
 function readPick (text) {
 	const [, count, list] = PICKS_SKILL.exec(text) || [];
 	if (count) {
 		const skills = ofList(list, countOf(count));
 		return skills && {skills};
 	}
+	if (PICKS_SAVE.test(text)) return {save: choose(ABILITIES)};
 	const [, number] = PICKS_EXPERTISE.exec(text) || [];
 	return number ? {expertise: countOf(number)} : null;
 }
@@ -287,7 +295,7 @@ const namedProficiencies = grants => grants.filter(({kind}) => ["skill", "tool"]
 	.filter(hasExpertise);
 
 const DOUBLED = /^your proficiency bonus is doubled for (?:any|all|every) ability checks? (?:that )?you make (?:that uses?|using|with) (.{2,90})$/;
-const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{2,90}?)(?: checks)?$/;
+const EXPERT = /^you (?:also )?(?:gain|have) expertise (?:in|with) (.{2,90}?)(?: checks)?(?:,? and you(?:'re| are| can| have)\b.*)?$/;
 const SAME = /^(?:either of |both |any of )?(?:those|these|that|this)(?: (?:two|three))? (?:proficienc(?:y|ies)|skills?|tools?|supplies|kit)$|^(?:it|them)$/;
 /** The skills and tools with Expertise: a list of names, or "same" for the ones of the sentence before. */
 function readExpertise (text) {
@@ -304,7 +312,9 @@ function readExpertise (text) {
 const STARTS = /\bas an? (?:[a-z]+ )?(?:action|reaction)\b|\b(?:bonus|magic) action\b|\b(?:until|while|during|lasts?|expend|spend|transform)\b|\bfor (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?\b|\b(?:when|whenever|each time|after) you (?:finish|complete|take) a\b/;
 /** "you can ignore the effects of exhaustion until you suffer level 6 exhaustion": no state starts here. */
 const TO_THE_LAST_LEVEL = /\buntil you suffer level \d exhaustion\b/g;
-const startsSomething = line => STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""));
+/** "While they are more subtle than others, their motives are selfish": a story about others starts nothing. */
+const STORY = /^(?:while|when) (?:they|most|many|some|others)\b(?!.*\b(?:your?|active|lasts?|effects?|duration)\b)/;
+const startsSomething = line => !STORY.test(line) && STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""));
 /** "you can use it or one of the following items as a Spellcasting Focus": the player picks nothing in the builder. */
 const AS_FOCUS = /\bone of the following items as a spellcasting focus\b/i;
 const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line.replace(AS_FOCUS, "")));
@@ -312,11 +322,14 @@ const READ = {
 	...READING.uses,
 	wording: line => asSentences(line).flatMap(one => one.split(SECOND)).map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part)),
 	blockName: name => name,
+	pointsApart: true,
 };
 
 /** "Beginning at 6th level, ..." in a feature of 2nd level: the character does not have it yet, and the app does not know when. */
 const FROM_LEVEL = /^(?:also )?(?:(?:starting|beginning) )?(?:at|from|by|when you reach) (?:the )?(?:level )?(\d+)(?:st|nd|rd|th)?\b/;
 const isLater = (text, level) => Boolean(level) && Number(FROM_LEVEL.exec(text)?.[1]) > level;
+
+const pickedGrant = ({skills, save}) => (save ? {kind: "save", grant: save} : {kind: "skill", grant: skills, isPicked: true});
 
 function readBlock ({lines, above}, {className, level}, out) {
 	const isStarted = line => startsSomething(lc(line)) || isOption(line);
@@ -346,10 +359,16 @@ function readBlock ({lines, above}, {className, level}, out) {
 			anyExpertise += before.expertise;
 			continue;
 		}
-		const isPicked = before?.skills && HAS_PICKED_SKILL.test(text);
+		const some = SOME_EXPERTISE.exec(text);
+		if (some) {
+			anyExpertise += countOf(some[1]);
+			continue;
+		}
+		const isPickedSave = before?.save && HAS_PICKED_SAVE.test(text);
+		const isPicked = isPickedSave || (before?.skills && HAS_PICKED_SKILL.test(text));
 		// A choice for something else: what follows can depend on it.
 		if (before && !isPicked) break;
-		const found = isPicked ? [{kind: "skill", grant: before.skills, isPicked}] : readLanguages(text) || readSentence(text);
+		const found = isPicked ? [pickedGrant(before)] : readLanguages(text) || readSentence(text);
 		if (found) {
 			grants.push(...found);
 			last = found;
@@ -357,7 +376,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 		}
 		if (last.length && (readInstead(text, last) || readExpertiseInstead(text, last))) continue;
 		// "This benefit lasts until ..." limits all that stands before it.
-		if (LIMITS.test(line)) return;
+		if (LIMITS.test(line) && !LIMITS_ACTION.test(line)) return;
 		const expert = readExpertise(text);
 		if (expert) expertise.push(...(expert === "same" ? namedProficiencies(last) : expert));
 		// What follows can depend on this sentence, and what stands before it does not.

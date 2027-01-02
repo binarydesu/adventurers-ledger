@@ -35,6 +35,7 @@ export const STATES = ["full", "part", "text", "decision", "none", "unknown"];
 const rowsOf = type => sheet => [...sheet.actions.rows, ...sheet.actions.more].filter(row => row.type === type && !row.spell).map(row => [row.name, row.uses.length]);
 const {raw} = String;
 /** Another creature acts, not the character. */
+const NOT_YOUR_ACTION = /\bwithout having to (?:use|take) your\b|\bif you (?:use|take) an action to\b|\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
 const NOT_YOURS = /\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
 
 const spellsOf = ({spellcasting: {classes, other}}) => [...classes.flatMap(({grants}) => grants || []), ...other];
@@ -75,7 +76,7 @@ export const MORE = {
 			facets: ["counters", "spells"],
 		},
 		// "once you move or take an action" ends something.
-		action: {form: /\b(?:as an?|(?<!when(?:ever)? you )(?<!\bor )(?:use|take) (?:your|an|a)) (?:magic )?action\b(?! surge)/i, not: NOT_YOURS, facets: ["actions"]},
+		action: {form: /\b(?:as an?|(?<!when(?:ever)? you )(?<!\bor )(?:use|take) (?:your|an|a)) (?:magic )?action\b(?! surge)/i, not: NOT_YOUR_ACTION, facets: ["actions"]},
 		bonusAction: {form: /\b(?:as a|(?<!(?:when(?:ever)?|if) you )(?:use|take) (?:your|a)) bonus action\b/i, not: NOT_YOURS, facets: ["bonusActions"]},
 		reaction: {form: /\b(?:as a|(?<!when(?:ever)? you )(?:use|take) (?:your|a)) reaction\b/i, not: NOT_YOURS, facets: ["reactions"]},
 		spell: {

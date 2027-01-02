@@ -44,6 +44,9 @@ const OTHER_MATTER = anyOf([
 	"^if you take this trait (?:multiple times|twice)\\b",
 	"\\bbefore the bond ends\\b",
 	"\\btimes longer\\b",
+	// "You can use this without ill effects once per long rest. If you use it a second time ... Once you use it a second time, ..."
+	"\\bwithout (?:negative|ill|harmful) effects once per\\b",
+	"^if you use this (?:feature|trait|ability) a second time before\\b",
 	"\\bdoesn't restore expended uses\\b",
 	`\\b${PICK}[a-z' ]{0,20} (?:twice|more than once|(?:\\w+ )?(?:more|additional) times?)\\b`,
 ]);

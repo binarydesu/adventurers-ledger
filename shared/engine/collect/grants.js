@@ -129,10 +129,10 @@ export class Grants {
 		}
 	}
 
-	/** A resistance to one damage type that the text lets the player choose for good. A field of the data counts first. */
+	/** Resistances to damage types that the text lets the player choose for good. A field of the data counts first. */
 	addResistanceFromText (ent, idPrefix, origin) {
-		const from = fixedValues(ent).resistOneOf;
-		if (from && !ent.resist?.length) this.#addDefenses("resist", {name: ent.name, resist: [{choose: {from}}]}, `${idPrefix}:text`, origin);
+		const choice = fixedValues(ent).resistSomeOf;
+		if (choice && !ent.resist?.length) this.#addDefenses("resist", {name: ent.name, resist: [{choose: choice}]}, `${idPrefix}:text`, origin);
 	}
 
 	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree. */
@@ -163,8 +163,11 @@ export class Grants {
 	#addWeaponNames (names, origin) {
 		for (const name of Object.keys(names)) {
 			const one = name.replace(/s$/, "");
-			const isKnown = [...this.rules.idx.baseitems.values()].some(item => isWeapon(item) && ruleNames(item).some(own => own === name || own === one));
-			if (isKnown || name === "firearms") this.proficiencies.grant("weapon", name, {origin});
+			const isNamed = item => ruleNames(item).some(own => own === name || own === one);
+			const isKnown = [...this.rules.idx.baseitems.values()].some(item => isWeapon(item) && isNamed(item));
+			// "Advanced weapons" are a group of their own book, and a cannon is an item that is no weapon in the data.
+			const isGroup = / weapons$/.test(name) || [...this.rules.idx.items.values()].some(isNamed);
+			if (isKnown || isGroup || ["firearms", "cannons"].includes(name)) this.proficiencies.grant("weapon", name, {origin});
 		}
 	}
 

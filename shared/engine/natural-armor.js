@@ -20,8 +20,8 @@ const OVER_ARMOR = /(?:"|[.!?]\s+)you can use your natural armor to determine yo
 const USELESS_ARMOR = /(?:"|[.!?]\s+)you gain no benefit from wearing armor(?:\.|, but if you are using a shield\b)/i;
 const NO_WORN_ARMOR = /(?:"|[.!?]\s+)you can['’]t wear (?:light, medium, or heavy )?armor(?:\.|, but if you are using a shield\b)/i;
 
-const BASE_AND_ABILITY = /AC (?:of|(?:is )?equal to|is)?\s*(\d+)\s*\+\s*(?:your )?(\w+) modifier/i;
-const BASE_ONLY = [/base AC of (\d+)/i, /AC (?:of|is) (\d+)/i];
+const BASE_AND_ABILITY = /AC (?:of|(?:is )?equal to|equals|becomes|is)?\s*(\d+)\s*(?:\+|plus)\s*(?:your )?(\w+) modifier/i;
+const BASE_ONLY = [/base AC of (\d+)/i, /AC (?:of|is|equals|becomes) (\d+)/i];
 
 /** What the text says about worn armor: "useless", "forbidden" or null. */
 function wornArmorRule (text) {

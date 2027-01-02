@@ -3,7 +3,7 @@ import {ABILITIES, displayName, entKey, lc, slug} from "../../util.js";
 import {slotLevelOf} from "../class-table.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
-import {spellAbilityInText, spellPicksInText, spellsInText} from "../text-spells.js";
+import {spellAbilityInText, spellPicksInText, spellTableInText, spellsInText} from "../text-spells.js";
 import {followsSpellLevels, spellLists} from "./spell-lists.js";
 import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
@@ -259,7 +259,8 @@ export class GrantedSpells {
 			const {type, name, classKey} = feature.origin || {};
 			const at = {feature, origin: {type, name, ...(classKey ? {classKey} : {})}, classKey};
 			const level = classKey ? this.classes.of(classKey)?.level || 0 : this.rules.totalLevel;
-			for (const spell of spellsInText(feature.entries)) if (spell.minLevel <= level) this.#addFromText(spell, at);
+			const listed = classKey && !this.classes.of(classKey)?.subclass?.additionalSpells ? spellTableInText(feature.entries) : [];
+			for (const spell of [...spellsInText(feature.entries), ...listed]) if (spell.minLevel <= level) this.#addFromText(spell, at);
 			this.#addPicks(at);
 		}
 	}

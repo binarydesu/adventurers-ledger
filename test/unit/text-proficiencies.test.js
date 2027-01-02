@@ -177,7 +177,7 @@ test("a name that the app does not know does not take the rest of its list away"
 	const lists = {
 		"You gain proficiency with martial weapons, a musical instrument, and Performance.": {skills: ["performance"], weapons: ["martial"]},
 		"You gain proficiency in Performance, and with two instruments of your choice.": {skills: ["performance"]},
-		"You gain proficiency with firearms weapons and medium armor.": {armor: ["medium"]},
+		"You gain proficiency with firearms weapons and medium armor.": {armor: ["medium"], weaponNames: ["firearms weapon"]},
 		"You gain proficiency in Stealth and Deception as well as martial weapons.": {skills: ["deception", "stealth"], weapons: ["martial"]},
 		"You gain proficiency with light armor, as well as all simple and martial weapons.": {armor: ["light"], weapons: ["martial", "simple"]},
 	};
@@ -188,7 +188,7 @@ test("a name that the app does not know does not take the rest of its list away"
 
 test("another place of the apostrophe names the same tools", () => {
 	assert.deepEqual(gains("You gain proficiency with tinkers' tools."), {tools: ["tinker's tools"]});
-	assert.deepEqual(gains("You gain proficiency with light armor and improvised weapons."), {armor: ["light"]});
+	assert.deepEqual(gains("You gain proficiency with light armor and improvised weapons."), {armor: ["light"], weaponNames: ["improvised weapon"]});
 	assert.deepEqual(gains("You gain proficiency with thieves' tools."), {tools: ["thieves' tools"]});
 });
 
@@ -211,4 +211,29 @@ test("a gaming set that the sentence before names is one that the player picks, 
 		const {choices} = runKeeper({ruleset, features: [{name: "Card Trick", entries}]});
 		assert.ok(choices.some(({id, count}) => id.includes("tool") && count === 1), ruleset);
 	}
+});
+
+/* Wordings of partner books */
+
+test("other words for a proficiency, a choice and Expertise, in both rules", () => {
+	for (const ruleset of RULESETS) {
+		assert.deepEqual(choicesOf("You gain proficiency in the Nature or Survival skill (your choice).", {ruleset}).map(({count, options}) => [count, options]), [[1, ["nature", "survival"]]]);
+		assert.deepEqual(gains("In addition, you gain proficiency with smith's tools, and the following spells are oak spells for you.", {ruleset}), {tools: ["smith's tools"]});
+		assert.deepEqual(gains("You gain proficiency in the Stealth skill and darkvision out to a range of 60 feet.", {ruleset}), {skills: ["stealth"]});
+		assert.deepEqual(gains("You gain proficiency with medium armor. You can take this Bonus Action only if you haven't moved.", {ruleset}), {armor: ["medium"]});
+		assert.deepEqual(gains(["You gain proficiency in the Nature skill.", "Your proficiency bonus is doubled for any Intelligence (Nature) check you make."], {ruleset}), {skills: ["nature x2"]});
+	}
+});
+
+test("a saving throw that the player picks opens a Choice of the ones without proficiency", () => {
+	for (const ruleset of RULESETS) {
+		const [{count, options}] = choicesOf("Choose one saving throw in which you lack proficiency. You gain proficiency in the chosen saving throw.", {ruleset});
+		assert.equal(count, 1);
+		assert.ok(options.includes("wis"));
+	}
+});
+
+test("each point of a list counts for itself", () => {
+	const list = {type: "list", items: ["While you sleep, you snore.", "You gain proficiency in the Nature skill."]};
+	for (const ruleset of RULESETS) assert.deepEqual(gains(["You have the following benefits:", list], {ruleset}), {skills: ["nature"]});
 });

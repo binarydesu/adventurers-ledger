@@ -1,0 +1,242 @@
+// The defenses, senses and speeds that a text gives only for a moment or under a condition: "While you manifest your other
+// form, you are immune to the charmed condition". The sheet cannot know when that is, so it shows the value with the words
+// of the rule that say when it counts. Values that always count, or that a switch turns on, belong to fixed-values.js and
+// text-states.js.
+import {MAX_DEPTH, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
+import {NEXT, WHEN, inWords} from "./roll-hints.js";
+import {TYPES} from "./damage-words.js";
+import {lc} from "../util.js";
+
+/** The words that stand for somebody else. */
+const OTHERS = "(?:target|creature|ally|enemy|object|servant|homunculus|companion|beast|steed|mount|spirit|drake|familiar)";
+const SENSE = "(?:darkvision|blindsight|tremorsense|truesight)";
+const CONDITION = "(?:blinded|charmed|deafened|diseased|exhausted|frightened|grappled|incapacitated|knocked prone|paralyzed|petrified|poisoned|prone"
+	+ "|restrained|stunned)";
+const MODE = "(?:fly|flying|climb|climbing|swim|swimming|burrow|burrowing)";
+/** Not "creatures that are friendly to you have", and not "if you have advantage on the roll". */
+const YOU = "(?<!\\b(?:if|when|whenever|unless|once|to|of"
+	+ "|from|than|with|by|for|behind|near|around|against|like|see) )\\byou (?:also |now |both |each |then |instead |can )*";
+const ADD = "(?<!\\b(?:don't|can't|not) )add";
+/** "to your weapon damage rolls", and not "to your AC against that attack" */
+const TO = "to ?(?:(?!(?:against|to|when|if)\\b)[a-z']+ ){0,6}?";
+const HAVE = `${YOU}(?:have|gain|get)\\b`;
+/** More values can stand in front of this one: "you have advantage on saving throws, a fly speed of 30 feet, and resistance to fire damage". */
+const WITH_MORE = `${HAVE}(?:(?!\\b(?:the|that|each|any) (?:target|creature)|;)[^.]){0,160}?`;
+
+/** [the part of the sheet, form]. The group "value" has the words of the value. What stands behind it can say when it counts. */
+const FORMS = [
+	["rolls", `${HAVE}(?: yourself)? (?<value>advantage\\b(?! or disadvantage).{5,})`],
+	["rolls", `(?:${YOU}|\\bto )(?:give|grant) yourself (?<value>advantage\\b.{5,})`],
+	["rolls", `\\byou (?:can )?make (?<value>(?:all|any|this|that|the|your|each|an?)\\b[^,.]{3,80} with advantage\\b.*)`],
+	["resist", `${WITH_MORE} (?<value>resistance to .+)`],
+	["resist", `${YOU}(?:are|become) (?<value>resistant to .+)`],
+	["immune", `${WITH_MORE} (?<value>immunity to .+)`],
+	["immune", `\\b(?:you|and)(?:'re)? (?:also |now |both )*(?:are |become )?(?<value>immune to .+)`],
+	["immune", `\\byou (?<value>can't be (?:magically )?(?:${CONDITION}|put to sleep)\\b.*)`],
+	["sense", `${WITH_MORE} (?<value>${SENSE} (?:with a (?:range|radius) of|out to(?: a range of)?|within|of|to) ?\\d+ (?:feet|ft)\\b.*`
+		+ `|${SENSE} \\d+ (?:feet|ft)\\b.*`
+		+ `|${SENSE} \\(\\d+ (?:feet|ft)\\.?\\).*`
+		+ `|${SENSE} within the range of .+)`],
+	["sense", `\\b(?<value>(?:the )?(?:range|radius) of your ${SENSE} (?:increases|is increased|becomes) .+)`],
+	["sense", `\\b(?<value>your ${SENSE}(?:'s)?(?: range)? (?:increases|is increased|becomes) .+)`],
+	["speed", `${WITH_MORE} (?<value>(?:an? )?${MODE} speed (?:of|equal to|up to) .+)`],
+	["speed", "\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
+		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?\\d+.*)"],
+	["critical", "(?:^|, (?:and )?)(?<value>(?:your|any|all|attack rolls|weapon attacks|attacks|you)\\b(?:(?!, )[^.])*"
+		+ "\\bscores? a critical hit on a roll of \\d+.*)"],
+	["ac", "\\b(?<value>your (?:base )?(?:ac|armor class) (?:is|becomes|equals) .+)"],
+	["ac", `${HAVE} (?<value>(?:an? )?\\+\\d+ (?:bonus )?to (?:your )?(?:ac|armor class)\\b.*)`],
+	["ac", `(?:${HAVE}|\\bto gain) (?<value>a bonus to (?:your )?(?:ac|armor class)\\b.* equal to the number .+)`],
+	["ac", "\\b(?<value>(?:lowers|reduces) your (?:ac|armor class) by \\d+.*)"],
+	["ac", "\\b(?<value>your (?:ac|armor class) increases by \\d+.*)"],
+	["ac", "\\b(?<value>(?:this|the|your) (?:shield|armor) (?:increases|raises) your (?:ac|armor class) by \\d+.*)"],
+	["ac", "\\byou benefit from (?<value>(?:a )?(?:perpetual )?(?:half|three-quarters) cover\\b.*)"],
+	["speed", `\\b(?<value>your ${MODE} speed (?:increases|is increased) by \\d+.*)`],
+	["damage", `\\b(?:deals?|takes?|dealing|adds?|causes?) (?<value>(?:an? )?(?:bonus|extra|additional) (?:[^.,]{1,40} )?damage\\b(?! rolls?\\b).*)`],
+	["damage", `\\b(?<value>(?:an? )?(?:\\+\\d+ )?bonus to (?:[a-z]+ )?(?:attack (?:rolls )?and )?damage rolls?\\b.*)`],
+	["damage", `\\b(?<value>${ADD} (?:your |the |its |an? )?[^.,]{2,70} ${TO}damage\\b.*)`],
+	["save", "\\b(?<value>\\+\\d+ bonus to (?:your )?(?:ac|armor class) and [a-z]+ saving throws\\b.*)"],
+	["save", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}(?:saving throws?|saves?)\\b.*)`],
+	["save", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to [^.]{0,60}\\bsaving throws?\\b.*)`],
+	["check", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{3,70} ${TO}(?:\\([a-z ]+\\) )?checks?\\b.*)`],
+	["check", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to [^.]{0,60}\\bchecks?\\b.*)`],
+	["attack", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}attack(?: rolls?)?\\b(?!'s).*)`],
+	["attack", "\\byou (?:can |may |must )?(?<value>use (?:your|its|the) [^.]{3,40}\\bmodifier\\b,? (?:instead of|in place of|rather than) .*)"],
+	["proficiency", `${HAVE} (?<value>(?:proficiency|expertise) (?:in|with) .+)`],
+	["proficiency", "\\b(?<value>your proficiency bonus is doubled (?:for|on|if|with)\\b.+)"],
+	["proficiency", `\\b(?:and|damage,) (?<value>proficiency (?:in|with) .+)`],
+	["proficiency", "\\byou (?:also |can )?(?:know|learn|speak) (?<value>all languages\\b.*)"],
+	["hp", "\\b(?<value>your hit points? maximum (?:also )?(?:increases|is increased) by .+)"],
+	["reach", "\\b(?<value>your reach (?:also )?(?:increases|is increased) by .+)"],
+].map(([target, form]) => [target, new RegExp(form, "i")]);
+
+/** "advantage on your next attack roll" says itself when it counts. */
+const SAYS_WHEN = new RegExp("^all ability checks for [a-z]+ing\\b|\\([a-z ]+\\) and [a-z]+ \\(|"
+	+ "\\b(?:next|first|this|that|these|those|new)\\b|\\bto hit a target\\b|\\badvantage on .{4,} (?:against|to|made|vs|when|while|if"
+	+ "|related|involving|connected|relating|from|of|using|with|until|before|during|as)\\b", "i");
+/** Without words of a condition, only such a value is a note. */
+const SAYS_ITSELF = {
+	rolls: SAYS_WHEN, critical: /\b(?:against|with|during)\b/i, immune: /\b(?:any|that would|effects of|[a-z]+-blindness)\b/i,
+	speed: /\bscore\b/i, proficiency: /^all languages\b|^expertise in .+ checks when\b/i,
+	save: /\b(?:death|against)\b/i, damage: /\b(?:with|using)\b/i, attack: /\binstead of\b/i,
+};
+/** "Your flying speed increases by 10 feet" gives nothing to a character without one. */
+const IF_HAS_IT = new RegExp(`^your ${MODE} speed (?:increases|is increased) by`, "i");
+/** What the words of a value need, so that they name one. */
+const NAMES_VALUE = {
+	resist: new RegExp(`\\b(?:${TYPES}|all|that|those|the|nonmagical|damage|one|two)\\b`, "i"),
+	immune: new RegExp(`\\b(?:${TYPES}|${CONDITION}|disease|damage|conditions?|effects?|spells?|sleep|[a-z]+-blindness)\\b`, "i"),
+};
+/** Somebody else has the value. */
+const OF_OTHERS = new RegExp(`\\b(?:the|that|this|each|one|another|chosen|an?) (?:willing |affected |chosen |triggering )?${OTHERS}`
+	+ "(?:(?!\\byou\\b)[^,.]){0,60} (?:has|have|gains?|is|are|becomes?)\\b"
+	+ "|\\b(?:allies|creatures|targets|they)(?:(?!\\byou\\b)[^,.]){0,60} (?:have|gain|are|become)\\b"
+	+ "|\\bignores?\\b|\\bto gain this benefit\\b|\\byou can't benefit\\b", "i");
+
+const WHO = "you(?:r|'re)?\\b|attack rolls\\b|any\\b|attacks\\b|this\\b|weapon attacks\\b|(?:choose|spend|expend|deal|add|roll|that|the|an?)\\b";
+const plain = text => text.replace(/[’‘]/g, "'").replace(/\bcannot\b/g, "can't").replace(/[.!]+$/, "");
+const CLAUSE = new RegExp("^(?:(?:in addition|additionally|also|finally|moreover|furthermore),? |[^.]{3,120},? and (?=when\\b))?"
+	+ "((?:as an? (?=(?:magic |bonus )?(?:action|reaction)\\b)|if|the next time|when|whenever|while|once|for|during|until|as long as"
+	+ "|so long as|on a|immediately after|after|against|within|at the (?:start|end) of|on your)\\b[^.]{4,200}?)"
+	+ `(?:, (?=${WHO}|$)| ?$| (?=you (?:have|gain|also have|also gain|are immune|can't be)\\b))`, "i");
+/** A sentence behind the value that limits it: "You lose this bonus if you are incapacitated". */
+const LIMITS = /^(?:you lose (?:this|these) [^.]{3,160}|this (?:benefit|bonus|speed|resistance|immunity) [^.]*\b(?:only|lasts?|ends?|until|while|if|unless)\b[^.]*)$/i;
+/** "As a bonus action, you take on another form." The next sentences say what the form gives. */
+const ACTS = /^(?:as an?|you can (?:take|use) (?:an?|your)) (?:magic |bonus )?(?:action|reaction)\b[^.]{3,200}$/i;
+/** This opens the benefits after it: "While you are in the form, you gain the following benefits:" */
+const OPENS = /\bfollowing (?:benefits?|effects?|features?|traits?|abilities|properties)\b|\byour choice of the\b|:$/i;
+const SAYS_NOTHING = /^(?:when|once|if) you (?:do(?: so| this)?$|use this (?:feature|trait)$|(?:choose|reach|gain|take this (?!trait twice)|select|learn|adopt|finish|join)\b)/i;
+/** "You gain one of the following benefits of your choice:" */
+const CHOOSES = new RegExp("\\b(?:choos(?:e|ing)|select(?:ing)?|gain|have) (?:your choice of )?(?:one|an? [a-z ]{3,40}) (?:of (?:the|these) |of your choice )?"
+	+ "(?:following|from the (?:list|options))\\b|\\bchoosing from the (?:list|options) below\\b|\\bone of (?:the following|these) [a-z]+ of your choice\\b"
+	+ "|\\bof your choice from the options below\\b", "i");
+/** In a sentence before the value, only a state or an act of the character counts for it. */
+const STATE = /^(?:while|during|for|until|as long as|so long as)\b|^(?:when|whenever|if|once|after) you(?:r|'re)?\b/i;
+const GAINS_LIST = /,? (?:and )?(?:you |to )?(?:gain|have) the following [a-z]+\b/i;
+const SAYS_MORE = /^(?:in addition|additionally|also|finally|moreover|furthermore)\b/i;
+/** The words behind a value that say when it counts. */
+const TIME = /^(?:against|made|when|while|if|unless|caused|from|until|before|during|for|as long as|within|dealt|on|in)\b/i;
+
+/** Behind such words, the sentence gives something else. */
+const OTHER_VALUE = new RegExp(",? (?:and|or|but) (?:advantage|disadvantage|resistance|immunity|immune|an? (?!condition)|as an?|can|has|have|gain|cause"
+	+ "|your|you)\\b.*$"
+	+ "|, (?:an?|you|your|attack rolls|advantage|immunity|resistance|immune|have|gain|which|so)\\b.*$", "i");
+
+/** "You gain the following benefits while you are in that form:" */
+const BEHIND_LIST = /\bfollowing [a-z]+(?: [a-z]+)?(?: of your choice)? ((?:while|when|during|until|for|as long as)\b[^.:]{3,100}):?$/i;
+
+function clauseIn (line) {
+	const [, clause] = CLAUSE.exec(line) || BEHIND_LIST.exec(line) || [];
+	return clause && !SAYS_NOTHING.test(clause) ? inWords(clause) : null;
+}
+
+/** When the sentences around a value let it count: the nearest clause, or the action that starts it. */
+function timeOf (before) {
+	for (const line of before.map(plain)) {
+		const clause = clauseIn(line);
+		if (clause && STATE.test(clause)) return clause;
+		if (CHOOSES.test(line)) return "if you choose it";
+		if (ACTS.test(line)) return inWords(line.replace(/[.:]$/, "").replace(GAINS_LIST, ""));
+	}
+	return null;
+}
+
+/** The words of the value, and the ones behind it that say when it counts. */
+const wordsOf = (words, target) => words.replace(NEXT, "").replace(target === "proficiency" ? /(?!)/ : OTHER_VALUE, "").replace(/,?(?: and)?$/, "");
+/** These values keep all their words. */
+const ONE_PIECE = new Set(["rolls"]);
+const OTHER_DEALS = new RegExp(`\\b${OTHERS}s? (?:deals?|gains?|adds?|causes?)\\b`, "i");
+/** "Whenever the eidolon makes two attacks, its claws deal": the damage of somebody else. Or the condition is only a piece of the sentence. */
+const OTHER_ACTS = new RegExp("\\b(?:when|whenever|if) (?:it|the (?!target|next|damage|attack|spell|creature)[a-z]+) (?:first )?(?:hits?|makes?)\\b"
+	+ "|\\b(?:it|and|latch[^,.]*|which) deals?$|\\binstead gain$", "i");
+/** "add the number rolled to one saving throw it makes", "add its modifier to the damage it deals": the roll of somebody else. */
+const OTHER_ROLLS = new RegExp("\\b(?:it|they|sidekick|creature|ally) (?:just |next )?(?:makes?|made|deals?|hits?|has just made)\\b|^add its\\b"
+	+ "|\\b(?:after|when|whenever) the (?:creature|sidekick|ally) (?:hits|rolls|makes|misses|uses|casts)\\b", "i");
+/** "proficiency in it", "expertise in the chosen skill": without the text, nobody knows what it is. "reduce the damage" is no extra damage. */
+const SAYS_NO_MORE = {
+	proficiency: new RegExp("\\b(?:in|with) (?:it|them|(?:that|the|those|these)(?: chosen)? (?:skills?|tools?|weapons?))\\b(?! of\\b)"
+		+ "(?:$|.*\\b(?:if|with it$))|\\b(?:the chosen|either of those|either of the)\\b", "i"),
+	damage: /\breduce the damage\b|, (?:one|a) creature\b/i,
+	// "add your modifier to the damage of that attack" is a value of the damage.
+	attack: /^add (?!.*\battack (?:rolls?|and)\b).*\bdamage\b/i,
+	sense: /\([a-z]\)/,
+};
+const ROLLS = new Set(["check", "save", "attack", "damage"]);
+/** "If the target is cold, it takes an extra 1d4 damage" */
+const TAKES = /, (?:it|they|the (?:target|creature)) takes?$/i;
+/** "proficiency in the Stealth skill" belongs together. */
+const NOT_A_TIME = {proficiency: /^(?:in|with|on|using)\b/i};
+/** "The creature takes an extra 1d6 damage" and "a creature within 5 feet": the sentence names the target. */
+const MAY_NAME_OTHERS = new Set(["rolls", "damage"]);
+
+function partsOf (words, target) {
+	// "a critical hit on a roll of 19 or 20" and "truesight within 60 feet" belong together.
+	const roll = / on a roll of \d+(?:(?:-|–| or | to | through )\d+)?(?: on the d20)?|^[a-z]+ within \d+ feet/i.exec(words);
+	const text = wordsOf(words, target);
+	const isTime = words => TIME.test(words) && !NOT_A_TIME[target]?.test(words);
+	const from = roll ? roll.index + roll[0].length : 0;
+	const end = [...text.matchAll(WHEN)].map(({index}) => index).filter(index => index >= from)
+		.find(index => isTime(text.slice(index).replace(/^,? /, "")));
+	if (end === undefined) return [text, ""];
+	// "proficiency in the Stealth skill, and while you are in dim light, you can hide": the second part is about something else.
+	const isOther = / and$/.test(text.slice(0, end));
+	return [text.slice(0, end).replace(/,? and$/, ""), isOther ? "" : text.slice(end).replace(/^,? /, "")];
+}
+
+/** The notes of one sentence. `before` are the sentences before it, the nearest first, and `next` is the one behind it. */
+function notesOf (written, before, next) {
+	const line = plain(written);
+	const limit = LIMITS.test(plain(next)) ? inWords(plain(next)) : null;
+	const notes = [];
+	for (const [target, form] of FORMS) {
+		const match = form.exec(line);
+		if (!match || notes.some(({targets}) => targets[0] === target)) continue;
+		const [value, behind] = ONE_PIECE.has(target) ? [wordsOf(match.groups.value, target), ""] : partsOf(match.groups.value, target);
+		if (target === "damage" && OTHER_DEALS.test(line)) continue;
+		if ((!MAY_NAME_OTHERS.has(target) && OF_OTHERS.test(line)) || (NAMES_VALUE[target] && !NAMES_VALUE[target].test(value))) continue;
+		const start = line.slice(0, match.index + match[0].length - match.groups.value.length);
+		const first = clauseIn(start) || (SAYS_MORE.test(start) && behind ? null : timeOf(before));
+		const condition = [behind, first, limit].filter(Boolean).join(", ").replace(TAKES, "")
+			|| (target === "speed" && IF_HAS_IT.test(value) ? "if you have this speed" : null);
+		if (condition && OTHER_ACTS.test(condition)) continue;
+		if (SAYS_NO_MORE[target]?.test(`${value} ${condition || ""}`.trim())) continue;
+		if (ROLLS.has(target) && OTHER_ROLLS.test(`${value} ${condition || ""}`.trim())) continue;
+		if (!condition && !SAYS_ITSELF[target]?.test(value)) continue;
+		notes.push({targets: [target], kind: "gets", value: inWords(value), condition: condition || null});
+	}
+	return notes;
+}
+
+/** The sentences of the entries with the ones before them: [{line, before, next}]. A point of a list also has the ones before the list. */
+function linesIn (node, around = [], depth = 0) {
+	if (depth > MAX_DEPTH) return [];
+	const list = [];
+	let before = around;
+	for (const entry of [node].flat()) {
+		if (typeof entry === "string") {
+			sentences(entry).forEach((line, i, all) => {
+				list.push({line, before, next: all[i + 1] || ""});
+				before = [line, ...before].slice(0, 3);
+			});
+			continue;
+		}
+		if (!entry || NOT_ABOUT_FEATURE.includes(entry.type)) continue;
+		const inner = entry.entries ?? entry.items ?? entry.entry;
+		// The points of a list do not depend on each other. Only a sentence that opens the list counts for them.
+		const opens = entry.type === "list" || OPENS.test(before[0] || "") ? before : [];
+		if (entry.type === "list") for (const item of inner || []) list.push(...linesIn(item?.entries ?? item?.entry ?? item, opens, depth + 1));
+		else if (inner) list.push(...linesIn(inner, opens, depth + 1));
+	}
+	return list;
+}
+
+const known = new WeakMap();
+/** The values of a text for a moment, as notes of the sheet: [{targets, kind: "gets", value, condition}]. */
+export function momentValuesIn (entries) {
+	if (!Array.isArray(entries)) return [];
+	if (!known.has(entries)) {
+		const notes = linesIn(entries).flatMap(({line, before, next}) => notesOf(line, before, next));
+		known.set(entries, [...new Map(notes.map(note => [lc(`${note.targets} ${note.value} ${note.condition}`), note])).values()]);
+	}
+	return known.get(entries);
+}

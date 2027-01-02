@@ -36,6 +36,12 @@ const RESISTS_SOME = new RegExp(`^you (?:have|gain) resistance (?:to|against) (?
 	+ "(ranged weapon attacks|weapon attacks|opportunity attacks|nonmagical weapons|other creatures|spells|traps|falling))$", "i");
 const CANNOT_BE = /^you (?:can['’]t|cannot|can not) be (?!.* by )([a-z, ]{1,60})$/i;
 const LIMITED_IMMUNITY = /^you (?:are immune|(?:have|gain) immunity) to ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons))$/i;
+/** "You have immunity to snow-blindness": no damage and no condition, so the sheet shows the words. */
+const IMMUNE_IN_WORDS = /^you (?:are immune|(?:have|gain) immunity) to ((?!(?:this|that|these|those|its?|the|his|her|their|your|all|both)\b)(?!.*\b(?:for|until|while|by|if|when|chosen|damage|conditions?|from|unless|during)\b)[a-z' -]{4,70})$/i;
+/** "You can't be petrified against your will" */
+const NOT_AGAINST_WILL = /^you (?:can['’]t|cannot) be (?:subjected to the )?([a-z]+)(?: condition)? against your will$/i;
+/** "If you already have resistance to necrotic damage, you gain immunity instead", behind the sentence with the resistance. */
+const IMMUNE_INSTEAD = /^if you already have (?:this |that )?resistance(?: to [a-z ]{3,30})?, you (?:instead )?(?:gain|have) immunity(?: to (?:it|[a-z]+ damage|that damage(?: type)?))?(?: instead)?$/i;
 const IMMUNITY = /^(?:you (?:are |become )?|(?:your|the) [a-z' ]{1,80} (?:flowing|that flows) through you makes you )(?:immune|(?:have|gain) immunity) to ([a-z, ]{1,160})$/i;
 /** What only some attackers cannot do is no immunity, and breathing is no value, but both do not bind the rest of the sentence. */
 const PROTECTED = /^you can(?:['’]t be [a-z ]{1,40} by [a-z ]{1,60}| breathe (?:air and water|underwater))$/i;
@@ -53,13 +59,17 @@ const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: 
 const FASTER = new RegExp(`^your ${MODE} speed (?:increases|becomes) (?:to )?(\\d+) feet$`, "i");
 const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
 
-const NAMED_LEVEL = "(?:an?|another) ([a-z' -]{2,30}) level|a level in the ([a-z' -]{2,30}) class";
+const NAMED_LEVEL = "(?:an?|another) ([a-z' -]{2,30}) level|a level in the ([a-z' -]{2,30}) (?:class|calling)";
 /** "Your hit point maximum increases by 3, and it increases by 1 again whenever you gain a level in this class" */
-const HIT_POINTS = new RegExp(`^your hit points? maximum (?:also )?increases by (\\d+)(?: points?)?,? and (?:it )?increases by (\\d+) (?:again )?`
+const HIT_POINTS = new RegExp("^your hit points? maximum (?:also )?increases by (\\d+)(?: points?)?,? and "
+	+ `(?:it )?increases by (?:an additional )?(\\d+) (?:again )?`
 	+ `(?:whenever|each time|every time) you gain (?:a level( in this class)?|${NAMED_LEVEL})$`, "i");
 /** "Your hit point maximum increases by 1 per mystic level" */
 const HIT_POINTS_PER_LEVEL = /^your hit points? maximum increases by (\d+) (?:per|for (?:each|every)) (?:([a-z' -]{2,30}) )?level$/i;
-const HIT_POINTS_OF_LEVEL = /^your hit points? maximum increases by an amount equal to (twice )?your (?:([a-z' -]{2,30}) )?level$/i;
+/** The levels behind it count with the sentence, or with the next one: "Whenever you gain a level thereafter, ..." */
+const HIT_POINTS_OF_LEVEL = new RegExp("^your hit points? maximum increases by an amount equal to (twice )?your (?:([a-z' -]{2,30}?) )?level"
+	+ "(?: when you gain this (?:feat|feature|trait|virtue)"
+	+ "|,? and (?:it )?increases by (?:an additional )?1 (?:every|each) time you gain a (?:\\2 )?level)?$", "i");
 /** "increases by an amount equal to 10 + your level", "increases by 1 for each level you have attained" */
 const HIT_POINTS_OF_ITEM = /^your hit points? maximum increases by (?:an amount equal to (\d+) (?:\+|plus) your level|(\d+) for each level you have attained)$/i;
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
@@ -136,7 +146,12 @@ const VALUES = [
 		if (types) out.immune.push(`${types.join(", ")} from ${lc(m[2])}`);
 		return Boolean(types);
 	}],
-	[IMMUNITY, readImmunity],
+	[IMMUNITY, (m, out, clause) => readImmunity(m, out) || readWords(IMMUNE_IN_WORDS.exec(clause), out)],
+	[NOT_AGAINST_WILL, readImmunity],
+	[IMMUNE_INSTEAD, (m, out) => {
+		out.isRaised = true;
+		return true;
+	}],
 	[CANNOT_BE, readImmunity],
 	[SENSE_OR_MORE, (m, out) => {
 		out.senses.push({sense: lc(m[1]), feet: Number(m[2]), more: Number(m[3])});
@@ -206,6 +221,11 @@ function addHitPoints (out, {more, first, className = "character"}) {
 	const flat = first === undefined ? 0 : first - more * out.of.level;
 	out.rules.push({[isOfClass ? "hpPerClassLevel" : "hpPerLevel"]: more, ...(flat ? {hpFlat: flat} : {})});
 	return true;
+}
+
+function readWords (m, out) {
+	if (m) out.immune.push(lc(m[1]));
+	return Boolean(m);
 }
 
 function readImmunity (m, out) {

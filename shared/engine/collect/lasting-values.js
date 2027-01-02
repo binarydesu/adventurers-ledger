@@ -22,6 +22,7 @@ export class LastingValues {
 		this.speciesDefenses = new Map(); // as defenseNames, with what the species gives
 		this.speciesSenses = new Set(); // the names of the senses that the species gives
 		this.speed = {walk: 30}; // of the species: feet, or "walk" for one as fast as walking
+		this.raising = new Set(); // the names of what makes its resistances immunities for a character that has them already
 		this.textSpeeds = []; // {mode, feet} from the text of class features. `feet` null: equal to the walking speed.
 		this.textEffects = []; // {name, rules, armorClass?, unarmed?, classKey?, isSpecies?} that a feature has only in its text
 		this.readTexts = new Set(); // the entries whose text has given its values
@@ -45,6 +46,14 @@ export class LastingValues {
 	allSources () {
 		const ofKind = kind => Object.fromEntries([...this[kind]].map(value => [value, this.sourcesOf(kind, value)]));
 		return Object.fromEntries(DEFENSE_KINDS.map(kind => [kind, ofKind(kind)]));
+	}
+
+	/** "If you already have this resistance, you gain immunity instead". Call it when all defenses are there. */
+	raiseDefenses () {
+		for (const name of this.raising) {
+			const twice = [...this.resist].filter(value => this.sourcesOf("resist", value).length > 1 && this.sourcesOf("resist", value).includes(name));
+			for (const value of twice) this.addDefense("immune", value, name);
+		}
 	}
 
 	/** A sense that comes several times has its widest range. */
@@ -130,7 +139,8 @@ export class LastingValues {
 		if (option) this.addFromText(option, classKey, {isSpecies});
 		const source = picked ? picked.parts.common : ent;
 
-		const {senses, speeds, walk, rules, armorClass, ...defenses} = fixedValues(source);
+		const {senses, speeds, walk, rules, armorClass, isRaised, ...defenses} = fixedValues(source);
+		if (isRaised) this.raising.add(source.name || ent.name);
 		for (const kind of DEFENSE_KINDS.filter(field => !source[field]?.length)) {
 			for (const value of defenses[kind]) this.addDefense(kind, value, source.name || ent.name);
 		}

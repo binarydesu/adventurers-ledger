@@ -37,7 +37,14 @@ const WORDS = [
 	],
 	[/\bin (?:a|one) saving throw of your choice$/, "in one saving throw of your choice"],
 	[/\byour choice of (?=[a-z ,]{8,90} saving throws?$)/, ""],
-	// Expertise
+	// "in the Persuasion or Deception skill (your choice)"
+	[/\b(in|with) (?:the )?([a-z ]{4,20} or (?:the )?[a-z ]{4,20}) skills? (?:\(your choice\)|of your choice)$/, "$1 your choice of $2"],
+	[/\byour choice of one of (?=the following skills: )/, "one of "],
+	[/^you can speak (?=(?:one|two|three) other languages? of your choice\b)/, "you know "],
+	[/^(you know (?:one|two|three) other languages? of your choice), but you can't read or write (?:it|them)$/, "$1"],
+	// Expertise. The ability and "checks" are gone by now: "for any persuasion you make"
+	[/\byour proficiency bonus is doubled for (?:any|all|every) ([a-z ]{4,20}?)(?: checks?)? you make$/,
+		"your proficiency bonus is doubled for any ability check you make using $1"],
 	[/\b(?:you )?(?:can )?(?:add|double) (?:double |twice )?your proficiency bonus (?:to|for) (?:any |all |the )?(?:ability )?checks? (?:that )?you make (?:that uses?|using|with) /g,
 		"your proficiency bonus is doubled for any ability check you make using "],
 	[/\byour proficiency bonus is doubled for (?:any |all |every )?(?:ability )?checks? (?:(?:that )?you make )?(?:(?:that|which) uses?|using|with|in) /g,

@@ -1,8 +1,9 @@
 // Writes a list of every rules text with what the app applies of it: class features, traits, feats, options, spells,
 // items, magic variants, backgrounds and the features of sidekicks. docs/MAINTENANCE.md says how to read it.
-//   FIVETOOLS_DIR=/path/to/5etools HOMEBREW_DIR=/path/to/files node scripts/rule-list.mjs --out /path/outside [--all]
+//   FIVETOOLS_DIR=/path/to/5etools HOMEBREW_DIR=/path/to/files node scripts/rule-list.mjs --out /path/outside [--all | --open]
 //   --all                  counts everything again. Without it, a text counts again only when its data changed or when a
 //                          reader gives another result for it. A change elsewhere in the engine can need --all.
+//   --open                 counts again only what missed a value. It is for the work on one kind of rule.
 //   --find "wild shape"    shows the lines with this in the name, --book XPHB, --kind item and --state text,part choose more
 //   --texts                also shows the text of these lines. --workers 2 uses less of the computer.
 // Without FIVETOOLS_DIR, the script reads the synthetic data of the tests.
@@ -39,8 +40,10 @@ const codePrint = files => printOf(files.map(file => fs.readFileSync(path.join(h
 // ---------- The work of one worker ----------
 
 /** Whether the stored lines of a unit are still right. */
-function isSame (known, print, {engine, counter, all}) {
-	if (all || !known || known.data !== print.data || known.counter !== counter) return false;
+function isSame (known, print, {engine, counter, all, open}) {
+	if (all || !known || known.data !== print.data) return false;
+	if (open) return !known.misses;
+	if (known.counter !== counter) return false;
 	return known.engine === engine || known.readers === print.readers();
 }
 
@@ -141,14 +144,15 @@ function showLines (lines, args) {
 // ---------- The run ----------
 
 /** Whether nothing of a set changed, neither its data nor the code. */
-function isUntouched (known, print, {engine, counter, all}) {
-	return !all && known?.print === print && Object.values(known.units).every(unit => unit.engine === engine && unit.counter === counter);
+function isUntouched (known, print, {engine, counter, all, open}) {
+	return !all && !open && known?.print === print && Object.values(known.units).every(unit => unit.engine === engine && unit.counter === counter);
 }
 
 /** The tasks for one set. A worker needs the fingerprints of the stored units, but not their lines. */
 function tasksOf (set, own, units = {}) {
 	const parts = own ? 1 : PARTS;
-	const known = Object.fromEntries(Object.entries(units).map(([id, {found: _, ...prints}]) => [id, prints]));
+	const known = Object.fromEntries(Object.entries(units).map(([id, {found, ...prints}]) =>
+		[id, {...prints, misses: found.some(({missing}) => missing.length)}]));
 	return Array.from({length: parts}, (_, part) => () => ({set, part, parts, known}));
 }
 
@@ -160,7 +164,7 @@ async function update (args) {
 	const bundle = JSON.parse(json);
 	const sets = bookSets(bundle, homebrew);
 	const prints = setPrints(bundle, sets, homebrew);
-	const code = {engine: codePrint(filesBelow("shared")), counter: codePrint(COUNTER), all: Boolean(args.all)};
+	const code = {engine: codePrint(filesBelow("shared")), counter: codePrint(COUNTER), all: Boolean(args.all), open: Boolean(args.open)};
 	const origins = ORIGINS.filter(origin => sets.some(set => set.origin === origin));
 	const before = Object.fromEntries(origins.map(origin => [origin, readList(args.out, origin)]));
 	const lists = Object.fromEntries(origins.map(origin => [origin, {}]));
@@ -189,7 +193,7 @@ async function update (args) {
 async function main () {
 	const text = {type: "string"};
 	const {values: args} = parseArgs({options: {
-		out: text, all: {type: "boolean"}, find: text, book: text, kind: text, state: text, texts: {type: "boolean"},
+		out: text, all: {type: "boolean"}, open: {type: "boolean"}, find: text, book: text, kind: text, state: text, texts: {type: "boolean"},
 		workers: {type: "string", default: String(Math.max(1, os.availableParallelism() - 1))},
 	}});
 	if (!args.out) throw new Error("The script needs --out with a folder for the list.");

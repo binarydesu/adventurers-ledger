@@ -21,7 +21,7 @@ const trait = text => ({type: "entries", name: "Trait", entries: [text]});
 
 test("a value that no reader applies is only text", () => {
 	for (const ruleset of RULESETS) {
-		assert.deepEqual(ofFeature("While you glow, your speed increases by 10 feet and you have resistance to fire damage.", {ruleset}), ["resist"]);
+		assert.deepEqual(ofFeature("You gain the benefit below. Your hit point maximum increases by the age of the oak.", {ruleset}), ["hp"]);
 		assert.deepEqual(ofFeature("The oak hums, which gives a bonus to your AC.", {ruleset}), ["ac"]);
 		assert.deepEqual(ofFeature("When your ally hits a creature, the ally deals an extra 1d6 damage.", {ruleset}), ["damage"]);
 	}
@@ -34,6 +34,7 @@ test("a value that the sheet has from the feature is not only text", () => {
 		"You gain proficiency in the Stealth skill.", "You can add your Wisdom modifier to your initiative rolls.",
 		"Until the end of the turn, you gain a +2 bonus to AC.", "While you glow, your speed increases by 10 feet.",
 		"When you hit a creature, the attack deals an extra 1d6 damage.", "You have advantage on your next attack roll.",
+		"While you glow, you have resistance to fire damage.",
 		"When your beast hits a creature, the beast deals an extra 1d6 damage.",
 	];
 	for (const ruleset of RULESETS) for (const text of applied) assert.deepEqual(ofFeature(text, {ruleset}), [], text);
@@ -62,7 +63,7 @@ test("a trait counts the fields of its species, and still names what the fields 
 	for (const ruleset of RULESETS) {
 		const ofTrait = (text, fields = {}) => onlyText({ruleset, species: {entries: [trait(text)], ...fields}});
 		assert.deepEqual(ofTrait("You have resistance to cold damage from the ice of your home.", {resist: ["cold"]}), {});
-		assert.deepEqual(ofTrait("While you hide, you have resistance to cold damage.", {speed: 40}), {Trait: ["resist"]});
+		assert.deepEqual(ofTrait("Your hit point maximum increases by the age of the oak.", {speed: 40}), {Trait: ["hp"]});
 	}
 });
 
@@ -159,7 +160,7 @@ test("a value that counts only in a Wild Shape form is on the sheet of the form"
 		const inForm = "While in a Wild Shape form, you can add your Wisdom modifier to your Constitution saving throws.";
 		assert.deepEqual(ofFeature(inForm, {ruleset}), [], ruleset);
 		assert.deepEqual(ofFeature(["While in a Wild Shape form, you gain the following benefits.", trait("You gain a +2 bonus to AC.")], {ruleset}), [], ruleset);
-		assert.deepEqual(ofFeature("While you are in a Wild Shape form and angry, you have advantage on your next attack roll.", {ruleset}), ["advantage"], ruleset);
+		assert.deepEqual(ofFeature("While you are in a Wild Shape form and angry, the moon gives a bonus to your AC.", {ruleset}), ["ac"], ruleset);
 	}
 });
 

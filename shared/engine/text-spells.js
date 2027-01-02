@@ -23,6 +23,8 @@ const FREE_CAST = new RegExp(`${CAST}([^.;]{0,240}?)(?:${NO_SLOT}|(${AT_WILL}))`
 const ONE_OF_LIST = new RegExp(`${CAST}one of the following spells\\b[^.;:]{0,80}${NO_SLOT}[^.;:]{0,80}: ?(.+)`);
 /** A plain sentence with no moment in front of it. When the feature has no limit at all, the cast has none. */
 const PLAIN = /^(?:in addition, )?you can (?:also )?cast /;
+/** "You can use this feature to cast haste": the limit of the feature counts for the cast. */
+const CAST_BY_FEATURE = /\byou can use (?:this|the) (?:feature|trait|ability) to cast ([^.;]{0,120})/;
 const A_LIMIT = /\bfinish a\b|\bnumber of times\b|\bonce\b|\btwice\b|\b\w+ times\b|\bper (?:day|rest|turn)\b|\buntil\b|\bexpend (?!ing)|\bspend\b/;
 /** "When you cast haste without expending a spell slot" only speaks of a cast. */
 const ONLY_WHEN = /\b(?:when|whenever|if|once|after|each time|the next time|before|until) you (?:can )?(?:also )?cast [^.;]*$/;
@@ -55,6 +57,8 @@ function freeCast (line, last) {
 	}
 	const listed = ONE_OF_LIST.exec(line);
 	if (listed) return {names: namesIn(listed[1]), isAtWill: false};
+	const byFeature = CAST_BY_FEATURE.exec(line);
+	if (byFeature) return {names: namesIn(byFeature[1]), isAtWill: false};
 	const match = FREE_CAST.exec(line);
 	if (!match || ONLY_WHEN.test(line.slice(0, match.index + match[0].length))) return null;
 	const names = namesIn(match[1]);
@@ -93,6 +97,29 @@ export function spellsInText (entries) {
 		}
 	}
 	return found;
+}
+
+/** "You always have the listed spells prepared", "you gain domain spells at the cleric levels listed in the table" */
+const PREPARES_LISTED = /\balways have the listed spells prepared\b|\byou gain (?:domain|oath|circle) spells at the [a-z]+ levels listed\b/;
+const LEVEL_COLUMN = /^(?:[a-z' -]+ )?level$/;
+const SPELL_COLUMN = /^(?:prepared )?spells$/;
+/** "Glyph of Warding (Thunder)" is the spell with a note. */
+const plainSpellNames = cell => stripTags(cell).split(/,\s*/).map(name => lc(name).replace(/\s*\([^)]*\)$/, "").trim()).filter(Boolean);
+/** The spells of a cell as "name" or "name|source". A tag names the book of its spell. */
+function spellNames (cell) {
+	const tags = [...String(cell).matchAll(/\{@spell ([^|}]+)(?:\|([^|}]+))?[^}]*\}/g)];
+	return tags.length ? tags.map(([, name, source]) => lc(source ? `${name}|${source}` : name)) : plainSpellNames(String(cell));
+}
+
+/** The spells that a table of the text always prepares, by the level in the class: [{ref, kind: "prepared", minLevel}]. */
+export function spellTableInText (entries) {
+	if (!Array.isArray(entries) || !entries.some(entry => typeof entry === "string" && PREPARES_LISTED.test(lc(entry)))) return [];
+	const isOfSpells = ({type, colLabels: labels = []}) => type === "table" && labels.length === 2
+		&& LEVEL_COLUMN.test(lc(stripTags(labels[0]))) && SPELL_COLUMN.test(lc(stripTags(labels[1])));
+	return entries.filter(entry => isOfSpells(entry || {})).flatMap(({rows = []}) => rows.flatMap(row => {
+		const minLevel = parseInt(stripTags(String(row?.[0])), 10);
+		return minLevel && Array.isArray(row) ? spellNames(row[1]).map(ref => ({ref, kind: "prepared", minLevel})) : [];
+	}));
 }
 
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";

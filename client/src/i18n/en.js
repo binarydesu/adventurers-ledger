@@ -3000,6 +3000,7 @@ export default {
 	"sheet.use.points": "resource point cost: {count}",
 	"sheet.use.per": "{count}/{per}",
 	"sheet.use.item": "see the item",
+	"sheet.use.inText": "as its feature says",
 	"sheet.fromType.class": "Class",
 	"sheet.fromType.subclass": "Subclass",
 	"sheet.fromType.species": "Species",

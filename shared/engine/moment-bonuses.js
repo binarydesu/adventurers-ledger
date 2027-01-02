@@ -238,7 +238,8 @@ const noteOf = (found, condition) => ({...found, condition: condition || null, .
 
 /** The notes of one sentence. `before` are the sentences before it, the nearest first. */
 function notesOf (written, earlier, next, about) {
-	const clean = text => lc(text).replace(/[’‘]/g, "'").replace(/[.!]+$/, "");
+	const clean = text => lc(text).replace(/[’‘]/g, "'").replace(/[.!]+$/, "")
+		.replace(/(?<=\+\d{1,2}) to (?=(?:your )?(?:ac|armor class|speed)\b)/g, " bonus to ");
 	const line = clean(written);
 	if (!/\byour?\b|\badd\b/.test(line) || OF_OTHERS.test(line) || !MOMENT.test(line) || READ_ELSEWHERE.test(line) || isLasting(written)) return [];
 	const before = earlier.map(clean);

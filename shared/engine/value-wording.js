@@ -27,8 +27,10 @@ const WORDS = [
 	[/\ban additional (?=\+\d)/gi, "a "],
 	// Bonuses, and the numbers in them
 	[/^you (?:gain|have) \+(\d+) (?:(?:bonus )?to )?(?=(?:your |all |the )?[a-z ]*\b(?:ac|armor class|initiative|saving throws|checks)\b)/i, "you gain a +$1 bonus to "],
+	[/^you (gain|have) a \+(\d+) bonus to (?:your )?speed$/i, "your speed increases by $2 feet"],
 	[/^\+(\d+) bonus to /i, "you gain a +$1 bonus to "],
 	[/^your (ac|armor class|initiative|saving throws) increases? by (\d+)(?=$|,? and\b)/i, "you gain a +$2 bonus to your $1"],
+	[/^(you (?:can )?add your [a-z]+ modifier) as a bonus (?:on|to) /i, "$1 to "],
 	[/\bbonus on (?=(?:your |all |any )?(?:initiative|[a-z]+ saving throws|saving throws|[a-z]+ checks)\b)/gi, "bonus to "],
 	[new RegExp(`\\b(?:any |all |your )?initiative (?:rolls?|checks?)${END}`, "gi"), "initiative"],
 	[new RegExp(`\\byour (${ABILITY}) bonus\\b`, "gi"), "your $1 modifier"],
@@ -48,7 +50,7 @@ const WORDS = [
 	[new RegExp(`\\b(resistance|immunity|immune) to all ${TYPE_LIST}`, "gi"), "$1 to "],
 	[new RegExp(`\\b(resistance|immunity|immune) to nonmagical ([a-z, ]{4,80}) damage$`, "i"), "$1 to $2 damage from nonmagical attacks"],
 	[/\b(?:all )?(?:forms of )?diseases\b|\ball disease\b/gi, "disease"],
-	[/(?<=\bimmun(?:e|ity) to [a-z, ]{3,80}) and to (?=being|the|[a-z]+ damage)/i, " and "],
+	[/\b(immun(?:e|ity) to [a-z, ]{3,80}) and to (?=being|the|[a-z]+ damage)/i, "$1 and "],
 	[/\bspells and (?:other )?magical effects$/i, "spells"],
 	// Other speeds. All their forms become "a flying speed" and "equal to your walking speed".
 	[/\bflight speed\b/gi, "flying speed"],
@@ -60,6 +62,10 @@ const WORDS = [
 		(all, ...modes) => `${modes.slice(0, 3).filter(Boolean).join(" speed and a ")} speed`,
 	],
 	[new RegExp(`\\b(gain|have) (?=${MODE} speed\\b)`, "gi"), "$1 a "],
+	// "You gain truesight and telepathy out to 60 feet": the player sees the telepathy in the text.
+	[new RegExp(`\\b${SENSE} and telepathy (?=out to \\d)`, "gi"), "$1 "],
+	[/, as you are able to\b.*$/i, ""],
+	[new RegExp(`(\\bproficiency (?:in|with) [^,.]{3,60}) and (?=${SENSE} (?:out to|with))`, "gi"), "$1, and you have "],
 	// Senses. All their forms become "darkvision out to 60 feet".
 	[new RegExp(`\\ban? (?=${SENSE}\\b)`, "gi"), ""],
 	[/(?<=\d)[- ]foot[- ]radius\b/gi, " feet"],

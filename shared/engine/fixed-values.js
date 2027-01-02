@@ -2,6 +2,7 @@
 // fields of 5etools for resistances, senses and speeds empty. This module goes through the entries and finds out whether a
 // value depends on an action, a time, a state or a choice. sentence-values.js reads the value of each sentence.
 import {MAX_SENTENCE, allTexts, sentences} from "./feature-text.js";
+import {numberOf} from "./number-words.js";
 import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
 import {damageTypes, noValues, readValue, sentenceValues} from "./sentence-values.js";
 import {DAMAGE_TYPES, lc, stripTags} from "../util.js";
@@ -9,7 +10,7 @@ import {DAMAGE_TYPES, lc, stripTags} from "../util.js";
 const DAMAGE = new Set(DAMAGE_TYPES);
 
 /** "At 6th level, " before a value. The number must not be higher than the level of the feature. */
-const AT_LEVEL = new RegExp("^(?:also )?(?:(?:starting|beginning) )?(?:at|by|from|when you reach|upon reaching) "
+const AT_LEVEL = new RegExp("^(?:also )?(?:(?:starting|beginning) )?(?:at|by|from|when you reach|upon reaching|when you choose this [a-z ]{3,20} at) "
 	+ "(?:(\\d+)(?:st|nd|rd|th) level|level (\\d+))(?:,? (?=(?:also )?your?\\b)|, )", "i");
 /** "The spores in your body alter you: you can't be blinded" */
 const HOW_IT_CHANGES = /^(?:the|your) [a-z' -]{3,60} (?:alters?|changes?|protects?|transforms?) you: (?=you\b)/i;
@@ -29,7 +30,7 @@ const BULLET = /^[•*–-] ?(?=[a-z])/i;
  * Not a state of the character: "you don't choose a separate species", how the feature starts, more damage of a critical hit, and a
  * limit that belongs to its own sentence only.
  */
-const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
+const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bif you(?:['’]re| are) playing an?\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|(?<=^)(?:as|so) long as you\b|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** With such words, a sentence of `STARTS` is about a state, a time or a condition. "Whenever a creature hits you" is only a moment. */
@@ -55,6 +56,11 @@ const BLOCK_LEVEL = /^you gain this [a-z ]{0,20}feature at (\d+)(?:st|nd|rd|th) 
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
 const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bthis (?:form|mode|stance)\b[^.]*\b(?:lasts?|ends?)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b|\bignores? (?:this|these) resistances?\b/i;
 export {LIMITS};
+/** This limits what the feature starts, and not the values before the sentence that starts it. */
+const USED_UP = /^once you use this (?:feature|trait), you (?:can['’]t|cannot) use it again until\b/i;
+const ACTION = /\b(?:as an?|(?:use|take) (?:an?|your)) (?:magic |bonus )?(?:action|reaction)\b/i;
+/** "They love despair when uncovered. You gain the following benefits." What stands before it is only the story of the feature. */
+const LISTS_BENEFITS = /^(?:as a result, )?you gain the following benefits$/i;
 /** What the player takes for a time or learns: "Side effect: You gain ...", "when you meet its prerequisites" */
 const BREWS = /^(?:side effect:|as a side effect, )/i;
 const LEARNED = /\byou can learn\b[^.]*\bmeet (?:its|their) prerequisites?\b/i;
@@ -71,6 +77,9 @@ const AURA = new RegExp("^(?:[^.;]{1,200}; )?you and (?:your allies (.+) while i
 const ENDS_FOR_ONE = /\b(?:neither benefit|this benefit doesn't) works? against that creature\b/i;
 const ALLY_ENTERS = /^if an? (?:[a-z]+ )?(?:ally|creature) enters the aura\b/i;
 
+/** "Spines emerge from your body, granting you resistance to fire damage": how the value comes to the character. */
+const GRANTS_YOU = /^(?!(?:when|while|if|once|whenever|until|as an?|during|for|on)\b)[^.:;]{5,120}, (?:granting|giving) you (?=[a-z+])/i;
+
 /** Some books speak of the character by its class: "the paladin gains". */
 function addressed (body, className) {
 	const gains = `the ${className} gains `;
@@ -81,7 +90,8 @@ function addressed (body, className) {
 function bodyOf (written, isOnlyEntry, className) {
 	const line = written.replace(BULLET, "");
 	const at = AT_LEVEL.exec(line);
-	const words = line.slice(at?.[0].length || 0).replace(WHO_DEALS, "").replace(HOW_IT_CHANGES, "").replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "")
+	const words = line.slice(at?.[0].length || 0).replace(WHO_DEALS, "").replace(HOW_IT_CHANGES, "")
+		.replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "").replace(GRANTS_YOU, "you gain ")
 		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
@@ -118,7 +128,10 @@ function readState (line, body, state) {
 		return;
 	}
 	if (OTHER_FORM.test(rest)) state.time = true;
-	if (STARTS.test(rest) && state.time !== true) state.time = STARTS_STATE.test(rest) ? true : MOMENT;
+	if (STARTS.test(rest) && state.time !== true) {
+		state.isStory = !state.time && !/\byou\b/i.test(rest);
+		state.time = STARTS_STATE.test(rest) ? true : MOMENT;
+	}
 	if (CHOICE.test(rest) || PICKED_ONCE.test(rest) || OPENS_PARTS.test(rest)) state.choice = true;
 }
 
@@ -158,7 +171,9 @@ function readEntries (entries, state, out, level, depth) {
 	const now = {...state};
 	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
 	// A very long sentence has no known form, and it can say anything.
-	if (texts.flat().some(line => line.length > MAX_SENTENCE || (LIMITS.test(line) && !ALLY_ENTERS.test(line) && !ENDS_FOR_ONE.test(line)))) now.time = true;
+	const startsLater = allTexts(entries).flatMap(sentences).some(line => ACTION.test(line));
+	const isLimit = line => LIMITS.test(line) && !(startsLater && USED_UP.test(line));
+	if (texts.flat().some(line => line.length > MAX_SENTENCE || (isLimit(line) && !ALLY_ENTERS.test(line) && !ENDS_FOR_ONE.test(line)))) now.time = true;
 	if (texts.flat().some(line => BREWS.test(line))) now.time = true;
 	if (texts.flat().some(line => LEARNED.test(line))) now.choice = true;
 	entries.forEach((e, i) => {
@@ -169,6 +184,7 @@ function readEntries (entries, state, out, level, depth) {
 			if (out.armorClass && SHIELD_ENDS_IT.test(body)) out.armorClass.shield = false;
 			const isValue = (!limitOf(now) || isOwnBenefit(line, now)) && fromLevel <= level && readValue(body, out);
 			if (!isValue) readState(line, body, now);
+			if (now.time === MOMENT && now.isStory && LISTS_BENEFITS.test(body.replace(/[.:]$/, ""))) now.time = null;
 		}
 		if (!e || typeof e !== "object" || depth > 6) return;
 		const ref = refOf(e);
@@ -197,18 +213,36 @@ export function resistanceByKind ({entries}) {
 	return new Map(rows.filter(([, type]) => DAMAGE.has(type)).map(([, type, kind]) => [kind, type]));
 }
 
-const CHOOSES_TYPE = /^(?:you )?choose one of (?:the following|those|these)(?: damage)? types(?: of damage)?: ([a-z, ]{5,120})\.$/i;
-const HAS_CHOSEN_TYPE = /^you (?:have|gain) resistance to (?:that|the chosen) (?:damage type|type of damage)(?:\.|, and when(?:ever)? )/i;
+const LIST = "([a-z, ]{5,120}?)";
+/** How a text lets the player choose a damage type, with the resistance in the same sentence or in the next one: [form, count]. */
+const CHOOSES_TYPE = [
+	`(?:you )?(?:choose|select) one of (?:the following|those|these)(?: damage)? types(?: of damage)?: ${LIST}`,
+	`(?:additionally, |when you [a-z ]{3,40}, )?(?:you )?(?:choose|select) (?:one damage type from |either )?${LIST}(?: damage)?`,
+].map(form => new RegExp(`^${form}(?:\\.|; (?=you gain resistance\\b))`, "i"));
+const OF_YOUR_CHOICE = new RegExp(`^you (?:have|gain) resistance to (one|two|three) of the following damage types of your choice: ${LIST}\\.$`, "i");
+const HAS_CHOSEN_TYPE = /(?:^|; )you (?:have|gain) resistance to (?:that|the chosen) (?:damage(?: type)?|type of damage)(?:\.|, and when(?:ever)? )/i;
 /** The player can choose another type later, or the choice depends on something. */
 const CAN_CHANGE = /\b(?:changes?|different|another|replaces?|whenever|finish|until|start of)\b/i;
+/** A further pick of the same feature. */
+const PICKS_AGAIN = /\bmore than once\b[^.]{0,160}\bdifferent [a-z ]{3,40} each time\.$/i;
 
-/** The damage types of which the player chooses one for good, as a list, or null. The next sentence gives the resistance. */
+/** {from, count}: the damage types of which the player chooses some for good, or null. */
 function chosenResistance (entries) {
-	const lines = entries.flatMap(e => (typeof e === "string" ? sentences(e) : []));
-	const at = lines.findIndex(line => CHOOSES_TYPE.test(line));
-	if (at < 0 || !HAS_CHOSEN_TYPE.test(lines[at + 1] || "") || lines.some(line => CAN_CHANGE.test(line))) return null;
-	if (lines.slice(0, at).some(line => STARTS.test(line.replace(HARMLESS, "")))) return null;
-	return damageTypes(CHOOSES_TYPE.exec(lines[at])[1]);
+	const lines = allTexts(entries).flatMap(sentences).filter(line => !PICKS_AGAIN.test(line));
+	const isForGood = at => !lines.some(line => CAN_CHANGE.test(line)) && !lines.slice(0, at).some(line => STARTS.test(line.replace(HARMLESS, "")));
+	const found = lines.findIndex(line => OF_YOUR_CHOICE.test(line));
+	if (found >= 0) {
+		const [, count, list] = OF_YOUR_CHOICE.exec(lines[found]);
+		const from = damageTypes(list);
+		return from && isForGood(found) ? {from, count: numberOf(count)} : null;
+	}
+	for (const form of CHOOSES_TYPE) {
+		const at = lines.findIndex(line => form.test(line) && damageTypes(form.exec(line)[1]));
+		if (at < 0) continue;
+		const isGiven = HAS_CHOSEN_TYPE.test(lines[at]) || HAS_CHOSEN_TYPE.test(lines[at + 1] || "");
+		return isGiven && isForGood(at) ? {from: damageTypes(form.exec(lines[at])[1]), count: 1} : null;
+	}
+	return null;
 }
 
 const fixedCache = new WeakMap();
@@ -219,8 +253,9 @@ const fixedCache = new WeakMap();
  * armor. `more` counts instead of `feet` for a character that has the sense already. `feet` null is a speed equal to the
  * walking speed. `walk` is added to it. A value that depends on an action, a time, a state or a choice gives nothing.
  * `bound` has the features that the text names after such words, with "time", "choice" or "unarmored" (no armor is the
- * only condition). `picks` has the ones of which the player takes only some. `resistOneOf` are the damage types of which
- * the player chooses one for good, or null.
+ * only condition). `picks` has the ones of which the player takes only some. `resistSomeOf` is {from, count}: the
+ * damage types of which the player chooses some for good, or null. `isRaised`: a
+ * resistance of the feature becomes an immunity for a character that has it already.
  */
 export function fixedValues (ent) {
 	let hit = fixedCache.get(ent);
@@ -228,11 +263,11 @@ export function fixedValues (ent) {
 	hit = {...noValues(), bound: new Map(), picks: new Set()};
 	// `of` is only for the forms that need the class or the level of the feature.
 	hit.of = {className: lc(ent.className), level: Number(ent.level) || 1};
-	hit.resistOneOf = null;
+	hit.resistSomeOf = null;
 	if (Array.isArray(ent.entries)) {
 		const choice = NAMES_CHOICE.test(ent.name || "") || allTexts(ent.entries).some(text => PICKS_LISTED.test(text) || ON_CARDS.test(text));
 		readEntries(ent.entries, {choice}, hit, Number(ent.level) || 0, 0);
-		hit.resistOneOf = chosenResistance(ent.entries);
+		hit.resistSomeOf = chosenResistance(ent.entries);
 	}
 	delete hit.of;
 	fixedCache.set(ent, hit);

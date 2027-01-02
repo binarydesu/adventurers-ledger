@@ -3,7 +3,7 @@
 import {READING, blocksOf} from "./feature-text.js";
 
 /** The number and what it belongs to stand in one part of the sentence. */
-const SAME_PART = String.raw`(?:(?!, (?:and|but) (?:you|your)\b)[^.]){0,60}`;
+const SAME_PART = String.raw`(?:(?!, (?:(?:and|but) )?(?:you|your)\b)[^.]){0,60}`;
 const NUMBER = String.raw`(?:\+ ?\d+|\bbonus(?! actions?\b)|\badd|\bplus|(?<!can't )\bincreases?)\b${SAME_PART}`;
 const MODE = "(?:walking|flying|swimming|climbing|burrowing|walk|fly|swim|climb|burrow)";
 const DAMAGE = "(?:acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)";
@@ -62,7 +62,8 @@ export const PROMISES = {
 		facets: ["skills", "initiative"],
 	},
 	advantage: {
-		form: anyOf(raw`(?<!\b(?:if|feet of|can hear|can see) )${YOU}(?:have|gain|(?:can )?give yourself|make [^.]{1,60} with) advantage\b`),
+		form: anyOf(raw`(?<!\b(?:if|feet of|can hear|can see|can't hear|can't see|against) )${YOU}`
+			+ raw`(?:have|gain|(?:can )?give yourself|make [^.]{1,60} with) advantage\b`),
 		facets: ["rolls"],
 	},
 	resist: {
@@ -72,7 +73,7 @@ export const PROMISES = {
 	},
 	immune: {
 		form: anyOf(raw`${YOU}(?:are|become|have|gain)[^.]{0,20}\bimmun(?:e|ity)\b`, raw`\byou can't be (?:magically )?(?:${CONDITION}|put to sleep)`),
-		not: /\bto gain this benefit\b|\baged\b/i,
+		not: /\bto gain this benefit\b|\baged\b|\bif you already have\b/i,
 		facets: ["immune"],
 	},
 	sense: {
@@ -90,6 +91,7 @@ export const PROMISES = {
 	},
 	damage: {
 		form: anyOf(raw`${NUMBER}\bdamage rolls?\b`, raw`\b(?:deals?|takes?) (?:an )?(?:extra|additional) (?:\d|${DAMAGE}|damage)`),
+		not: /\badd or subtract\b/i,
 		facets: ["attacks", "spellcasting", "classDice"],
 	},
 	reach: {form: /\byour reach\b[^.]*\bincrease|\breach (?:is|increases)\b[^.]*\b(?:greater|more|by)\b/i, facets: ["attacks"]},
@@ -100,7 +102,7 @@ export const PROMISES = {
 			raw`\byou (?:also |can )?(?:know|learn|speak)\b[^.]{0,40}\blanguages?\b(?! spell)`,
 			raw`\bproficiency bonus is doubled\b`,
 		),
-		not: /\bif you (?:are|have) proficien/i,
+		not: /\bif you (?:are|have) proficien|\bin which you have expertise\b|\blearn how to use\b/i,
 		facets: ["proficiencies", "skills", "saves"],
 	},
 };

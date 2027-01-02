@@ -39,8 +39,10 @@ function remembered (read) {
 	};
 }
 
+/** The end of a sentence, also where the period is missing: "is halved In addition, you gain". The period of "saves vs. poison" and "30 ft. of you" is none. */
+const SENTENCE_END = /(?<=[a-z]) (?=(?:In addition|Additionally|As an action), )|(?<=[.!?])(?<!\b(?:vs|i\.e|e\.g)\.)(?<!\bft\.(?=\s+[a-z(]))\s+/;
 /** The sentences of a text, without tags. */
-export const sentences = remembered(text => withPeriods(plainSigns(stripTags(text))).split(/(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean));
+export const sentences = remembered(text => withPeriods(plainSigns(stripTags(text))).split(SENTENCE_END).map(s => s.trim()).filter(Boolean));
 
 /** Lower case, with one form of the apostrophe and of the space. */
 export const lowerWords = text => lc(plainSigns(text));
@@ -155,6 +157,11 @@ export function blocksOf (name, entries, reading, leavesOut = () => false) {
 		if (NOT_ABOUT_FEATURE.includes(node.type)) return;
 		const ownName = nameOf(node) ? blockName(nameOf(node), node.type, block.name) : undefined;
 		const inner = ownName === undefined ? block : open(ownName, [...block.above, ...block.lines]);
+		if (node.type === "list" && reading.pointsApart && Array.isArray(node.items)) {
+			// Only what stands before the list counts for its points, and no point counts for another one.
+			const above = [...inner.above, ...inner.lines];
+			return node.items.forEach(item => walk(item, open(inner.name, above), depth + 1));
+		}
 		walk(childrenOf(node), inner, depth + 1);
 	};
 	walk(entries, open(name, []), 0);

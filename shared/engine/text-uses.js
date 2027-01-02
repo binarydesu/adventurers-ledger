@@ -7,15 +7,25 @@ import {PICKS_SOME} from "./pick-words.js";
 import {aboutOthers, changesOthers} from "./uses/other-features.js";
 import {rechargeOf} from "./uses/phrases.js";
 import {readPart} from "./uses/read-part.js";
+import {tablePool} from "./uses/table-pools.js";
 import {lc} from "../util.js";
 
 /** "Your ancestor gives you a special trait:" says that a creature has one of the blocks below. */
 const GIVES_ONE = /\b(?:an?|one) (?:[a-z]+ ){0,3}(?:trait|benefit|ability|power|feature):$/i;
 
+/** Such a block says something about all options. */
+const IS_NO_OPTION = /^(?:(?:[a-z]+ )?techniques|options|tricks|using .*|.*\b(?:dc|saving throws?))$/i;
+/** "You can use each trick once": every named block has the limit `own` for itself. Null when no two of them have a name. */
+function usesOfEach ({found, name: ofAll}, parts) {
+	const names = [...new Set(parts.map(({name}) => name))].filter(name => name && name !== ofAll && !IS_NO_OPTION.test(name));
+	return names.length > 1 ? {parts: names.map(part => ({...found.times, recharge: rechargeOf(found.rest), part}))} : false;
+}
+
 /** The limit of a feature from its parts, as `own` of `readUses`. Two parts with a limit are clear only when each has a name. */
 function ownUses (parts) {
 	const all = parts.map(({name, lines}) => ({name, lines, found: readPart(lines)})).filter(p => p.found !== null);
 	if (!all.length) return null;
+	if (all.length === 1 && all[0].found?.isEach) return usesOfEach(all[0], parts);
 	const ofFirst = all.filter(isOfFirstPick);
 	const own = ofFirst.length ? ofFirst : all;
 	// "Level 3: you regain the use of this feature when you finish a short rest" adds to the limit of the text around it.
@@ -26,6 +36,8 @@ function ownUses (parts) {
 		recharge: rechargeOf(found.rest),
 		...(found.steps ? {steps: found.steps} : {}),
 		...(found.isCast ? {isCast: true} : {}),
+		...(found.isShared ? {isShared: true} : {}),
+		...(found.isAnySpell ? {isAnySpell: true} : {}),
 		...(found.minLevel ? {minLevel: found.minLevel} : {}),
 		...(found.label ? {label: found.label} : {}),
 		...(part && !found.isWhole ? {part} : {}),
@@ -77,8 +89,11 @@ function readUses ({name: featureName, entries}) {
 	found.spells = new Set(parts.flatMap(part => part.raw).flatMap(spellsIn));
 	// With more spells than uses, or with one that the player picks, the text does not say which spell has the free use.
 	// "your surge spell" is one that the player picked before.
-	const spells = found.spells.size || (parts.some(({lines}) => lines.some(line => OWN_SPELL.test(line))) ? 1 : 0);
-	found.own = uses?.isCast && spells !== (uses.count || 1) ? false : uses;
+	const ofPart = uses?.part ? parts.filter(({name}) => name === uses.part) : parts;
+	const spells = new Set(ofPart.flatMap(part => part.raw).flatMap(spellsIn)).size
+		|| (parts.some(({lines}) => lines.some(line => OWN_SPELL.test(line))) ? 1 : 0);
+	const isClear = spells === 1 || spells === uses?.count || (spells && uses?.isShared) || (!spells && uses?.isAnySpell);
+	found.own = uses?.isCast && !isClear ? false : uses;
 	cache.set(entries, found);
 	return found;
 }
@@ -132,6 +147,11 @@ export function textUses (features) {
 		byClass.get(f.classKey).push({f, name: lc(f.name), text: readUses(f)});
 	}
 	for (const all of byClass.values()) {
+		// The text of such a feature has no number, so nothing else could read it.
+		for (const one of all.filter(({f, text}) => !text.own && Array.isArray(f.entries))) {
+			const own = tablePool(one.f.entries, all.filter(o => o !== one).map(({f}) => f.entries));
+			if (own) one.text = {...one.text, own};
+		}
 		for (const {f, name} of all) {
 			// The same feature again at a higher level: the last text counts.
 			const same = all.filter(o => withoutUses(o.name) === withoutUses(name) && o.f.origin === f.origin);

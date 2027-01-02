@@ -21,9 +21,9 @@ const LOOK_BACK = 160;
 
 const GRANTS = [
 	["action", [
-		/\bas an action\b/g,
+		/\bas an? (?:an )?action\b/g,
 		/\bas a (?:magic|utilize|study|search|influence) action\b/g,
-		/\b(?:use|spend|expend|take) (?:an|your) action (?:to|and)\b/g,
+		/\b(?:use|spend|expend|take) (?:an|your) action (?:while [^.,]{3,40} )?(?:to|and)\b/g,
 		/\b(?:use|take) (?:a|the) (?:magic|utilize) action\b/g,
 		/\busing (?:an|your) action\b/g,
 		/\bas your action\b/g,
@@ -62,7 +62,7 @@ const NOT_A_GRANT = [
 	// "You can't take a reaction", "without using an action".
 	/(?:\bcan't|\bcannot|\bcan not|\bunable to|\bnot|\bwithout|\bnever|\binstead of)(?: (?:take|use|spend|expend))? $/,
 	// "The target can use an action to …": somebody else acts.
-	/\b(?:a|an|another|the|that|this|each|any) (?:other |affected |chosen |willing )?(?:creature|target|ally)\b[^,.:;]*\b(?:can|may|must) (?:then |also |immediately )?$/,
+	/\b(?:a|an|another|the|that|this|each|any) (?:other |affected |chosen |willing )?(?:creature|target|ally)\b(?!')(?:(?!\byou\b)[^,.:;])*\b(?:can|may|must) (?:then |also |immediately )?$/,
 ];
 
 // "When you take the Attack action, you can replace one of your attacks with …": something takes the place of an attack,

@@ -111,6 +111,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   Advantage without a condition goes to `sheet.rollMods`, and the rest goes to `sheet.rollNotes` for the player. `collect/states.js` makes one switch for each state, and the
   play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
   with a condition that the app cannot check gives no value.
+- `moment-bonuses.js` and `moment-values.js` read what counts only for a moment: the first one bonuses with a number, the
+  second one all other values, such as a resistance, a speed or extra damage. They keep the words of the condition.
+  `sheet/moment-notes.js` adds them to `sheet.rollNotes`, but only when no other reader has the value of this feature.
 - `attack-boosts.js` reads what changes only some attacks: a lower attack roll for more damage, and one better weapon.
   `sheet/attacks.js` computes the rows once, finds the rows that fit the words, and then computes these rows again.
 - `favored.js` reads the favored enemies and terrains of a ranger. `collect/favored-picks.js` makes the Decisions, and the
@@ -121,6 +124,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `text-uses.js` reads how often a character can use a feature, when only the text says it. The folder `uses` has the
   sentences. `wording.js` changes the words of homebrew to the words of the books, the rules know only these, and
   `read-part.js` puts the sentences of a text together. A text that is not clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
+  `uses/table-pools.js` reads the pools whose number stands in a table of the text or of the class.
   Each of these parts has a counter with its name at the end of the id.
 - `item-uses.js` reads how often a character can use an item, such as "until the next dawn". The id of such a counter is
   the id of the charges, then `#` and the name of the part. The spells of an item with a number of uses for each day or

@@ -2,6 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {spellAbilityInText, spellPicksInText, spellsInText} from "../../shared/engine/text-spells.js";
+import {grantUsage} from "../../shared/engine/spell-list.js";
 import {fixtureData, runKeeper} from "../helpers/keeper.mjs";
 
 const RULESETS = ["2014", "2024"];
@@ -62,7 +63,8 @@ test("spells in a text: the picks from a spellbook", () => {
 
 const SPELLS = fixtureData().spell;
 const nameOf = level => SPELLS.find(spell => spell.level === level).name;
-const othersOf = ({sheet}) => sheet.spellcasting.other.map(({name, kind, uses, counterId}) => ({name, kind, uses, counterId}));
+const othersOf = ({sheet}) => sheet.spellcasting.other
+	.map(({name, kind, uses, counterId, isInText}) => ({name, kind, uses, counterId, ...(isInText ? {isInText} : {})}));
 /** A spell of the fixtures with its tag. */
 const spell = name => `{@spell ${name}|${SPELLS.find(one => one.name === name).source}}`;
 
@@ -84,7 +86,9 @@ both("a spell at will, a cantrip, a cost and a level", ruleset => {
 	assert.deepEqual([6, 7].map(level => shown(late, {level}).length), [0, 1]);
 	assert.deepEqual(shown(`You can cast ${spell(name)} without expending a spell slot.`), [[name, "innate", {will: true}]], "no limit at all");
 	// Only the text says when the character can do it, and no counter pays for it.
-	assert.deepEqual(shown(`After a hit, you can cast ${spell(name)} without expending a spell slot.`), []);
+	assert.deepEqual(shown(`After a hit, you can cast ${spell(name)} without expending a spell slot.`), [[name, "innate", null]]);
+	const [{isInText}] = othersOf(runKeeper({ruleset, features: [`After a hit, you can cast ${spell(name)} without expending a spell slot.`]}));
+	assert.deepEqual([isInText, grantUsage({kind: "innate", uses: null, isInText})], [true, {id: "inText"}]);
 });
 
 both("a spell of the data counts once, and the limit of the text counts", ruleset => {
@@ -145,4 +149,17 @@ both("a spell that the character casts once with the trait is free, and the cant
 	const later = [text.replace("You can cast", "Starting at 3rd level, you can cast")];
 	const countersAt = level => runKeeper({ruleset, level, features: [{name: "Storm Gift", entries: later}]}).sheet.resources.length;
 	assert.deepEqual([2, 3].map(countersAt), [0, 1], "the use comes with its level");
+});
+
+both("the table of a text gives the spells of a subclass that has them in no field", ruleset => {
+	const [first, second] = [nameOf(1), nameOf(2)];
+	const table = {type: "table", colLabels: ["Keeper Level", "Spells"], rows: [["3rd", spell(first)], ["9th", spell(second)]]};
+	const sub = [["You always have the listed spells prepared.", table]];
+	const names = level => runKeeper({ruleset, sub, level}).sheet.spellcasting.other.map(({name}) => name);
+	assert.deepEqual(names(6), [first]);
+	assert.deepEqual(names(9), [first, second]);
+	if (ruleset === "2014") return; // the spells of the fixtures belong to the newer rules, and a name alone means the own ones
+	const plain = {...table, rows: [["3rd", `${first} (loud), ${second}`]]};
+	const {sheet} = runKeeper({ruleset, sub: [["You always have the listed spells prepared.", plain]]});
+	assert.deepEqual(sheet.spellcasting.other.map(({name}) => name), [first, second]);
 });

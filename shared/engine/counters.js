@@ -8,6 +8,7 @@ import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, m
 import {sentenceReader} from "./feature-text.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
+import {poolOf} from "./uses/table-pools.js";
 import {textUses, withoutUses} from "./text-uses.js";
 import {ruleFor} from "./rule-differences.js";
 
@@ -142,14 +143,16 @@ function cellNumber (cell) {
 }
 
 /** The columns of the class table that are counters, such as "Rages": [{id, name, max, unlimited, recharge, origin, owner}]. */
-function tableCounters ({ruleset, classes}) {
+function tableCounters ({ruleset, classes, features}) {
 	const out = [];
+	// A column such as "Moss Points" is a counter when a feature of the class says which rest brings the points back.
+	const ofText = (label, key) => features.filter(({classKey}) => classKey === key).map(({entries}) => poolOf(entries)).find(pool => pool?.label === label);
 	for (const {key, level, cls, subclass} of classes) {
 		for (const group of [...(cls.classTableGroups || []), ...(subclass?.subclassTableGroups || [])]) {
 			const row = (group.rows || group.rowsSpellProgression || [])[level - 1];
 			(group.colLabels || []).forEach((label, column) => {
 				const name = stripTags(label);
-				const rule = RESOURCE_COLUMNS[lc(name)];
+				const rule = RESOURCE_COLUMNS[lc(name)] || ofText(lc(name), key);
 				if (!rule) return;
 				const unlimited = isUnlimited(row?.[column]);
 				const max = unlimited ? 0 : cellNumber(row?.[column]);
@@ -364,7 +367,7 @@ function counterList (ruleset, own) {
 export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], itemSpells = [], own = [], mod, pb, totalLevel}) {
 	const mine = own.filter(r => r && r.id && r.name);
 	const list = counterList(ruleset, mine);
-	for (const counter of tableCounters({ruleset, classes})) {
+	for (const counter of tableCounters({ruleset, classes, features})) {
 		if (counter.unlimited) list.addUnlimited(counter);
 		else list.add(counter);
 	}
@@ -405,7 +408,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 const PER = {__proto__: null, short: "rest", long: "daily", short1: "daily", day: "daily"};
 /**
  * The free casts of `spells` that the counter of a feature pays for, with the number and the rest of this counter. A spell
- * of a feature without a counter goes, because only the text says when the character can cast it. `uses.part` names the
+ * of a feature without a counter has `isInText`: only the text says when and how often the character can cast it. `uses.part` names the
  * part of the feature with the spell. `uses.isOpen`: the data has the spell without a limit, and that counts without a counter.
  */
 export function withFeatureCounters (spells, counters) {
@@ -415,7 +418,7 @@ export function withFeatureCounters (spells, counters) {
 		const isOfClass = c => (c.origin?.classKey || null) === (spell.origin?.classKey || null);
 		const own = counters.filter(c => isOfClass(c) && [c.origin?.name, c.name].includes(feature));
 		const counter = own.length === 1 ? own[0] : own.find(c => lc(c.origin.part) === lc(part)) || own.find(c => !c.origin.part);
-		if (!counter) return isOpen ? [{...spell, uses: {will: true}}] : [];
+		if (!counter) return isOpen ? [{...spell, uses: {will: true}}] : [{...spell, uses: null, isInText: true}];
 		const uses = counter.unlimited ? {will: true} : {per: PER[counter.recharge] || counter.recharge, count: counter.max};
 		return [{...spell, uses, ...(counter.unlimited ? {} : {counterId: counter.id})}];
 	});

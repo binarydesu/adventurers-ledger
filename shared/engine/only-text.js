@@ -22,22 +22,24 @@ const notesFor = (sheet, target) => (sheet.rollNotes || []).filter(({kind, targe
 
 const FACETS = {
 	ac: s => [s.ac.candidates.map(c => c.value), notesFor(s, "ac")],
-	hp: s => s.hp.max,
+	hp: s => [s.hp.max, notesFor(s, "hp")],
 	speed: s => [s.speed, notesFor(s, "speed")],
 	initiative: s => [s.initiative, notesFor(s, "initiative")],
 	saves: s => [Object.values(s.saves).map(save => [save.prof, save.total]), notesFor(s, "save")],
 	skills: s => [Object.values(s.skills).map(skill => [skill.prof, skill.total]), notesFor(s, "skill"), notesFor(s, "check"), s.tools],
-	proficiencies: s => s.proficiencies,
-	resist: s => s.resist,
-	immune: s => [s.immune, s.conditionImmune],
-	senses: s => s.senses,
+	proficiencies: s => [s.proficiencies, notesFor(s, "proficiency")],
+	resist: s => [s.resist, notesFor(s, "resist")],
+	immune: s => [s.immune, s.conditionImmune, notesFor(s, "immune")],
+	senses: s => [s.senses, notesFor(s, "sense")],
 	attacks: s => [
 		s.attacks.map(a => [a.name, a.toHit, a.damage, a.versatile, a.thrownDamage, a.duelingApplies, a.reach, a.range, a.extra, a.offhand, a.when]),
 		notesFor(s, "attack"), notesFor(s, "reach"),
 	],
 	spellcasting: s => s.spellcasting.classes.map(c => [c.dc, c.attack]),
-	classDice: s => [s.classDice, s.hitDamage, (s.states || []).flatMap(({changes}) => changes.filter(({target}) => target === "damage"))],
-	critical: s => s.criticalFrom,
+	classDice: s => [
+		s.classDice, s.hitDamage, notesFor(s, "damage"), (s.states || []).flatMap(({changes}) => changes.filter(({target}) => target === "damage")),
+	],
+	critical: s => [s.criticalFrom, notesFor(s, "critical")],
 	rolls: s => [(s.states || []).flatMap(({changes}) => changes), s.rollMods.filter(({source}) => source === "effect"), s.rollNotes],
 };
 /** The data has these values in fields of the species, not in the trait. */

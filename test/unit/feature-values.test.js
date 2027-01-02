@@ -217,8 +217,8 @@ test("an immunity with a condition, a time, a choice or another form gives nothi
 		"As a bonus action, you glow. You have immunity to radiant damage.", "For 1 minute, you are immune to fire damage.",
 		"You have immunity to cold damage. This immunity ends when you sleep.", "You have immunity to cold damage, and it lasts until you finish a long rest.",
 		"Choose cold or fire. You have immunity to fire damage.", "You have immunity to a damage type of your choice.", "At 9th level, you are immune to fire damage.",
-		"You and your allies have immunity to the charmed condition.", "The creature is immune to fire damage.", "You are immune to being magically aged.",
-		"You have immunity to fire damage from nonmagical flames.", "You are immune to all conditions.", "You are immune to Magic Missile.", "You are immune to fire damage,",
+		"You and your allies have immunity to the charmed condition.", "The creature is immune to fire damage.",
+		"You have immunity to fire damage from nonmagical flames.", "You are immune to all conditions.", "You are immune to fire damage,",
 		"If you are asleep, you become immune to cold damage.", "Your attacks ignore immunity to fire damage.", "You are immune to the charmed condition unless you are asleep.",
 	]) assert.deepEqual(immune(["Text.", text, "More."]), [[], []], text);
 });

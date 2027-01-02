@@ -46,8 +46,9 @@ export function passesChips (sp, on) {
 // Usage
 
 /** How a character uses a spell that a species, feat or feature gives. */
-export function grantUsage ({kind, uses}) {
+export function grantUsage ({kind, uses, isInText}) {
 	if (kind === "prepared") return {id: "always"};
+	if (isInText) return {id: "inText"};
 	if (uses?.will) return {id: "will"};
 	if (uses?.ritual) return {id: "ritual"};
 	if (uses?.per) {

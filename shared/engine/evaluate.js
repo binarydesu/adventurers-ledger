@@ -189,6 +189,7 @@ export function evaluate (char, idx, opts = {}) {
 		addArmorDefenses(collectors, inventory);
 	}
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
+	values.raiseDefenses();
 	const states = addStates(collectors, inventory);
 	const switchedOn = readEffects(rules, [...states.effects, ...(form?.effects || [])]);
 	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);

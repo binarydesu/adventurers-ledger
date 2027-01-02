@@ -147,3 +147,29 @@ test("the blocks of a feature that lets the player choose give no counter", () =
 	assert.equal(usesOf("Your ancestor gives you a special trait:", block("Dawn", often), block("Dusk", often)), null);
 	assert.equal(usesOf("You have these gifts:", list("You can see in the dark.", often)), "2/long");
 });
+
+/* Casts, limits for each option, and limits behind other words */
+
+test("the uses of a cast: for a day, for all spells together, and for a spell that the player picks", () => check([
+	["You can cast {@spell haste} once per day without using a spell slot.", "1/day"],
+	["You can cast {@spell haste} twice per day without a spell slot.", "2/day"],
+	["You can cast {@spell haste} or {@spell slow}. You can cast either spell without expending a spell slot a number of times equal to your proficiency bonus, "
+		+ "and you regain all expended uses when you finish a long rest.", "pb/long"],
+	["Once you cast a spell with this feature, you can't do so again until you finish a long rest.", "1/long"],
+]));
+
+both("each named trick has its own counter when the limit is for each", ruleset => {
+	const tricks = [block("Oak Step", "You jump."), block("Oak Song", "You sing."), block("Trick Save DC", "The DC is 12.")];
+	const once = "You can use one trick each turn, and once you use a trick, you can't use that trick again until you finish a long rest.";
+	assert.deepEqual(counters(ruleset, [named("Tricks", once, ...tricks)]), ["Tricks: Oak Step 1/long", "Tricks: Oak Song 1/long"]);
+	const twice = "You can use each trick twice, and you regain all expended uses when you finish a long rest.";
+	assert.deepEqual(counters(ruleset, [named("Tricks", twice, ...tricks)]), ["Tricks: Oak Step 2/long", "Tricks: Oak Song 2/long"]);
+	assert.deepEqual(counters(ruleset, [named("Tricks", once)]), [], "without named tricks nobody knows what the counters are for");
+});
+
+test("the number stands in front of the rest in other words", () => check([
+	["You can drink a number of brews up to one plus your Charisma modifier. Once you reach this limit, you can't drink any more brews until you finish a long rest.", "cha/long"],
+	["You can add this damage a number of times equal to your proficiency bonus, but no more than once per damage roll. "
+		+ "You regain all expended uses when you finish a short rest.", "pb/short"],
+	["Once you use this feature a second time, you can't use it again until you finish a long rest.", "2/long"],
+]));
