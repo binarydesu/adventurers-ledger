@@ -10,9 +10,9 @@ const NUMBER_WORD = "one|two|three|four|five|six|seven|eight|nine|ten|\\d+";
 const OF_POOL = "(?: that you (?:can )?(?:spend|expend|use) to [^.]{1,80}| to fuel [^.]{1,80}|, (?:and they|which) [^.]{1,120})?";
 const SPENT_DICE = "(?:of )?(?:your |the )?(?:expended|spent) (?:([a-z' ]{3,30}) )?dice";
 /** One group: the name of the points or the dice of a feature. Hit Dice and spell slots belong to something else. */
-const NAME = "((?![a-z' ]*\\bhit\\b|temporary\\b|additional\\b|extra\\b|more\\b)[a-z' ]{3,25} (?:dice|points|charges))";
+const NAME = "((?!(?:expended|spent)\\b|[a-z' ]*\\bhit\\b|temporary\\b|additional\\b|extra\\b|more\\b)[a-z' ]{3,25} (?:dice|points|charges))";
 const OF_NAMED = "(?:, (?:each of )?which (?:are|is) (?:an? )?d\\d+s?(?: for you)?|, which (?:you can|fuel|represent) [^.]{1,120}"
-	+ "| to (?:spend|use|fuel) [^.]{1,80})?";
+	+ "| to (?:spend|use|fuel) [^.]{1,80}| and can spend the (?:points|dice) on [^.]{1,80})?";
 
 const numberText = text => (numberOf(text) ? {times: {count: numberOf(text)}} : null);
 const amountText = text => {
@@ -43,10 +43,25 @@ export const POOL_RULES = complete([
 	],
 	// "You have four luck points.", "You have a number of luck dice equal to your proficiency bonus, which are d6s."
 	[`you (?:have|gain) (${NUMBER_WORD}) ${NAME}${OF_NAMED}`, ([, count, label]) => ({...numberText(count), label})],
-	[`you have a number of ${NAME} equal to ${AMOUNT}${OF_NAMED}`, ([, label, amount]) => ({...amountText(amount), label})],
+	[`you (?:have|gain) a (?:number|pool) of ${NAME} equal to ${AMOUNT}${OF_NAMED}`, ([, label, amount]) => ({...amountText(amount), label})],
 	[
-		`(?:[^.;]{1,200},? and )?you regain (?:all|any) (?:of )?(?:your |the )?(?:expended |spent )?(?:${NAME}|points|charges) when you finish ${REST}`,
+		`(?:[^.;]{1,200},? and )?you regain (?:(?:all|any) (?:of )?)?(?:your |the )?(?:expended |spent )?(?:${NAME}|points|charges) when you finish ${REST}`,
 		([, label, rest]) => ({rest, label}),
+	],
+	// "You gain two additional jinx points at 13th level."
+	[
+		`you gain (one|two|three|\\d) additional [a-z' ]{3,25} (?:dice|points?) (?:${AT_LEVEL}|at [a-z' -]{3,30} level (\\d+))`,
+		([, count, level, other]) => ({moreAt: [[Number(level || other), numberOf(count)]]}),
+	],
+	// "You have a pool of four d6s that you spend to fuel this ability, which are called essence dice."
+	[
+		`you have a pool of ([a-z]+|\\d+) ${DICE}(?: that you spend to [^.,]{1,80})?, which are called ${NAME}`,
+		([, count, label]) => ({...numberText(count), label}),
+	],
+	// "You gain an additional d6 for your essence dice pool at certain levels in this class: 7th level (5d6), and 10th level (6d6)."
+	[
+		"you gain an additional d\\d+ for your [a-z' ]{3,25} (?:dice )?pool at certain levels in this class: ([^.]{5,160})",
+		([, steps]) => ({steps: [...steps.matchAll(/(\d+)(?:st|nd|rd|th) level \((\d+)d\d+\)/g)].map(([, level, count]) => [Number(level), Number(count)])}),
 	],
 	// "You gain another luck die at 7th level and one more at 15th level."
 	[

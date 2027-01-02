@@ -15,8 +15,9 @@ const NAME_LENGTH = 60;
 /** One form of the apostrophe and of the space. */
 const plainSigns = text => text.replace(/’/g, "'").replace(/\s+/g, " ");
 
-/** The books forget the period here: "to make unarmed strikes When you hit with it, ..." */
-const NO_PERIOD = /(?<=[a-z]) (?=(?:When|If) you hit\b)/g;
+/** Some books forget the period: "to make unarmed strikes When you hit with it, ...", "for 1 minute Once you use this trait" */
+const NO_PERIOD = new RegExp("(?<=[a-z)]) (?=(?:You (?:can|can't|have|gain|regain)|(?:Once|When|If|While) you|(?:When|If) (?:an?|the)"
+	+ "|As an? (?:bonus )?(?:action|reaction)|For the duration|On a (?:failed|successful)|The target) [a-z]|As an? (?:bonus )?(?:action|reaction),)", "g");
 /** "of your choice.Your unarmed strikes deal": there is no space behind the period. */
 const NO_SPACE = /(?<=[a-z])\.(?=(?:You|Your|When|If) )/g;
 const withPeriods = text => text.replace(NO_PERIOD, ". ").replace(NO_SPACE, ". ");

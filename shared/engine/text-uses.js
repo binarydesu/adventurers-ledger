@@ -14,8 +14,13 @@ const GIVES_ONE = /\b(?:an?|one) (?:[a-z]+ ){0,3}(?:trait|benefit|ability|power|
 
 /** The limit of a feature from its parts, as `own` of `readUses`. Two parts with a limit are clear only when each has a name. */
 function ownUses (parts) {
-	const limited = parts.map(({name, lines}) => ({name, found: readPart(lines)})).filter(p => p.found !== null);
-	if (!limited.length) return null;
+	const all = parts.map(({name, lines}) => ({name, lines, found: readPart(lines)})).filter(p => p.found !== null);
+	if (!all.length) return null;
+	const ofFirst = all.filter(isOfFirstPick);
+	const own = ofFirst.length ? ofFirst : all;
+	// "Level 3: you regain the use of this feature when you finish a short rest" adds to the limit of the text around it.
+	const isWhole = own.some(({name, found}) => !name && found && !found.isRestAlone);
+	const limited = isWhole ? own.filter(({found}) => !found?.isRestAlone) : own;
 	const uses = limited.map(({name: part, found}) => found && {
 		...found.times,
 		recharge: rechargeOf(found.rest),
@@ -44,6 +49,11 @@ const SPELL = /\{@spell ([^|}]{1,80})/g;
 /** A cantrip that the character knows needs no free use. */
 const KNOWN_CANTRIP = /\bknow the \{@spell [^}]{1,120}\} cantrip/gi;
 const spellsIn = text => [...text.replace(KNOWN_CANTRIP, "").matchAll(SPELL)].map(m => lc(m[1]));
+/** The player picks an arcanum in the builder, and it has a counter there. */
+const OWN_SPELL = /\byou can cast your (?!arcanum\b)[a-z]+ spell\b/;
+/** What stands in this part counts only with a second pick. */
+const TAKEN_AGAIN = /^if you take this trait (?:twice|multiple times)\b/;
+const isOfFirstPick = ({lines}) => !lines.some(line => TAKEN_AGAIN.test(line));
 const cache = new WeakMap();
 const nothing = () => ({own: null, sooner: [], more: [], changes: [], each: [], spells: new Set()});
 /**
@@ -66,7 +76,9 @@ function readUses ({name: featureName, entries}) {
 	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.map(plain).filter(isAboutThis)})));
 	found.spells = new Set(parts.flatMap(part => part.raw).flatMap(spellsIn));
 	// With more spells than uses, or with one that the player picks, the text does not say which spell has the free use.
-	found.own = uses?.isCast && found.spells.size !== uses.count ? false : uses;
+	// "your surge spell" is one that the player picked before.
+	const spells = found.spells.size || (parts.some(({lines}) => lines.some(line => OWN_SPELL.test(line))) ? 1 : 0);
+	found.own = uses?.isCast && spells !== (uses.count || 1) ? false : uses;
 	cache.set(entries, found);
 	return found;
 }
@@ -86,8 +98,10 @@ export const withoutUses = name => name.replace(USES_IN_NAME, "");
 
 /** The uses `one` of the feature `name`, with the higher number that another feature of the class gives. */
 function grown (one, name, all) {
-	const counts = all.flatMap(o => o.text.more).filter(more => more.name === name).map(({count}) => count);
-	return one.count && !one.steps && counts.length ? {...one, count: Math.max(one.count, ...counts)} : one;
+	const more = all.flatMap(o => o.text.more).filter(other => other.name === name);
+	if (!one.count || one.steps || !more.length) return one;
+	const recharge = more.at(-1).recharge || one.recharge;
+	return {...one, count: Math.max(one.count, ...more.map(({count}) => count)), recharge};
 }
 
 /** Gives each option of a kind, such as every "… Rune", the number of uses that another feature names for all of them. */
@@ -127,7 +141,7 @@ export function textUses (features) {
 			const parts = last.own.parts || [last.own];
 			const names = [name, ...parts.map(({part}) => lc(part)).filter(Boolean)];
 			const isChanged = all.some(o => o.name !== name && o.text.changes.some(line => names.some(n => isAbout(line, n, o.name))));
-			const withRest = parts.map(one => ({...grown(one, name, all), recharge: soonestRest(one, name, all)}));
+			const withRest = parts.map(one => grown(one, name, all)).map(one => ({...one, recharge: soonestRest(one, name, all)}));
 			out.set(f, {...(last.own.parts ? {parts: withRest} : withRest[0]), spells: last.spells, isChanged});
 		}
 	}

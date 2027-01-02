@@ -179,21 +179,45 @@ function ruleCounter (feature, rule, {classes, inventory, mod, pb, totalLevel}) 
 	};
 }
 
+/** The ability that a class casts its spells with. */
+const castingAbility = ({cls, subclass} = {}) => subclass?.spellcastingAbility || cls?.spellcastingAbility;
+
+/** A value that the number of uses depends on, see `amountOf` in uses/amounts.js. */
+function basisValue ({pb: isPb, ability, levelOf, isStage}, {mod, pb, totalLevel, stage, classes = []}, cls) {
+	if (isPb) return pb;
+	if (isStage) return stage || 0;
+	if (levelOf === "character") return totalLevel;
+	if (levelOf) return levelOf === lc(cls?.cls?.name) ? cls.level : 0;
+	// A trait or a feat names no class. Then the best of the abilities of the character counts.
+	const ofSpells = () => [castingAbility(cls)].filter(Boolean).concat(cls ? [] : classes.map(castingAbility).filter(Boolean));
+	const abilities = ability === "spell" ? ofSpells() : [ability].flat();
+	return abilities.length ? Math.max(...abilities.map(one => mod[one] || 0)) : 0;
+}
+
 /** The number of uses that the text of a feature gives. `cls` is the class of the feature with its level, if it has one. */
-function maxOf ({count, steps = [], pb: isPb, ability, levelOf, plus = 0, factor = 1, roundUp = false, min = 0}, {mod, pb, totalLevel}, cls) {
-	if (count) return steps.reduce((max, [level, more]) => ((cls?.level || totalLevel) >= level ? more : max), count);
+function maxOf ({count, steps = [], plus = 0, factor = 1, roundUp = false, min = 0, also, ...basis}, values, cls) {
+	if (count) {
+		// The number of a later level can depend on a value too.
+		const last = steps.filter(([level]) => (cls?.level || values.totalLevel) >= level).at(-1);
+		return typeof last?.[1] === "object" ? maxOf(last[1], values, cls) : last?.[1] ?? count;
+	}
+	const {levelOf} = basis;
 	if (levelOf && levelOf !== "character" && levelOf !== lc(cls?.cls?.name)) return 0;
-	const level = levelOf === "character" ? totalLevel : cls?.level;
-	const value = isPb ? pb : levelOf ? level : mod[ability] || 0;
 	const round = roundUp ? Math.ceil : Math.floor;
-	return Math.max(min, plus + round(factor * value), 0);
+	return Math.max(min, plus + round(factor * basisValue(basis, values, cls)) + (also ? basisValue(also, values, cls) : 0), 0);
 }
 
 /** The maximum and the recharge of the uses that the text of a feature gives (`uses`, from text-uses.js). */
 const valuesOf = (uses, values, cls) => ({max: maxOf(uses, values, cls), recharge: uses.recharge});
 
+/** The stage of the transformation that an option belongs to: the highest one that the options of the character need. */
+function stageOf ({feature}, features) {
+	const own = feature?.transformation;
+	return own ? Math.max(...features.map(f => f.feature?.transformation).filter(one => one?.name === own.name).map(({stage}) => stage)) : 0;
+}
+
 /** The counter of a feature with its uses in the text. `isOneOf`: the feature has a counter for each of its parts. */
-function textCounter (feature, uses, {classes, ...values}, isOneOf) {
+function textCounter (feature, uses, values, isOneOf) {
 	const {classKey} = feature;
 	// Dice with a name are known by it: the features that spend them say "Psionic Energy Die".
 	const name = uses.label ? displayName(uses.label) : feature.name;
@@ -203,7 +227,7 @@ function textCounter (feature, uses, {classes, ...values}, isOneOf) {
 	return {
 		id: `res:${slug(name)}:${classKey || feature.origin}${isOneOf ? `:${slug(uses.part)}` : ""}`,
 		name: uses.part && !uses.label ? `${shown}: ${uses.part}` : shown,
-		...valuesOf(uses, values, classes.find(c => c.key === classKey)),
+		...valuesOf(uses, values, values.classes.find(c => c.key === classKey)),
 		origin: {type: feature.origin, name: feature.of || feature.name, ...(part ? {part} : {}), ...(classKey ? {classKey} : {})},
 		owner: classKey || "",
 	};
@@ -350,14 +374,15 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 	// The player picked the spells of the feature, and each of them has its own counter.
 	const hasPicks = ({name, classKey}) => free.some(({grants}) => grants.some(g => g.feature === name && g.origin?.classKey === classKey));
 	const texts = textUses(features.filter(f => f.origin !== "class" || f.classKey));
-	const values = {mod, pb, totalLevel};
+	const shared = {mod, pb, totalLevel, classes};
 	for (const feature of features) {
+		const values = {...shared, stage: stageOf(feature, features)};
 		const {name, origin, classKey} = feature;
 		if (hasPicks(feature)) continue;
 		const rules = FEATURE_RESOURCES.filter(r => matchesRuleOfOwner(r, {...feature, ruleset}));
 		const uses = texts.get(feature);
 		for (const rule of rules) {
-			const counter = ruleCounter(feature, rule, {classes, inventory, ...values});
+			const counter = ruleCounter(feature, rule, {inventory, ...values});
 			// Several books have a trait with the same name and other uses. So the text of a trait wins over the rule, also
 			// when another trait changes the uses.
 			list.add(uses && !uses.parts && origin !== "class" ? {...counter, ...valuesOf(uses, values)} : counter);
@@ -367,7 +392,7 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 		const isTooEarly = uses?.minLevel > levelOfOwner;
 		const isWithoutCounter = () => !isTooEarly && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells);
 		if (!rules.length && uses && !uses.isChanged && !(uses.parts && isOfMode(feature)) && isWithoutCounter()) {
-			for (const one of uses.parts || [uses]) list.add(textCounter(feature, one, {classes, ...values}, Boolean(uses.parts)));
+			for (const one of uses.parts || [uses]) list.add(textCounter(feature, one, values, Boolean(uses.parts)));
 		}
 	}
 	for (const group of free) list.add(spellCounter(group));

@@ -12,7 +12,7 @@ export const THING = "(?:feature|feat|exploit|ability|trait|benefit|property|pow
 const THIS = `(?:this|the) ${THING}`;
 
 /** "Starting at 6th level, ", "when you reach 6th level in this class, " */
-const AT_LEVEL = new RegExp("\\b(?:(?:also )?(?:starting|beginning) |once you reach |when you reach |when you reach at )?(?:at )?(?:the )?"
+const AT_LEVEL = new RegExp("\\b(?:(?:also )?(?:starting|beginning) (?:when you reach )?|once you reach |when you reach |when you reach at )?(?:at )?(?:the )?"
 	+ "(\\d+(?:st|nd|rd|th))[- ]level(?: (?:in this class|as an? [a-z-]+))?(?=,|\\.)", "g");
 
 /** One group: "finish a long rest in order to ". */
@@ -26,7 +26,7 @@ const WORDS = [
 	[/(?<=\brest)'\d+/g, ""],
 	[/[;,]$|(?<=[a-z)])$/, "."],
 	// "can" and "can't"
-	[/\b(?:can not|may not|(?:are|is) (?:unable|not able) to)\b/g, "can't"],
+	[/\b(?:can ?not|may not|shouldn't|(?:are|is) (?:unable|not able) to)\b/g, "can't"],
 	[/\byou may\b/g, "you can"],
 	[/\bcan only\b/g, "can"],
 	[/\byou (?:need to|have to|must then|then must)\b/g, "you must"],
@@ -36,6 +36,8 @@ const WORDS = [
 	[/\byou can now\b/g, "you can"],
 	[AT_LEVEL, "at $1 level"],
 	// The rest
+	[/\b(?<!until )(?:once|after) you(?:'ve| have) finish(?:ed)? (?=a (?:short|long)\b)/g, "when you finish "],
+	[/\b(and|then|must) (?:require|need) (?=a (?:short|long)\b[a-z ]*\brest before you\b)/g, "$1 you must finish "],
 	[/\b(?:have |has )?(?:finish(?:ed)?|complete[d]?|take|taken) (?=(?:a|an|your next|another) (?:short|long)\b)/g, "finish "],
 	[/\b(?:completing|taking) (?=(?:a|an|your next|another) (?:short|long)\b)/g, "finishing "],
 	[/\b(?:your next|another) (?=(?:short|long)\b[a-z ]*\brest\b)/g, "a "],
@@ -64,19 +66,29 @@ const WORDS = [
 	[/\ban amount of (?=times\b|uses\b)/g, "a number of "],
 	[/\bas many times as\b/g, "a number of times equal to"],
 	[/\b(?:up to )(?=(?:a number of|two|three|four|five|six|\d+) times\b)/g, ""],
+	// "a number of times per day equal to your charisma modifier, and you regain all expended uses when you finish a long rest"
+	[/(?<=\b(?:times|once|twice)) per day(?=[^.]*\bregain[^.]* uses\b[^.]* rest\b)/g, ""],
 	[/\b1 time\b|\bone time\b/g, "once"],
 	[/\b(?:2|two) times\b/g, "twice"],
 	[new RegExp(`^(${THIS}) can be used\\b`), "you can use $1"],
 	// What comes back
 	[/\b(any|all) expended use\b/g, "$1 expended uses"],
-	[/\b(?:recover|regain)(s|ing)? (?:(?:all|any|the) )?(?:of )?(?:your |its )?(?:(?:expended|spent|used) )?uses\b(?: of it\b)?/g, "regain$1 all expended uses"],
+	[/\b(?:recover|regain)(s|ing)? (?:(?:all|any|the|both) )?(?:of )?(?:your |its )?(?:(?:expended|spent|used) )?uses\b(?: of it\b)?/g, "regain$1 all expended uses"],
 	[new RegExp(`(\\bregain(?:ing)? [^.;]{3,60}?),? ${WHEN_REST}`, "g"), "$1 when you finish a $2"],
+	[/\bregain (?:the|your) use of (this [a-z]+) again\b/g, "regain the use of $1"],
+	[/\bregain your use of (?=this\b)/g, "regain the use of "],
+	[/,? then (?=regain|you must finish)/g, ", and "],
+	[/\band can't (?=use this [a-z]+ again\b)/g, "and you can't "],
+	[/\bnumber of times up to (?=(?:one|\d|your|twice|half)\b)/g, "number of times equal to "],
 	// "you can't do this again", "you can't use it until", "you can't use this feature in this way again"
 	[/\bcan't (?:do (?:it|this|that)|use (?:this|that)) (?=again\b|until\b)/g, "can't do so "],
 	[new RegExp(`\\b(can't (?:do so|use (?:it|${THIS}))) (?:in )?this way again\\b`, "g"), "$1 again"],
 	[new RegExp(`\\b(can't (?:do so|use (?:it|${THIS}))) until\\b`, "g"), "$1 again until"],
 	[/\bagain again\b/g, "again"],
 	[/\b(can't [a-z ]{2,40} again),? until\b/g, "$1 until"],
+	// "you can't do so again before you finish a short rest", "once used, can't use again until"
+	[/\b(can't [a-z ]{2,40} again) before (?=you finish\b)/g, "$1 until "],
+	[/, can't use again until\b/g, ", you can't use it again until"],
 	// "before doing so again", "to use it again"
 	[new RegExp(`${BEFORE_YOU}(?:do(?:ing)? (?:so|this|it)|us(?:e|ing) (?:it|this)),? again\\b`, "g"), "$1 before you can do so again"],
 	[new RegExp(`${BEFORE_YOU}us(?:e|ing) (${THIS}) again\\b`, "g"), "$1 before you can use $2 again"],

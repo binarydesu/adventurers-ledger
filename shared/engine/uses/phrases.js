@@ -13,10 +13,10 @@ export const AT_LEVEL = "at (\\d+)(?:st|nd|rd|th) level";
 /** The feature itself. */
 export const THIS = `(?:this ${THING}|the feature|the chosen benefit|these benefits)`;
 /** The spell that the text has named before. */
-export const ONE_SPELL = "(?:it|the spell|that spell|this spell)";
+export const ONE_SPELL = "(?:it|the spell|that spell|this spell|your [a-z]+ spell)";
 export const THIS_WAY = "(?:in )?(?:this|that) way";
 
-export const USE_IT = `(?:use|take|do) (?:it|so|${THIS})`;
+export const USE_IT = `(?:use|take|do|gain) (?:it|so|${THIS})`;
 export const USE_AGAIN = `(?:you can ${USE_IT}|using (?:it|${THIS})) again`;
 /** Some limits also end at the start of a fight, which the player marks by hand. */
 const OR_FIGHT = "(?:roll initiative(?: at the start of combat)? or (?:until you )?)?";

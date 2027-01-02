@@ -7,11 +7,13 @@ const anyOf = texts => new RegExp(texts.join("|"));
 /** Another way to get a use back, which the player marks by hand. It changes neither the number nor the rest. */
 const EXTRA = anyOf([
 	"^you can (?:also )?expend [^.]{1,80} to restore (?:your|a|one) use\\b",
-	"^(?:you|any time before you) (?:then )?regain the use of this feature\\b",
+	"^(?:you|any time before you) (?:then )?regain the use of this feature\\b(?! when you finish a [a-z ]*rest\\.)",
 	"^you (?:can )?(?:also )?restore (?:your|a|one) use\\b",
 	"^you can also regain (?:uses by expending|(?:the )?use of this feature when)\\b",
 	"^(?:when|whenever|if) you roll initiative\\b[^.]*\\bregain\\b",
 	"^you (?:can )?regain one expended use when you use\\b",
+	"^if you have no (?:more )?uses\\b[^.]*\\b(?:regain|gain)\\b",
+	"^(?:when|whenever) you finish a short rest, you can regain the use of your\\b",
 	// The player picks the feature: "When you finish a short rest, you can regain a use of a trait, such as your Loud Song."
 	"^when you finish a short rest, you can regain (?:a|one) use of (?:a|one|any) (?:feature|trait|ability)\\b",
 ]);
@@ -24,6 +26,7 @@ const FOR_TARGET = anyOf([
 	"^(?!.*\\b\\d+d\\d+ (?:short|long) rests\\b)(?:.*\\b(?:it|they|creature|target) finish(?:es)?\\b"
 	+ "|.*\\bcan't (?:affect|target) the same (?:creature|target)\\b"
 	+ "|.*\\b(?:on|against) (?:it|them|(?:that|the|the same|this) (?:creature|target|attacker|person)) again\\b"
+	+ "|creatures can (?:only )?benefit\\b"
 	+ "|an? (?:creature|target) can (?:gain|benefit|receive|be|regain)\\b"
 	+ "|(?:once|if|after|when) (?:an?|the|that) (?:creature|target)\\b[^.]*"
 	+ "(?:\\bthat (?:creature|target) can't\\b|\\b(?:on|against) (?:it|that (?:creature|target)) again\\b))",
@@ -35,6 +38,11 @@ const PICK = "(?:take|select|choose|gain|retake) (?:this|the same) "
 const OTHER_MATTER = anyOf([
 	`^(?:${AT_LEVEL}, )?you can attack ${COUNT}\\b`,
 	"\\bdoesn't count against the number of\\b",
+	"\\b(?:you|swarm) can attack (?:twice|a number of times)\\b",
+	"\\bare still limited to the number of uses\\b",
+	"\\bable to produce it once per day in addition to\\b",
+	"^if you take this trait (?:multiple times|twice)\\b",
+	"\\bbefore the bond ends\\b",
 	"\\btimes longer\\b",
 	"\\bdoesn't restore expended uses\\b",
 	`\\b${PICK}[a-z' ]{0,20} (?:twice|more than once|(?:\\w+ )?(?:more|additional) times?)\\b`,
@@ -45,8 +53,9 @@ export const isNoLimit = line => isExtra(line) || FOR_TARGET.test(line) || OTHER
 
 /** Parts of a sentence that look like a limit: what one use costs, and how long an effect lasts. */
 const LOOKS = new RegExp([
-	"\\b(?:expend|spend)(?:ing|s)? (?:up to )?(?:an additional|another|additional|two|three|four|\\d+|one or more) uses?\\b",
+	"\\b(?:expend|spend)(?:ing|s)? (?:up to )?(?:an additional|one additional|another|additional|two|three|four|\\d+|one or more) uses?\\b",
 	"\\buntil you use (?:this feature|it) again\\b",
+	"\\blasts? until you transform again or (?:finish|take) (?:a|your next) (?:short or long|short|long) rest\\b",
 	"\\blasts? until you (?:finish|take) (?:a|your next) (?:short or long|short|long) rest\\b",
 ].join("|"), "g");
 export const withoutLooks = line => line.replace(LOOKS, "");
@@ -54,7 +63,7 @@ export const withoutLooks = line => line.replace(LOOKS, "");
 const NOT_A_FACTOR = "(?! (?:your|the|as|its|that|their)\\b)";
 /** Another number of uses. "Twice your level" and "roll the die twice" are none. */
 const ANOTHER_NUMBER = new RegExp("(?<!\\broll\\b[^.]{0,80})(?:"
-	+ `\\btwice\\b${NOT_A_FACTOR}|\\b(?:two|three|four|five|six|\\d+) (?:uses|times)\\b${NOT_A_FACTOR}`
+	+ `\\btwice\\b(?! per turn\\b)${NOT_A_FACTOR}|\\b(?:two|three|four|five|six|\\d+) (?:uses|times)\\b${NOT_A_FACTOR}`
 	+ "|\\b(?:additional|extra|more|another) (?:uses?|times?)\\b)");
 export const isAnotherNumber = text => ANOTHER_NUMBER.test(text);
 

@@ -73,8 +73,9 @@ A rule can come from three places. Look in this order:
    | A pool of dice or points, or a number of things that a feature makes | `pools.js` |
    | A sentence that changes the uses of another feature | `other-features.js` |
    | A sentence that looks like a limit and is none | `no-limit.js` |
+   | A value that the number of uses depends on | `amounts.js`, and `basisValue` in `shared/engine/counters.js` |
 
-   A sentence with the words of a limit that no rule reads makes the uses unclear, and the feature gets no counter. `test/unit/uses-wordings.test.js` has one example for each form.
+   A sentence with the words of a limit that no rule reads makes the uses unclear, and the feature gets no counter. `test/unit/uses-wordings.test.js` has one example for each form. `test/unit/uses-growth.test.js` has the numbers that grow or depend on a value of the character.
 
 What no reader applies stays only in the text, and the sheet says so (`only-text.js`). `promises.js` finds the values that a sentence names. It must not use the readers, because it checks them. `test/realdata/only-text.test.js` counts the share of these values that is on the sheet, and it fails when the share becomes smaller. `LIST=1` prints each value that is only text. When a new reader makes the share larger, raise the limits in `LEAST`.
 

@@ -1,7 +1,7 @@
 // What a feature says about the uses of other features of the character: more of them, or back sooner.
 import {COUNT, countOf, numberIn} from "./amounts.js";
 import {isAnotherNumber, isExtra, withoutLooks} from "./no-limit.js";
-import {ALL_BACK, AT_LEVEL, AT_REST, PER_REST, complete, firstMatch} from "./phrases.js";
+import {ALL_BACK, ALL_EXPENDED, AT_LEVEL, AT_REST, PER_REST, REST, complete, firstMatch, rechargeOf} from "./phrases.js";
 import {THING} from "./wording.js";
 
 /** One group: the name of another feature. */
@@ -12,8 +12,8 @@ const USED = "(?!(?:this|these|it|an?|bonus|action|reaction)\\b|magic action\\b)
 /** A later feature that gives the uses of another one back sooner: match => {name, recharge}. */
 const SOONER = complete([
 	[
-		`you (?:now )?regain all(?: of)?(?: your)? expended uses of ${OTHER} when you finish (?:a short or long rest|a short rest)`,
-		([, name]) => ({name, recharge: "short"}),
+		`(?:${AT_LEVEL}, )?you (?:now )?regain all(?: of)?(?: your)? expended uses of ${OTHER} when you finish (?:a short or long rest|a short rest)`,
+		([, , name]) => ({name, recharge: "short"}),
 	],
 	[
 		`you (?:also )?(?:now )?regain (?:your|the) use of ${OTHER} when(?:ever)? you finish a short or long rest`,
@@ -23,9 +23,18 @@ const SOONER = complete([
 	[`when you finish a short rest, you regain one expended use of ${OTHER}`, ([, name]) => ({name, recharge: "short1"})],
 ]);
 
-/** A later feature that gives more uses of another one: match => {name, count}. */
+/** A later feature that gives more uses of another one: match => {name, count, recharge?}. */
 const MORE = complete([
 	[`(?:${AT_LEVEL}, )?you can use (?:your |the )?${USED} ${COUNT} ${PER_REST}`, ([, , name, count]) => ({name, count: countOf(count)})],
+	// "You can use your Loud Song twice, regaining all expended uses when you finish a long rest."
+	[
+		`you can use your ${USED} ${COUNT}, regaining ${ALL_EXPENDED} when you finish ${REST}`,
+		([, name, count, rest]) => ({name, count: countOf(count), recharge: rechargeOf(rest)}),
+	],
+	[
+		`you can use your ${USED} ${COUNT}, regaining one use when you finish a short rest and all(?: expended)? uses when you finish a long rest`,
+		([, name, count]) => ({name, count: countOf(count), recharge: "short1"}),
+	],
 ]);
 
 /** "You can invoke each rune you know from your Rune Carver feature twice, rather than once": all options with this last word. */
@@ -43,8 +52,10 @@ export function aboutOthers (line) {
 }
 
 const WITH_A_REST = /\b(?:uses?|again)\b.*\b(?:finish|between|before|after|per|each) (?:an? |your |the )?(?:short|long|rests?)\b/;
+/** "When you use Loud Song, you can now cast a spell once": this is a use of the spell. */
+const CASTS_TOO = /^when you use [^,]{3,60}, you can (?:now |also )?cast\b/;
 /** Whether a sentence changes the uses of another feature that it names: it has another number or a rest. */
 export function changesOthers (line) {
 	const text = withoutLooks(line);
-	return !isExtra(line) && (isAnotherNumber(text) || WITH_A_REST.test(text));
+	return !isExtra(line) && !CASTS_TOO.test(line) && (isAnotherNumber(text) || WITH_A_REST.test(text));
 }

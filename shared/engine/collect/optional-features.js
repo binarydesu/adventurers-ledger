@@ -1,5 +1,5 @@
 // Optional features: the Pools that offer them, what each one gives, and how often the character has it.
-import {entKey, progressionAt, slug} from "../../util.js";
+import {entKey, progressionAt, slug, stripTags} from "../../util.js";
 import {optionTimes, picksOf, pickId, pickName} from "../option-picks.js";
 import {comesFromOption} from "../origins.js";
 import {textGrants} from "../text-grants.js";
@@ -11,6 +11,13 @@ const EXTRA_LEVEL = 20;
 
 /** The mutagens of the Blood Hunter, in all its versions: the player learns the formula, and the effect starts with a drink. */
 const isMutagen = of => (of.featureType || []).some(type => /^(?:mutagen|mtgn|llabh:m)$/i.test(type));
+
+const STAGE_OF = /\bStage (\d) of the (.{3,60}? Transformation)\b/;
+/** "Stage 2 of the Seraph Transformation" among the prerequisites of an option, as {transformation: {name, stage}}. */
+function transformationOf ({prerequisite}) {
+	const needs = Array.isArray(prerequisite) ? prerequisite.map(one => STAGE_OF.exec(stripTags(String(one?.other ?? "")))).find(Boolean) : null;
+	return needs ? {transformation: {name: needs[2], stage: Number(needs[1])}} : {};
+}
 
 const byLabel = (a, b) => a.label.localeCompare(b.label);
 
@@ -179,7 +186,8 @@ export class OptionalFeatures {
 		const fromText = isOnlyText ? text.again : text.first;
 		const ent = isOnlyText ? fromText : {...fromText, ...of};
 		const key = entKey(of.name, of.source);
-		if (pick === 1) this.favored.add(this.features.add(of, origin, isMutagen(of) ? {...extra, isForATime: true} : extra), idPrefix, origin);
+		const more = {...extra, ...(isMutagen(of) ? {isForATime: true} : {}), ...transformationOf(of)};
+		if (pick === 1) this.favored.add(this.features.add(of, origin, more), idPrefix, origin);
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (fromText.listSpell && !of.additionalSpells) this.spells.addFromClassList(fromText.listSpell, key, idPrefix, origin);
 		if (!isOnlyText) this.increases.add(of.ability, idPrefix, origin);

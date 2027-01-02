@@ -13,7 +13,7 @@ const CASTS_LATER = new RegExp(`^${AT_LEVEL}, (?=you can (?:also )?cast )`);
 /** Words before a limit that change nothing. */
 const LEAD = new RegExp(`^(?:${[
 	"regardless of [^,.]{1,60}, ",
-	"(?:additionally|in addition|however|finally|also|furthermore|moreover|then|either way|in either case|afterwards?),? ",
+	"(?:additionally|in addition|however|finally|also|furthermore|moreover|then|otherwise|either way|in either case|afterwards?),? ",
 	"[^;.]{1,200}; (?=you can use )",
 ].join("|")})`);
 
@@ -60,17 +60,20 @@ function readLines (lines) {
 }
 
 /**
- * What one part says: null when it has no limit, false when it has one that is not clear, or {times, rest}. A limit for
+ * What one part says: null when it has no limit, false when it has one that is not clear, or {times, rest}. With `isRestAlone`, the text
+ * has only the rest. A limit for
  * "this feat" has `isWhole`: it counts for the complete feat, also when it stands in the last named block.
  */
 export function readPart (lines) {
 	const read = readLines(lines);
 	if (!read) return false;
 	const {limit, stock} = read;
+	const isRestAlone = Boolean(limit.isSingle && !limit.times);
 	if (limit.isSingle) limit.times ||= "once";
 	if (!limit.times && !limit.rest) return stock;
 	const times = limit.rest && limit.times ? numberIn(limit.times) : null;
 	if (!times) return false;
-	const steps = limit.oneMoreAt ? limit.oneMoreAt.map((level, i) => [level, times.count + i + 1]) : limit.steps;
-	return {...limit, times, steps};
+	const more = limit.moreAt?.map(([level, add], i, all) => [level, times.count + all.slice(0, i).reduce((sum, one) => sum + one[1], add)]);
+	const steps = more || (limit.oneMoreAt ? limit.oneMoreAt.map((level, i) => [level, times.count + i + 1]) : limit.steps);
+	return {...limit, times, steps, isRestAlone};
 }

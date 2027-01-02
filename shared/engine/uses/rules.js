@@ -1,7 +1,7 @@
 // The sentences that limit the uses of a feature, each one complete and in the usual words of wording.js. A rule reads
 // {times, rest}: a text of TIMES and a text of REST. The number and the rest can also stand in two sentences.
 import {numberOf} from "../number-words.js";
-import {AMOUNT, BONUS, COUNT, SEVERAL, TIMES, countOf} from "./amounts.js";
+import {AMOUNT, BONUS, COUNT, SEVERAL, TIMES, countOf, numberIn} from "./amounts.js";
 import {CASTING, isCasting} from "./casting.js";
 import {
 	AGAIN, ALL_BACK, ALL_EXPENDED, ANYTHING, AT_LEVEL, AT_REST, CAN, DO, PAY, PER_REST, REST, THIS, USE_AGAIN, USE_IT, complete,
@@ -33,6 +33,12 @@ const ONE_USE = [
 	// "Once you use this feature, you can't use it again until you finish a long rest."
 	[`(?:(?:once|after|when) you(?:'ve)? ${DO}, |once you(?:'ve| have) reached th(?:is|at) limit, )?${AGAIN}${PAY}`, oneUse],
 	[`${ONCE_IT}, ${AGAIN}${PAY}`, oneUse],
+	// "The bond lasts for 1 hour, and once you forge it, you can't do so again until you finish a long rest."
+	[`[^.;:]{1,200}, and once you ${DO}, ${AGAIN}`, oneUse],
+	// "Once you use this feature, you can't use it again until you score a critical hit or until you finish a short rest."
+	[`(?:once|after) you ${DO}, you can't ${USE_IT} again until you `
+		+ `(?!finish\\b)[^.]{1,120}? or (?:until )?(?:you )?finish ${REST}`, oneUse],
+	[`if you target multiple creatures in this way, ${AGAIN}`, oneUse],
 	// "Once you create the ward, you can't create it again until you finish a long rest."
 	[
 		"(?:once|after|when) you ([a-z]+) (?:this|the|your) (?:(?!\\b(?:twice|times)\\b)[a-z' ]){2,40}, "
@@ -83,7 +89,7 @@ const NUMBER_AND_REST = [
 		numberAndRest,
 	],
 	[
-		`you can ${DO} ${TIMES}, regaining ${ALL_EXPENDED} ${AT_REST}(?:, and you can use it no more than once per turn)?`,
+		`you can ${DO} ${TIMES},? regaining ${ALL_EXPENDED} ${AT_REST}(?:, and you can use it no more than once per turn)?`,
 		numberAndRest,
 	],
 	// "This benefit can be used twice, and all expended uses are restored when you finish a long rest."
@@ -94,6 +100,13 @@ const NUMBER_AND_REST = [
 	// "You can use this trait a number of times per long rest equal to your proficiency bonus."
 	[`you can (?:use ${THIS}|do so) a number of times ${PER_REST} equal to (your ${BONUS})`, numberAroundRest],
 	[`you can (?:use ${THIS}|do so) ${TIMES} ${PER_REST}`, numberAndRest],
+	// "You have a number of uses of this feature equal to your wisdom modifier, and regain all expended uses when …"
+	[
+		`you have a number of uses of ${THIS} equal to ${AMOUNT}(?:,? and (?:you )?${ALL_BACK} when you finish ${REST})?`,
+		([, amount, rest]) => ({times: `a number of times equal to ${amount}`, rest}),
+	],
+	// "You can use this effect once, and you regain it when you finish a short rest."
+	[`you can use ${THIS} once, and (?:you )?regain it when you finish ${REST}`, oneUse],
 	[
 		`you have (one|two|three|four) uses? of ${THIS}, and you ${ALL_BACK} when you finish ${REST}`,
 		([, count, rest]) => ({times: {count: numberOf(count)}, rest}),
@@ -114,6 +127,7 @@ const NUMBER_AND_REST = [
 
 // ---------- More uses at a higher level, as `steps` with [level, count] ----------
 
+const REST_AGAIN = "(?:per rest|between rests)";
 const STEP = "\\w+ at (?:[a-z' -]{3,30} level )?\\d+";
 const stepsIn = text => [...text.matchAll(/(\w+) at (?:[a-z' -]+ )?(\d+)/g)].map(([, count, level]) => [Number(level), numberOf(count)]);
 
@@ -128,6 +142,28 @@ const GROWTH = [
 		`${AT_LEVEL}, you can (?:use ${THIS}|use it|do so) ${COUNT}(?: ${PER_REST})?(?:, but only once (?:on the same|per) turn)?`,
 		([, level, count]) => ({steps: [[Number(level), countOf(count)]]}),
 	],
+	[
+		`${AT_LEVEL}, you can use ${THIS} ${COUNT} ${REST_AGAIN}, and ${AT_LEVEL}, you can (?:do so|use it) ${COUNT} ${REST_AGAIN}`,
+		([, level, count, nextLevel, nextCount]) => ({steps: [[Number(level), countOf(count)], [Number(nextLevel), countOf(nextCount)]]}),
+	],
+	// "When you reach character level 5, you can use your level 3 trait a number of times equal to your proficiency bonus, and …"
+	[
+		`when you reach character level (\\d+), you can use your level \\d+ trait ${TIMES}, and you ${ALL_BACK} when you finish ${REST}`,
+		([, level, times]) => ({steps: [[Number(level), numberIn(times)]]}),
+	],
+	// "You have two uses of this feature, and you gain an additional use when you reach certain levels: 11th level (three uses)"
+	[
+		`you have (two|three|four) uses of ${THIS}, and you gain an additional use(?: of it)? when you reach certain levels in this class: ([^.]{5,120})`,
+		([, count, later]) => ({
+			times: {count: numberOf(count)},
+			steps: [...later.matchAll(/(\d+)(?:st|nd|rd|th) level \((\w+) uses\)/g)].map(([, level, more]) => [Number(level), numberOf(more)]),
+		}),
+	],
+	// "When you reach fighter level 15, you gain another use of this feature."
+	[
+		`(?:when you reach (?:[a-z' -]{3,30} )?level (\\d+)|${AT_LEVEL}), you gain (?:another|one additional|an additional) use(?: of ${THIS})?`,
+		([, level, other]) => ({oneMoreAt: [Number(level || other)]}),
+	],
 	// "You can use this feature twice at 6th level and three times at 14th level."
 	[
 		`you can (?:use ${THIS}|use it|do so) ${COUNT} (?:${PER_REST} )?${AT_LEVEL}(?:,? and ${COUNT} (?:${PER_REST} )?${AT_LEVEL})?`,
@@ -140,7 +176,10 @@ const GROWTH = [
 // ---------- The number or the rest alone ----------
 
 /** Words behind the number that do not change it. */
-const NOT_ALWAYS = "(?:, but (?:you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll)|a use is expended only if [^,.]{1,40}))?";
+const NOT_ALWAYS = `(?:${[
+	", but you can (?:do so|use it) no more than once (?:per|on a) (?:turn|roll)", ", but no more than once per damage roll",
+	", but a use is expended only if [^,.]{1,40}", ", expending one use for each [^,.]{1,60}",
+].join("|")})?`;
 
 const ONE_OF_BOTH = [
 	// "You can use this feature again when you finish a long rest."
@@ -148,6 +187,8 @@ const ONE_OF_BOTH = [
 		`you (?:can use ${THIS} again|regain (?:the )?(?:use of |ability to use )?${THIS}|regain the ability to do so) when you finish ${REST}`,
 		restAfterOneUse,
 	],
+	[`you regain your ability to use [^.,]{3,60} when you finish ${REST}`, restAfterOneUse],
+	[`when you finish ${REST}, you regain the ability to [^.,]{3,60}`, onlyRest],
 	[`you can ${USE_IT} again when you finish ${REST}`, restAfterOneUse],
 	[`you can (?:use|take) ${THIS} ${DO}, and you can do so ${TIMES}`, onlyNumber],
 	[`you can (?:(?:use|take) ${THIS}|do so) ${TIMES}${NOT_ALWAYS}`, onlyNumber],
