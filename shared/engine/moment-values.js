@@ -49,11 +49,15 @@ const FORMS = [
 		+ `|${SENSE} \\d+ (?:feet|ft)\\b.*`
 		+ `|${SENSE} \\(\\d+ (?:feet|ft)\\.?\\).*`
 		+ `|${SENSE} within the range of .+)`],
+	["sense", `${YOU}(?:have|gain) (?<value>truesight)$`],
 	["sense", `\\b(?<value>(?:the )?(?:range|radius) of your ${SENSE} (?:increases|is increased|becomes) .+)`],
 	["sense", `\\b(?<value>your ${SENSE}(?:'s)?(?: range)? (?:increases|is increased|becomes) .+)`],
 	["speed", `${WITH_MORE} (?<value>(?:an? )?${MODE} speed (?:of|equal to|up to) .+)`],
 	["speed", "\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
 		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?(?:\\d+|a number of feet equal to ).*)"],
+	["speed", `(?:${BY_ACTION}|\\b(?:charges?|action)(?: to)?,? (?:and |to )?gain(?:ing)?) (?<value>an? ${MODE} speed (?:of|equal to) .+)`],
+	["speed", "\\b(?<value>doubles? your (?:walking )?speed)\\b"],
+	["speed", "\\byou can (?<value>(?:fly|swim|climb|burrow) twice as fast as your [a-z]+ speed\\b.*)"],
 	["critical", "(?:^|, (?:and )?)(?<value>(?:your|any|all|attack rolls|weapon attacks|attacks|you)\\b(?:(?!, )[^.])*"
 		+ "\\bscores? a critical hit on a roll of \\d+.*)"],
 	["ac", "\\b(?<value>your (?:base )?(?:ac|armor class) (?:is|becomes|equals)(?: equal to)? .+)"],
@@ -66,7 +70,7 @@ const FORMS = [
 	["speed", `\\b(?<value>your ${MODE} speed (?:increases|is increased) by \\d+.*)`],
 	["damage", "\\b(?:deals?|takes?|dealing|adds?|causes?) (?<value>(?:an? )?(?:bonus|extra|additional) "
 		+ "(?:(?:[^.,]{1,40} )?damage\\b(?! rolls?\\b)|\\d*d\\d+ of (?:that|the same) type\\b).*)"],
-	["damage", `\\b(?<value>(?:an? )?(?:\\+\\d+ )?bonus to (?:[a-z]+ )?(?:attack (?:rolls )?and )?damage rolls?\\b.*)`],
+	["damage", `\\b(?<value>(?:an? )?(?:\\+\\d+ )?bonus to (?:[a-z]+ ){0,4}?(?:attack (?:rolls )?and )?damage rolls?\\b.*)`],
 	["damage", `\\b(?<value>${ADD} (?:your |the |its |an? )?[^.,]{2,70} ${TO}damage\\b.*)`],
 	["save", "\\b(?<value>\\+\\d+ bonus to (?:your )?(?:ac|armor class) and [a-z]+ saving throws\\b.*)"],
 	["save", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}(?:saving throws?|saves?)\\b.*)`],
@@ -75,12 +79,16 @@ const FORMS = [
 	["check", `(?:${HAVE}|${YOU}give yourself) (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bchecks?\\b.*)`],
 	["attack", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}attack(?: rolls?)?\\b(?!'s).*)`],
 	["attack", "\\byou (?:can |may |must )?(?<value>use (?:your|its|the) [^.]{3,40}\\bmodifier\\b,? (?:instead of|in place of|rather than) .*)"],
+	["attack", "^(?<value>apply your proficiency bonus and .{3,40} to the attack roll)$"],
+	["attack", "^(?<value>your proficiency bonus applies to the attack roll)$"],
 	["attack", "\\byou can choose to (?<value>use your [a-z]+ modifier for the attack (?:roll )?and damage rolls?\\b.*)"],
 	["proficiency", `${HAVE} (?<value>(?:proficiency|expertise) (?:in|with) .+)`],
 	["proficiency", "\\b(?<value>your proficiency bonus is doubled(?:$| (?:for|on|if|with)\\b.+))"],
 	["proficiency", `\\b(?:and|damage,) (?<value>proficiency (?:in|with) .+)`],
 	["proficiency", "\\byou (?:also |can )?(?:know|learn|speak) (?<value>all languages\\b.*)"],
 	["initiative", `${HAVE} (?<value>an? (?:\\+\\d+|\\d*d\\d+) bonus to (?:your )?initiative\\b.*)`],
+	["initiative", "\\bwhen you roll initiative, .{0,60}?\\b(?<value>(?:add|subtract) (?:or subtract )?your [a-z ]{3,40} (?:from|to) the (?:total )?roll)"],
+	["hp", "\\b(?<value>your hit points? maximum and current hit points (?:each )?increases? by .+)"],
 	["hp", "\\b(?<value>your hit points? maximum (?:also )?(?:increases|is increased) by .+)"],
 	["reach", "\\b(?<value>your reach (?:(?:for|with) [a-z ]{3,40} )?(?:also )?(?:increases|is increased) by .+)"],
 ].map(([target, form]) => [target, new RegExp(form, "i")]);
@@ -93,7 +101,8 @@ const SAYS_WHEN = new RegExp("^advantage (?:when|whenever|while)\\b|^all ability
 const SAYS_ITSELF = {
 	rolls: SAYS_WHEN, critical: /\b(?:against|with|during)\b/i, immune: /\b(?:any|that would|effects of|[a-z]+-blindness)\b/i,
 	speed: /\bscore\b/i, proficiency: /^all languages\b|^expertise in .+ checks when\b/i,
-	save: /\b(?:death|against)\b/i, damage: /\b(?:with|using)\b/i, attack: /\binstead of\b/i,
+	save: /\b(?:death|against)\b/i, damage: /\b(?:with|using)\b/i, attack: /\binstead of\b|\bproficiency bonus\b/i,
+	sense: /^truesight$/i, resist: /\bdealt by\b/i,
 	check: /\bbonus to [a-z]+ checks\b/i,
 };
 /** "Your flying speed increases by 10 feet" gives nothing to a character without one. */
@@ -146,13 +155,18 @@ function clauseIn (line) {
 	return clause && !SAYS_NOTHING.test(clause) ? inWords(clause) : null;
 }
 
+/** "You can use an action to speak its command word": the next sentence has what this gives. */
+const CAN_ACT = /^(?:while [^,]{3,80}, )?you can (use|take) (?=(?:an?|your) )/i;
+
 /** When the sentences around a value let it count: the nearest clause, or the action that starts it. */
 function timeOf (before) {
 	for (const line of before.map(plain)) {
 		const clause = clauseIn(line);
 		if (clause && STATE.test(clause)) return clause;
 		if (CHOOSES.test(line)) return "if you choose it";
-		if (ACTS.test(line)) return inWords(line.replace(/[.:]$/, "").replace(GAINS_LIST, ""));
+		if (ACTS.test(line)) {
+			return inWords(line.replace(/[.:]$/, "").replace(GAINS_LIST, "").replace(CAN_ACT, "when you $1 "));
+		}
 	}
 	return null;
 }
@@ -182,6 +196,8 @@ const ROLLS = new Set(["check", "save", "attack", "damage"]);
 const TAKES = /, (?:it|they|the (?:target|creature)) takes?$/i;
 /** "proficiency in the Stealth skill" belongs together. */
 const NOT_A_TIME = {proficiency: /^(?:in|with|on|using)\b/i};
+/** "a +3 bonus to attack rolls and damage rolls" */
+const WITH_ATTACK = /\bbonus to (?:[a-z]+ ){0,4}?attack (?:rolls )?and damage\b/i;
 /** "The creature takes an extra 1d6 damage" and "a creature within 5 feet": the sentence names the target. */
 const MAY_NAME_OTHERS = new Set(["rolls", "damage"]);
 
@@ -222,7 +238,8 @@ function notesOf (written, before, next, option) {
 		if (SAYS_NO_MORE[target]?.test(`${value} ${condition || ""}`.trim())) continue;
 		if (ROLLS.has(target) && OTHER_ROLLS.test(`${value} ${condition || ""}`.trim())) continue;
 		if (!condition && !SAYS_ITSELF[target]?.test(value)) continue;
-		notes.push({targets: [target], kind: "gets", value: inWords(value), condition: condition || null});
+		const targets = target === "damage" && WITH_ATTACK.test(value) ? ["attack", "damage"] : [target];
+		notes.push({targets, kind: "gets", value: inWords(value), condition: condition || null});
 	}
 	return notes;
 }

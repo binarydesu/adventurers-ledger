@@ -6,6 +6,7 @@ import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
 import {countersNamed, spendUses, usesLeft} from "./counters.js";
 import {canMakeSlot, makeSlot, pointCost, spentPoints} from "./spell-points.js";
+import {cantripGrowth, growthInText} from "./spell-growth.js";
 import {ruleFor} from "./rule-differences.js";
 
 // -------------------------------------------------------------------------------------------------
@@ -125,8 +126,14 @@ export function applyCast (s, choice, {key, concentration, slots}) {
 // The dice of a spell
 
 const TYPE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+)?(${DAMAGE_TYPES.join("|")})\\b`, "i");
+/** Homebrew often writes {@dice 5d6} cold damage. */
+const DAMAGE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+)?(?:(?:${DAMAGE_TYPES.join("|")})\\s+)?damage\\b`, "i");
+const TEMPORARY_AFTER = /^\s*temporary hit points\b/i;
 const PLUS_ABILITY = /^\s*(?:\+|plus)\s*your spellcasting ability modifier/i;
 const MAX_ROLLS = 8;
+/** "The damage increases by 1d8 if the target is a Celestial." */
+const IS_GROWTH = /\bincreases? (?:by|to) (?:an? )?(?:extra |additional )?$/i;
+const IS_EXTRA = /\b(?:extra|additional|bonus)\s*$/i;
 
 /** Every text of the entries, in order. */
 function strings (node, out = [], depth = 0) {
@@ -172,25 +179,28 @@ function scaleLevels (text) {
 
 const ONE_OF_TWO = /\bor\b[^.]*\byour choice\b/i;
 
-/** The scale tags of the "higher levels" text: {@scaledamage 8d6|3-9|1d6}. */
+/** What the "higher levels" text says, first its words (spell-growth.js) and then its scale tags: {@scaledamage 8d6|3-9|1d6}. */
 function scaleRules (spell) {
-	const out = [];
+	const out = growthInText(strings(spell.entriesHigherLevel));
 	for (const text of strings(spell.entriesHigherLevel)) {
 		for (const m of text.matchAll(/\{@scale(?:damage|dice) ([^{}]*)\}/g)) {
 			const [base, levels, more] = m[1].split("|");
 			// "The Cold or Acid damage (your choice) increases by ...": only one of the damage types grows.
 			const sentence = text.slice(text.lastIndexOf(". ", m.index) + 1, m.index);
 			const rule = {levels: scaleLevels(String(levels || "")), more: cleanDice(more), either: ONE_OF_TWO.test(sentence)};
-			if (rule.levels && rule.more) out.push({...rule, base: String(base || "").split(";").map(cleanDice)});
+			if (rule.levels && rule.more) {
+				const dice = String(base || "").split(";").map(cleanDice);
+				out.push({...rule, pick: rolls => rolls.filter(({expression}) => dice.includes(expression))});
+			}
 		}
 	}
 	return out;
 }
 
 /** What dice of the text are for. `tag` is their tag in the data, and `before` is the text in front of them. */
-function rollKind (tag, before) {
-	if (tag === "damage") return "damage";
-	return /regains?\b[^.]*$/i.test(before) ? "heal" : "other";
+function rollKind (tag, before, after) {
+	if (tag === "damage" || DAMAGE_AFTER.test(after)) return "damage";
+	return /(?:regains?|restores?)\b[^.]*$/i.test(before) ? "heal" : "other";
 }
 
 /** The dice that the text of a spell names, with what they are for. */
@@ -203,15 +213,26 @@ function textRolls (spell) {
 			const after = stripTags(text.slice(m.index + m[0].length, m.index + m[0].length + 90));
 			const before = stripTags(text.slice(Math.max(0, m.index - 160), m.index));
 			const type = TYPE_AFTER.exec(after)?.[1].toLowerCase() || null;
-			out.push({kind: rollKind(m[1], before), expression, type, plusAbility: PLUS_ABILITY.test(after)});
+			out.push({
+				kind: rollKind(m[1], before, after), expression, type, plusAbility: PLUS_ABILITY.test(after), isExtra: IS_EXTRA.test(before),
+				isTemporary: TEMPORARY_AFTER.test(after), isGrowth: IS_GROWTH.test(before),
+			});
 		}
 	}
 	return out;
 }
 
-/** The dice of a cantrip for a character level, from the table of the data. [] when the spell has no table. */
+/** The table of a cantrip that only its text has. The first roll of the text has the dice of the first level. */
+function tableInText (spell) {
+	const steps = cantripGrowth(strings([spell.entries, spell.entriesHigherLevel]));
+	const first = textRolls(spell).find(({kind}) => kind !== "other");
+	return steps && first ? [{scaling: {1: first.expression, ...steps}}] : [];
+}
+
+/** The dice of a cantrip for a character level, from the table of the data or from the text. [] when the spell has none. */
 function cantripTables (spell, characterLevel) {
-	const tables = [spell.scalingLevelDice].flat().filter(t => t && typeof t.scaling === "object" && t.scaling);
+	const inData = [spell.scalingLevelDice].flat().filter(t => t && typeof t.scaling === "object" && t.scaling);
+	const tables = inData.length ? inData : tableInText(spell);
 	return tables.map(table => {
 		const steps = Object.keys(table.scaling).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
 		const step = steps.filter(n => n <= Math.max(1, characterLevel)).pop();
@@ -241,11 +262,13 @@ function scaledRolls (spell, slotLevel) {
 	let rolls = textRolls(spell);
 	let either = false;
 	for (const rule of scaleRules(spell)) {
-		const times = rule.levels.filter(l => l > spell.level && l <= slotLevel).length;
-		const grows = r => rule.base.includes(r.expression) && !r.scaled;
+		if (rule.becomes && !(rule.from <= slotLevel && slotLevel <= rule.until)) continue;
+		const times = rule.becomes ? 1 : rule.levels.filter(l => l > spell.level && l <= slotLevel).length;
+		const picked = new Set(rule.pick(rolls));
+		const grows = r => picked.has(r) && !r.scaled;
 		const isChoice = rule.either && times > 0 && new Set(rolls.filter(grows).map(r => r.type)).size > 1;
 		const unchanged = isChoice ? rolls.filter(grows).map(r => ({...r, scaled: true})) : [];
-		const higher = r => ({...r, expression: addDice(r.expression, rule.more, times), scaled: true});
+		const higher = r => ({...r, expression: rule.becomes || addDice(r.expression, rule.more, times), scaled: true});
 		rolls = [...rolls.map(r => (grows(r) ? higher(r) : r)), ...unchanged];
 		either ||= isChoice;
 	}

@@ -36,8 +36,10 @@ for (const ruleset of ["2014", "2024"]) {
 	test(`each item with a value in its text changes the sheet of a character (${ruleset})`, opts, () => {
 		const cls = ruleset === "2024" ? "wizard|xphb" : "wizard|phb";
 		const char = {...newCharacter({ruleset}), levels: Array.from({length: 5}, () => ({class: cls, hp: null}))};
+		// A bonus with melee or ranged weapons needs such weapons.
+		const weapons = ["longsword", "longbow"].map(name => ({id: name, ref: `${name}|${ruleset === "2024" ? "xphb" : "phb"}`, qty: 1, equipped: true}));
 		const sheetWith = (key, less = idx) => {
-			const {sheet} = evaluate({...char, inventory: [{id: "it", ref: key, qty: 1, equipped: true, attuned: true}]}, less);
+			const {sheet} = evaluate({...char, inventory: [{id: "it", ref: key, qty: 1, equipped: true, attuned: true}, ...weapons]}, less);
 			return JSON.stringify({...sheet, inventory: null, resources: null});
 		};
 		const same = [];

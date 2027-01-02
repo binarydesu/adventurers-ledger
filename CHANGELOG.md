@@ -130,6 +130,8 @@
 - Builder: the last step "Review" shows the whole character: hit points, armor class, ability scores, attacks, and what each step gave. A click on a step opens it again.
 - Keyboard: the arrow keys change the tab of the sheet. The first stop of each page is "Skip to the content", which leads past the menu.
 - The sheet calculates faster, because the app reads each rules text only once.
+- Sheet: items now show what they give for a moment or after a hit, as features do: extra damage stands below the attacks, and a bonus with a condition is in "Notes for rolls and values". More wordings of items count, such as a bonus for ranged weapons, your full Dexterity modifier in medium armor or a bonus to death saving throws. This works in both rules, with partner content and homebrew too.
+- Spells: the dice of a spell grow with a higher slot also if the data has only the sentence for it, such as "the damage increases by 1d6 for each slot level above 2nd". This counts for damage, healing and temporary hit points, and for cantrips that grow with your level. It matters most for partner content and homebrew.
 
 **Changed**
 
@@ -182,6 +184,8 @@
 
 **Fixed**
 
+- Sheet: a bonus that an item gives only for a time, against some attacks or for one saving throw no longer counts all the time. Examples are the armor class of the Arrow-Catching Shield, the saving throws of the Ioun Stone of Vitality and the flying speed of the Winged Boots (2024). The bonus is now a note with its condition.
+- Sheet: every item whose bonus to the armor class needs no armor, or no shield, now looks at what the character wears. Before, only the Bracers of Defense did.
 - Spells: a pick from a list with a filter that the app did not know, such as a subschool of homebrew or a class with the short name of its book, offered all spells. It now offers only the spells of the list.
 - New character for a party: class, species and background wait for the rules of the party. Before, a pick that you made in that moment got lost.
 - Monsters: a monster that a book makes from another one with a template now has the changes of the template, as on 5etools. This counts for 187 official monsters, such as "Cat Skeleton", for both rules versions and for homebrew. Type, size, speed, senses, skills, resistances and actions were missing. An undead copy of a beast is no form for Wild Shape any more. Companions, forms and encounters that you saved get the correct values by themselves.

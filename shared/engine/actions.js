@@ -28,7 +28,11 @@ const GRANTS = [
 		/\busing (?:an|your) action\b/g,
 		/\bas your action\b/g,
 		// "This requires your action", but not "a task that normally requires your action"
-		/(?<!\b(?:longer|normally|neither|that|which) )\brequires (?:you to use )?your action\b/g,
+		/(?<!\b(?:longer|normally|neither|that|which) )\brequires (?:your|you to (?:use|take) (?:an|your)) action\b/g,
+		// "If you take a Magic action to throw the figurine, it becomes", "When you wind its crank as a Magic action, a tune plays"
+		/\bif you take a magic action to\b/g,
+		/\bwhen you [a-z]+ (?:its|the) [a-z]+ as a (?:magic )?action, (?!you\b)/g,
+		/\b(?:use|take) an action or a bonus action (?:to|and)\b/g,
 		// "While holding the object, a creature can take a Magic action": the owner of the feature can do it too
 		/\bwhile holding (?:the|this|that) (?:object|item)[^.,]{0,40}, a creature can (?:take|use) (?:an|a|its) (?:magic )?action\b/g,
 	]],
@@ -36,6 +40,9 @@ const GRANTS = [
 		/\bas (?:a |your )?bonus action\b/g,
 		// "when you use the bonus action granted by your Rage"
 		/\b(?:use|with|using) the bonus action granted by\b/g,
+		/\b(?:use|take) an action or a bonus action\b/g,
+		// "A creature that holds the banner can use a bonus action"
+		/\ba creature (?:that|who) (?:holds|wears|carries) the [^,.]{3,40} can (?:use|take) a bonus action\b/g,
 		// "until you or another creature takes a bonus action to end it"
 		/\byou or another creature (?:takes?|uses?|can take|can use) a bonus action\b/g,
 		/\b(?:use|spend|expend|take) (?:a|your) bonus action\b/g,

@@ -31,6 +31,8 @@ const LIMITED = [
 	[complete(`${NOT_AGAIN}`), when => ({count: 1, ...timeOf(when)})],
 	[complete(`[^.;:]{3,200}?,? (?:and|but|after which) ${NOT_AGAIN}`), when => ({count: 1, ...timeOf(when)})],
 	[/^(?:\(1\/day\)|once (?:per|a|each) (?:day|dawn),?) (?=[a-z]).{5,300}$/, () => ({count: 1, dawn: true})],
+	// "Once before you finish a Long Rest, you can replace a roll with this result."
+	[/^once (?:before you finish|per) (?:a )?((?:short or )?long rest|short rest), you can .{5,300}$/, ([rest]) => ({count: 1, rest})],
 	[
 		new RegExp(`^(?:this|the) [a-z' -]{3,40} can be used (?:up to )?${COUNT} times (?:per|a|each) day\\.$`),
 		([count]) => ({count: numberOf(count), dawn: true}),

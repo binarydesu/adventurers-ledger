@@ -7,6 +7,7 @@ import {bookSets} from "../helpers/rule-coverage.mjs";
 import {dataPrint, readerPrint, unitsOf} from "../helpers/rule-list.mjs";
 import {here, shortLivedDir} from "../helpers/old-commit.mjs";
 import {keeperCase} from "../helpers/keeper.mjs";
+import {casterData, sidekickData} from "../fixtures/sidekick-fixtures.mjs";
 import {loadReaders} from "../helpers/text-readers.mjs";
 
 const RULESETS = ["2014", "2024"];
@@ -44,6 +45,18 @@ test("a spell names what its row on the sheet has", () => {
 	for (const edition of RULESETS) {
 		const line = lineOf(unitsWith({spell: [bolt, words]}, {edition}), "Bolt");
 		assert.deepEqual([line.promised, line.state, line.kind], [["savingThrow", "spellDamage"], "full", "spell"]);
+	}
+});
+
+test("the features of a sidekick count against its levels and its stat block", () => {
+	for (const edition of RULESETS) {
+		const [fighter, caster] = [sidekickData("HB"), casterData("HB")];
+		const units = unitsWith({class: [...fighter.class, ...caster.class], classFeature: [...fighter.classFeature, ...caster.classFeature]}, {edition});
+		const lines = units.filter(({id}) => id.startsWith("sidekick")).flatMap(unit => unit.measure());
+		const of = name => lines.find(line => line.name === name);
+		assert.deepEqual(lines.filter(({state}) => state !== "full").map(({name, missing}) => [name, missing]), []);
+		assert.equal(of("Who Can Join"), undefined, "a note about the class is no feature");
+		assert.deepEqual([of("Lamp Lessons").promised, of("Thick Coat").promised], [["saves", "skills", "text"], ["ac", "text"]]);
 	}
 });
 

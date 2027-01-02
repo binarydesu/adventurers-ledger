@@ -108,6 +108,9 @@ const WORDS = [
 	// "before doing so again", "to use it again"
 	[new RegExp(`${BEFORE_YOU}(?:do(?:ing)? (?:so|this|it)|us(?:e|ing) (?:it|this)),? again\\b`, "g"), "$1 before you can do so again"],
 	[new RegExp(`${BEFORE_YOU}us(?:e|ing) (${THIS}) again\\b`, "g"), "$1 before you can use $2 again"],
+	// "Once before you finish a long rest, you can replace a roll"
+	[/^once before you finish (a (?:short|long) rest|a short or long rest), (?=you can\b)/, "once per $1, "],
+	[/^once per a (?=(?:short|long))/, "once per "],
 	// "Once you have used this feature you can't": the books have a comma and no "have"
 	[/^(once|after|when) you(?:'ve| have) used\b/g, "$1 you use"],
 	[/^after using\b/g, "after you use"],

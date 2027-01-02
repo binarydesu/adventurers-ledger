@@ -25,26 +25,35 @@ const ADDED = new RegExp(`^${JOINED}`);
 /** " while you wear this cloak", also in "Whenever you roll Initiative while the bow is on your person, you can roll 1d10" */
 const BEHIND = new RegExp(`,? ${IN_USE}(?=[.:]?$|(?<=^[Ww]hen(?:ever)? you roll [Ii]nitiative .*), you )`);
 /** "The cloak grants you", "it grants a +2 bonus": the item gives it. */
-const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner)) )?(?=an? |resistance|immunity|darkvision|proficiency|advantage|the following)/i;
-const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|has|is|can)\b/i;
-const VERBS = {__proto__: null, gain: "gain", gains: "gain", has: "have", is: "are", can: "can"};
+const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner|user)) )?(?=an? |resistance|immunity|darkvision|proficiency|advantage|the following)/i;
+const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|receives?|has|is|can)\b/i;
+const VERBS = {__proto__: null, gain: "gain", gains: "gain", receive: "gain", receives: "gain", has: "have", is: "are", can: "can"};
 /** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
-const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add)|it(?: also)? (?:grants?|gives?))\b)/;
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add|always)|it(?: also)? (?:grants?|gives?))\b)/;
 /** Words that can belong to all values of a sentence, so it stays as it is. */
 const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
 /** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */
 const SUCH_WEAPONS = /\bproficiency with (?:the )?([a-z -]{3,60}), and\b(.*) made with such weapons\b/i;
 /** What says nothing about a value: nobody plays an incapacitated character, and the weight is not on the sheet. */
 const HARMLESS = /(?: as long as| if| unless|,? provided) (?:you|the (?:wearer|bearer|wielder)) (?:aren't|isn't|are not|is not|are|is) incapacitated(?=\.?$)|, and your (?:walking )?speed isn't reduced\b[^.]*/gi;
+/** What the sheet does not have, because only the DM knows it: the cover of a target and its distance. */
+const AIMING = /(?<=^you )ignore half cover when making a ranged weapon attack roll,(?: and)? you (?=gain\b)|, and using a ranged weapon at long range doesn't impose disadvantage on your attack rolls?(?: with it)?(?=\.?$)/gi;
 /** "The shield whispers warnings, granting a +2 bonus to initiative" */
 const GRANTING = /^(?:the|this|your) [^.;:]{1,100}, granting (?:you |its (?:wearer|bearer|wielder) )?(?=an? \+\d)/i;
+
+/** "a passive +5 to Charisma (Persuasion) checks" */
+const PASSIVE = /\ba passive (\+\d{1,2}) to (?=[^.]{3,60} checks?\b)/i;
+/** "Your proficiency bonus to Arcana and History checks is doubled" */
+const DOUBLED = /^your proficiency bonus (?:to|for|on) ([^.]{3,80}) checks is doubled(?=\.?$)/i;
 
 /** "checks you make while wearing the hood", when the words about the use are gone */
 const MADE_WITH_IT = /(?<=\b(?:checks?|throws?|rolls?)) (?:you make|made)(?=\.?$)/i;
 
 /** The sentence as one of a feature, without the words that say that the item is in use. */
 function toFeature (sentence) {
-	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "");
+	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "").replace(AIMING, "")
+		.replace(PASSIVE, "a $1 bonus to ")
+		.replace(DOUBLED, "Your proficiency bonus is doubled for any ability check you make that uses $1");
 	const plain = inUse.replace(GIVES, "you gain ").replace(GRANTING, "you gain ").replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
 	return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
@@ -119,7 +128,7 @@ function splitOwn (entries, onlyOwn, depth) {
 }
 
 /** The entries in the words of a feature, first what does not depend on the text before it. */
-function asFeature (entries, onlyOwn, depth = 0) {
+export function asFeature (entries, onlyOwn, depth = 0) {
 	const {own, apart, rest} = splitOwn(entries, onlyOwn, depth);
 	return apart.length ? [...apart, {type: "entries", entries: [...own, ...rest]}] : [...own, ...rest];
 }

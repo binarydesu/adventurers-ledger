@@ -31,3 +31,16 @@ for (const ruleset of ["2014", "2024"]) {
 		});
 	}
 }
+
+// The readers of an item and of a higher slot see the same wrong forms.
+for (const ruleset of ["2014", "2024"]) {
+	test(`the sheet comes with an item whose entries have a wrong form (${ruleset})`, () => {
+		for (const [name, entry] of Object.entries(BROKEN)) {
+			const fields = {bonusAc: "+1", bonusSavingThrow: "+1", modifySpeed: {static: {fly: 30}}};
+			for (const entries of [[TEXT, entry, AFTER].flat(), entry]) {
+				const {sheet} = runKeeper({ruleset, items: [{...fields, entries}]});
+				assert.ok(sheet.hp.max > 0, name);
+			}
+		}
+	});
+}

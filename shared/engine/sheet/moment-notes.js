@@ -20,7 +20,7 @@ const FIELDS = {
 	speed: ["speed", "speeds", "speedTimes", "walkAtLeast", "climb", "swim", "fly", "burrow"],
 	reach: ["reach"],
 	initiative: ["initiative"],
-	save: ["save", "saves", "saveBonus"],
+	save: ["save", "saves", "saveBonus", "deathSave", "deathSaveBonus"],
 	check: ["check", "skill", "skills", "skillBonus", "halfProficiency", "jackOfAllTrades", "remarkableAthlete", "expertise"],
 	resist: ["resist"],
 	immune: ["immune", "conditionImmune"],
@@ -119,6 +119,8 @@ function knownGroups (sheet, effects) {
 export function addMomentNotes (sheet, named, effects, onlyInState = new Map()) {
 	const inStates = [...onlyInState].flatMap(([feature, rules]) => rules.map(rule => ({rule, named: feature})));
 	const known = knownGroups(sheet, [...effects, ...inStates]);
+	// The fields of an item say what the sheet has from it.
+	for (const {name, known: fields} of named.filter(one => one.known)) known.set(plainName(name), new Set([...known.get(plainName(name)) || [], ...fields]));
 	const withOptions = new Set((sheet.states || []).filter(({options}) => options.length).map(({name}) => plainName(name)));
 	const withTexts = namesWithTexts(sheet.states || []);
 	const ofPicks = notesOfPicks(sheet.states || []);
@@ -135,8 +137,9 @@ export function addMomentNotes (sheet, named, effects, onlyInState = new Map()) 
 		// One speed for a moment has one note.
 		const isOther = ({targets: [target]}) => !own.some(note => groupOf(note.targets[0]) === target || note.targets[0] === target)
 			&& !(target === "proficiency" && (givesProficiency(feature) || own.some(({kind}) => kind === "doubled") || knowsTwice(name)));
-		// The player picks the weapon that has the bonus (collect/states.js).
-		const isOfWeapon = ({targets: [target]}) => ["attack", "damage"].includes(target) && Boolean(pickedWeaponBonus({entries}));
+		// The player picks the weapon that has the bonus (collect/states.js). An item has no such switch.
+		const hasSwitch = feature.origin?.type !== "item" && Boolean(pickedWeaponBonus({entries}));
+		const isOfWeapon = ({targets: [target]}) => hasSwitch && ["attack", "damage"].includes(target);
 		const values = momentValuesIn(entries).filter(note => isNew(name, note) && isOther(note) && !isOfWeapon(note));
 		// Only the sentences around the bonus say when it counts.
 		for (const note of own.filter(one => one.isOpen)) {
