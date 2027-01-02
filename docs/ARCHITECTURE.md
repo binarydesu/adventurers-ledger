@@ -208,7 +208,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - Source policies (allow list or block list) and the ruleset (2014 or 2024) filter every option list. `rules-version.js` decides alone which entries belong to a ruleset, and `core-books.js` knows the core books.
 - `rule-differences.js` has each rule that is different in 2014 and 2024, with both answers. The other modules do not compare the ruleset themselves.
 
-This separation makes the engine a candidate for reuse in other tools that read 5etools data.
+Other tools that read 5etools data can use the engine. [engine/README.md](engine/README.md) shows how.
 
 ## 3. Server
 

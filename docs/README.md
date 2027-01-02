@@ -25,6 +25,7 @@ The folders `hosted`, `server` and `static` are also in the packages. A file the
 | [STATIC.md](STATIC.md) | Each part of the static edition, and how it works together with the 5etools site |
 | [HOSTED.md](HOSTED.md) | Each part of the hosted edition |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The layers and the details of the modules |
+| [engine/README.md](engine/README.md) | Use the rules engine and the data layer in another tool |
 | [UI-CHECKLIST.md](UI-CHECKLIST.md) | Questions for each new page and dialog |
 | [TRANSLATING.md](TRANSLATING.md) | A new language |
 | [GLOSSARY.md](../GLOSSARY.md) | The terms of the project |
