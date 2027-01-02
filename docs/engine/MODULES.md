@@ -505,7 +505,7 @@ Exports: `criticalExtras`, `criticalExtrasOf`, `criticalRanges`, `criticalOf`, `
 
 Curated rules: mechanics that 5etools only describes in prose. Matching is by feature name (case-insensitive) plus optional class / ruleset / origin constraints. Anything not covered here can still be handled on the sheet with custom modifiers. A table with a name from the data as its key has `__proto__: null`, so it does not find "constructor" and the like.
 
-Exports: `SPELL_EFFECTS`, `CRITICAL_FEATURES`, `RESOURCE_COLUMNS`, `TAKES_OWN_COUNTER`, `FEATURE_RESOURCES`, `FEATURE_MODES`, `AC_FORMULAS`, `NATURAL_ARMOR_TRAITS`, `FLAT_EFFECTS`, `EXPERTISE_FEATURES`, `EXTRA_ATTACK_FEATURES`, `PACT_ATTACK_FEATURES`, `STRIKE_COLUMNS`, `NO_ARMOR_ITEMS`, `MULTICLASS_SLOTS`, `matchesRule`, `matchesRuleOfOwner`, `OPTIONAL_FEATURE_REPLACES`, `SKILL_VARIANTS`
+Exports: `SPELL_EFFECTS`, `CRITICAL_FEATURES`, `RESOURCE_COLUMNS`, `TAKES_OWN_COUNTER`, `FEATURE_RESOURCES`, `FEATURE_MODES`, `AC_FORMULAS`, `NATURAL_ARMOR_TRAITS`, `FLAT_EFFECTS`, `EXPERTISE_FEATURES`, `EXTRA_ATTACK_FEATURES`, `PACT_ATTACK_FEATURES`, `STRIKE_COLUMNS`, `MULTICLASS_SLOTS`, `matchesRule`, `matchesRuleOfOwner`, `OPTIONAL_FEATURE_REPLACES`, `SKILL_VARIANTS`
 
 ### damage-text.js
 
@@ -693,6 +693,12 @@ A new id for an inventory entry.
 
 Exports: `newItemId`
 
+### item-limits.js
+
+The fields of an item with a value that its text gives only for a time, against something or for one roll. The data has such a value in the same field as one that always counts. The sheet then has it as a note with its condition (sheet/moment-notes.js).
+
+Exports: `withLastingBonuses`, `forbiddenForBonus`
+
 ### item-rules.js
 
 What an own item is and what it does by the rules: `rules` at an own item of a character, of the treasury or of a loot drop. The player or the DM fills it in. `kind` says what it is. `base` is the template, an item of the data: the own item keeps from it what the form does not have, such as its text and its spells. The rules count like those of an item of the data: only while the character has it equipped, and attuned where it needs that. All input is untrusted: `parseItemRules` builds a new object from known fields only. ruled-item.js gives an own item the fields of the data, item-template.js reads the rules of an item of the data, and item-form.js has the form.
@@ -721,7 +727,7 @@ Exports: `itemUses`
 
 What an item gives only in its text while it is in use: "While wearing these goggles, you have darkvision out to a range of 60 feet." The books often leave the fields of the data empty, and homebrew does it even more. The module brings the sentences of an item into the form of a feature, and the readers of features then find the values. A value that has a field in the data does not count again.
 
-Exports: `ownCriticalRanges`, `itemValues`
+Exports: `asFeature`, `ownCriticalRanges`, `itemValues`
 
 ### items.js
 
@@ -1028,6 +1034,12 @@ Exports: `SPELL_ATTACK`, `readSpellAttack`, `upgradedDie`
 The ready-made effects: well-known spells such as Bless that change the rolls and the numbers of a character. The list with the numbers is SPELL_EFFECTS of curated.js. What is on a character is play state: `state.spellEffects` has the key of the spell and {own?, choice?, weapon?}. `weapon` is the id of the attack row that a spell such as Magic Weapon is on. `own` marks a spell that this character concentrates on. The effect counts only as long as this concentration lasts, also when it is on another version of the spell: the names count. An effect without the mark comes from another character, or needs no concentration.
 
 Exports: `spellEffect`, `cleanSpellEffects`, `usualValues`, `activeSpellEffects`, `offeredSpellEffects`, `weaponsForSpell`, `helpfulOptions`, `isHarmful`, `forgetTimer`, `endSpellEffect`, `putSpellEffect`, `endOwnEffects`, `endEffectsAtRest`
+
+### spell-growth.js
+
+How the dice of a spell grow, when only the text says it: "The damage increases by 1d6 for each spell slot level above 1." Most spells of the books have a tag for it ({@scaledamage 8d6|3-9|1d6}), and casting.js reads the tag first. Partner content and homebrew often have only the words. Words that do not say which dice grow give nothing: the dialog then shows the text, and no number is better than a wrong one.
+
+Exports: `growthInText`, `cantripGrowth`
 
 ### spell-list.js
 
@@ -1359,7 +1371,7 @@ Exports: `Increases`
 
 The items of a character with their entries of the data, and what the active ones give.
 
-Exports: `readInventory`, `addItemValues`
+Exports: `readInventory`, `addItemValues`, `itemsAsFeatures`
 
 ### language-options.js
 
