@@ -398,7 +398,8 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 		: onCast
 			? <button type="button" className="rollable" title={t("cast.title", {spell: sp.name})} aria-haspopup="dialog" onClick={onCast}>{content}</button>
 			: <b>{content}</b>);
-	const kindText = r => (r.kind === "heal" ? t("sheet.actions.healing") : r.type || "");
+	const KIND_TEXTS = {heal: "sheet.actions.healing", temporary: "sheet.actions.temporary"};
+	const kindText = r => (KIND_TEXTS[r.kind] ? t(KIND_TEXTS[r.kind]) : r.type || "");
 	// "3d8 radiant / necrotic" for two types with the same dice, and "2d8 / 2d12 necrotic" for two dice of one type. The
 	// dialog "Cast" has them one by one.
 	const dice = [];

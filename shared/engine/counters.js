@@ -286,11 +286,11 @@ function itemTextUses (entry, item, itemSpells) {
 	if ((item.reqAttune && !entry.attuned) || !(Number(entry.qty ?? 1) > 0)) return [];
 	// The text and the field of the data say the same about a spell.
 	const counted = new Set(itemSpells.filter(({origin, limit}) => limit && origin.entryId === entry.id).map(({name}) => lc(name)));
-	return itemUses(item.entries, counted);
+	return itemUses(item.entries, counted, {hasCharges: Boolean(item.charges)});
 }
 
 /** The counters of these limits. An item with charges can have some too. */
-function itemUseCounters (inventory, itemSpells) {
+function itemUseCounters (inventory, itemSpells, pb) {
 	const all = inventory.map(({entry, item}) => ({id: entry.id, label: itemLabel(item), uses: itemTextUses(entry, item, itemSpells)}));
 	const limited = all.filter(({uses}) => uses.length);
 	return limited.flatMap(one => {
@@ -298,7 +298,7 @@ function itemUseCounters (inventory, itemSpells) {
 		const same = limited.filter(other => other.label === label);
 		const name = same.length > 1 ? `${label} (${same.indexOf(one) + 1})` : label;
 		return uses.map(({part, count, recharge}) => ({
-			id: itemUseId(id, part), name: part && !lc(label).includes(lc(part)) ? `${name}: ${part}` : name, max: count, recharge,
+			id: itemUseId(id, part), name: part && !lc(label).includes(lc(part)) ? `${name}: ${part}` : name, max: count === "pb" ? pb : count, recharge,
 			origin: {type: "item", name: label, entryId: id, ...(part ? {part} : {})},
 		}));
 	});
@@ -403,7 +403,7 @@ export function buildCounters ({
 		}
 	}
 	for (const group of free) list.add(spellCounter(group));
-	const ofItems = [...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells), ...itemSpellCounters(itemSpells)];
+	const ofItems = [...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells, pb), ...itemSpellCounters(itemSpells)];
 	list.counters.push(...ofItems);
 	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
 	return withoutLimits(list.counters, features);

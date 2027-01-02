@@ -283,3 +283,28 @@ both("the sheet names the bonus to unarmed strikes of an item once", ruleset => 
 	const after = attacks.find(({name}) => /unarmed/i.test(name));
 	assert.equal(after.toHit, before.toHit + 1);
 });
+
+both("a free sentence counts, and the time of a later one does not limit it", ruleset => {
+	const sheet = sheetWith("While wearing the cloak, you have resistance to cold damage. As an action, you can let it glow for 1 minute, and you have resistance to fire damage until it ends.", {ruleset});
+	assert.deepEqual(sheet.resist, ["cold"]);
+});
+
+both("the data has the text of a better state only in the item of this state", ruleset => {
+	const entries = [
+		{type: "entries", name: "Dormant", entries: ["While you wear the crown, you have resistance to cold damage."]},
+		{type: "entries", name: "Exalted", entries: ["When the Crown of Moss reaches an exalted state, you gain the following benefits:", {type: "list", items: ["You have truesight out to a range of 60 feet."]}]},
+	];
+	assert.equal(sheetWith({name: "Crown of Moss (Exalted)", entries}, {ruleset}).senses.truesight, 60);
+});
+
+both("a choice of one damage type gives nothing for good, and a choice of creatures changes nothing", ruleset => {
+	const of = text => sheetWith(text, {ruleset}).resist;
+	assert.deepEqual(of("While wearing the ring, you have resistance to cold damage. You can choose up to three creatures of your choice."), ["cold"]);
+});
+
+both("what an item gives in other words", ruleset => {
+	const sheet = text => sheetWith(text, {ruleset});
+	assert.equal(sheet("While wearing these boots, you have a flying speed of 40 feet and can hover.").speed.fly, 40);
+	assert.equal(sheet("While wearing the cloak, you receive a +1 bonus to AC.").ac.value, plain(ruleset).ac.value + 1);
+	assert.equal(sheet("While you wear the belt, your hit point maximum increases by 10 + your Constitution modifier.").hp.max > plain(ruleset).hp.max + 9, true);
+});

@@ -137,7 +137,7 @@ test("a value shows the die and the roll mode of the effects, and a condition ca
 
 test("every row of the list has changes that the effects can express", () => {
 	for (const [key, row] of Object.entries(SPELL_EFFECTS)) {
-		assert.match(key, /^[a-z'/ ]+\|[a-z]+$/);
+		assert.match(key, /^[a-z'/ ]+\|[a-z0-9]+$/);
 		assert.ok(row.changes || row.values || row.options || row.boost, key);
 		assert.equal(Boolean(row.onWeapon), Boolean(row.boost || row.options?.some(option => option.boost)), `${key}: a boost needs a weapon`);
 		const changes = [...(row.changes || []), ...(row.options || []).flatMap(option => option.changes || [])];
@@ -157,4 +157,10 @@ test("an effect belongs to the concentration on another version of its spell", (
 		putSpellEffect(helped, effect);
 		assert.deepEqual(helped.spellEffects, {[effect]: {}});
 	}
+});
+
+test("a flat bonus to the damage with melee weapons reaches these attacks only", () => {
+	const row = SPELL_EFFECTS["ode to wrath|northlandsworldbook"];
+	assert.equal(row.options.length, 6);
+	assert.equal(row.options[2].values.rules[0].attackBoost.damage(), 3);
 });

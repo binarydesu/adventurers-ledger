@@ -210,3 +210,43 @@ test("a part of a feature that depends on a choice, or that the player buys, giv
 		[part("Fox", "Cost: 2 points", "You gain a +4 bonus to initiative.")],
 	]) assert.equal(ofFeature(text).initiative, 2);
 });
+
+test("a bonus to a list of rolls counts for each of them, in both rules", () => {
+	const numbers = ({ac, initiative, saves, skills, checks}) => ({
+		ac: ac.value, initiative, con: saves.con.total, wis: saves.wis.total, insight: skills.insight.total, performance: skills.performance.total, wisCheck: checks?.wis?.total,
+	});
+	for (const ruleset of RULESETS) {
+		const plain = numbers(ofFeature("You are quick.", {ruleset}));
+		const more = text => {
+			const now = numbers(ofFeature(text, {ruleset}));
+			return Object.fromEntries(Object.entries(now).filter(([key, value]) => value !== plain[key]).map(([key, value]) => [key, value - plain[key]]));
+		};
+		assert.deepEqual(more("You gain a +1 bonus to AC and Constitution saving throws."), {ac: 1, con: 1});
+		assert.deepEqual(more("You gain a +2 bonus to AC, initiative, and Wisdom saving throws."), {ac: 2, initiative: 2, wis: 2});
+		assert.deepEqual(more("You gain a +2 bonus to Performance checks and Wisdom (Insight and Perception) checks."), {insight: 2, performance: 2});
+		assert.deepEqual(more("You gain a +2 bonus to AC and to the number of your moss points."), {}, "a part that no form knows");
+		const both = {...Object.fromEntries(["con", "wis"].map(key => [key, 1]))};
+		assert.deepEqual(more("You gain a +1 bonus to AC and saving throws."), {ac: 1, ...both});
+		const wisdom = ofFeature("You gain a +1 bonus to Wisdom checks and saving throws.", {ruleset});
+		assert.deepEqual([wisdom.saves.wis.total - plain.wis, wisdom.saves.con.total - plain.con], [1, 0], "the ability counts for both rolls");
+	}
+});
+
+test("the armor class grows by a modifier up to a maximum", () => {
+	for (const ruleset of RULESETS) {
+		const ac = text => ofFeature(text, {ruleset}).ac.value;
+		assert.equal(ac("You gain a bonus to your AC equal to your Charisma modifier (maximum of +2).") - ac("You are quick."), 2);
+	}
+});
+
+test("death saving throws get the Constitution modifier", () => {
+	for (const ruleset of RULESETS) {
+		const char = {abilities: {method: "manual", base: {str: 10, dex: 10, con: 16, int: 10, wis: 10, cha: 10}}};
+		assert.equal(ofFeature("You can add your Constitution modifier to death saving throws.", {ruleset, char}).deathSave.total, 3);
+	}
+});
+
+test("words about a direction are no language", () => {
+	const languages = text => ofFeature(text).languages;
+	assert.deepEqual(languages("You know the direction and distance to the creature."), languages("You are quick."));
+});

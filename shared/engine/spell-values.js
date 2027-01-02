@@ -21,7 +21,9 @@ const FRAME = [
 	[/^(?:on|with) a fail(?:ed save|ed saving throw|ure), /i, ""],
 	[/,? and (?:it|they|the target|that creature) (?:can't|cannot)\b[^.]*/gi, ""],
 	[/^(?:in addition|additionally|also|furthermore|moreover), /i, ""],
-	[/^(?:for the duration|for the spell's duration|during (?:this|that) time|until (?:the|this) spell ends|while (?:the spell lasts|in (?:the|that) (?:aura|area|emanation)|affected by this spell|(?:it|the (?:target|creature)) is (?:cursed|affected)(?: in this way)?)), /i, ""],
+	[/^(?:for the duration(?: of (?:the|this) spell)?|for the spell's duration|during (?:this|that) time|until (?:the|this) spell ends|while (?:the spell lasts|in (?:the|that) (?:aura|area|emanation)|affected by this spell|(?:it|the (?:target|creature)) is (?:cursed|affected)(?: in this way)?)), /i, ""],
+	[/\b(strength|dexterity|constitution|intelligence|wisdom|charisma) saves\b/gi, "$1 saving throws"],
+	[/,? and a new attack action\b.*$/i, ""],
 	[/ (?:for|until) the (?:spell's duration|spell ends|duration(?: of (?:the|this) spell)?)(?=[.,]|$)/gi, ""],
 ];
 /** The same without the parts of a sentence about the creature: ", the target has disadvantage on attack rolls". */
@@ -112,6 +114,9 @@ function rewordAll (entry, reader, depth = 0) {
 }
 
 const LONG = {minute: 480, hour: 8, day: 1};
+/** The data calls the duration "special" or "instantaneous", and the text says how long the effect lasts. */
+const LASTS = /\b(?:(?:lasts?|lasting) for \d+ (?:minute|hour)|ends after \d+ (?:minute|hour)|(?:while|as long as) (?:the|this) spell lasts|(?:the|this) spell's duration|for the duration)/i;
+const saysHowLong = ({entries}) => LASTS.test(JSON.stringify(entries));
 const lastsLong = ({type, duration}) => type === "permanent" || (duration && Number(duration.amount) >= (LONG[duration.type] || Infinity));
 
 const isWorse = ({mode, dice, value}) => (mode ? mode === "disadvantage" : String(dice ?? value).startsWith("-"));
@@ -158,7 +163,7 @@ export function spellValues (spell) {
 	if (cache.has(spell)) return cache.get(spell);
 	const durations = Array.isArray(spell.duration) ? spell.duration : [];
 	const isShort = durations.every(({type, duration}) => type === "timed" && duration?.type === "round");
-	const isTimed = durations.some(({type}) => type === "timed" || type === "permanent");
+	const isTimed = durations.some(({type}) => type === "timed" || type === "permanent") || saysHowLong(spell);
 	const state = isTimed ? readForOne(spell, isShort) : undefined;
 	const {changes = [], ...values} = state?.values || {};
 	const harmful = Boolean(state) && isHarmful(state.values);

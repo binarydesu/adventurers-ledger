@@ -201,7 +201,8 @@ function readSentence (text) {
 	return found;
 }
 
-const LANGUAGE = "(?:the )?([a-z][a-z', -]{2,60}?)(?: languages?)?";
+/** "You know the direction and distance to the creature" names no languages. */
+const LANGUAGE = "(?![^.]*\\b(?:direction|distance|locations?|whether|whereabouts)\\b)(?:the )?([a-z][a-z', -]{2,60}?)(?: languages?)?";
 const LEARN = "you (?:also )?(?:learn to|can(?: also)?|learn how to) speak, read, and write";
 /** "Elvish and Dwarvish" gives both, and "Elvish or Dwarvish" one of them. */
 const oneOrAll = text => (/ or /.test(text) ? choose(namesIn(text)) : named(namesIn(text)));

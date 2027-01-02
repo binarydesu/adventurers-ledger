@@ -77,3 +77,66 @@ test("texts in a wrong form change nothing", () => {
 		assert.equal(spellRolls({...spell("x"), entriesHigherLevel}, {slotLevel: 5}).rolls[0].expression, "3d6");
 	}
 });
+
+test("the words say which of two damages grow", () => {
+	const SAME = "The target takes {@damage 4d6} fire damage at the start of each of its turns. If it moves, it takes another {@damage 2d6} fire damage.";
+	for (const [text, entries, expected] of [
+		["The damage increases by 1d6 for each slot level above 2nd.", SAME, ["4d6", "2d6"]],
+		["The damage at the start of the target's turns increases by 1d6 for each slot level above 2nd.", SAME, ["5d6", "2d6"]],
+		["The damage you take and the extra damage your spells deal both increase by 1d6 for each slot level above 2nd.", SAME, ["5d6", "3d6"]],
+		["The base damage and maximum damage increases by 1d6 for each slot level above 2nd.", SAME, ["5d6", "3d6"]],
+		["You increase the size of the moss by 20 feet, and the damage by 2d6 for each slot level above 2nd.", FIRE, ["5d6"]],
+		["Increase the fire and cold damage by 1d8 for each slot level above 2nd.", TWO, ["2d6+1d8", "2d8"]],
+		["You can increase the damage dealt by the thorn by 1d6 for each slot level above 2nd.", FIRE, ["4d6"]],
+		["The damage and radius of the moss increase by 1d6 and 5 feet, respectively, for each slot level above 2nd.", FIRE, ["4d6"]],
+	]) assert.deepEqual(at(3, text, entries), expected, text);
+});
+
+test("the damage of each option grows, and the damage outside of the options is the main one", () => {
+	const higher = [{type: "entries", name: "At Higher Levels", entries: ["The damage increases by 1d8 for each spell slot level above 2."]}];
+	const options = {type: "list", items: ["Thorns. The target takes {@damage 3d8} piercing damage.", "Frost. The target takes {@damage 3d8} cold damage."]};
+	const rolls = entries => spellRolls({name: "Mosswrath", level: 2, entries, entriesHigherLevel: higher}, {slotLevel: 4}).rolls.map(({expression}) => expression);
+	assert.deepEqual(rolls(["Choose one of the following effects:", options]), ["5d8", "5d8"]);
+	assert.deepEqual(rolls(["Each target takes {@damage 4d8} damage.", {type: "list", items: ["Fire. The target takes {@damage 1d8} fire damage at the end of its turn."]}]), ["6d8", "1d8"]);
+});
+
+test("less damage and the hit points of a thing grow", () => {
+	assert.deepEqual(at(4, "The damage reduction increases by 1d10 for each spell level above 2nd.", "The damage of the attack is reduced by {@dice 1d10}."), ["3d10"]);
+	assert.deepEqual(at(4, "The amount of damage the moss absorbs increases by 1d6 for each spell slot level above 2.", "The damage is reduced by {@dice 1d6}."), ["3d6"]);
+	assert.deepEqual(at(4, "The shield's hit points increase by 1d8 for each spell slot level above 2.", "You create a shield of moss with {@dice 3d8} hit points."), ["5d8"]);
+	assert.deepEqual(at(4, "The damage increases by 1d12 for each spell level above 2nd.", "The ship regains {@dice 4d12} hit points."), ["6d12"], "a spell that only heals");
+});
+
+test("dice without a tag count when the words behind them name damage", () => {
+	const rolls = text => spellRolls({name: "Mosslight", level: 1, entries: [text]}).rolls.map(({kind, expression, type}) => [kind, expression, type]);
+	assert.deepEqual(rolls("On a failure, a creature takes 3d10 radiant damage and is blinded."), [["damage", "3d10", "radiant"]]);
+	assert.deepEqual(rolls("You gain 1d4 temporary hit points."), [["temporary", "1d4", null]]);
+	assert.deepEqual(rolls("Roll 1d4 for the number of hours."), []);
+	assert.deepEqual(rolls("The target takes necrotic damage from the moss equal to {@dice 1d8}."), [["damage", "1d8", "necrotic"]]);
+	assert.deepEqual(rolls("You take {@dice 1d6} points of psychic damage."), [["damage", "1d6", "psychic"]]);
+});
+
+test("a list with dice has the damage that the text in front of it names", () => {
+	const list = {type: "list", items: ["1-10 feet: {@dice 5d6}", "11-60 feet: {@dice 4d6}"]};
+	const thrown = {name: "Mossball", level: 1, damageInflict: ["bludgeoning"], entries: ["The target takes damage based on how far away it is.", list]};
+	assert.deepEqual(spellRolls(thrown).rolls.map(({kind, expression}) => [kind, expression]), [["damage", "5d6"], ["damage", "4d6"]]);
+	assert.deepEqual(spellRolls({...thrown, damageInflict: undefined}).rolls.map(({kind}) => kind), ["other", "other"]);
+});
+
+const cantrip = (text, higher) => characterLevel => spellRolls({name: "Mosspark", level: 0, entries: [text], entriesHigherLevel: [higher]}, {characterLevel})
+	.rolls.map(({kind, expression}) => `${kind} ${expression}`);
+
+test("a cantrip with two damages, with temporary hit points, or with damage that starts later", () => {
+	const two = "The target takes {@damage 1d6} radiant damage, and later {@damage 1d6} psychic damage.";
+	for (const higher of [
+		"Both the initial and additional damage increase by 1d6 when you reach levels 5 (2d6), 11 (3d6), and 17 (4d6).",
+		"Both of the spell's damage types increase by 1d6 when you reach 5th level (2d6 each), 11th level (3d6 each), and 17th level (4d6 each).",
+	]) assert.deepEqual([1, 5, 17].map(cantrip(two, higher)), [["damage 1d6", "damage 1d6"], ["damage 2d6", "damage 2d6"], ["damage 4d6", "damage 4d6"]], higher);
+	const other = cantrip("The target takes {@damage 1d8} piercing damage. Another one takes {@damage 1d4} piercing damage.",
+		"The damage increases by 1d8 and 1d4, respectively, when you reach levels 5 (2d8, 2d4), 11 (3d8, 3d4), and 17 (4d8, 4d4).");
+	assert.deepEqual(other(11), ["damage 3d8", "damage 3d4"]);
+	const vines = cantrip("You gain {@dice 1d4} temporary hit points.", "The temporary hit points granted increase by 1d4 when you reach levels 5 (2d4), 11 (3d4), and 17 (4d4).");
+	assert.deepEqual([1, 5].map(vines), [["temporary 1d4"], ["temporary 2d4"]]);
+	const blade = cantrip("You make one melee attack.", "The attack deals extra fire damage when you reach levels 5 (1d6), 11 (2d6), and 17 (3d6).");
+	assert.deepEqual([4, 5, 17].map(blade), [[], ["damage 1d6"], ["damage 3d6"]]);
+});

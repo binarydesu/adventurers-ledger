@@ -69,6 +69,53 @@ const strikeRule = (bonus, andNatural) => ({
 	...(andNatural ? {naturalAttack: bonus, naturalDamage: bonus} : {}),
 });
 
+/** One roll of a list: "ac", "wisdom checks", "performance checks", "wisdom (insight and perception) checks", "charisma". */
+const ONE_OF_ROLLS = new RegExp("^(?:all |any |your |an? )?(?:(ac|armor class|initiative)|"
+	+ `(?:(${ABILITY})|((?!saving|ability|skill|checks?\\b)[a-z ]{4,20}?))? ?(?:\\(([a-z ,]{4,60})\\) ?)?`
+	+ "((?:ability |skill )?checks?|saving throws?)?)(?: you make)?$");
+const LIST_BREAK = /,? (?:and|or) (?:to )?|, /;
+/** The list without the breaks inside of brackets: "wisdom (insight and perception) checks" is one roll. */
+const splitRolls = list => list.replace(/\([^)]*\)/g, all => all.replace(/,? (?:and|or) |, /g, "+")).split(LIST_BREAK).map(one => one.trim());
+
+/** The parts of a list of rolls: [{whole, ability, skills, roll}], or null when one of them has other words. */
+function rollsInList (list) {
+	const parts = splitRolls(list).map(one => ONE_OF_ROLLS.exec(one.replace(/\+/g, ", ")));
+	if (!parts.length || parts.length > 6 || parts.includes(null)) return null;
+	return parts.map(([, whole, named, word, inBrackets, roll]) => (
+		{whole, ability: named ? abilityOf(named) : null, skills: inBrackets ? inBrackets.split(/, /) : word ? [word] : [], roll}
+	));
+}
+const FIELDS = {check: ["checkBonus", "checks"], save: ["saveBonus", "saves"], skill: ["skillBonus", "skills"]};
+
+/**
+ * "AC and Constitution saving throws", "Wisdom and Charisma saving throws", "Performance checks" as a rule, or null when a
+ * part of the list has other words. A part without its roll has the one of the next part. "Charisma checks and saving
+ * throws" names the ability once.
+ */
+function bonusRule (list, bonus) {
+	const parts = rollsInList(list);
+	if (!parts) return null;
+	const rule = {};
+	for (const [i, {whole, ability, skills}] of parts.entries()) {
+		if (whole) {
+			Object.assign(rule, whole === "initiative" ? {initiative: () => bonus} : {ac: bonus});
+			continue;
+		}
+		const roll = parts.slice(i).find(one => one.roll)?.roll;
+		const isSave = /saving/.test(roll || "");
+		if (!roll || !skills.every(skill => SKILLS[skill]) || (skills.length && isSave)) return null;
+		const before = parts[i - 1];
+		const isSameAbility = !ability && /^(?:checks?|saving throws?)$/.test(roll) && before?.ability && before.roll;
+		const names = skills.length ? skills : [ability || (isSameAbility && before.ability)].filter(Boolean);
+		const [field, scope] = FIELDS[skills.length ? "skill" : isSave ? "save" : "check"];
+		// All checks and some checks in one list: one rule cannot say this.
+		if (rule[field] && !(names.length && rule[scope])) return null;
+		rule[field] = isSave ? () => bonus : bonus;
+		if (names.length) rule[scope] = [...(rule[scope] || []), ...names];
+	}
+	return rule;
+}
+
 const form = (...parts) => new RegExp(`^${parts.join("")}$`, "i");
 /** [form of a sentence, match => rule]. The groups are in lower case. */
 const FORMS = [
@@ -107,6 +154,10 @@ const FORMS = [
 	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to (?:your )?death saving throws?"), ([bonus]) => ({deathSaveBonus: Number(bonus)})],
 	[
+		form("you (?:can )?add ", AMOUNT, " to (?:your |all )?death saving throws?"),
+		([amount, minimum]) => ({deathSaveBonus: amountOf(amount, minimum)}),
+	],
+	[
 		form("you (?:can )?add ", AMOUNT, " to (?:your )?", SAVES),
 		([amount, minimum, names]) => saveRule(names, amountOf(amount, minimum)),
 	],
@@ -123,6 +174,10 @@ const FORMS = [
 	[
 		form("you (?:gain|have) a bonus to ", ARMOR_CLASS, " equal to ", AMOUNT),
 		([amount, minimum]) => ({acBonus: amountOf(amount, minimum)}),
+	],
+	[
+		form("you (?:gain|have) a bonus to ", ARMOR_CLASS, " equal to ", AMOUNT, " \\((?:to a )?maximum (?:bonus )?(?:of )?\\+?(\\d)\\)"),
+		([amount, minimum, most]) => ({acBonus: c => Math.min(Number(most), amountOf(amount, minimum)(c))}),
 	],
 	[
 		form("while you are wearing no armor, you can add your (", ABILITY, ") (?:bonus|modifier) to ", ARMOR_CLASS),
@@ -201,6 +256,8 @@ const FORMS = [
 		form(BONUS_TO, "damage rolls ", ROLLS, "(?:(?:with|using) (melee|ranged) weapons|(?:for|of|with|on) (melee|ranged) (?:weapon )?attacks)"),
 		([bonus, ofWeapon, ofAttack]) => ((ofWeapon || ofAttack) === "melee" ? {meleeWeaponDamage: () => Number(bonus)} : {rangedWeaponDamage: Number(bonus)}),
 	],
+	// After all other forms of a bonus: a list of rolls that none of them knows
+	[form(BONUS_TO, "([^.;:]{2,120})"), ([bonus, list]) => bonusRule(list, Number(bonus))],
 	[form("(?:all (?:of )?)?your speeds increase by (\\d+) feet"), ([feet]) => ({speeds: Number(feet)})],
 	[
 		form("your (?:base )?(?:walking )?speed (?:becomes|increases to) (\\d+) feet"
@@ -248,7 +305,9 @@ function unwornRule (sentence) {
 export function effectOf (sentence) {
 	for (const [expr, read] of FORMS) {
 		const match = expr.exec(sentence);
-		if (match) return read(match.slice(1).map(group => group && lc(group)));
+		const rule = match && read(match.slice(1).map(group => group && lc(group)));
+		// A form that knows only a part of the words gives nothing, and a later one can know them all.
+		if (rule) return rule;
 	}
 	const boost = weaponAbility(sentence);
 	return boost ? {attackBoost: boost} : criticalRangeOf(sentence) || unwornRule(sentence);

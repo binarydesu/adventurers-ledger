@@ -78,7 +78,9 @@ export function deathSave (facts) {
 	const parts = [
 		proficiencyPart(bonus), ...itemParts(inventory, "bonusSavingThrow"), ...modifierParts("save"), ...d20Parts,
 		...saveEffects(helping).filter(({saves}) => !saves).map(e => e.part), ...modifierParts("deathSave"),
-		...effects.filter(({rule}) => rule.deathSaveBonus).map(({rule, named: {name}}) => part(name, rule.deathSaveBonus)),
+		...effects.filter(({rule}) => rule.deathSaveBonus).map(({rule: {deathSaveBonus: bonus}, named: {name}}) => (
+			part(name, typeof bonus === "function" ? bonus(facts) : bonus)
+		)),
 	];
 	const total = totalOf(parts);
 	return {total, parts: shownParts(parts), critical: deathSaveCritical(facts.effects), ...rollField(facts, "dice", total, {bonus, times: 1})};

@@ -131,3 +131,12 @@ test("both versions of a spell in the list change the same kind of values", () =
 	const old = name => sheetWith([spell(name, ["Words."], {source: "PHB"})], {ruleset: "2014", on: {[`${name.toLowerCase()}|phb`]: null}}).sheet;
 	assert.deepEqual([old("Mind Blank").immune, old("Aura of Life").resist, old("True Seeing").senses.truesight], [["psychic"], ["necrotic"], 120]);
 });
+
+test("the text says how long an effect lasts when the data calls it special or instantaneous", () => {
+	const SPECIAL = {duration: [{type: "special"}]};
+	assert.deepEqual(read("You have advantage on Dexterity saving throws. The blessing ends after 10 minutes.", SPECIAL).changes, [{target: "save.dex", mode: "advantage"}]);
+	assert.deepEqual(read("While the spell lasts, you have advantage on Dexterity checks and Dexterity saves.", {duration: [{type: "instant"}]}).changes,
+		[{target: "check.dex", mode: "advantage"}, {target: "save.dex", mode: "advantage"}]);
+	assert.equal(read("You have advantage on Dexterity saving throws.", {duration: [{type: "instant"}]}), null);
+	assert.deepEqual(read("For the duration of the spell, you gain a flying speed of 60 feet and a new attack action: Moss Breath.").values, {speeds: [{mode: "fly", feet: 60}]});
+});

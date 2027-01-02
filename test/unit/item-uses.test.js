@@ -96,3 +96,29 @@ for (const ruleset of ["2014", "2024"]) {
 		assert.deepEqual(uses(run({will: ["glow|hb"]})), [["Item 0", 1, "day"], ["Item 0: Gust", 1, "day"]]);
 	});
 }
+
+for (const ruleset of ["2014", "2024"]) {
+	test(`the limits in the words of partner books (${ruleset})`, () => {
+		for (const [text, max, recharge] of [
+			["You turn into a fox, but once you return to your normal form, you can't use it again until after a long rest.", 1, "long"],
+			["Once you use this feature, you must finish a Long Rest before you can use it again.", 1, "long"],
+			["You can use this feature again at the end of a Short, or Long Rest.", 1, "short"],
+			["You can create a copy of yourself as an Action twice per long rest.", 2, "long"],
+			["Your ability to gain a bonus to an attack roll can be used three times between rests.", 3, "short"],
+			["You can use this property a number of times equal to your Proficiency Bonus, regaining all expended uses when you finish a Long Rest.", 3, "long"],
+			["These properties can be used a combined total of three times and regain all expended uses daily at dawn.", 3, "day"],
+			["It can hold up to 4 uses at a time and regains 1d4 expended uses daily at dawn.", 4, "none"],
+			["These bracers have six charges, and regain all expended charges each day at dawn.", 6, "day"],
+		]) assert.deepEqual(one(text, ruleset), [[max, recharge]], text);
+	});
+
+	test(`charges of the data count once, and a better state replaces the number of uses (${ruleset})`, () => {
+		const text = "These bracers have six charges, and regain all expended charges each day at dawn.";
+		assert.deepEqual(countersOf([{charges: 6, recharge: "dawn", entries: [text]}], ruleset).map(([, , max]) => max), [6]);
+		const parts = [
+			{type: "entries", name: "Dormant", entries: ["You can gain a bonus. You can't use this property again until you finish a short or long rest."]},
+			{type: "entries", name: "Awakened", entries: ["Your ability to gain a bonus can be used twice between rests."]},
+		];
+		assert.deepEqual(countersOf([{entries: parts}], ruleset).map(([, , max, recharge]) => [max, recharge]), [[2, "short"]]);
+	});
+}

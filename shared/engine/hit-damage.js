@@ -65,6 +65,8 @@ const isByYou = before => !OTHERS.test(before) || BY_YOU.test(before) || BY_YOU_
 const PAID_MORE = /^[^.]{0,60}\b(?:for each|per (?!turn\b))/;
 
 const EXTRA_DICE = new RegExp(`\\b(?:an )?(?:extra|additional) ${DICE} (?:points of |magical |as )?${TYPES} ?damage\\b`, "g");
+/** "this magic weapon deals an extra 2 fire damage to any target it hits" */
+const EXTRA_NUMBER = new RegExp(`\\b(?:an )?(?:extra|additional) (\\d{1,2}) (?:points of |magical )?${TYPES} ?damage\\b`, "g");
 const EXTRA_AMOUNT = new RegExp(`\\b(?:extra|additional) ${TYPES} ?damage\\b[^.]*?\\bequal to (?:one of )?(?=[a-z0-9])`);
 const DAMAGE_EQUALS = new RegExp(`\\b(?:the|this) extra ${TYPES} ?damage equals `);
 /** Not "to the attack and damage rolls", where the ability of the attack changes, and not the rolls of a companion. */
@@ -103,10 +105,10 @@ function sumBehind (match, line, about) {
 
 /** The dice that stand in a sentence as extra damage: [{value, types}]. */
 function diceIn (line) {
-	return [...line.matchAll(EXTRA_DICE)].filter(({0: found, index}) => {
+	return [...line.matchAll(EXTRA_DICE), ...line.matchAll(EXTRA_NUMBER)].filter(({0: found, index}) => {
 		const [before, behind] = [line.slice(0, index), line.slice(index + found.length)];
 		return isByYou(before) && !PAID_MORE.test(behind) && !/\byou take\b/.test(before);
-	}).map(([, value, types]) => ({value, types: typesOf(types)}));
+	}).map(([, value, types]) => ({value: isDice(value) ? value : `+${value}`, types: typesOf(types)}));
 }
 
 /** An amount that the sentence describes in words: {value: "1d8" or "+3", types}, or null. */

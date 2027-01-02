@@ -14,10 +14,10 @@ import {textProficiencies} from "./text-proficiencies.js";
 const USING = "(?:wear(?:ing)?|hold(?:ing)?|carry(?:ing)?|wield(?:ing)?|grasp(?:ing)?|attuned to|bonded (?:to|with))";
 /** The item itself: "this armor", "it", "Snicker-Snack". Any other word can be a condition: "while wearing no armor". */
 const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted|indoors|outdoors"
-	+ "|(?:this|that) (?:state|form))\\b";
+	+ "|hood|(?:this|that) (?:state|form))\\b";
 const ITSELF = `(?:this|these|the|it|them|either|both|your|[A-Z])(?:(?!${OTHER_STATE})[^,.:;]){0,70}?`;
 const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}`
-	+ "(?: and (?:are )?attuned to it)?|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
+	+ "(?: and (?:are )?attuned to it)?|worn|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
 const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urthermore|[Mm]oreover), )?";
 /** "While you wear this cloak, " */
 const BEFORE = new RegExp(`^${JOINED}${IN_USE}(?:, | (?=you (?:have|gain|add|can)\\b))`);
@@ -25,26 +25,38 @@ const ADDED = new RegExp(`^${JOINED}`);
 /** " while you wear this cloak", also in "Whenever you roll Initiative while the bow is on your person, you can roll 1d10" */
 const BEHIND = new RegExp(`,? ${IN_USE}(?=[.:]?$|(?<=^[Ww]hen(?:ever)? you roll [Ii]nitiative .*), you )`);
 /** "The cloak grants you", "it grants a +2 bonus": the item gives it. */
-const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner|user)) )?(?=an? |resistance|immunity|darkvision|proficiency|advantage|the following)/i;
+const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner|user)) )?(?=an? |\+\d|resistance|immunity|darkvision|proficiency|advantage|the following)/i;
+/** "A flute of extraordinary quality that grants +2 to Performance checks" */
+const THAT_GIVES = /^an? [a-z][a-z' -]{3,80} that (?:grants?|gives?) (?:you )?(?=an? \+\d|\+\d)/i;
 const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|receives?|has|is|can)\b/i;
 const VERBS = {__proto__: null, gain: "gain", gains: "gain", receive: "gain", receives: "gain", has: "have", is: "are", can: "can"};
 /** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
-const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add|always)|it(?: also)? (?:grants?|gives?))\b)/;
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b|your (?:walking )?speed increases\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add|always)|it(?: also)? (?:grants?|gives?))\b)/;
 /** Words that can belong to all values of a sentence, so it stays as it is. */
 const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
 /** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */
 const SUCH_WEAPONS = /\bproficiency with (?:the )?([a-z -]{3,60}), and\b(.*) made with such weapons\b/i;
 /** What says nothing about a value: nobody plays an incapacitated character, and the weight is not on the sheet. */
-const HARMLESS = /(?: as long as| if| unless|,? provided) (?:you|the (?:wearer|bearer|wielder)) (?:aren't|isn't|are not|is not|are|is) incapacitated(?=\.?$)|, and your (?:walking )?speed isn't reduced\b[^.]*/gi;
+const HARMLESS = /(?: as long as| if| unless|,? provided) (?:you|the (?:wearer|bearer|wielder)) (?:aren't|isn't|are not|is not|are|is) incapacitated(?=\.?$)|, and your (?:walking )?speed isn't reduced\b[^.]*|(?<=\bto produce a critical hit) when hitting its target(?=\.?$)/gi;
 /** What the sheet does not have, because only the DM knows it: the cover of a target and its distance. */
 const AIMING = /(?<=^you )ignore half cover when making a ranged weapon attack roll,(?: and)? you (?=gain\b)|, and using a ranged weapon at long range doesn't impose disadvantage on your attack rolls?(?: with it)?(?=\.?$)/gi;
 /** "The shield whispers warnings, granting a +2 bonus to initiative" */
 const GRANTING = /^(?:the|this|your) [^.;:]{1,100}, granting (?:you |its (?:wearer|bearer|wielder) )?(?=an? \+\d)/i;
 
+/** Words beside a value that the sheet has in another place, or that only explain it. */
+const SAYS_LITTLE = new RegExp(" determined by the [a-z' -]{3,40} rarity\\b|,? and you can use the following properties(?=[.:]?$)"
+	+ "|(?<=^you )can use (?:it|this [a-z]+|the [a-z]+) as a spellcasting focus for your spells,(?: and)? you (?=gain\\b)"
+	+ "|(?<=^you )can stand on and move across [^,]{3,60}, (?:you can hold your breath [^,]{3,50}, )?and you (?=gain\\b)"
+	+ "|(?<=\\bbonus to (?:ac|armor class)) and gain \\d+ temporary hit points, which last until [^.]{3,80}(?=\\.?$)"
+	+ "|^you are always under the effect of the [^,]{3,60} spell, (?=your\\b)|,? and it can be used as an? [^.]{3,90}(?=\\.?$)", "gi");
+
 /** "a passive +5 to Charisma (Persuasion) checks" */
 const PASSIVE = /\ba passive (\+\d{1,2}) to (?=[^.]{3,60} checks?\b)/i;
 /** "Your proficiency bonus to Arcana and History checks is doubled" */
 const DOUBLED = /^your proficiency bonus (?:to|for|on) ([^.]{3,80}) checks is doubled(?=\.?$)/i;
+
+/** "You double your Proficiency Bonus if it applies to an Intelligence check" */
+const DOUBLES = /^you double your proficiency bonus if it applies to (an? [a-z() ]{5,60} check)(?=\.?$)/i;
 
 /** "checks you make while wearing the hood", when the words about the use are gone */
 const MADE_WITH_IT = /(?<=\b(?:checks?|throws?|rolls?)) (?:you make|made)(?=\.?$)/i;
@@ -52,39 +64,57 @@ const MADE_WITH_IT = /(?<=\b(?:checks?|throws?|rolls?)) (?:you make|made)(?=\.?$
 /** The sentence as one of a feature, without the words that say that the item is in use. */
 function toFeature (sentence) {
 	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "").replace(AIMING, "")
+		.replace(SAYS_LITTLE, "")
 		.replace(PASSIVE, "a $1 bonus to ")
-		.replace(DOUBLED, "Your proficiency bonus is doubled for any ability check you make that uses $1");
-	const plain = inUse.replace(GIVES, "you gain ").replace(GRANTING, "you gain ").replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
+		.replace(DOUBLED, "Your proficiency bonus is doubled for any ability check you make that uses $1")
+		.replace(DOUBLES, "Whenever you make $1, your proficiency bonus is doubled if it applies to the check");
+	const plain = [GIVES, THAT_GIVES, GRANTING].reduce((words, gives) => words.replace(gives, "you gain "), inUse)
+		.replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
 	return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
+/** "You gain a +1 bonus to AC, and if you have temporary hit points, you also have resistance to nonmagical damage." */
+const VALUE_AND_CASE = /^(you (?:gain|have) an? \+\d+ bonus to [^,.]{2,60}), and (?=(?:if|when|while) you\b)/i;
+
 /** The parts of a sentence that each give a value to the character. */
 function partsOf (line) {
+	const [both, value] = VALUE_AND_CASE.exec(line) || [];
+	if (value) return [...partsOf(`${value}.`), toFeature(line.slice(both.length))];
 	if (CONDITION.test(line) || !/^your?\b/i.test(line)) return [line];
 	const parts = line.replace(/\.$/, "").split(NEXT_VALUE);
 	return parts.map(part => `${toFeature(/^(?:have|gain|are|add)\b/i.test(part) ? `you ${part}` : part)}.`);
 }
 
+/** "In addition, attuned to the rapier, you have": a word is missing. */
+const ATTUNED = /^(in addition, )?(?=attuned to (?:the|this) [a-z' -]{3,40}, you\b)/i;
+/** "When the circlet reaches an exalted state, you gain": the data has this text only in the item of such a state. */
+const REACHED = /^when the [^,.:]{3,60} reaches an? (?:awakened|exalted) state, (?=you\b)/i;
 /** The sentences of one text: {text, isOwn}. `isOwn` says that the sentence names the use of the item as its condition. */
 function linesOf (text) {
-	return sentences(text).flatMap(sentence => {
-		const isOwn = BEFORE.test(sentence) || BEHIND.test(sentence);
-		const line = toFeature(sentence).replace(SUCH_WEAPONS, (_, names, middle) => `proficiency with ${names}, and${middle} made with ${names}`);
+	return sentences(text).map(line => line.replace(ATTUNED, "$1while ")).flatMap(sentence => {
+		const isOwn = BEFORE.test(sentence) || BEHIND.test(sentence) || REACHED.test(sentence);
+		const line = toFeature(sentence.replace(REACHED, ""))
+			.replace(SUCH_WEAPONS, (_, names, middle) => `proficiency with ${names}, and${middle} made with ${names}`);
 		return partsOf(line).map(part => ({text: part, isOwn}));
 	});
 }
 
 const STATE_NAME = /\b(?:dormant|awakened|exalted|stirring|ascendant|slumbering|rank|level|form|cursed?|random)\b|\d/i;
 /** "You gain the following benefits:", when the words about the use are gone. */
-const LISTS_BENEFITS = /^you (?:also )?(?:gain|have) (?:all )?the following (?:additional )?benefits?[:.]+$/i;
+const LISTS_BENEFITS = /^(?:at (?:this|the) [^,.:]{3,60}, )?you (?:also )?(?:gain|have) (?:all )?the following (?:additional )?benefits?[:.]+$/i;
 
 /** The player or the hour picks one of the parts: "choose one of the following options". */
 const ONE_OF_PARTS = /\b(?:choose|choice|one of the following|depending on|based on|transforms? into)\b/i;
+/** "fire or lightning damage (your choice)", "up to 6 creatures of your choice": this picks no part. */
+const SMALL_CHOICE = / ?\((?:of )?your choice\)|(?<=\b(?:creatures?|targets?|all(?:y|ies)|points?|objects?)) of your choice\b/gi;
+const picksPart = entry => typeof entry === "string" && ONE_OF_PARTS.test(entry.replace(SMALL_CHOICE, ""));
+/** "Strange Sight (Rare+)": the data has this part only in the items of such a rarity, so it is there with the item. */
+const OF_RARITY = /\((?:uncommon|rare|very rare|legendary)\+?\)$/i;
 /** A named part that says what the item does. One such as "Awakened" is a state of the item. */
 const isNamedPart = ({type, name}) => [undefined, "entries"].includes(type) && Boolean(name) && !STATE_NAME.test(name);
 
 /** Whether a sentence binds its part to an action, a time or a choice. */
-const isBound = entry => typeof entry === "string" && (CONDITION.test(entry) || ONE_OF_PARTS.test(entry));
+const isBound = entry => typeof entry === "string" && (CONDITION.test(entry) || picksPart(entry));
 
 /**
  * The entries in the words of a feature: {own, apart, rest}. `apart` are named parts of their own. A sentence with its
@@ -94,7 +124,8 @@ const isBound = entry => typeof entry === "string" && (CONDITION.test(entry) || 
 function splitOwn (entries, onlyOwn, depth) {
 	const [own, apart, rest] = [[], [], []];
 	if (!Array.isArray(entries) || depth > 6) return {own, apart, rest};
-	const isOneOf = entries.some(entry => typeof entry === "string" && ONE_OF_PARTS.test(entry));
+	const lasting = [];
+	const isOneOf = entries.some(picksPart);
 	let isOwnList = false;
 	for (const entry of entries) {
 		const isBehindOwn = isOwnList;
@@ -102,7 +133,11 @@ function splitOwn (entries, onlyOwn, depth) {
 		if (typeof entry === "string") {
 			const lines = linesOf(entry);
 			const isFree = line => line.isOwn && !LIMITS.test(line.text);
-			own.push(...lines.filter(isFree).map(line => line.text));
+			const ownLines = lines.filter(isFree).map(line => line.text);
+			// What only the use of the item limits is no part of an effect before it, and a time after it is not for it.
+			const isLasting = text => !isBound(text) && !LISTS_BENEFITS.test(text) && !text.endsWith(":");
+			lasting.push(...ownLines.filter(isLasting));
+			own.push(...ownLines.filter(text => !isLasting(text)));
 			isOwnList = Boolean(lines.at(-1)?.isOwn) && LISTS_BENEFITS.test(lines.at(-1).text);
 			if (!onlyOwn) rest.push(lines.filter(line => !isFree(line)).map(line => line.text).join(" "));
 			continue;
@@ -116,14 +151,26 @@ function splitOwn (entries, onlyOwn, depth) {
 			const parts = splitOwn(entry.entries, onlyOwn, depth + 1);
 			// A part that says itself when its values count does not depend on the text before it.
 			const isApart = isNamedPart(entry) && !isOneOf && parts.own.length > 0 && !parts.own.some(isBound);
+			if (OF_RARITY.test(entry.name || "") && !isOneOf) {
+				apart.push(...parts.apart, {...entry, entries: [...parts.own, ...parts.rest]});
+				continue;
+			}
+			// The item is in this state, so the part is no state to switch on.
+			if (REACHED.test(entry.entries[0]) && !isOneOf) {
+				apart.push(...parts.apart, {type: "entries", entries: [...parts.own, ...parts.rest]});
+				continue;
+			}
 			if (isApart) apart.push({...entry, entries: parts.own});
-			apart.push(...parts.apart);
-			inner.entries = [...(isApart ? [] : parts.own), ...parts.rest];
+			// What stands in one of several options counts only after the choice.
+			if (!isOneOf) apart.push(...parts.apart);
+			inner.entries = [...(isOneOf ? parts.apart : []), ...(isApart ? [] : parts.own), ...parts.rest];
 		}
 		if (Array.isArray(entry.items)) inner.items = asFeature(entry.items, onlyOwn, depth + 1);
 		if (typeof entry.entry === "string") [inner.entry] = asFeature([entry.entry], onlyOwn, depth + 1).filter(text => typeof text === "string");
 		(isBehindOwn && entry.type === "list" ? own : rest).push(inner);
 	}
+	if (!lasting.length || !(own.length || rest.length)) own.unshift(...lasting);
+	else apart.unshift({type: "entries", entries: lasting});
 	return {own, apart, rest: rest.filter(entry => entry !== "")};
 }
 

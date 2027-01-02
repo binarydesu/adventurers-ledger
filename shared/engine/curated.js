@@ -68,6 +68,31 @@ const PHANTOM_PAIN = {
 	changes: down("attack", "spellAttack", "check", ...["str", "dex", "int", "wis", "cha"].map(ability => `save.${ability}`)),
 	values: {rules: [{speedAtMost: 10}]},
 };
+/** An effect that lasts for days: a long rest does not end it. */
+const forDays = options => options.map(option => ({...option, afterLongRest: option.value}));
+/** A weapon that carries the blood of a creature: each kind gives one thing to the attacks with it. */
+const BLOOD_WEAPON = {onWeapon: "any", long: true, options: forDays([
+	...[["aberration", "1d6", "psychic"], ["celestial", "1d6", "radiant"], ["fey", "1d4", "force"], ["fiend", "1d6", "necrotic"]].map(([value, dice, type]) => (
+		{value, label: displayName(value), boost: {dice, type}}
+	)),
+	{value: "dragon", label: "Dragon", values: {
+		notes: [note("advantage", ["save"], "to avoid or end being frightened"), note("gets", ["attack"], null, "a critical hit on 19 or 20 with the weapon")],
+	}},
+])};
+/** What the creature type of the dead creature gives. All of them have the same defenses. */
+const STOLEN_LIFE = {
+	long: true,
+	values: {resist: PHYSICAL, conditionImmune: ["poisoned"]},
+	options: forDays([
+		{value: "celestial", label: "Celestial", values: {resist: ["radiant", "necrotic"], speeds: [{mode: "fly", feet: 60}]}},
+		{value: "elemental", label: "Elemental", values: {resist: ELEMENTS}},
+		{value: "fey", label: "Fey"},
+		{value: "fiend", label: "Fiend", values: {resist: ["cold", "fire"], speeds: [{mode: "fly", feet: 60}]}},
+		{value: "undead", label: "Undead", values: {immune: ["necrotic"], conditionImmune: ["charmed", "frightened"]}},
+	]),
+};
+const AT_BOUND = {values: {notes: [note("advantage", ["attack", "spellAttack"], "against the creature that the chain binds")]}};
+const TOOL_MAGIC = {values: {notes: [note("add", ["check"], "when you use the chosen tool", "1d6")]}};
 /** The penalty after a return from the dead. Each long rest makes it smaller. */
 const WEAK_FROM_DEATH = {harmful: true, long: true, options: [4, 3, 2, 1].map(loss => ({
 	value: `minus-${loss}`, label: `-${loss}`, changes: plus(0 - loss, ...D20_ROLLS), ...(loss > 1 ? {afterLongRest: `minus-${loss - 1}`} : {}),
@@ -88,8 +113,6 @@ const OTHERWORLDLY_GUISE = {
 		{value: `${plane}-${ability}`, label: `${name}, ${label}`, values: {...immunities, rules: [{attackBoost: {on: {}, ability}}]}}
 	))),
 };
-/** An effect that lasts for days: a long rest does not end it. */
-const forDays = options => options.map(option => ({...option, afterLongRest: option.value}));
 const sick = (value, label, changes, values) => ({value, label, changes, harmful: true, ...(values ? {values} : {})});
 const DISEASES = {long: true, options: forDays([
 	sick("blinding-sickness", "Blinding Sickness", down("check.wis", "save.wis")),
@@ -118,8 +141,10 @@ export const SPELL_EFFECTS = {
 	...both("shield", {changes: plus(5, "ac")}),
 	...both("shield of faith", {changes: plus(2, "ac")}),
 	"absorb elements|xge": {options: ELEMENTS.map(type => typeOption(type))},
+	"absorb elements|foequickstone": {options: ELEMENTS.map(type => typeOption(type))},
 	...both("aid", AID),
 	"alustriel's mooncloak|frhof": {values: {...HALF_COVER, resist: ["cold", "lightning", "radiant"]}},
+	"assess enemy|magus2024": {values: {notes: [note("gets", ["attack", "spellAttack"], "against the chosen creature", "a critical hit on 19 or 20")]}},
 	"ashardalon's stride|ftd": {options: slots(3, 9).map(([value, label, more]) => ({value, label, values: {rules: [{speed: 20 + 5 * more}]}}))},
 	"aura of life|phb": {values: {resist: ["necrotic"]}},
 	...both("aura of purity", {values: {
@@ -137,22 +162,37 @@ export const SPELL_EFFECTS = {
 		{value: "wedding", label: "Wedding", changes: plus(2, "ac"), afterLongRest: "wedding"},
 	]},
 	"cacophonic shield|frhof": {values: {resist: ["thunder"]}},
+	"chain of conviction|crookedmoon14": AT_BOUND,
+	"chain of conviction|crookedmoon24": AT_BOUND,
 	"compelled duel|phb": {harmful: true, values: {notes: [note("disadvantage", ["attack", "spellAttack"], "against anyone but the caster")]}},
 	"conjure minor elementals|xphb": {options: slots(4, 9).map(([value, label, more]) => ({value, label, changes: moreAt("near", `${2 + more}d8`)}))},
 	"contagion|phb": DISEASES,
 	"contagion|xphb": {long: true, options: forDays(worseWith("save"))},
+	"dark sacrament|grimhollowpg24": {options: [
+		{value: "unassailable", label: "Unassailable", changes: up("save")},
+		{value: "unbreakable", label: "Unbreakable", changes: die("1d4", "damage")},
+		{value: "unerring", label: "Unerring", values: {notes: [note("gets", ["attack", "check", "save"], null, "a proficiency bonus that is 2 higher")]}},
+	]},
 	"divine shield|wow": {values: {immune: ["all damage"]}},
 	...both("elemental weapon", ELEMENTAL_WEAPON),
+	"emerald goblet|bookofebontides": {long: true, values: {
+		senses: [{sense: "darkvision", feet: 30, more: 30}], notes: [note("advantage", ["check"], "to gather food in the realm that the spell names")],
+	}},
+	"emmeline's essence infusion|grimhollowpg24": BLOOD_WEAPON,
 	...both("enhance ability", {options: ABILITIES.map(([ability, label]) => checksWith(ability, label))}),
 	...both("enlarge/reduce", ENLARGE),
 	"enthrall|phb": {harmful: true, values: {notes: [note("disadvantage", ["skill.perception"], "to perceive anyone but the caster")]}},
 	"enthrall|xphb": {harmful: true, changes: plus(-10, "skill.perception")},
 	...both("fire shield", {options: [typeOption("cold", "Warm shield"), typeOption("fire", "Chill shield")]}),
+	"feathered reach|humblewoodcampaignsetting": {values: {notes: [note("advantage", ["skill.athletics"], "for a long or a high jump")]}},
 	"fizban's platinum shield|ftd": {values: {...HALF_COVER, resist: ["acid", "cold", "fire", "lightning", "poison"]}},
 	"flame arrows|xge": {onWeapon: "ranged", boost: {dice: "1d6", type: "fire"}},
 	"fount of moonlight|xphb": {values: {resist: ["radiant"], rules: [onHit("melee", "2d6", "radiant")]}},
 	"freedom of movement|xphb": {values: {speeds: [{mode: "swim", feet: null}]}},
 	"friends|phb": {values: {notes: [note("advantage", ["check.cha"], "directed at the creature that you chose")]}},
+	"frogskin|helianasguidetomonsterhunting": {values: {notes: [
+		note("advantage", ["check", "save"], "to avoid being grappled or restrained"), note("disadvantage", ["check"], "to grapple a creature"),
+	]}},
 	...both("glibness", GLIBNESS),
 	"guardian of nature|xge": {options: [
 		{
@@ -175,12 +215,22 @@ export const SPELL_EFFECTS = {
 	"investiture of wind|xge": {values: {speeds: [{mode: "fly", feet: 60}]}},
 	"invulnerability|xge": {values: {immune: ["all damage"]}},
 	...both("mage armor", {long: true, values: {armorClass: {base: 13, abilities: ["dex"], shield: true}}}),
+	"inequality|helianasguidetomonsterhunting": {options: [
+		{value: "favored", label: "Favored", changes: die("1d4", "attack", "spellAttack", "save"), values: {rules: [{speedTimes: 1.5}]}},
+		{value: "disfavored", label: "Disfavored", harmful: true, changes: die("-1d4", "attack", "spellAttack", "save"), values: HALF_SPEED},
+	]},
 	"inflict doubt|au": {harmful: true, changes: down(...D20_ROLLS)},
 	"invulnerability|au": {values: {immune: ["all damage"]}},
+	"magecraft|exploringeberron24": TOOL_MAGIC,
+	"magecraft|foequickstone": TOOL_MAGIC,
 	"magic weapon|phb": magicWeapon(["level 2 or 3", "level 4 or 5", "level 6 or higher"]),
 	"magic weapon|xphb": magicWeapon(["level 2", "level 3 to 5", "level 6 or higher"]),
 	...both("meld into stone", {values: {notes: [note("disadvantage", ["skill.perception"], "to hear sounds outside the stone")]}}),
 	"mind blank|phb": {long: true, values: {immune: ["psychic"], conditionImmune: ["charmed"]}},
+	"ode to wrath|northlandsworldbook": {options: [1, 2, 3, 4, 5, 6].map(bonus => ({
+		value: `plus-${bonus}`, label: `+${bonus} (modifier of the caster)`,
+		values: {rules: [{attackBoost: {on: {kind: "melee", words: "a melee weapon"}, damage: () => bonus}}]},
+	}))},
 	...both("otto's irresistible dance", {harmful: true, changes: down("attack", "spellAttack", "save.dex")}),
 	"phantasmal killer|xphb": {harmful: true, changes: down("attack", "spellAttack", "check")},
 	"power word pain|au": PHANTOM_PAIN,
@@ -200,12 +250,17 @@ export const SPELL_EFFECTS = {
 	"spirit shroud|tce": {options: [["3", "Level 3 or 4"], ["5", "Level 5 or 6"], ["7", "Level 7 or 8"], ["9", "Level 9"]].map(([level, label], i) => (
 		{value: `level-${level}`, label, changes: moreAt("near", `${i + 1}d8`)}
 	))},
+	"steal immortality|grimhollowpg24": STOLEN_LIFE,
 	"stoneskin|phb": {values: {resist: [`${PHYSICAL.join(", ")} from nonmagical attacks`]}},
 	"stoneskin|xphb": {values: {resist: PHYSICAL}},
 	"tasha's otherworldly guise|tce": OTHERWORLDLY_GUISE,
 	"temple of the gods|xge": {harmful: true, changes: die("-1d4", ...D20_ROLLS)},
 	"tenser's transformation|xge": {changes: [...up("attack"), ...die("2d12", "damage")], values: {saves: ["str", "con"]}},
 	"true seeing|phb": {values: {senses: [{sense: "truesight", feet: 120}]}},
+	"valkyrie's guidance|northlandsworldbook": {values: {notes: [
+		note("advantage", ["attack"], "with melee attacks against the chosen creature"),
+		note("advantage", ["check.int"], "to recall lore about the chosen creature"),
+	]}},
 	...both("warding bond", {changes: plus(1, "ac", "save"), values: {resist: ["all damage"]}}),
 };
 

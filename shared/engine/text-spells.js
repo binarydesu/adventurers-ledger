@@ -78,9 +78,9 @@ function freeCast (line, last) {
  * The spells in the text of a feature: [{ref, kind, minLevel, isAtWill?, isOpen?, isOnce?, cost?, block?}]. `kind` is "free" (without a
  * spell slot), "known" or "prepared". `ref` is "name" or "name|source". `minLevel` is the level that the sentence needs.
  * `isOnce`: one cast for each long rest. `isOpen`: the text has no limit and no moment for the cast. `cost` is
- * {name, count}, what a cast uses up. `block` is the name of the part with the sentence.
+ * {name, count}, what a cast uses up. `block` is the name of the part with the sentence, and `withLine` also gives the sentence.
  */
-export function spellsInText (entries) {
+export function spellsInText (entries, {withLine = false} = {}) {
 	if (!/\{@spell | spell, which counts as /.test(JSON.stringify(entries ?? null))) return [];
 	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? withMarks(value) : value));
 	const found = [];
@@ -88,7 +88,7 @@ export function spellsInText (entries) {
 	for (const {name: block, lines} of blocksOf(null, marked, READING.asWritten)) {
 		let last = [];
 		for (const line of lines.map(lc)) {
-			const at = {minLevel: levelIn(line), ...(block ? {block} : {})};
+			const at = {minLevel: levelIn(line), ...(block ? {block} : {}), ...(withLine ? {line} : {})};
 			const add = (names, kind, more = {}) => names.forEach(name => found.push({ref: name.replace("^", "|"), kind, ...at, ...more}));
 			const isChoice = OR.test(line);
 			const known = KNOWN.exec(line);
@@ -107,6 +107,21 @@ export function spellsInText (entries) {
 		}
 	}
 	return found;
+}
+
+const AS_LEVEL = /\bas an? ([1-9])(?:st|nd|rd|th)-level spell\b|\bat level ([1-9])\b/;
+/**
+ * What an item without a field for its spells gives at will, in the form of this field, or null: "While wearing the mask, you can
+ * cast the feather fall spell at will", "While attuned to the staff, you know the True Strike cantrip".
+ */
+export function itemSpellsInText (entries) {
+	const isAlways = ({kind, isAtWill, line}) => (kind === "free" ? isAtWill : kind === "known" && /\bcantrips?\b/.test(line));
+	const will = spellsInText(entries, {withLine: true}).filter(isAlways).map(({ref, line}) => {
+		const [, before, behind] = AS_LEVEL.exec(line) || [];
+		const [name, source] = ref.split("|");
+		return `${name}${before || behind ? `#${before || behind}` : ""}${source ? `|${source}` : ""}`;
+	});
+	return will.length ? {will: [...new Set(will)]} : null;
 }
 
 /** "You always have the listed spells prepared", "you gain domain spells at the cleric levels listed in the table" */

@@ -7,6 +7,7 @@ import {textOf} from "./feature-texts.mjs";
 import {READERS, SPELL_READERS} from "./text-readers.mjs";
 import {plain} from "./plain.mjs";
 import {newCharacter} from "../../shared/character.js";
+import {spellRolls} from "../../shared/engine/casting.js";
 import {spellValues as rowValues} from "../../shared/engine/actions.js";
 import {getAnyItem, getClassFeature, getSubclassFeature} from "../../shared/engine/data-index.js";
 import {basesFor} from "../../shared/engine/loot-generator.js";
@@ -146,14 +147,18 @@ const ROW = {attack: 5, dc: 13, ability: "int"};
 const HIGH = {level: 9, characterLevel: 17};
 
 /** The dice of a spell at its lowest level and at the highest one. */
-const diceOf = (spell, castLevel, characterLevel) => rowValues(spell, {...ROW, castLevel}, {characterLevel, mod: {int: 3}});
+const diceOf = (spell, castLevel, characterLevel) => ({
+	...rowValues(spell, {...ROW, castLevel}, {characterLevel, mod: {int: 3}}),
+	dialog: spellRolls(spell, {slotLevel: castLevel, characterLevel, abilityMod: 3}).rolls,
+});
 
 /** What a spell names and what its row on the sheet or its ready-made effect has, in the form of `valuesOf`. */
 function spellCheck (idx, key, spell) {
 	const [low, high] = [diceOf(spell, spell.level, 1), diceOf(spell, HIGH.level, HIGH.characterLevel)];
 	const [text, higher] = [readable(spell.entries), readable(spell.entriesHigherLevel)];
 	const [heals = ""] = HEALS.exec(text) || [];
-	const hasDice = kind => low.rolls.some(roll => roll.kind === kind);
+	// A cantrip can have its first damage at a later level.
+	const hasDice = kind => [...low.rolls, ...high.rolls].some(roll => roll.kind === kind);
 	const effects = [...new Set(promisesIn(spell.entries).map(({kind}) => kind))];
 	const named = {
 		toHit: [spell.spellAttack?.length, low.attack != null],
@@ -161,7 +166,7 @@ function spellCheck (idx, key, spell) {
 		spellDamage: [spell.damageInflict?.length && /\{@(?:damage|dice)/.test(JSON.stringify(spell.entries)), hasDice("damage")],
 		// The row of a spell with a fixed number says that it heals, and nobody rolls for it. The dialog "Cast" shows the text.
 		healing: [/\d/.test(heals), hasDice("heal") || (low.kinds.includes("heal") && !/\dd\d/.test(heals))],
-		higherLevel: [(GROWS.test(higher) && /\dd\d/.test(higher)) || spell.scalingLevelDice, JSON.stringify(low.rolls) !== JSON.stringify(high.rolls)],
+		higherLevel: [(GROWS.test(higher) && /\dd\d/.test(higher)) || spell.scalingLevelDice, JSON.stringify(low.dialog) !== JSON.stringify(high.dialog)],
 		...Object.fromEntries(effects.map(kind => [kind, [true, spellEffect(key, idx)]])),
 		// "The target takes an extra 1d6 Fire damage": the row has these dice.
 		...(effects.includes("damage") ? {damage: [true, hasDice("damage") || spellEffect(key, idx)]} : {}),

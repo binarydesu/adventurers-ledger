@@ -125,11 +125,20 @@ export function applyCast (s, choice, {key, concentration, slots}) {
 // -------------------------------------------------------------------------------------------------
 // The dice of a spell
 
-const TYPE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+)?(${DAMAGE_TYPES.join("|")})\\b`, "i");
+const TYPE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+|points of\\s+)?(${DAMAGE_TYPES.join("|")})\\b`, "i");
 /** Homebrew often writes {@dice 5d6} cold damage. */
-const DAMAGE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+)?(?:(?:${DAMAGE_TYPES.join("|")})\\s+)?damage\\b`, "i");
+const DAMAGE_AFTER = new RegExp(`^\\s*(?:extra\\s+|additional\\s+|points of\\s+)?(?:(?:${DAMAGE_TYPES.join("|")})\\s+)?damage\\b`, "i");
+/** "takes necrotic damage from the maggot equal to 1d8" */
+const DAMAGE_BEFORE = new RegExp(`\\b(?:takes?|taking|deals?|dealing)(?: (${DAMAGE_TYPES.join("|")}))? damage\\b[^.]{0,40}\\bequal to\\s*$`, "i");
 const TEMPORARY_AFTER = /^\s*temporary hit points\b/i;
 const PLUS_ABILITY = /^\s*(?:\+|plus)\s*your spellcasting ability modifier/i;
+/** "The damage is reduced by 1d10" */
+const REDUCED_BY = /\breduc\w*\b[^.]{0,60}\bby\s*$/i;
+/** "an aegis with 3d8 hit points": what has them is not the character. */
+const HIT_POINTS_AFTER = /^\s*hit points\b/i;
+const AT_TURN = /^[^.]{0,60}\bat the (?:start|end) of\b/i;
+/** "11-60 feet: 4d6": a line of a list with dice only. */
+const IS_LINE = /^[^.:]{1,40}:\s*$/;
 const MAX_ROLLS = 8;
 /** "The damage increases by 1d8 if the target is a Celestial." */
 const IS_GROWTH = /\bincreases? (?:by|to) (?:an? )?(?:extra |additional )?$/i;
@@ -199,40 +208,61 @@ function scaleRules (spell) {
 
 /** What dice of the text are for. `tag` is their tag in the data, and `before` is the text in front of them. */
 function rollKind (tag, before, after) {
-	if (tag === "damage" || DAMAGE_AFTER.test(after)) return "damage";
+	if (tag === "damage" || DAMAGE_AFTER.test(after) || DAMAGE_BEFORE.test(before)) return "damage";
+	if (TEMPORARY_AFTER.test(after)) return "temporary";
 	return /(?:regains?|restores?)\b[^.]*$/i.test(before) ? "heal" : "other";
 }
+
+/** The texts of the lists: "choose one of the following effects". */
+function listTexts (node, out = new Set(), depth = 0) {
+	if (!node || typeof node !== "object" || depth > 8) return out;
+	if (node.type === "list") strings(node.items).forEach(text => out.add(text));
+	for (const child of Object.values(node)) listTexts(child, out, depth + 1);
+	return out;
+}
+
+/** Dice in a tag, any other tag, or dice that homebrew has as plain text. */
+const DICE_IN_TEXT = /\{@(damage|dice) ([^{}|]+)(?:\|[^{}]*)?\}|\{@[^{}]*\}|(?<![\w{}+-])(\d{1,2}d\d{1,3})(?![\w{}+-])/g;
 
 /** The dice that the text of a spell names, with what they are for. */
 function textRolls (spell) {
 	const out = [];
+	const inList = listTexts(spell.entries);
 	for (const text of strings(spell.entries)) {
-		for (const m of text.matchAll(/\{@(damage|dice) ([^{}|]+)(?:\|[^{}]*)?\}/g)) {
-			const expression = cleanDice(m[2]);
+		for (const m of text.matchAll(DICE_IN_TEXT)) {
+			const expression = cleanDice(m[2] || m[3]);
 			if (!expression) continue;
 			const after = stripTags(text.slice(m.index + m[0].length, m.index + m[0].length + 90));
 			const before = stripTags(text.slice(Math.max(0, m.index - 160), m.index));
-			const type = TYPE_AFTER.exec(after)?.[1].toLowerCase() || null;
+			const kind = rollKind(m[1], before, after);
+			if (m[3] && kind === "other") continue;
+			const type = (TYPE_AFTER.exec(after) || DAMAGE_BEFORE.exec(before))?.[1]?.toLowerCase() || null;
 			out.push({
-				kind: rollKind(m[1], before, after), expression, type, plusAbility: PLUS_ABILITY.test(after), isExtra: IS_EXTRA.test(before),
-				isTemporary: TEMPORARY_AFTER.test(after), isGrowth: IS_GROWTH.test(before),
+				kind, expression, type, plusAbility: PLUS_ABILITY.test(after), isExtra: IS_EXTRA.test(before), isGrowth: IS_GROWTH.test(before),
+				isReduction: REDUCED_BY.test(before), isPool: HIT_POINTS_AFTER.test(after), isLater: AT_TURN.test(after), isOption: inList.has(text),
+				isLine: IS_LINE.test(before) && !after.trim(),
 			});
 		}
 	}
-	return out;
+	// "The target takes cold damage based on its distance", and a list has the dice.
+	const isOnlyInList = Array.isArray(spell.damageInflict) && spell.damageInflict.length > 0 && !out.some(({kind}) => kind === "damage");
+	return out.map(roll => (isOnlyInList && roll.isOption && roll.isLine ? {...roll, kind: "damage"} : roll));
 }
 
-/** The table of a cantrip that only its text has. The first roll of the text has the dice of the first level. */
-function tableInText (spell) {
-	const steps = cantripGrowth(strings([spell.entries, spell.entriesHigherLevel]));
-	const first = textRolls(spell).find(({kind}) => kind !== "other");
-	return steps && first ? [{scaling: {1: first.expression, ...steps}}] : [];
+/** The tables of a cantrip that only its text has. A roll of the text has the dice of the first level. */
+function tablesInText (spell) {
+	const growth = cantripGrowth(strings([spell.entries, spell.entriesHigherLevel]));
+	if (!growth) return [];
+	const {steps, second, pick, label} = growth;
+	// "The attack deals extra fire damage when you reach level 5 (1d6)": there are no such dice before.
+	if (label) return [{scaling: steps, label}];
+	return pick(textRolls(spell)).map(({expression}, i) => ({scaling: {1: expression, ...(second && i ? second : steps)}}));
 }
 
 /** The dice of a cantrip for a character level, from the table of the data or from the text. [] when the spell has none. */
 function cantripTables (spell, characterLevel) {
 	const inData = [spell.scalingLevelDice].flat().filter(t => t && typeof t.scaling === "object" && t.scaling);
-	const tables = inData.length ? inData : tableInText(spell);
+	const tables = inData.length ? inData : tablesInText(spell);
 	return tables.map(table => {
 		const steps = Object.keys(table.scaling).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
 		const step = steps.filter(n => n <= Math.max(1, characterLevel)).pop();

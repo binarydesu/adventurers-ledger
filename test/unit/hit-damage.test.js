@@ -107,3 +107,9 @@ for (const ruleset of BOTH) {
 test("extra damage for each level of a slot uses the slots of Pact Magic, or the lowest slot without them", () => {
 	assert.deepEqual(rolls("When you hit, you can expend a spell slot to deal an extra 1d8 force damage to the target, plus another 1d8 per level of the spell slot."), ["2d8 force"]);
 });
+
+for (const ruleset of BOTH) {
+	test(`${ruleset}: a fixed number of extra damage is on the sheet too`, () => {
+		assert.deepEqual(rolls("When you hit a creature with a weapon, the target takes an extra 7 slashing damage.", {ruleset}), ["+7 slashing"]);
+	});
+}

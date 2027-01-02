@@ -17,16 +17,27 @@ const DAMAGE = new RegExp("^(?:the |its |this |all )?(?:spell's |base |total |ov
 	+ "(?: (?:dealt|it deals|the spell deals|of the spell|dealt by (?:the|this) spell|of this spell))?(?<choice> \\(your choice\\))?$");
 const LATER = "initial and (?:the )?(?:later|subsequent|additional|secondary|ongoing|recurring)";
 const ALL_DAMAGE = new RegExp(`^(?:both |all )(?:of )?(?:the )?(?:spell's )?(?:damage(?: rolls?| types?)?|${LATER} damage)$`
-	+ `|^(?:the )?damage \\((?:both )?${LATER}\\)$|^(?:the )?${LATER} damage$`);
+	+ `|^(?:the )?damage \\((?:both )?${LATER}\\)$|^(?:the )?${LATER} damage$|^(?:the )?base damage and (?:the )?maximum damage$`);
+/** "the damage you take and the extra damage your spells deal": clear when the spell has two kinds of damage. */
+const TWO_DAMAGES = /^(?:the )?(?:[a-z]+ )?damage [a-z' ]{3,40} and the (?:[a-z]+ )?damage [a-z' ]{3,40}$/;
+/** "the damage at the start of each of its turns" */
+const DAMAGE_AT_TURN = /^(?:the )?damage (?:dealt |taken )?at the (?:start|end) of [a-z' ]{3,50}$/;
+/** "the damage reduction", "the amount of damage the airbag absorbs" */
+const REDUCTION = /^(?:the )?(?:(?:amount of )?damage reduction|amount of damage [a-z' ]{3,30} absorbs|reduction)$/;
+const DAMAGE_OR_REDUCTION = /^(?:the )?(?:(?:extra|additional) )?damage or (?:the )?reduction in damage$/;
+/** "the aegis's hit points" */
+const POOL = /^(?:the )?[a-z]+'s? hit points$/;
 /** "the damage dealt by the blade": other words are clear when the spell has one damage only. */
 const ANY_DAMAGE = /^(?:the |its )?[a-z' ]{0,40}\bdamage\b[a-z' ]{0,60}$/;
-const OTHER_DAMAGE = /\b(?:reduc|absorb|block|prevent|resist|redirect|negat|you take|radius|size|slam|minion|attacks\b|wound|maximum)/;
+const OTHER_DAMAGE = /\b(?:reduc|absorb|block|prevent|resist|redirect|negat|you take|radius|size|slam|minion|(?:its|their|his|'s|weapon|creature|s') attacks\b|maximum)/;
 const HEALING = /^(?:the )?(?:amount of |additional |extra )*(?:healing(?: done)?|hit points (?:regained|recovered|restored|healed)|(?:number of )?hit points (?:you|it|they|the target|a creature|each creature|creatures) (?:regains?|recovers?))$/;
 const BOTH = /^(?:the |both (?:the )?)?(?:damage and healing|healing and damage|damage and hit points regained|hit points regained (?:or|and) damage dealt)$/;
 
-const TEMPORARY = /^(?:the )?(?:(?:amount|number) of )?temporary hit points(?: (?:gained|granted|you gain|it gains|the target gains))?$/;
+const TEMPORARY = /^(?:the )?(?:(?:amount|number) of )?temporary hit points(?: (?:gained|granted|you gain(?: from this spell)?|it gains|the target gains))?$/;
 
 const MORE = `(?:an? )?(?:additional |extra )?${DICE}(?: (?:extra |additional )?(${TYPE}))?(?: damage)?(?: each)?`;
+/** "the damage you take and the extra damage your spells deal both increase by 1d6" */
+const BOTH_GROW = new RegExp(`(?:^|, )(the damage [^.,:]{3,90}?) both increase by ${MORE}`);
 /** "the fire damage increases by 1d6" */
 const GROWS_BY = new RegExp("(?:^|, (?:and )?| and |: )(both [^.,:]{3,80}?|(?:all )?(?:(?!, | and (?:the|its) [a-z ]{3,40} increases?)[^.:]){3,90}?)"
 	+ ` (?:(?:both|each|also) )?increases? by ${MORE}`, "g");
@@ -36,6 +47,8 @@ const GAINS_MORE = new RegExp(`\\bgains? (?:an (?:additional|extra) ${DICE}|${DI
 const DEALS_MORE = new RegExp("\\b(?:(?:the (?:spell|bolt|attack)|it|you) deals?|(?:each |the |a )?(?:creature|target)s? takes?)"
 	+ ` an (?:additional|extra) ${DICE} (?:(${TYPE}) )?damage\\b`);
 const HEALS_MORE = new RegExp(`\\b(?:regains?|restores?) (?:an (?:additional|extra) ${DICE}|${DICE} additional) hit points\\b`);
+/** "increase the lightning and force damage by 1d8", "You increase the size by 20 feet, and the damage by 2d8" */
+const YOU_INCREASE = new RegExp(`\\bincrease (?:[^.:]{1,90}, and )?(the [^.,:]{3,60}?) by ${MORE}`);
 const EACH_LEVEL = new RegExp("\\b(?:for (?:each|every)|foreach|per) (?:(two|three|2|3) )?(?:spell )?(?:slots?(?: levels?)?|levels?)(?: you use)?"
 	+ " (?:above|beyond|higher than)"
 	+ " (?:level )?(\\d)(?:st|nd|rd|th)?\\b");
@@ -60,9 +73,14 @@ function rollsNamed (words, more) {
 	const isDamage = ({kind, expression, isGrowth}) => kind === "damage" && !isGrowth && !expression.startsWith("d");
 	const isHealing = ({kind}) => kind === "heal";
 	if (HEALING.test(words)) return rolls => rolls.filter(isHealing);
+	if (REDUCTION.test(words)) return rolls => rolls.filter(({isReduction}) => isReduction);
+	if (DAMAGE_OR_REDUCTION.test(words)) return rolls => rolls.filter(roll => isDamage(roll) || roll.isReduction);
+	if (POOL.test(words)) return rolls => rolls.filter(({kind, isPool}) => kind === "other" && isPool);
+	if (DAMAGE_AT_TURN.test(words)) return rolls => rolls.filter(roll => isDamage(roll) && roll.isLater);
+	if (TWO_DAMAGES.test(words)) return rolls => (rolls.filter(isDamage).length === 2 ? rolls.filter(isDamage) : []);
 	if (BOTH.test(words)) return rolls => [...rolls.filter(isDamage), ...rolls.filter(isHealing)];
 	if (ALL_DAMAGE.test(words)) return rolls => rolls.filter(isDamage);
-	if (TEMPORARY.test(words)) return rolls => rolls.filter(({isTemporary}) => isTemporary);
+	if (TEMPORARY.test(words)) return rolls => rolls.filter(({kind}) => kind === "temporary");
 	const found = DAMAGE.exec(words)?.groups;
 	if (!found || !(/damage/.test(words) || found.types)) {
 		if (!ANY_DAMAGE.test(words) || OTHER_DAMAGE.test(words)) return null;
@@ -72,10 +90,16 @@ function rollsNamed (words, more) {
 	return rolls => {
 		const all = rolls.filter(roll => isDamage(roll) && (!types || types.includes(roll.type)) && (!found.extra || roll.isExtra));
 		if (found.first) return all.slice(0, 1);
+		// "The damage" of a spell that only heals is a slip of the book.
+		if (!all.length && !types && !found.extra && !rolls.some(isDamage)) return rolls.filter(isHealing).length === 1 ? rolls.filter(isHealing) : [];
 		if (types || all.length < 2) return all;
 		// "The damage" of a spell with more than one damage is clear only when one of them has such a die.
 		const alike = all.filter(({expression}) => facesOf(expression) === facesOf(more));
-		return new Set(alike.map(({expression, type}) => `${expression} ${type}`)).size === 1 ? alike : [];
+		if (new Set(alike.map(({expression, type}) => `${expression} ${type}`)).size === 1) return alike;
+		// The player picks one of the effects in a list, so the damage of each one grows. The damage outside of the list is the main one.
+		const main = alike.filter(({isOption}) => !isOption);
+		if (!main.length) return alike;
+		return main.length === 1 ? main : [];
 	};
 }
 
@@ -98,10 +122,14 @@ function rulesOfLine (line) {
 	if (each) {
 		const levels = levelsOf(each);
 		const rules = [...line.matchAll(GROWS_BY)].map(([, words, more, type]) => {
-			const subject = words.replace(/^.*\b(?:or higher|slot),? /, "");
+			const subject = words.replace(/^.*\b(?:or higher|slot),? /, "").replace(/^(the damage) and (?:the )?(?:radius|range|size|area)\b.*$/, "$1");
 			const named = type && /\bdamage$/.test(subject) && !new RegExp(TYPE).test(subject) ? subject.replace(/damage$/, `${type} damage`) : subject;
 			return {levels, more: full(more), pick: rollsNamed(named, more), either: /\(your choice\)/.test(words)};
 		});
+		const [, two, byBoth] = BOTH_GROW.exec(line) || [];
+		if (byBoth && TWO_DAMAGES.test(two)) return [{levels, more: full(byBoth), pick: rollsNamed(two, byBoth)}];
+		const [, grows, by] = YOU_INCREASE.exec(line) || [];
+		if (by) rules.push({levels, more: full(by), pick: rollsNamed(grows, by)});
 		const deals = DEALS_MORE.exec(line);
 		if (deals) rules.push({levels, more: full(deals[1]), pick: rollsNamed(`the ${deals[2] ? `${deals[2]} ` : ""}damage`, deals[1])});
 		const [, heals, healsToo] = HEALS_MORE.exec(line) || [];
@@ -128,14 +156,35 @@ export function growthInText (texts) {
 
 // ---------- Cantrips ----------
 
-const STEP = new RegExp(`\\b(?:(\\d{1,2})(?:st|nd|rd|th) level|(?<=\\blevels? (?:[^.]{0,40} )?)(\\d{1,2})) \\(${DICE}\\)`, "g");
-const OF_CANTRIP = /^(?:(?:at higher levels[:.]? )?)(?:the|this|its) (?:spell's |extra |base )*(?:damage|healing)\b[^.]* increases? by\b/;
+const STEP = new RegExp(`\\b(?:(\\d{1,2})(?:st|nd|rd|th) level|(?<=\\blevels? (?:[^.]{0,40} )?)(\\d{1,2})) \\(${DICE}(?:, ${DICE})?(?: each)?\\)`, "g");
+const OF_CANTRIP = /^(?:(?:at higher levels[:.]? )?)((?:the|this|its|both) (?:(?! increases? )[^.,:]){3,70}?)(?: each)? increases?(?: by\b| when you reach)/;
+/** "the attack deals extra fire damage when you reach levels 5 (1d6)" */
+const EXTRA_LATER = new RegExp(`\\bdeals (?:an )?extra ((?:${TYPE} )?damage) when you reach\\b`);
 
-/** The dice of a cantrip for the levels of a character: "The damage increases by 1d6 when you reach 5th level (2d6), ...". */
+/**
+ * The dice of a cantrip for the levels of a character: "The damage increases by 1d6 when you reach 5th level (2d6), ...".
+ * {steps, second?, pick}, and `second` has the dice of the second roll: "(2d8, 2d4)". `pick` gives the
+ * rolls that grow. {steps, label} for damage that only starts at a later level.
+ */
 export function cantripGrowth (texts) {
 	for (const line of texts.flatMap(text => sentences(text)).map(plain)) {
-		const steps = [...line.matchAll(STEP)].map(([, ordinal, number, dice]) => [Number(ordinal || number), full(dice)]);
-		if (steps.length > 1 && OF_CANTRIP.test(line)) return Object.fromEntries(steps);
+		const found = [...line.matchAll(STEP)].map(([, ordinal, number, ...dice]) => [Number(ordinal || number), dice.filter(Boolean).map(full)]);
+		if (found.length < 2) continue;
+		const stepsOf = n => Object.fromEntries(found.map(([level, dice]) => [level, dice[n]]));
+		const steps = stepsOf(0);
+		if (found.every(([, dice]) => dice.length === 2)) return {steps, second: stepsOf(1), pick: rolls => cantripRolls("both", rolls)};
+		const [, later] = EXTRA_LATER.exec(line) || [];
+		if (later) return {steps, label: `extra ${later}`};
+		const [, words] = OF_CANTRIP.exec(line) || [];
+		if (words) return {steps, pick: rolls => cantripRolls(words, rolls)};
 	}
 	return null;
+}
+
+/** The rolls of a cantrip that grow. "Both" are all of them, other words mean the first one. */
+function cantripRolls (words, rolls) {
+	const ofKind = kind => rolls.filter(roll => roll.kind === kind);
+	if (/\btemporary hit points\b/.test(words)) return ofKind("temporary").slice(0, 1);
+	if (/^both\b/.test(words)) return ofKind("damage");
+	return /\b(?:damage|healing)\b/.test(words) ? rolls.filter(({kind}) => kind === "damage" || kind === "heal").slice(0, 1) : [];
 }

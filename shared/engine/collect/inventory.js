@@ -5,6 +5,7 @@ import {sentenceReader} from "../feature-text.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
 import {withLastingBonuses} from "../item-limits.js";
 import {itemValues, ownCriticalRanges} from "../item-values.js";
+import {itemSpellsInText} from "../text-spells.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {itemSpellNumbers, parseAttachedSpells} from "../spell-list.js";
 import {lc, stripTags} from "../../util.js";
@@ -45,6 +46,9 @@ function defensesOf (item) {
 	return found.map(({kind, value, isField}) => ({kind, value, isField: Boolean(isField), from: itemLabel(item)}));
 }
 
+/** A row with the spells of its item: a field of the data has them, or only the text. */
+const withSpells = row => ({...row, attached: row.item.attachedSpells || itemSpellsInText(row.item.entries)});
+
 /** An item with the score that only its text sets: "your Strength is 20". */
 function withScore (item) {
 	const rule = itemValues(item).rules.find(({score}) => score);
@@ -65,11 +69,11 @@ export function readInventory (rules, notes) {
 		rows,
 		active: inUse.map(row => withScore(row.item)),
 		attunedCount: rows.filter(({entry, item}) => entry.attuned && item.reqAttune).length,
-		spells: inUse.filter(({item}) => item.attachedSpells).map(({entry, item}) => ({
+		spells: inUse.map(withSpells).filter(({attached}) => attached).map(({entry, item, attached}) => ({
 			item: itemLabel(item),
 			entryId: entry.id,
 			numbers: itemSpellNumbers(item.entries),
-			...parseAttachedSpells(item.attachedSpells),
+			...parseAttachedSpells(attached),
 		})),
 		defenses: inUse.flatMap(({item}) => defensesOf(item).filter(one => isLasting(one, item, notes)).map(({kind, value, from}) => ({kind, value, from}))),
 	};

@@ -28,6 +28,8 @@ const THINGS = [
 		([, names]) => abilitiesIn(names).flatMap(ability => [`check.${ability}`, `save.${ability}`]),
 	],
 	[new RegExp(`^(?:all |any |your |an? )?(${IN_SKILLS}(?:${JOIN}${IN_SKILLS})*) checks?$`), ([, names]) => skillsIn(names)],
+	// "Intimidation checks", without the ability
+	[new RegExp(`^(?:all |any |your |an? )?((?:${SKILL_NAMES})(?:${JOIN}(?:${SKILL_NAMES}))*) checks?$`), ([, names]) => skillsIn(names)],
 	[/^(?:your |all )?initiative(?: (?:rolls?|checks?))?$/, () => ["initiative"]],
 	[/^(?:all |any |an |your )?attack rolls?$/, () => ["attack", "spellAttack"]],
 	[/^(?:a |any )?d20 tests?$/, () => ["attack", "spellAttack", "check", "save"]],
@@ -71,12 +73,15 @@ const toRule = sentence => sentence.replace(/\.$/, "").replace(GRANTED, "you hav
 /** ", and you have resistance to poison damage" is no part of the condition. */
 const NEXT_RULE = /,? and (?:you (?:have|are|gain|can|take)|take |they have|magic can't|spell attack|creatures? have|the [^,]{3,40} glow)\b.*$/i;
 
+/** "advantage on Intimidation checks and resistance to radiant damage": another reader knows the second part. */
+const AND_DEFENSE = /(?<=\b(?:checks?|throws?|rolls?)),? and (?:resistance|immunity) to .*$/i;
+
 /**
  * What has advantage or disadvantage: {mode, targets, condition}, or null. `targets` are the ones of an effect, and also "check.str" for the
  * checks with one ability and "deathSave". `condition` has the words of the text, or null for each such roll.
  */
 export function advantageOf (sentence) {
-	const [, word, text] = GIVES.exec(toRule(sentence)) || [];
+	const [, word, text] = GIVES.exec(toRule(sentence).replace(AND_DEFENSE, "")) || [];
 	if (!text) return null;
 	const mode = lc(word);
 	const words = lc(text);

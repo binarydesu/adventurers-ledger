@@ -77,11 +77,11 @@ function doneText (t, c) {
 	return t(`cast.done.${c.kind}`, {level: spellLevelLabel(c.level), name: c.name, count: c.count});
 }
 
-/** "Fire damage 8d6", "Healing 2d8+3" or "Roll 1d4". */
+/** "Fire damage 8d6", "Healing 2d8+3", "Temporary hit points 2d6" or "Roll 1d4". */
 export function rollName (t, r) {
 	if (r.label) return r.label;
 	if (r.kind === "damage") return r.type ? t("cast.damageOf", {type: displayName(r.type)}) : t("cast.damage");
-	return t(r.kind === "heal" ? "cast.heal" : "cast.other");
+	return t({heal: "cast.heal", temporary: "cast.temporary"}[r.kind] || "cast.other");
 }
 
 /**

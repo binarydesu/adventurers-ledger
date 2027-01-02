@@ -1,7 +1,7 @@
 // The spells that a feature gives only in its text. All texts are invented, and the spells are the ones of the fixtures.
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {spellAbilityInText, spellPicksInText, spellsInText} from "../../shared/engine/text-spells.js";
+import {itemSpellsInText, spellAbilityInText, spellPicksInText, spellsInText} from "../../shared/engine/text-spells.js";
 import {grantUsage} from "../../shared/engine/spell-list.js";
 import {fixtureData, runKeeper} from "../helpers/keeper.mjs";
 
@@ -162,4 +162,11 @@ both("the table of a text gives the spells of a subclass that has them in no fie
 	const plain = {...table, rows: [["3rd", `${first} (loud), ${second}`]]};
 	const {sheet} = runKeeper({ruleset, sub: [["You always have the listed spells prepared.", plain]]});
 	assert.deepEqual(sheet.spellcasting.other.map(({name}) => name), [first, second]);
+});
+
+test("an item gives the spells that its text has at will", () => {
+	assert.deepEqual(itemSpellsInText(["While wearing the mask, you can cast the {@spell fog} spell at will."]), {will: ["fog"]});
+	assert.deepEqual(itemSpellsInText(["While attuned to the staff, you know the {@spell glow|TST} cantrip."]), {will: ["glow|tst"]});
+	assert.deepEqual(itemSpellsInText(["You can cast {@spell fog} at will as a 3rd-level spell."]), {will: ["fog#3"]});
+	assert.equal(itemSpellsInText(["You can cast {@spell fog} once without expending a spell slot."]), null);
 });

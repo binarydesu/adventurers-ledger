@@ -25,6 +25,13 @@ const WORDS = [
 	[/^you (?:can )?add a bonus to (?=[^.]*\bequal to\b)/i, "you gain a bonus to "],
 	[/ \(rounded (?:down|up)\)$/i, ""],
 	[/\ban additional (?=\+\d)/gi, "a "],
+	[/\byou receive (?=an? \+\d)/gi, "you gain "],
+	[/ \(see [^)]{3,80}\)/gi, ""],
+	// What stands behind a value and says nothing about it
+	[/(?<=\bspeed\b[^.]*),? and (?:you )?can hover(?=\.?$)/i, ""],
+	[/,? and (?:you )?can hold your breath\b[^.]*$/i, ""],
+	[/,? and give off an? [^.,]{3,40}$/i, ""],
+	[/\bresistance to falling damage\b/gi, "resistance to damage from falling"],
 	// Bonuses, and the numbers in them
 	[/^you (?:gain|have) \+(\d+) (?:(?:bonus )?to )?(?=(?:your |all |the )?[a-z ]*\b(?:ac|armor class|initiative|saving throws|checks)\b)/i, "you gain a +$1 bonus to "],
 	[/^you (gain|have) a \+(\d+) bonus to (?:your )?speed$/i, "your speed increases by $2 feet"],
@@ -66,6 +73,7 @@ const WORDS = [
 	[new RegExp(`\\b${SENSE} and telepathy (?=out to \\d)`, "gi"), "$1 "],
 	[/, as you are able to\b.*$/i, ""],
 	[new RegExp(`(\\bproficiency (?:in|with) [^,.]{3,60}) and (?=${SENSE} (?:out to|with))`, "gi"), "$1, and you have "],
+	[new RegExp(`\\b${SENSE} \\((out to [^)]{5,40})\\)`, "gi"), "$1 $2"],
 	// Senses. All their forms become "darkvision out to 60 feet".
 	[new RegExp(`\\ban? (?=${SENSE}\\b)`, "gi"), ""],
 	[/(?<=\d)[- ]foot[- ]radius\b/gi, " feet"],

@@ -2,6 +2,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {runKeeper} from "../helpers/keeper.mjs";
+import {spellRolls} from "../../shared/engine/casting.js";
+import {spellValues} from "../../shared/engine/spell-values.js";
 
 const TEXT = "You regain all expended moss dice when you finish a long rest. You have resistance to fire damage while you glow.";
 const AFTER = {type: "entries", name: "Glow", entries: ["You glow."]};
@@ -44,3 +46,15 @@ for (const ruleset of ["2014", "2024"]) {
 		}
 	});
 }
+
+test("a spell whose entries have a wrong form has no dice and no effect, and nothing stops", () => {
+	for (const [name, entry] of Object.entries(BROKEN)) {
+		for (const entries of [[entry, AFTER].flat(), entry]) {
+			for (const level of [0, 3]) {
+				const spell = {name: "Moss", source: "HB", level, damageInflict: ["fire"], duration: [{type: "special"}], entries, entriesHigherLevel: entries};
+				assert.deepEqual(spellRolls(spell, {slotLevel: 9, characterLevel: 17}).rolls, [], name);
+				assert.doesNotThrow(() => spellValues(spell), name);
+			}
+		}
+	}
+});

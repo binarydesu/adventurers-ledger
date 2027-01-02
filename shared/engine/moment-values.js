@@ -36,6 +36,7 @@ const FORMS = [
 	["rolls", `\\byou (?:can )?make (?<value>(?:all|any|this|that|the|your|each|an?)\\b[^,.]{3,80} with advantage\\b.*)`],
 	["rolls", "\\bconferring (?<value>advantage on .{5,})"],
 	["resist", `${WITH_MORE} (?<value>resistance to .+)`],
+	["resist", `${YOU}(?:have|gain) (?<value>resistance to one of the following damage types of your choice: .+)`],
 	["rolls", "\\byou can (?<value>reroll one of the (?:dice|d20s)\\b.*)"],
 	["rolls", `${BY_ACTION} (?<value>advantage\\b.{5,})`],
 	["resist", `${BY_ACTION} (?<value>resistance to .+)`],
@@ -88,6 +89,7 @@ const FORMS = [
 	["proficiency", "\\byou (?:also |can )?(?:know|learn|speak) (?<value>all languages\\b.*)"],
 	["initiative", `${HAVE} (?<value>an? (?:\\+\\d+|\\d*d\\d+) bonus to (?:your )?initiative\\b.*)`],
 	["initiative", "\\bwhen you roll initiative, .{0,60}?\\b(?<value>(?:add|subtract) (?:or subtract )?your [a-z ]{3,40} (?:from|to) the (?:total )?roll)"],
+	["initiative", "^you (?<value>double your bonus to initiative)$"],
 	["hp", "\\b(?<value>your hit points? maximum and current hit points (?:each )?increases? by .+)"],
 	["hp", "\\b(?<value>your hit points? maximum (?:also )?(?:increases|is increased) by .+)"],
 	["reach", "\\b(?<value>your reach (?:(?:for|with) [a-z ]{3,40} )?(?:also )?(?:increases|is increased) by .+)"],
@@ -102,7 +104,7 @@ const SAYS_ITSELF = {
 	rolls: SAYS_WHEN, critical: /\b(?:against|with|during)\b/i, immune: /\b(?:any|that would|effects of|[a-z]+-blindness)\b/i,
 	speed: /\bscore\b/i, proficiency: /^all languages\b|^expertise in .+ checks when\b/i,
 	save: /\b(?:death|against)\b/i, damage: /\b(?:with|using)\b/i, attack: /\binstead of\b|\bproficiency bonus\b/i,
-	sense: /^truesight$/i, resist: /\bdealt by\b/i,
+	sense: /^truesight$/i, initiative: /^double\b/i, resist: /\bdealt by\b|\bone of the following\b/i,
 	check: /\bbonus to [a-z]+ checks\b/i,
 };
 /** "Your flying speed increases by 10 feet" gives nothing to a character without one. */

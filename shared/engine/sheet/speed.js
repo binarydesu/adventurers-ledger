@@ -81,7 +81,7 @@ function walkingParts (facts, items) {
 
 /** Another speed with what items add to it. null when nothing gives it. */
 function speedWithItems (kind, {baseSpeed, textSpeeds}, items, walk) {
-	const all = textSpeeds.filter(s => s.mode === kind);
+	const all = textSpeeds.filter(s => s.mode === kind && !s.like);
 	const isKnown = baseSpeed[kind] || all.some(({isRaise}) => !isRaise) || items.fixed(kind).value || items.isAsWalk(kind);
 	const texts = isKnown ? all : [];
 	const own = Math.max(dataNumber(baseSpeed[kind]), items.fixed(kind).value, ...texts.map(s => s.feet || 0));
@@ -95,7 +95,7 @@ function speedWithItems (kind, {baseSpeed, textSpeeds}, items, walk) {
 /** Adds feet to the other speeds. `walk` has them already, and so has a speed that is as fast as walking. */
 function withMore (speeds, {baseSpeed, textSpeeds}, more) {
 	if (!more) return speeds;
-	const isAsWalk = kind => baseSpeed[kind] === "walk" || textSpeeds.some(s => s.mode === kind && s.feet === null);
+	const isAsWalk = kind => baseSpeed[kind] === "walk" || textSpeeds.some(s => s.mode === kind && s.feet === null && !s.like);
 	const add = ([kind, feet]) => [kind, kind === "walk" || (isAsWalk(kind) && feet === speeds.walk) ? feet : Math.max(0, feet + more)];
 	return Object.fromEntries(Object.entries(speeds).map(add));
 }
@@ -123,7 +123,7 @@ function wholeSpeeds (facts) {
 	for (const [kind, value] of Object.entries(baseSpeed)) out[kind] = value === "walk" ? walk : value;
 	out.walk = walk;
 	// The text of a class feature: the higher speed counts.
-	for (const {mode, feet, times = 1, isRaise} of raisesLast(textSpeeds)) {
+	for (const {mode, feet, times = 1, isRaise} of raisesLast(textSpeeds.filter(({like}) => !like))) {
 		if (isRaise && !out[mode]) continue;
 		out[mode] = Math.max(dataNumber(out[mode]), feet ?? Math.floor(walk * times));
 	}
@@ -133,6 +133,7 @@ function wholeSpeeds (facts) {
 			if (value !== null) out[kind] = Math.max(value, dataNumber(out[kind]));
 		}
 	}
+	for (const {mode, like} of textSpeeds) if (like && out[like]) out[mode] = Math.max(dataNumber(out[mode]), out[like]);
 	const changed = effects.map(({rule, named: {name}}) => ({name, times: rule.speedTimes || 1}));
 	const faster = changed.reduce((best, one) => (one.times > best.times ? one : best), {name: null, times: 1});
 	const slower = changed.reduce((worst, one) => (one.times < worst.times ? one : worst), {name: null, times: 1});

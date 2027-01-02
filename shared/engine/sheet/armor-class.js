@@ -37,9 +37,13 @@ function wornGear ({inventory, prof, ruleset}) {
 function wornArmorValue ({item, active}, {mod, effects}) {
 	const caps = effects.map(e => e.rule.mediumArmorDexCap).filter(Boolean);
 	const type = itemTypeCode(item);
+	// The data has the most that the armor itself allows. null: "you can apply your full Dexterity modifier".
+	const own = item.dexterityMax === null ? Infinity : Number(item.dexterityMax) || 0;
+	// A variant such as "the maximum increases by 1" is for medium armor. Only some light armor of a partner book has a maximum.
+	const isLightWithMax = own > 0 && !item._variantKey;
 	let dex = 0;
-	if (type === "LA") dex = mod.dex;
-	if (type === "MA") dex = Math.min(mod.dex, Math.max(MEDIUM_DEX, ...caps));
+	if (type === "LA") dex = isLightWithMax ? Math.min(mod.dex, own) : mod.dex;
+	if (type === "MA") dex = Math.min(mod.dex, Math.max(own || MEDIUM_DEX, ...caps));
 	return (Number(item.ac) || 10) + (active ? itemBonus(item, "bonusAc") : 0) + dex;
 }
 

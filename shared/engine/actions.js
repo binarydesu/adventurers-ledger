@@ -23,15 +23,17 @@ const GRANTS = [
 	["action", [
 		/\bas an? (?:an )?action\b/g,
 		/\bas a (?:magic|utilize|study|search|influence) action\b/g,
-		/\b(?:use|spend|expend|take) (?:an|your) action (?:while [^.,]{3,40} )?(?:to|and)\b/g,
+		/\b(?:use|spend|expend|take) (?:an|your) action (?:while [^.,]{3,40} )?(?:to|and|expend)\b/g,
 		/\b(?:use|take) (?:a|the) (?:magic|utilize) action\b/g,
 		/\busing (?:an|your) action\b/g,
 		/\bas your action\b/g,
 		// "This requires your action", but not "a task that normally requires your action"
 		/(?<!\b(?:longer|normally|neither|that|which) )\brequires (?:your|you to (?:use|take) (?:an|your)) action\b/g,
 		// "If you take a Magic action to throw the figurine, it becomes", "When you wind its crank as a Magic action, a tune plays"
-		/\bif you take a magic action to\b/g,
+		/\bif you (?:take|use) a magic action to\b/g,
 		/\bwhen you [a-z]+ (?:its|the) [a-z]+ as a (?:magic )?action, (?!you\b)/g,
+		// "When you eat this sweet as a Magic action, you have", "When you blow this horn as an action, choose"
+		/\bwhen you (?:eat|drink|blow|consume) (?:this|the) [a-z ]{2,40} as an? (?:magic )?action, /g,
 		/\b(?:use|take) an action or a bonus action (?:to|and)\b/g,
 		// "While holding the object, a creature can take a Magic action": the owner of the feature can do it too
 		/\bwhile holding (?:the|this|that) (?:object|item)[^.,]{0,40}, a creature can (?:take|use) (?:an|a|its) (?:magic )?action\b/g,

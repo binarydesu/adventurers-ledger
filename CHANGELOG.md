@@ -25,6 +25,9 @@
 - Sheet: if an option changes after a rest, its switch is on the sheet, and "Notes for rolls and values" shows the values of the option that is on.
 - Sheet: the bonus of Magician and Thaumaturge to checks with two skills is now in both skills. Uses that depend on the ability that a feat increases have a counter. Potent Dragonmark has its slot and prepares the spells of the mark.
 - Sheet: more wordings of partner content count, such as one more Hit Die, a sense that grows, a skill that becomes Expertise, a pick between a skill and an instrument, and senses that only the text of a species has.
+- Spells: more spells of partner content and homebrew show the right dice after a cast with a higher slot, also if only the words of the text say what grows. Cantrips with two damages, dice without a tag, less damage and the hit points of a magic shield count too. Temporary hit points have a name of their own in the row and in the dialog "Cast".
+- Spells: more spells of partner content have a ready-made effect, for example Dark Sacrament, Steal Immortality, Magecraft and Inequality. An effect also counts if only the text says how long it lasts.
+- Sheet: more items of partner content count. Their counters know more wordings, spells that an item has at will only in its text are in the tab "Spells", and a bonus to a list such as "AC and Constitution saving throws" counts for each part. A fixed number of extra damage, such as the one of Vicious Weapon, stands below the attacks.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".
@@ -184,6 +187,9 @@
 
 **Fixed**
 
+- Sheet: an armor that allows the full Dexterity modifier, such as Serpent Scale Armor, now has it. The armor class was too low before.
+- Sheet: a spell whose damage is "equal to" some dice now shows its type, for example Spiritual Weapon.
+- Sheet: the sentence "you know the direction and distance" no longer adds a language.
 - Sheet: a bonus that an item gives only for a time, against some attacks or for one saving throw no longer counts all the time. Examples are the armor class of the Arrow-Catching Shield, the saving throws of the Ioun Stone of Vitality and the flying speed of the Winged Boots (2024). The bonus is now a note with its condition.
 - Sheet: every item whose bonus to the armor class needs no armor, or no shield, now looks at what the character wears. Before, only the Bracers of Defense did.
 - Spells: a pick from a list with a filter that the app did not know, such as a subschool of homebrew or a class with the short name of its book, offered all spells. It now offers only the spells of the list.

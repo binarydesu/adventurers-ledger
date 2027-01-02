@@ -74,6 +74,9 @@ const HIT_POINTS_OF_LEVEL = new RegExp("^your hit points? maximum increases by a
 const HIT_POINTS_OF_ITEM = /^your hit points? maximum increases by (?:an amount equal to (\d+) (?:\+|plus) your level|(\d+) for each level you have attained)$/i;
 /** "You gain a Hit Die, a d6, and your hit points maximum increases by 1d6 (or 4) + your Constitution modifier": the average counts. */
 const HIT_DIE = /^you gain an? (?:extra |additional )?hit (?:point )?die, an? d(\d+)$/i;
+/** "You have a Swim Speed equal to any Fly Speed you have." */
+const LIKE_OTHER_SPEED = /^you (?:have|gain) an? (climb|swim|fly|burrow)(?:ing|ming)? speed equal to (?:any|your) (climb|swim|fly|burrow)(?:ing|ming)? speed(?: you have)?$/i;
+const HIT_POINTS_AND_CON = /^your hit points? maximum increases by (\d+) (?:\+|plus) your constitution modifier$/i;
 const HIT_POINTS_OF_DIE = /^your hit points? maximum increases by 1d\d+ \(or (\d+)\) (?:\+|plus) your constitution modifier$/i;
 /** "Your Blindsight is increased to 90 feet" */
 const SENSE_BECOMES = /^your (darkvision|blindsight|tremorsense|truesight)(?: range)? (?:is increased|increases) to (\d+) feet$/i;
@@ -186,6 +189,10 @@ const VALUES = [
 		for (const mode of [first, second, third].filter(Boolean)) out.speeds.push({mode: lc(mode), feet: Number(feet) || null, ...times});
 		return true;
 	}],
+	[LIKE_OTHER_SPEED, (m, out) => {
+		out.speeds.push({mode: lc(m[1]), feet: null, like: lc(m[2])});
+		return true;
+	}],
 	[FASTER, (m, out) => {
 		out.speeds.push({mode: lc(m[1]), feet: Number(m[2]), isRaise: true});
 		return true;
@@ -202,6 +209,10 @@ const VALUES = [
 	[HIT_POINTS_OF_LEVEL, (m, out) => addHitPoints(out, {more: m[1] ? 2 : 1, className: m[2]})],
 	[HIT_DIE, (m, out) => {
 		out.rules.push({hitDie: Number(m[1])});
+		return true;
+	}],
+	[HIT_POINTS_AND_CON, (m, out) => {
+		out.rules.push({hpFlat: Number(m[1]), hpOfLevels: 1});
 		return true;
 	}],
 	[HIT_POINTS_OF_DIE, (m, out) => {

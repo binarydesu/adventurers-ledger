@@ -74,3 +74,18 @@ both("a bonus for some checks is a note, and one for all of them is in the value
 	assert.equal(always.rollNotes, undefined);
 	assert.deepEqual(always.skills["sleight of hand"].parts.at(-1), {name: "Thief Gloves", value: 5});
 });
+
+both("the data has the most that Dexterity gives to an armor", ruleset => {
+	const acOf = (type, dexterityMax) => sheetOf(ruleset, {
+		items: [{name: "Moss Mail", type, armor: true, ac: 14, ...(dexterityMax === undefined ? {} : {dexterityMax})}],
+		char: {abilities: {method: "manual", base: {str: 10, dex: 18, con: 10, int: 10, wis: 10, cha: 10}}},
+	}).ac.value;
+	assert.deepEqual([undefined, null, 3].map(max => acOf("MA", max)), [16, 18, 17]);
+	assert.deepEqual([undefined, 2].map(max => acOf("LA", max)), [18, 16]);
+	assert.equal(acOf("HA", null), 14);
+});
+
+both("a speed equal to another speed follows it", ruleset => {
+	const speed = text => sheetOf(ruleset, {items: [{entries: [text]}], species: {speed: {walk: 30, fly: 50}}}).speed;
+	assert.equal(speed("While you wear this cloak, you have a swimming speed equal to your flying speed.").swim, 50);
+});
