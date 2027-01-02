@@ -224,7 +224,8 @@ function linesIn (node, around = [], depth = 0) {
 		const inner = entry.entries ?? entry.items ?? entry.entry;
 		// The points of a list do not depend on each other. Only a sentence that opens the list counts for them.
 		const opens = entry.type === "list" || OPENS.test(before[0] || "") ? before : [];
-		if (entry.type === "list") for (const item of inner || []) list.push(...linesIn(item?.entries ?? item?.entry ?? item, opens, depth + 1));
+		const points = entry.type === "list" && Array.isArray(inner) ? inner : [];
+		if (entry.type === "list") for (const item of points) list.push(...linesIn(item?.entries ?? item?.entry ?? item, opens, depth + 1));
 		else if (inner) list.push(...linesIn(inner, opens, depth + 1));
 	}
 	return list;

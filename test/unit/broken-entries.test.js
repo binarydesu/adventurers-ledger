@@ -1,0 +1,29 @@
+// Homebrew can have entries in a wrong form. A reader of the texts may find nothing in them, but the sheet must still come.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {runKeeper} from "../helpers/keeper.mjs";
+
+const TEXT = "You regain all expended moss dice when you finish a long rest. You have resistance to fire damage while you glow.";
+const AFTER = {type: "entries", name: "Glow", entries: ["You glow."]};
+const BROKEN = {
+	"a table without labels": {type: "table", colLabels: null, rows: [["1", "2"]]},
+	"a table without rows": {type: "table", colLabels: ["Level", "Moss Dice"], rows: null},
+	"a table with a text in place of rows": {type: "table", colLabels: ["Level", "Moss Dice"], rows: "1"},
+	"a row that is none": {type: "table", colLabels: ["Level", "Moss Dice"], rows: [null, "1", {}]},
+	"a list with an object in place of items": {type: "list", items: {}},
+	"a list with a number in place of items": {type: "list", items: 5},
+	"a list without items": {type: "list"},
+	"a block with a number in place of entries": {type: "entries", name: "Moss", entries: 7},
+	"a block with a number as its name": {type: "entries", name: 7, entries: ["You glow."]},
+	"a tag without its end": "You can cast {@spell fog|tst|it without expending a spell slot.",
+	nothing: null,
+};
+
+for (const ruleset of ["2014", "2024"]) {
+	for (const [name, entry] of Object.entries(BROKEN)) {
+		test(`the sheet comes with ${name} (${ruleset})`, () => {
+			const {sheet} = runKeeper({ruleset, features: [{name: "Moss", entries: [TEXT, entry, AFTER]}]});
+			assert.ok(sheet.hp.max > 0);
+		});
+	}
+}

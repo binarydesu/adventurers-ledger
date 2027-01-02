@@ -19,7 +19,8 @@ function tablesIn (node, out = [], depth = 0) {
 }
 
 /** The numbers of a pool in a table as [[level, count]], or null for a table about something else. */
-function stepsOf ({caption, colLabels = [], rows = []}, label) {
+function stepsOf ({caption, colLabels, rows}, label) {
+	if (!Array.isArray(colLabels) || !Array.isArray(rows)) return null;
 	const heads = colLabels.map(plain);
 	const isAbout = plain(caption).includes(label);
 	const at = heads.findIndex((head, i) => i && (head === label || (isAbout && COUNT.test(head))));

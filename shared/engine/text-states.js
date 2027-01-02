@@ -224,7 +224,7 @@ class Reader {
 			}
 			if (!entry || typeof entry !== "object" || NOT_ABOUT_FEATURE.includes(entry.type)) continue;
 			const ref = refOf(entry);
-			const hasNoNames = entry.type === "list" && (entry.items || []).every(item => typeof asBlock(item) === "string");
+			const hasNoNames = entry.type === "list" && (Array.isArray(entry.items) ? entry.items : []).every(item => typeof asBlock(item) === "string");
 			// Only one of the options counts, so the sheet does not mix them. Of several ones, nobody knows how many.
 			const isOneOf = hasNoNames && at.isOne && Boolean(at.time || at.rests);
 			if ((at.isSome || at.isOne) && hasNoNames && !isOneOf) continue;
