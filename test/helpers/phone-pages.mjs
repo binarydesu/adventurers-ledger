@@ -245,7 +245,7 @@ export const DIALOGS = {
 	"SourcePicker.jsx party.sources 2": "sources dialog",
 	"SplitDialog.jsx stack.splitTitle": "split a stack",
 	"SpellScroll.jsx scroll.copyTitle": "copy a scroll into the spellbook",
-	"SpellScroll.jsx scroll.pickTitle": "scroll, choose the spell",
+	"SpellScroll.jsx scroll.pickTitleHolder": "scroll, choose the spell",
 	"SpellsTab.jsx bookTitle(book, t)": "spellbook",
 	"Treasury.jsx treasury.split": "split the coins",
 	"InitDialogs.jsx init.clear": "the end of a fight",
