@@ -15,6 +15,9 @@ const USES = /\buse your ([a-z][a-z' -]{3,40}?)(?= feature| to |[,.;(]|$)/;
 /** The words of a sentence that pays for something else: a use that comes back, a hit, or what the character can do later. */
 const PAYS_FOR_OTHER = /\b(?:unless|restore|again|regain|creature|you hit|the roll)\b|^(?:while|when(?:ever)?|if|once|each time|additionally|in addition)\b/;
 
+/** "Whenever you assume your Martial Form, you can expend an additional 3 Focus Points to gain": the state of this feature costs them. */
+const FOR_MORE = /^when(?:ever)? you [^,.]{3,60}, you can (?:expend|spend) (?:an additional|another) (?=[a-z0-9]+ [a-z ]{3,30}? to gain\b)/;
+
 const numberOf = word => WORDS.get(word) ?? Number(word);
 /** The two rules have two names for the points of the monk, and a subclass of one can be with the class of the other. */
 const OTHER_NAMES = new Map([["ki point", "focus points"], ["ki points", "focus points"], ["focus point", "ki points"], ["focus points", "ki points"]]);
@@ -25,7 +28,8 @@ const nameOf = words => words.replace(/\bdie$/, "dice");
 const ofFeatures = (resources, name) => countersNamed(resources, name).filter(({origin}) => !origin?.spell);
 
 /** What a sentence takes from the counters: {counter, count}, or null. */
-function costOf (sentence, resources) {
+function costOf (written, resources) {
+	const sentence = written.replace(FOR_MORE, "you can expend ");
 	if (PAYS_FOR_OTHER.test(sentence)) return null;
 	const [, count = "one", spent] = SPENDS.exec(sentence) || [];
 	const name = spent || USES.exec(sentence)?.[1];

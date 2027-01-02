@@ -29,6 +29,11 @@ const FORMS = [
 	["language", `${SEES}(?<value>understand the literal meaning of any [^.]{4,120})`],
 	["language", `${SEES}(?:also )?(?<value>(?:read all writing,? and )?${KNOWS_TONGUES}(?:all|any|every)(?: [a-z]+)? languages?\\b[^.]{0,80})`],
 	["language", "\\byou (?:have|gain) (?<value>telepathy (?:with|within|out to) [^.]{4,120})"],
+	["language", "\\bgrants you (?<value>telepathy (?:for as long as|while|with|within|out to) [^.]{4,120})"],
+	// Without a condition, the language is a proficiency.
+	["language", "^(?:while|as long as) [^,.]{3,80}, you can (?<value>speak, read,? and write (?!(?:all|any|every|it|them)\\b)[a-z' ]{3,40})$"],
+	["magic", "\\b(?<value>the number of [a-z]+ spells you can prepare increases by \\d+)$"],
+	["hp", "\\b(?<value>your current and maximum hit points are reduced by \\d*d?\\d+)\\b"],
 	["language", `${SEES}(?<value>(?:speak|communicate) telepathically (?:to|with) (?!(?:it|them|each other)\\b)[^.]{4,160})`],
 	["language", `${SEES}(?<value>telepathically speak to [^.]{4,160})`],
 	["language", `${SEES}(?:use [^.]{4,40} to )?(?<value>send telepathic messages to [^.]{4,160})`],
@@ -44,6 +49,11 @@ const FORMS = [
 	["speed", "\\bwhen(?:ever)? you (?:take|use) the dash action\\b[^.]{0,80}, you (?:can )?(?<value>move an (?:additional|extra) \\d+ feet)"],
 	["speed", "\\bwhen(?:ever)? you (?:take|use) the dash action, your speed (?<value>increases by \\d+ feet for that action)"],
 	["speed", "\\bduring the first round of each combat, your speed (?<value>is (?:doubled|tripled))"],
+	["damage", "^(?<value>the damage die of your [^.]{3,30} is an? d\\d+ (?:rather than|instead of) an? d\\d+)"],
+	["damage", "\\bwhen you use [^.,]{3,80}, (?<value>the damage increases to \\d*d\\d+[^.,]{0,60})"],
+	["damage", "\\b(?<value>increasing the [a-z]+ damage by \\d*d\\d+)"],
+	["damage", "^(?<value>the damage that the creature takes increases by an amount equal to that total)"],
+	["dice", "\\byou (?:can )?(?<value>roll \\d*d\\d+ instead of \\d*d\\d+)$"],
 	["damage", "^(?<value>reduce the damage die for fall damage from an? d\\d+ to an? d\\d+)"],
 	["damage", "^you (?<value>do not take damage for the first \\d+ feet of your fall)"],
 	["hp", "^your hit points (?<value>instead (?:change to|become) [^.]{4,60})"],
@@ -60,6 +70,7 @@ const FORMS = [
 	["hitDice", "\\byou (?:also )?(?<value>regain (?:\\d+|an) (?:additional|extra) hit points? "
 		+ "(?:per|for (?:each|every)) hit (?:point )?di(?:c?e)\\b[^.]{0,40})"],
 	["hitDice", "\\byou (?<value>regain hit points equal to the maximum roll of the dice\\b[^.]{0,60})"],
+	["hitDice", "\\byou can (?<value>expend a number of (?:your )?hit (?:point )?dice equal to [^.,]{4,60})"],
 	["hitDice", "\\byou can (?<value>roll the (?:hit )?(?:point )?die twice and use the higher roll)"],
 ].map(([target, form, isLasting = false]) => [target, new RegExp(form, "i"), isLasting]);
 
@@ -75,11 +86,14 @@ const STATE = /^(?:while|during|for (?!each\b)|until|as long as|so long as)\b/i;
 /** "While you wear this ring, difficult terrain doesn't cost you extra movement": the state ends before the other value. */
 const OTHER_START = /, (?:difficult terrain|don't roll (?:those|the) dice)\b.*$/i;
 const FROM_LEVEL = /^(?:starting|beginning) at \d+(?:st|nd|rd|th) level, /i;
+const IF_YOU_DO = /^if you do, /i;
 function conditionOf (written, before) {
 	const start = written.replace(FROM_LEVEL, "");
 	const own = timeIn(start, [], "");
 	const around = own ? null : timeIn(start, before, "");
-	return (own || (STATE.test(around || "") ? around : null))?.replace(OTHER_START, "") || null;
+	// "If you do, your hit points are reduced": the sentence before says what the player does.
+	const isOfAct = IF_YOU_DO.test(start);
+	return (own || (isOfAct || STATE.test(around || "") ? around : null))?.replace(OTHER_START, "") || null;
 }
 
 function notesOf ({line: written, before}) {

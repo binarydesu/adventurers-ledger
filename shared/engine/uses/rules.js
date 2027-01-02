@@ -33,6 +33,8 @@ const ONE_USE = [
 	// "Once you use this feature, you can't use it again until you finish a long rest."
 	[`(?:(?:once|after|when) you(?:'ve)? ${DO}, |once you(?:'ve| have) reached th(?:is|at) limit, )?${AGAIN}${PAY}`, oneUse],
 	[`${ONCE_IT}, ${AGAIN}${PAY}`, oneUse],
+	// "Once you use this trait, you can't do so again until you finish 1d4 long rests." The player counts the rests.
+	[`once you ${DO}, you can't ${USE_IT} again until you finish \\d*d\\d+ (?:short|long) rests`, () => ({times: "once", rest: "work"})],
 	// "The bond lasts for 1 hour, and once you forge it, you can't do so again until you finish a long rest."
 	[`[^.;:]{1,200}, and once you ${DO}, ${AGAIN}`, oneUse],
 	// "Once you use this feature, you can't use it again until you score a critical hit or until you finish a short rest."

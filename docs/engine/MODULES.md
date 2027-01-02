@@ -645,6 +645,12 @@ What a character has only in a Wild Shape form, from the texts of its features: 
 
 Exports: `formValues`, `castsInForm`
 
+### free-book-spells.js
+
+The spells that a feature adds to a spellbook by name: "you add the animate dead spell to your spellbook". The spells of a school that the player can choose, such as the ones of Evocation Savant, come from the fields of the data.
+
+Exports: `freeBookSpells`
+
 ### gains.js
 
 The Choices that give a skill, a tool or a language. The same one can come from several places, so the engine marks what the character has already.
@@ -680,6 +686,12 @@ Exports: `linesOf`, `moreSpeedFrom`, `growthOfAnother`, `firstName`, `growthFrom
 The hit points of a character: what a level gives without a roll, the maximum and the hit dice.
 
 Exports: `averageHp`, `hitPoints`, `hitDice`
+
+### infused-items.js
+
+What an infusion gives to the one who uses the infused item: "A creature gains a +1 bonus to Armor Class while wearing the infused item." The character knows the infusion, but only the player knows whether the item is on this character. So it is a state: the text in the words of a state, for the reader in text-states.js.
+
+Exports: `isInfusion`, `infusedEntries`
 
 ### item-form.js
 

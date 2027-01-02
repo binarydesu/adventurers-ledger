@@ -24,6 +24,7 @@ const EQUAL = "(?: to [a-z' ]{2,40}?| [a-z' ]{2,30}?)? equal to (?<formula>.+)";
 const FORMS = [
 	["temp", `\\b(?<verb>gains?|have|has|gets?|grants?|granting|gives?|giving|receives?) ${WHO}(?:an? )?${AMOUNT} ?temporary hit points?(?<behind>.*)`],
 	["temp", `\\b(?<verb>gains?|have|has|gets?|grants?|granting|gives?|giving|receives?) ${WHO}(?:a number of )?temporary hit points?${EQUAL}`],
+	["temp", "^the (?<verb>total) number of temporary hit points equals (?<formula>.+)"],
 	["heal", `\\b(?<verb>regains?|restor(?:es?|ing)|heals?|recovers?) ${WHO}(?:an? (?:additional |extra )?)?${AMOUNT}`
 		+ " ?(?:additional |extra )?hit points?(?<behind>.*)"],
 	["heal", `\\b(?<verb>regains?|restor(?:es?|ing)|heals?|recovers?) ${WHO}(?:a number of |additional |extra )?hit points?${EQUAL}`],
@@ -33,6 +34,7 @@ const FORMS = [
 	// "1d8 extra damage when you hit", "3d6 damage of that type": only dice, because a plain number can be anything.
 	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) (?!by\\b)${WHO.replace("damage|", "damage|by|")}(?:an? )?(?:extra |additional )?`
 		+ `(?<sum>\\d{1,2}d\\d{1,3}(?: ?\\+ ?\\d{1,3}| \\+ your [^,.;]{3,50}?)?) (?:(?:extra|additional) )?(?<type>${TYPE} )?damage(?<behind>.*)`],
+	["harm", "\\b(?<verb>takes?|deals?) (?<sum>\\d{1,3}) (?<type>)damage (?<behind>of the (?:same )?type .*)"],
 	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) ${WHO}(?:extra |additional )?(?<type>${TYPE} )?damage${EQUAL}`],
 	["less", "\\bdamage\\b[^.;]{0,60}? (?:is )?reduced by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
 	["less", "\\b(?:reduces?|reducing) [^.;]{0,50}?\\bdamage\\b[^.;]{0,50}? by (?:an amount equal to |a number equal to )?(?<formula>.+)"],

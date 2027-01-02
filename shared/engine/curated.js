@@ -280,6 +280,9 @@ export const RESOURCE_COLUMNS = {
 	"favored enemy": {recharge: "long"},
 	"superiority dice": {recharge: "short"},
 	"psionic energy dice": {recharge: "long"},
+	// How many of these items the artificer can keep at the same time. No rest changes it.
+	"infused items": {recharge: "none"},
+	"magic items": {recharge: "none"},
 };
 
 /**

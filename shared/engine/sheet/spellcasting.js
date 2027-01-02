@@ -1,12 +1,13 @@
 // The spells of a character: for each class its limits, its numbers and its Pools, then the slots, and the spells that
 // come from other places.
-import {ABILITIES, progressionAt} from "../../util.js";
+import {ABILITIES, lc, progressionAt} from "../../util.js";
 import {casterOf, isPactCaster, pactSlotsAt, slotLevelOf, slotRowAt} from "../class-table.js";
 import {freeUseCounters, itemSpellUseId} from "../counters.js";
 import {MULTICLASS_SLOTS} from "../curated.js";
 import {getClassFeature, getSubclassFeature, subclassKey} from "../data-index.js";
 import {itemParts} from "../items.js";
 import {sum} from "../numbers.js";
+import {freeBookSpells} from "../free-book-spells.js";
 import {labeled, named as part, proficiencyPart, shownParts, totalOf} from "../parts.js";
 import {evalPreparedFormula} from "../prepared-formula.js";
 import {rollField} from "../proficiency.js";
@@ -62,6 +63,17 @@ function spellLimits ({mod, effects, knownReserved}, {key, level, caster, maxLev
 	return {cantrips, prepared, known, book: sum(perLevel.slice(0, level).map(n => Number(n) || 0))};
 }
 
+/** Whether a class or a subclass gives a spell for the spellbook. It needs preparation like all others, a cantrip does not. */
+const isForBook = ({idx}, {key}, {book}) => grant => Boolean(book) && grant.kind === "known" && grant.alwaysPreparedClass === key
+	&& ["class", "subclass"].includes(grant.origin?.type) && idx.spells.get(grant.key)?.level > 0;
+
+/** The spells that the features of a class add to its book for free. They take no pick of the book. */
+function freeSpells (facts, caster, limits, options) {
+	const given = facts.spellGrants.filter(isForBook(facts, caster, limits)).map(grant => grant.key);
+	const names = facts.features.filter(feature => feature.classKey === caster.key).flatMap(feature => freeBookSpells(feature.entries));
+	return [...given, ...names.map(name => options.find(({label}) => lc(label) === name)?.value).filter(Boolean)];
+}
+
 /**
  * Opens the Pools of a class. `pools` has them as {id, value}. `spellbook` has the spells that stand in the book, and
  * `alwaysListed` the always prepared spells that are also on the list of the class.
@@ -82,7 +94,7 @@ function openPools (facts, caster, limits, addPool) {
 	open("cantrips", "pool.cantrips", limits.cantrips, onList.filter(o => o.level === 0));
 
 	// A spell that was copied into the book, for example from a scroll, uses no pick of the book.
-	const copied = limits.book ? copiedSpells(facts, list) : [];
+	const copied = limits.book ? [...new Set([...copiedSpells(facts, list), ...freeSpells(facts, caster, limits, spells)])] : [];
 	const chosen = open("book", "pool.spellbook", limits.book, spells.filter(o => !copied.includes(o.value)));
 	const spellbook = [...chosen, ...copied];
 	open("known", "pool.spellsKnown", limits.known, spells);
@@ -136,7 +148,8 @@ function classBox (facts, caster, limits, numbersOf, addPool) {
 	// An empty text is an ability that the data check did not know. It gives no numbers.
 	const numbers = numbersOf(source.spellcastingAbility ?? cls.spellcastingAbility ?? DEFAULT_ABILITY);
 	const {pools, spellbook, alwaysListed} = openPools(facts, caster, limits, addPool);
-	const own = spellGrants.filter(g => g.alwaysPreparedClass === key && isListed(g));
+	const inBook = isForBook(facts, caster, limits);
+	const own = spellGrants.filter(g => g.alwaysPreparedClass === key && isListed(g) && !inBook(g));
 	const keysOf = kind => [...new Set(own.filter(g => g.kind === kind).map(g => g.key))];
 	const features = casterFeatures(idx, caster);
 	const box = {

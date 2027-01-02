@@ -91,7 +91,7 @@ const toRule = sentence => inUsualForm(sentence.replace(/\.$/, "")).replace(GRAN
 const NEXT_RULE = /,? and (?:you (?:have|are|gain|can|take)|take |they have|magic can't|spell attack|creatures? have|the [^,]{3,40} glow)\b.*$/i;
 
 /** "advantage on Intimidation checks and resistance to radiant damage": another reader knows the second part. */
-const AND_DEFENSE = /(?<=\b(?:checks?|throws?|rolls?)),? and (?:resistance|immunity) to .*$/i;
+const AND_DEFENSE = /(?<=\b(?:checks?|throws?|rolls?)),? and (?:(?:resistance|immunity)|makes its wearer (?:resistant|immune)) to .*$/i;
 
 /**
  * What has advantage or disadvantage: {mode, targets, condition}, or null. `targets` are the ones of an effect, and also "check.str" for the

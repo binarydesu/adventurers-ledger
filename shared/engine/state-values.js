@@ -34,6 +34,7 @@ function rowsOfRule (rule, given) {
 	add("speedTimes", rule.speedTimes);
 	add("speed", rule.speed || rule.speeds);
 	add("speedAtMost", rule.speedAtMost);
+	add("onlySpeed", Boolean(rule.onlySpeed));
 	add("save", rule.saveBonus, rule.saves);
 	add("check", rule.checkBonus, rule.checks);
 	for (const skill of rule.skills || []) add(`skill.${skill}`, rule.skillBonus);

@@ -135,6 +135,8 @@ export const READERS = {
 	"roll-notes": (m, one) => (m.rollsOf ? m.allTexts(one.entries || []).flatMap(m.sentences).map(m.rollsOf).filter(Boolean) : null),
 	"moment-values": (m, one) => m.momentValuesIn?.(one.entries) ?? null,
 	"moment-amounts": (m, one) => m.momentAmountsIn?.(one.entries, ABOUT) ?? null,
+	"infused-items": (m, one) => m.infusedEntries?.(one.entries || [], 10) ?? null,
+	"free-book-spells": (m, one) => m.freeBookSpells?.(one.entries) ?? null,
 	"word-values": (m, one) => m.wordValuesIn?.(one.entries) ?? null,
 	"roll-extras": (m, one) => m.rollExtrasIn?.(one.entries, ABOUT) ?? null,
 	"later-dice": (m, one) => m.laterDice?.([one]) ?? null,
@@ -169,7 +171,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "fixed-values", "moment-values", "moment-amounts", "word-values", "roll-extras", "later-dice", "cast-levels", "item-uses", "item-score-picks", "spell-list-picks", "spell-holders", "roll-hints", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "item-weapon-text", "text-rolls", "feature-text",
+	"natural-armor", "fixed-values", "moment-values", "moment-amounts", "word-values", "roll-extras", "later-dice", "cast-levels", "item-uses", "item-score-picks", "spell-list-picks", "spell-holders", "infused-items", "free-book-spells", "roll-hints", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "item-weapon-text", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

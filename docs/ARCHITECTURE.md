@@ -136,6 +136,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   makes a Mode with the id `item:<entry>:increase` or `item:<entry>:decrease`.
 - `spell-hit-dice.js` reads the Hit Dice that a spell lets the caster roll. `spell-list-picks.js` reads the spells that a
   feature lets the player learn from the list of another class, from names in the text or from one school of magic.
+- `infused-items.js` puts the text of an infusion into the words of a state. The infusion is then a switch on the sheet,
+  because the sheet cannot know which item has it. `free-book-spells.js` reads the spells that a feature adds to a spellbook for free.
 - `cast-levels.js` reads the level at which a feature or an item casts a spell. `spell-amounts.js` reads the amounts of a
   spell that have no dice, such as "70 hit points".
 - `spell-holders.js` finds the items that hold one spell of choice, besides the spell scrolls. The text can name the classes. The entry of the inventory has

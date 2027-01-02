@@ -16,12 +16,16 @@ function rechargeOf (recovery) {
 	return RECHARGES[parts.join("+")] || null;
 }
 
+/** A use that costs a die, such as 1d4 of 4, stands for "until you finish 1d4 long rests". Its maximum is no number of uses. */
+const costsDie = ({consumption} = {}) => (consumption?.targets || []).some(({value}) => /^\d*d\d+$/.test(String(value)));
+
 /** {max, recharge} of a Foundry entry: of the feature, or of its only activity with uses. */
 export function foundryUses (entry, pb) {
 	const sys = entry.system || {};
 	const own = {max: sys["uses.max"] ?? sys.uses?.max, recovery: sys["uses.recovery"] ?? sys.uses?.recovery};
 	const activities = (Array.isArray(entry.activities) ? entry.activities : []).map(a => a?.uses).filter(u => u?.max);
 	const uses = own.max ? own : activities.length === 1 ? activities[0] : null;
+	if (uses && !own.max && entry.activities.some(costsDie)) return null;
 	return uses ? {max: maxOf(uses.max, pb), recharge: rechargeOf(uses.recovery)} : null;
 }
 

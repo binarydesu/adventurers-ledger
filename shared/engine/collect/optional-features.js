@@ -1,4 +1,5 @@
 // Optional features: the Pools that offer them, what each one gives, and how often the character has it.
+import {isInfusion} from "../infused-items.js";
 import {entKey, progressionAt, slug, stripTags} from "../../util.js";
 import {optionTimes, picksOf, pickId, pickName} from "../option-picks.js";
 import {comesFromOption} from "../origins.js";
@@ -188,7 +189,7 @@ export class OptionalFeatures {
 		const fromText = isOnlyText ? text.again : text.first;
 		const ent = isOnlyText ? fromText : {...fromText, ...of};
 		const key = entKey(of.name, of.source);
-		const more = {...extra, ...(isMutagen(of) ? {isForATime: true} : {}), ...transformationOf(of)};
+		const more = {...extra, ...(isMutagen(of) ? {isForATime: true} : {}), ...(isInfusion(of) ? {isInfusion: true} : {}), ...transformationOf(of)};
 		if (pick === 1) {
 			const feature = this.features.add(of, origin, more);
 			this.favored.add(feature, idPrefix, origin);

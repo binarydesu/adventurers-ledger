@@ -16,12 +16,17 @@ const UP_TO = new RegExp(`\\b${HOLDS} (?:one |a )?(?:spells? of )?up to (?<level
 const FROM_LISTS = new RegExp("\\byou can choose (?:an?|one) (?:(?<cantrip>cantrip)|level (?<level>\\d) spell|(?<ordinal>\\d)(?:st|nd|rd|th)[- ]level spell) "
 	+ "from the (?<lists>[a-z]+(?:(?:, |,? or )[a-z]+){0,5}) spell list\\b", "i");
 const ONCE_A_REST = /\bbefore you finish your next long rest, you can cast the chosen spell once\b/i;
-const COST = /\bexpend (an?|one|two|three|\d) charges? to cast (?:its|the|that) spell\b/i;
+const COST = /\bexpend (an?|one|two|three|\d) charges? to cast (?:its|the|that) spell\b|\bto cast a spell from the [a-z]+, you must expend (an?|one|two|three|\d) charges?\b/i;
+/** "pray to one of the gods listed on the table and store the listed spell in the helm": a table has the spells. */
+const LISTED = /\bstore the listed spell in the [a-z]+\b/i;
+/** "When you finish a long rest, choose a spell from any class list. You know the chosen spell and can cast it with your spell slots" */
+const FROM_ANY_LIST = /\bchoose a spell from any class list\b/i;
+const MOST = 9;
 /** The schools in the link to the list of spells: {@filter Abjuration or Illusion|spells|school=A;I|level=1} */
 const SCHOOLS = /\{@filter [^{}]{0,200}\|spells\|[^{}]{0,200}\bschool=([A-Z](?:;[A-Z])*)/;
 const known = new WeakMap();
 
-/** What an item holds: {least, most, charges, schools, classes?, isOnceARest?}, or null. */
+/** What an item holds: {least, most, charges, schools, classes?, names?, isOnceARest?}, or null. `names` are the only spells that it can hold. */
 export function spellHolder (item) {
 	if (!Array.isArray(item?.entries) || scrollLevel(item) !== null) return null;
 	if (!known.has(item)) known.set(item, readHolder(item.entries));
@@ -35,20 +40,28 @@ function levelsIn (find) {
 		const level = one.cantrip ? 0 : Number(one.level || one.ordinal);
 		return {least: level, most: Number(one.upper || level)};
 	}
+	if (find(LISTED) || find(FROM_ANY_LIST)) return {least: 0, most: MOST};
 	const upTo = find(UP_TO)?.groups;
 	return upTo ? {least: 0, most: Number(upTo.level)} : null;
 }
+
+/** The spells in the rows of the tables of a text, in lower case. */
+const spellsInTables = entries => entries.filter(entry => entry?.type === "table" && Array.isArray(entry.rows))
+	.flatMap(({rows}) => allTexts(rows)).flatMap(text => [...text.matchAll(/\{@spell ([^{}|]{1,80})/g)].map(([, name]) => lc(name)));
 
 function readHolder (entries) {
 	const texts = plainTexts(entries);
 	const find = form => texts.map(text => form.exec(text)).find(Boolean);
 	const levels = levelsIn(find);
 	if (!levels) return null;
-	const count = find(COST)?.[1];
+	const names = find(LISTED) ? spellsInTables(entries) : null;
+	if (names && !names.length) return null;
+	const count = find(COST)?.slice(1).find(Boolean);
 	const schools = allTexts(entries).map(text => SCHOOLS.exec(text)?.[1]).find(Boolean);
 	const lists = find(ONE_SPELL) ? null : find(FROM_LISTS)?.groups.lists;
 	return {
 		...levels, charges: count ? /^an?$/i.test(count) ? 1 : numberOf(count) : null, schools: schools ? schools.split(";") : null,
+		...(names ? {names} : {}),
 		...(lists ? {classes: lc(lists).split(/, or |, | or /), isOnceARest: Boolean(find(ONCE_A_REST))} : {}),
 	};
 }
@@ -71,7 +84,7 @@ export function holderInfo (entry, item, findSpell, numbers) {
 	const state = !key || (spell && !canHold(holder, spell)) ? "none" : spell ? "held" : "missing";
 	const isShown = state === "held";
 	return {
-		level: holder.most, least: holder.least, schools: holder.schools, classes: holder.classes || null, isHolder: true,
+		level: holder.most, least: holder.least, schools: holder.schools, classes: holder.classes || null, names: holder.names || null, isHolder: true,
 		spell: state === "none" ? null : key, name: isShown ? spell.name : null,
 		source: isShown ? spell.source : null, state, check: null, copy: null, concentration: false, saveDc: numbers.dc ?? null, attack: numbers.attack ?? null,
 	};

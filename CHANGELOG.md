@@ -155,6 +155,9 @@
 - Sheet: an item that only its text calls a weapon, such as the Pirate's Cutlass or the Ruby Rod of Asmodeus, has an attack. An item whose spells stand only in its text, such as the Primal Amulet, has these spells in the tab "Spells".
 - Sheet: a penalty in a text, such as "you take a -5 penalty to initiative rolls", changes the number, or it is a note when it counts only for a moment. The Barrier Tattoos give their armor class. Sorcerous Restoration (2014) gives back 4 sorcery points at a short rest.
 - Sheet: Durable (2014), Hypervigilance and Purity of Spirit are in "Notes for rolls and values". An item that makes your darkvision wider does so in all wordings.
+- Sheet: an infusion of the artificer is a switch. While the infused item is on the character, its bonus, its speed or its resistance counts. The number of items that an artificer can keep at the same time has a counter.
+- Spells: the free spells of the wizard subclasses of the 2024 rules, such as the ones of Evocation Savant, stand in the spellbook. Before, they were always prepared. A spell that a feature of 2014 adds to the spellbook, such as Animate Dead, is in the book too.
+- Sheet: more rare wordings count, such as a curse that takes speed, light that gives advantage, a larger die of a later feat, a reroll in a rage and a spell from a table of an item. Gaseous Form leaves only its flying speed. A bonus "for every two allies" is now a note and no fixed number.
 
 **Changed**
 

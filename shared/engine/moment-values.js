@@ -38,6 +38,8 @@ const FORMS = [
 	["rolls", `(?:${YOU}|\\bto )(?:give|grant) yourself (?<value>advantage\\b.{5,})`],
 	["rolls", `\\byou (?:can )?make (?<value>(?:all|any|this|that|the|your|each|an?)\\b[^,.]{3,80} with advantage\\b.*)`],
 	["rolls", "\\bconferring (?<value>advantage on .{5,})"],
+	["rolls", `\\bgranting you (?:${SENSE} [^.,]{3,40}? and )?(?<value>advantage on .{5,})`],
+	["rolls", "^(?<value>(?:ranged |melee )?(?:weapon )?attack rolls made with this (?:magic )?(?:ammunition|weapon|[a-z]+) have advantage against .{5,})"],
 	["resist", `${WITH_MORE} (?<value>resistance (?:to|against) .+)`],
 	["resist", "\\b(?:give|grant(?:ing)?) (?:yourself|you) (?<value>resistance (?:to|against) .+)"],
 	["immune", "\\b(?:give|grant(?:ing)?) (?:yourself|you) (?<value>immunity (?:to|against) .+)"],
@@ -56,12 +58,15 @@ const FORMS = [
 		+ `|${SENSE} \\(\\d+ (?:feet|ft)\\.?\\).*`
 		+ `|${SENSE} within the range of .+)`],
 	["sense", `${YOU}(?:have|gain) (?<value>truesight)$`],
+	["sense", `\\bgranting you (?<value>${SENSE} with a range of \\d+ (?:feet|foot))\\b`],
 	["sense", `\\b(?<value>(?:the )?(?:range|radius) of your ${SENSE} (?:increases|is increased|becomes) .+)`],
 	["sense", `\\b(?<value>your ${SENSE}(?:'s)?(?: range)? (?:increases|is increased|becomes) .+)`],
 	["speed", `${WITH_MORE} (?<value>(?:an? )?${MODE} speed (?:of|equal to|up to) .+)`],
 	["speed", "(?<!\\b(?:while|if|when|unless) )\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
 		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?(?:\\d+|a number of feet equal to ).*)"],
 	["speed", `(?:${BY_ACTION}|\\b(?:charges?|action)(?: to)?,? (?:and |to )?gain(?:ing)?) (?<value>an? ${MODE} speed (?:of|equal to) .+)`],
+	["speed", "\\b(?<value>your (?:walking )?speed is (?:reduced|decreased) by \\d+ feet)"],
+	["speed", "\\b(?<value>your only method of movement is an? [^.,]{4,60})"],
 	["speed", "\\b(?<value>doubles? your (?:walking )?speed)\\b"],
 	["speed", "\\byou can (?<value>(?:fly|swim|climb|burrow) twice as fast as your [a-z]+ speed\\b.*)"],
 	["critical", "(?:^|, (?:and )?)(?<value>(?:your|any|all|attack rolls|weapon attacks|attacks|you)\\b(?:(?!, )[^.])*"
@@ -94,6 +99,7 @@ const FORMS = [
 	["proficiency", `\\b(?:and|damage,) (?<value>proficiency (?:in|with) .+)`],
 	["proficiency", "\\byou (?:also |can )?(?:know|learn|speak) (?<value>all languages\\b.*)"],
 	["initiative", `${HAVE} (?<value>an? (?:\\+\\d+|\\d*d\\d+) bonus to (?:your )?initiative\\b.*)`],
+	["initiative", "\\b(?<value>add \\d*d\\d+ to your initiative rolls?)"],
 	["initiative", "\\bwhen you roll initiative, .{0,60}?\\b(?<value>(?:add|subtract) (?:or subtract )?your [a-z ]{3,40} (?:from|to) the (?:total )?roll)"],
 	["initiative", "^you (?<value>double your bonus to initiative)$"],
 	["hp", "\\b(?<value>your hit points? maximum and current hit points (?:each )?increases? by .+)"],
@@ -111,7 +117,7 @@ const SAYS_ITSELF = {
 	rolls: SAYS_WHEN, critical: /\b(?:against|with|during)\b/i, immune: /\b(?:any|that would|effects of|[a-z]+-blindness)\b/i,
 	speed: /\bscore\b/i, proficiency: /^all languages\b|^expertise in .+ checks when\b/i,
 	save: /\b(?:death|against)\b/i, damage: /\b(?:with|using)\b/i, attack: /\binstead of\b|\bproficiency bonus\b/i,
-	sense: /^truesight$/i, initiative: /^double\b/i, resist: /\bdealt by\b|\bone of the following\b/i,
+	sense: /^truesight$| with a range of 1 foot$/i, initiative: /^double\b/i, resist: /\bdealt by\b|\bone of the following\b/i,
 	check: /\bbonus to [a-z]+ checks\b/i,
 };
 /** "Your flying speed increases by 10 feet" gives nothing to a character without one. */
@@ -143,7 +149,17 @@ const WITH_ALLIES = /\byou and (?:your |any |each |all )?(?:chosen |friendly |wi
 const YOUR_FORMS = {__proto__: null, have: "have", has: "have", gain: "gain", gains: "gain", are: "are", is: "are"};
 const withoutAllies = line => line.replace(WITH_ALLIES, (_, verb) => `you ${YOUR_FORMS[lc(verb)]}`);
 
-export const plain = text => asUser(withoutAllies(text).replace(/[’‘]/g, "'")
+/** What an item says about anybody who uses it: [form, the same words about the character]. */
+const ABOUT_USER = [
+	[/\bany creature within that light whose alignment matches (that of [^.]{3,40}?) makes ([^.]{5,80}) with advantage\b/i,
+		"while you are within that light and your alignment matches $1, you have advantage on $2"],
+	[/\bout to a range of (\d+ (?:feet|foot)), granting you ([a-z]+) within that range\b/i, "granting you $2 with a range of $1"],
+	[/^(?:the|a) target adds (\d*d\d+) to its initiative rolls?\b/i, "you add $1 to your initiative rolls"],
+	[/^to its intended wearer, the (?:armor|item) grants (?=(?:dis)?advantage\b)/i, "while you are its intended wearer, you have "],
+];
+const aboutUser = line => ABOUT_USER.reduce((text, [form, words]) => text.replace(form, words), line);
+
+export const plain = text => asUser(aboutUser(withoutAllies(text)).replace(/[’‘]/g, "'")
 	.replace(/\b(resistance|immunity) against\b/gi, "$1 to").replace(/\bcannot\b/g, "can't").replace(/[.!]+$/, ""));
 const CLAUSE = new RegExp("^(?:(?:in addition|additionally|also|finally|moreover|furthermore),? |[^.]{3,120},? and (?=when\\b))?"
 	+ "((?:as an? (?=(?:magic |bonus )?(?:action|reaction)\\b)|if|the next time|when|whenever|while|once|for|during|until|as long as"
@@ -161,7 +177,7 @@ const CHOOSES = new RegExp("\\b(?:choos(?:e|ing)|select(?:ing)?|gain|have) (?:yo
 	+ "(?:following|from the (?:list|options))\\b|\\bchoosing from the (?:list|options) below\\b|\\bone of (?:the following|these) [a-z]+ of your choice\\b"
 	+ "|\\bof your choice from the options below\\b", "i");
 /** In a sentence before the value, only a state or an act of the character counts for it. */
-const STATE = /^(?:while|during|for|until|as long as|so long as)\b|^once per turn,? when(?:ever)? you\b|^(?:when|whenever|if|once|after) you(?:r|'re)?\b/i;
+const STATE = /^(?:while|during|for|until|as long as|so long as)\b|^once per turn,? when(?:ever)? you\b|^(?:immediately )?(?:when|whenever|if|once|after) you(?:r|'re)?\b/i;
 const GAINS_LIST = /,? (?:and )?(?:you |to )?(?:gain|have) the following [a-z]+\b/i;
 const SAYS_MORE = /^(?:in addition|additionally|also|finally|moreover|furthermore)\b/i;
 /** The words behind a value that say when it counts. */

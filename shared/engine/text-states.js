@@ -62,6 +62,9 @@ const PICKS_AT_REST = /\b(?:choose|choice|gains?|chosen|pick)\b/i;
 /** The words that can name the state of another feature: "while in your Starry Form", "when you assume your Form of Dread" */
 const NAMES_STATE = /\b((?:while|during|until|as long as|duration of|if you are|when(?:ever)? you (?:use|activate|enter|assume|manifest|take on|transform)|transformed using)\b[^.;]{3,90})/i;
 
+/** "Whenever you assume your Martial Form, you can expend an additional 3 Focus Points to gain": such values have a switch of their own. */
+const PAYS_MORE = /\byou can (?:expend|spend) (?:an additional|another) [a-z0-9]+ [a-z ]{3,30}? to gain\b/i;
+
 /** "While Bloodied, you have Advantage on attack rolls." */
 const LEADING = /^((?:while|when|whenever|if|as long as|once|during|in|against) [^,]{3,120}), (?=your?\b)/i;
 /** From such words on, the text is about something that the player starts or uses up. */
@@ -100,6 +103,7 @@ class Reader {
 
 	/** The state that a sentence names: the rage, or another feature of the character. null for the one of this feature. */
 	#stateIn (sentence) {
+		if (PAYS_MORE.test(sentence)) return null;
 		if (/\brag(?:e|ing)\b/i.test(sentence) && this.names.includes("Rage")) return "Rage";
 		const [, words] = NAMES_STATE.exec(withoutLimits(sentence)) || [];
 		return (words && this.names.find(name => name !== this.name && !/^wild shape$/i.test(name) && name.length > 4 && words.includes(name))) || null;
@@ -159,6 +163,8 @@ class Reader {
 		const known = this.always.changes.length + this.always.notes.length;
 		if (!isElsewhere && !isInState && !time) this.#readRolls(line);
 		else if (!isElsewhere && isOnlyWhile(line)) this.#readRolls(line, {onlyNotes: true});
+		// "If you fail a saving throw while you're raging, you can reroll it": no value of the rage, so the player has to know it.
+		else if (named) this.#readRolls(line, {onlyNotes: true, onlyWithCondition: true});
 		if (known === this.always.changes.length + this.always.notes.length) this.#readHint(line, at);
 		if (ACTS.test(line)) at.acts = true;
 		if (time) {
@@ -181,9 +187,11 @@ class Reader {
 	}
 
 	/** What counts all the time for a roll, or what the player has to know at a roll. */
-	#readRolls (line, {onlyNotes = false} = {}) {
+	#readRolls (line, {onlyNotes = false, onlyWithCondition = false} = {}) {
 		const text = plain(line);
-		const add = ({changes, notes}) => merge(this.always, {changes: onlyNotes ? [] : changes, notes});
+		const add = ({changes, notes}) => merge(this.always, {
+			changes: onlyNotes ? [] : changes, notes: onlyWithCondition ? notes.filter(({condition}) => condition) : notes,
+		});
 		const whole = rollsOf(text);
 		if (whole) {
 			add(whole);

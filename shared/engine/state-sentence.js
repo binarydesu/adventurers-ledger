@@ -37,8 +37,11 @@ const WIDER_DARKVISION = /^you gain darkvision with a range of (\d+) feet or inc
 /** "Your Strength and Constitution scores both increase by 2 until the effects wear off", for a drink. A score of its own has its maximum elsewhere. */
 const SCORES = new RegExp(`^your (${ABILITY})(?: and (${ABILITY}))?(?: ability)? scores? (?:both |each )?`
 	+ `increases? by (\\d)(?: (?:until|for) [^.]{3,60})?$`, "i");
+/** "Your only method of movement is a flying speed of 10 feet": no other speed is left. */
+const ONLY_SPEED = /^your only method of movement is an? (climb|swim|fly|burrow)(?:m?ing)? speed of (\d+) feet(?:,? and (?:you|it) can hover)?$/i;
 /** [form, match => values] */
 const ONLY_IN_STATES = [
+	[ONLY_SPEED, ([, mode, feet]) => ({speeds: [{mode: lc(mode), feet: Number(feet)}], rules: [{onlySpeed: {mode: lc(mode), feet: Number(feet)}}]})],
 	[DAMAGE_TO_TARGET, () => ({changes: [{target: "damage", by: "pb"}]})],
 	[CRITICAL_AT_TARGET, ([, roll]) => ({rules: [{criticalFrom: Number(roll)}]})],
 	[FASTER_THAN_WALK, ([, mode]) => ({speeds: [{mode: lc(mode), feet: null, times: 2}]})],

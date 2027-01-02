@@ -122,10 +122,17 @@ const WHILE_HELD = /\b(?:when|once) (?:worn|held|attuned|wielded)\b/g;
 const OF_CHARGES = /\b(?:expend|spend|use) (an?|one|two|three|four|five|\d+) (?:of (?:its|the [a-z' -]{2,30}) )?charges?\b/;
 /** "it can't be used to cast that spell again until the next dawn", "it can't cast either spell until the next dawn" */
 const EACH_ONCE = /\b(?:that spell can't be cast|can't be used to cast that(?: same)? spell|can't cast (?:either|that)(?: same)? spell)\b[^.;]*\bun(?:til|less)\b[^.;]*\b(?:dawn|dusk)\b/;
+/** "The easiest way is to simply cast the spell using the artifact's power, which requires no spell slots": the name can stand in the sentence before. */
+const BY_ITS_POWER = /\bcast (?:the )?(?:«[^»]{1,120}» )?spell using the [a-z]{3,20}'s power, which requires no spell slots?\b/;
 /** The spells that an item casts by its text: [[key, names]] with the keys of the field of the data, such as "daily.1e" or "other". */
 function castsOfItem (entries) {
 	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? withMarks(value) : value));
 	return blocksOf(null, marked, READING.asWritten).flatMap(({lines}) => lines.map(lc).flatMap((line, i) => {
+		if (BY_ITS_POWER.test(line)) {
+			const own = namesIn(line);
+			const names = own.length ? own : namesIn(lc(lines[i - 1] || ""));
+			return names.length ? [["other", null, names.map(name => name.replace("^", "|"))]] : [];
+		}
 		const plain = line.replace(WHILE_HELD, "");
 		const match = ITEM_CASTS.exec(plain);
 		if (!match || ONE_TIME.test(plain) || AFTER_EVENT.test(plain.slice(0, match.index)) || AFTER_EVENT.test(match[1])) return [];

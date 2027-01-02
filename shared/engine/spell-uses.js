@@ -1,7 +1,7 @@
 // How often a species or a feat casts its spells without a spell slot, when the data has another number than the text.
 // The data can list a spell without a limit, although the text says "once you cast it, you can't do so again until you
 // finish a long rest". This module reads a small set of fixed sentences, like text-uses.js. Another sentence gives nothing.
-import {blocksOf, READING} from "./feature-text.js";
+import {MAX_DEPTH, blocksOf, READING} from "./feature-text.js";
 import {lc} from "../util.js";
 
 const REST = "((?:a )?(?:short or long|long) rest)";
@@ -52,14 +52,27 @@ function readBlock (lines, found) {
 	}
 }
 
-/** The spells that a text lets the character cast once for each rest, as a Map from the name to {per, isOwn}. `per` is "daily" or "rest". */
+/** A trait in the form of a stat block: a list with "At will:" and "1/day each:" in front of the spells. */
+const EACH_DAY = /^(\d)\/day each:?$/i;
+function readLists (node, found, depth = 0) {
+	if (!node || typeof node !== "object" || depth > MAX_DEPTH) return;
+	const [, count] = EACH_DAY.exec(node.name) || [];
+	if (count) for (const name of namesIn([node.entry, node.entries].flat().join(" "))) found.set(name, {count: Number(count), rest: "day", isOwn: true});
+	for (const child of Object.values(node)) readLists(child, found, depth + 1);
+}
+
+/**
+ * The spells that a text lets the character cast a number of times for each rest. It is a Map from the name to {per, count, isOwn}.
+ * `per` is "daily" or "rest".
+ */
 export function spellUses (entries) {
 	const found = new Map();
 	if (!JSON.stringify(entries ?? null).includes("{@spell ")) return found;
 	// Each text alone: a tag of homebrew without its end must not reach into the next text.
 	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? value.replace(SPELL_TAG, "«$1»") : value));
 	for (const {lines} of blocksOf(null, marked, READING.uses)) readBlock(lines, found);
-	return new Map([...found].map(([name, {rest, isOwn}]) => [lc(name), {per: rest.includes("short") ? "rest" : "daily", isOwn}]));
+	readLists(marked, found);
+	return new Map([...found].map(([name, {rest, isOwn, count = 1}]) => [lc(name), {per: rest.includes("short") ? "rest" : "daily", count, isOwn}]));
 }
 
 /**
@@ -68,8 +81,8 @@ export function spellUses (entries) {
  */
 export function correctUses (uses, isOpen, perText) {
 	if (!perText) return uses;
-	const {per, isOwn} = perText;
-	if (isOpen) return {per, count: 1, each: true};
+	const {per, isOwn, count} = perText;
+	if (isOpen) return {per, count, each: true};
 	const isOne = uses?.count === 1 && !uses.by && ["daily", "rest"].includes(uses.per);
 	const isShorter = isOne && uses.per === "daily" && per === "rest";
 	const isShared = isOne && !uses.each && isOwn;

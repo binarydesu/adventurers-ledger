@@ -50,7 +50,7 @@ const OPEN = "open";
 
 /** The parts that the switches of the states change: each one has its values also while it is off. */
 const OF_STATES = {
-	ac: ["ac", "acAtLeast", "armorClass", "cover"], speed: ["speed", "speedTimes", "speedAtMost", "climb", "swim", "fly", "burrow"],
+	ac: ["ac", "acAtLeast", "armorClass", "cover"], speed: ["speed", "speedTimes", "speedAtMost", "onlySpeed", "climb", "swim", "fly", "burrow"],
 	initiative: ["initiative"], saves: ["save", "saves"],
 	skills: ["skills", "skill", "check"], rolls: ["note"], resist: ["resist"], immune: ["immune", "conditionImmune"], senses: ["sense"],
 	attacks: ["reach", "strengthDamage", "damage", "attackBoost"], critical: ["criticalFrom"],

@@ -4,6 +4,7 @@
 import {attackTrade, imbuedWeapon} from "../attack-boosts.js";
 import {tableValues} from "../class-dice.js";
 import {canGoOn, featureDuration} from "../durations.js";
+import {infusedEntries} from "../infused-items.js";
 import {itemValues} from "../item-values.js";
 import {isMagicWeapon, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes} from "../items.js";
 import {ownEntries} from "../named-options.js";
@@ -29,6 +30,14 @@ function splitFeatures ({features, modes, rules}) {
 	const own = features.all.filter(feature => !feature.state && !isLostInForm(rules, feature) && !modes.of(feature, feature.classKey))
 		.map(feature => (feature.withoutOptions ? {...feature, entries: ownEntries(feature)} : feature));
 	return {inOther, own};
+}
+
+/** The state of an infusion while the infused item is on the character, with its texts in the words of a state. */
+function infusedState (feature, {classes}) {
+	if (!feature.isInfusion) return [];
+	const classKey = classKeyOf({classKey: feature.classKey, feature});
+	const entries = infusedEntries(feature.entries, classKey ? classes.levelOf(classKey) : 1);
+	return readLasting({name: feature.name, entries}, {isActive: true}).states.map(state => ({...state, ends: null, rests: null, lasts: null}));
 }
 
 /** The entries of a feature that the text of another one names, when it has no place of its own. */
@@ -123,7 +132,7 @@ function collectStates (collectors, inventory, always) {
 		const found = readLasting(feature, {names, isClass, isActive: Boolean(feature.isForATime), inner: ref => innerText(inOther, ref)});
 		always.push({name: feature.name, ...found.always});
 		const states = found.states.map(state => withTypeOfSpecies(state, collectors));
-		for (const state of [...states, ...attackStates(feature, inventory, names, collectors)]) {
+		for (const state of [...states, ...infusedState(feature, collectors), ...attackStates(feature, inventory, names, collectors)]) {
 			const name = plainName(state.name);
 			byName.set(name, [...(byName.get(name) || []), {feature, state}]);
 		}

@@ -1528,6 +1528,7 @@ export default {
 	"states.weapons.melee": "melee weapons",
 	"states.weapons.ranged": "ranged weapons",
 	"states.speedAtMost": "speed at most {value} ft.",
+	"states.onlySpeed": "no other speed",
 	"states.expertise": "expertise in {names}",
 	"states.saves": "proficient in {names} saves",
 	"states.criticalFrom": "critical hit from {value}",

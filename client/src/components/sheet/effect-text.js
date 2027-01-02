@@ -72,7 +72,7 @@ function rowText (t, row) {
 	if (SPEEDS.includes(kind)) return `${t(`states.${kind}`)} ${feet === null ? t("states.asWalk") : t("states.feet", {feet})}`;
 	if (kind === "acAtLeast" || kind === "armorClass" || kind === "speedTimes" || kind === "speedAtMost") return t(`states.${kind}`, {value});
 	if (kind === "cover") return `${t(`cover.${value}`)} +${COVER.get(value)}`;
-	if (["jumpTimes", "jump", "fall", "carry"].includes(kind)) return t(`states.${kind}`, {value});
+	if (["jumpTimes", "jump", "fall", "carry", "onlySpeed"].includes(kind)) return t(`states.${kind}`, {value});
 	if (kind === "reach" || kind === "strengthDamage") return t(`states.${kind}`, {value: fmtMod(value)});
 	return effectText(t, (of || [null]).map(one => ({target: one ? `${kind}.${one}` : kind, value})));
 }

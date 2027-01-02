@@ -141,6 +141,11 @@ function wholeSpeeds (facts) {
 	const slowed = feet => (slower.name ? Math.floor(feet * faster.times * slower.times) : feet * faster.times);
 	const now = feet => Math.min(limit.feet, slowed(feet));
 	parts.push(part(faster.name, walk * (faster.times - 1)), part(slower.name, slowed(walk) - walk * faster.times), part(limit.name, now(walk) - slowed(walk)));
+	const {rule: only, named: owner} = effects.find(({rule}) => rule.onlySpeed) || {};
+	if (only) {
+		const {mode, feet} = only.onlySpeed;
+		return {speeds: {walk: 0, [mode]: now(feet)}, parts: [...parts, part(owner.name, -now(walk))]};
+	}
 	const all = withMore(out, facts, totalOf(toAllSpeeds(effects)) + forOtherSpeeds(facts, forTime));
 	return {speeds: Object.fromEntries(Object.entries(all).map(([kind, feet]) => [kind, now(feet)])), parts};
 }

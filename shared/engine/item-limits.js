@@ -13,7 +13,7 @@ const BONUS_IN_TEXT = Object.entries(NAME_OF_BONUS).map(([field, name]) => [
 ]);
 /** Words in front of a bonus or behind it that say when it counts, or for whom. */
 const ONLY_THEN = /^(?:when|whenever|if|until|during|as a reaction|while)\b(?! [^,]{2,60} (?:is in an? [a-z]+ state|is attached)\b)|\bcreatures of your choice\b|\bcreatures you chose\b/i;
-const ONLY_FOR = /\b(?:against|until|for (?:the next|one|\d+)|while(?! (?:(?:you(?:'re| are)? )?(?:wear|hold|wield|carry)(?:ing)?|attuned) )|when|made to)\b/i;
+const ONLY_FOR = /\b(?:against|until|for (?:the next|one|\d+|every two)|while(?! (?:(?:you(?:'re| are)? )?(?:wear|hold|wield|carry)(?:ing)?|attuned) )|when|made to)\b/i;
 /** "a +1 bonus to death saving throws", "a +1 bonus to Wisdom saving throws" */
 const OF_SOME = /\b(?:death|strength|dexterity|constitution|intelligence|wisdom|charisma)\b/i;
 /** "+1 bonus to AC and to saving throws against spells": only the last value has the condition. */

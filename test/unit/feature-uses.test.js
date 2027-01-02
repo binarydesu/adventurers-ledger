@@ -175,9 +175,12 @@ test("a sentence with another form gives nothing", () => {
 		"Once you cast a spell in this way, you can't do so again until you finish a long rest.",
 		"Once you use one of these benefits, you can't use it again until you finish a long rest.",
 		"The light lasts until you finish a long rest or until you use this feature again.",
-		"Once you use this feature, you can't use it again until you finish 1d4 long rests.",
 		"When the spirit uses this feature, it can't use the feature again until it finishes a long rest.",
 	]) assert.equal(usesOf(text), null, text);
+});
+
+test("a use that comes back after a number of rests has a counter, and the player counts the rests", () => {
+	assert.equal(usesOf("Once you use this feature, you can't use it again until you finish 1d4 long rests."), "1/none");
 });
 
 test("a feature that spends another resource has a counter only for a limit of its own", () => {
