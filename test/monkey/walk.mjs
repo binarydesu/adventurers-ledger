@@ -172,7 +172,8 @@ async function take (page, step, server, pages) {
 		case "reload": return step.at === "once" ? page.reload() : reloadAndCompare(page, server, pages);
 		case "back": case "forward": {
 			const before = page.url();
-			await page.evaluate(way => window.history[way](), step.do);
+			// Not at once: a step to another document can end the page before the call has its answer.
+			await page.evaluate(way => void setTimeout(() => window.history[way]()), step.do);
 			await page.waitForTimeout(100);
 			await page.waitForLoadState();
 			// Behind the first page of the app is an empty one, or the data page of the start.
