@@ -18,7 +18,33 @@ both("senses, languages and magic in words are notes", ruleset => {
 		["You understand all spoken languages.", "language", "understand all spoken languages"],
 		["You can communicate telepathically with any creature within 40 feet of you.", "language", "communicate telepathically with any creature within 40 feet of you"],
 		["Magic can't put you to sleep.", "magic", "magic can't put you to sleep"],
+		["When you gain Temporary Hit Points, increase the number of Temporary Hit Points you gain by 5.", "hp", "increase the number of Temporary Hit Points you gain by 5"],
+		["You are always under the effects of an oak ward spell.", "magic", "under the effects of an oak ward spell"],
 	]) assert.deepEqual(first(ruleset, text), [target, value, null], text);
+});
+
+both("the highest number of the dice goes to the roll that the text names", ruleset => {
+	const use = "use the highest number possible for each die";
+	for (const [text, target, condition] of [
+		["Starting at 2nd level, when you would normally roll one or more dice to restore hit points with a spell, you instead use the highest number possible for each die.",
+			"hp", "when you would normally roll one or more dice to restore hit points with a spell"],
+		["When you roll one or more dice to restore Hit Points with a spell, don't roll those dice for the healing; instead use the highest number possible for each die.",
+			"hp", "when you roll one or more dice to restore Hit Points with a spell"],
+		["When you spend one or more Hit Point Dice to regain Hit Points, you can instead use the highest number possible for each die.",
+			"hitDice", "when you spend one or more Hit Point Dice to regain Hit Points"],
+		["When you make a damage roll that deals Radiant damage, you can instead use the highest number possible for each die.",
+			"damage", "when you make a damage roll that deals Radiant damage"],
+	]) assert.deepEqual(first(ruleset, text), [target, use, condition], text);
+});
+
+both("a low roll of a damage die or a hit die can be rolled again", ruleset => {
+	for (const [text, value, condition] of [
+		["When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon, you can reroll the die and must use the new roll.",
+			"reroll the die", "when you roll a 1 or 2 on a damage die for an attack you make with a melee weapon"],
+		["Whenever you roll a damage die for your Unarmed Strike, you can reroll the die if it rolls a 1, and you must use the new roll.",
+			"reroll the die if it rolls a 1", "whenever you roll a damage die for your Unarmed Strike"],
+	]) assert.deepEqual(first(ruleset, text), ["dice", value, condition], text);
+	assert.deepEqual(notes(sheetOf(ruleset, "The grove rolls a damage die, and the oak can reroll the die.")), []);
 });
 
 both("an ability in words that is a condition or belongs to another creature is no note", ruleset => {
@@ -97,4 +123,45 @@ both("an item teaches a language in more wordings", ruleset => {
 	for (const text of ["The rod can speak and understand Barkish.", "As an action, you turn into a tree for 1 hour. You can speak and understand Barkish."]) {
 		assert.ok(!languages([text]).includes("barkish"), text);
 	}
+});
+
+both("a Hit Die of a short rest gives back at least twice the Constitution modifier", ruleset => {
+	const text = "When you roll a Hit Die to regain hit points, the minimum number of hit points you regain from the roll equals twice your Constitution modifier (minimum of 2).";
+	assert.deepEqual(notes(sheetOf(ruleset, text)), [["hitDice", 2, null]]);
+	const strong = {char: {abilities: {method: "manual", base: {...KEEPER.abilities.base, con: 16}}}};
+	assert.deepEqual(notes(sheetOf(ruleset, text, strong)), [["hitDice", 6, null]]);
+});
+
+both("a tattoo gives an armor class with and without a maximum for the modifier", ruleset => {
+	const acOf = (text, more = {}) => runKeeper({
+		ruleset, char: {abilities: {method: "manual", base: {...KEEPER.abilities.base, dex: 18}}, ...more.char},
+		features: [], items: [{name: "Oak Ink", entries: [text, "You can use a shield and still gain this benefit."]}], ...more,
+	}).sheet.ac.value;
+	assert.equal(acOf("While you aren't wearing armor, the tattoo grants you an Armor Class of 18."), 18);
+	assert.equal(acOf("While you aren't wearing armor, the tattoo grants you an Armor Class of 15 + your Dexterity modifier (maximum of +2)."), 17);
+	assert.equal(acOf("While you aren't wearing armor, the tattoo grants you an Armor Class of 12 + your dexterity bonus."), 16);
+});
+
+both("a penalty counts like a bonus below zero, and one for a moment is a note", ruleset => {
+	const items = text => ({items: [{name: "Oak Curse", entries: [text]}]});
+	const plain = sheetOf(ruleset, "The oak hums.");
+	assert.equal(sheetOf(ruleset, "The oak hums.", items("You take a \u20135 penalty to initiative rolls.")).initiative, plain.initiative - 5);
+	assert.equal(sheetOf(ruleset, "The oak hums.", items("You have a -1 penalty to Wisdom saving throws.")).saves.wis.total, plain.saves.wis.total - 1);
+	assert.equal(sheetOf(ruleset, "The oak hums.", items("You have darkvision out to 60 feet and take a -5 penalty to initiative rolls.")).initiative, plain.initiative - 5);
+	const [note] = sheetOf(ruleset, "When you make a saving throw to avoid being pushed, you have a -1 penalty to the roll.").rollNotes;
+	assert.deepEqual([note.targets, note.kind, note.value], [["save"], "penalty", "1"]);
+	assert.deepEqual(sheetOf(ruleset, "On a failed save, the target takes a -2 penalty to AC until the start of your next turn.").rollNotes, undefined);
+});
+
+both("a low d20 can be rolled again, and two disadvantages have their own words", ruleset => {
+	const text = "Whenever you roll Initiative, you can reroll the d20 if the number rolled is 9 or lower.";
+	assert.deepEqual(notes(sheetOf(ruleset, text)), [["initiative", "roll a 9 or lower on the d20 again", null]]);
+	const two = sheetOf(ruleset, "You have disadvantage on attack rolls against oaks and on saving throws against their spells.").rollNotes;
+	assert.deepEqual(two.map(({targets, condition}) => [targets.join(), condition]), [["attack,spellAttack", "against oaks"], ["save", "against their spells"]]);
+});
+
+both("an item makes a darkvision of the character wider", ruleset => {
+	const entries = ["While wearing the eye, you have darkvision out to a range of 60 feet. If you already have darkvision, wearing the eye increases the range of your darkvision by 60 feet."];
+	const rangeOf = species => sheetOf(ruleset, "The oak hums.", {items: [{name: "Oak Eye", entries}], species}).senses.darkvision;
+	assert.deepEqual([rangeOf({}), rangeOf({darkvision: 60})], [60, 120]);
 });

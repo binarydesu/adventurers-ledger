@@ -258,8 +258,18 @@ const GIVES_ROLL = /\bgive (?:that|the) roll an? (\+\d{1,2}|\d?d\d{1,2}) bonus\b
 /** "When you or a creature within 30 feet of you misses with an attack roll": the character has it too. */
 const YOU_OR_OTHERS = /\byou or (?:an?|another|one) (?:ally|creature)[^,.]{0,40}? (miss|fail|make)(?:s|es)?\b/g;
 
+/** "You take a -5 penalty to Dexterity (Stealth) checks". A lower attack roll for more damage is a switch of attack-boosts.js. */
+const PENALTY = /(?<!\bchoose to )\b(?:take|suffer|have|gain) an? [-\u2013\u2212](\d{1,2}) penalty (?:to|on) /;
+const WITH_PENALTY = /\byou (?:also )?(?:take|suffer|have|gain) an? [-\u2013\u2212]\d|, and (?:also )?(?:take|suffer|have) an? [-\u2013\u2212]\d/;
+
 /** The notes of one sentence. `before` are the sentences before it, the nearest first. */
 function notesOf (written, earlier, next, about) {
+	if (PENALTY.test(lc(written))) {
+		if (!WITH_PENALTY.test(lc(written))) return [];
+		// The same words with a bonus. Another bonus of the sentence does not count, because nobody can say which one is the penalty.
+		const asBonus = notesOf(lc(written).replace(PENALTY, "gain a +$1 bonus to "), earlier, null, about).filter(({kind}) => kind === "bonus");
+		return asBonus.length === 1 ? [{...asBonus[0], kind: "penalty"}] : [];
+	}
 	const clean = text => lc(text).replace(/[’‘]/g, "'").replace(/[.!]+$/, "")
 		.replace(/(?<=\+\d{1,2}) to (?=(?:your )?(?:ac|armor class|speed)\b)/g, " bonus to ")
 		.replace(GIVES_ROLL, "gain a $1 bonus to the roll").replace(YOU_OR_OTHERS, "you $1");

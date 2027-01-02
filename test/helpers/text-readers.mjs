@@ -105,6 +105,10 @@ function inForm (m, {entries}) {
 	return [values.filter(one => !one.armorClass), [...ways, ...values.filter(one => one.armorClass)], tempHp];
 }
 
+const SOME_WEAPONS = {
+	sourceById: new Map(),
+	baseitems: new Map(["Dagger", "Longsword", "Quarterstaff"].map(name => [name, {name, source: "PHB", weaponCategory: "simple", dmg1: "1d4"}])),
+};
 const NO_BOOKS = {items: new Map(), sourceById: new Map()};
 
 /** A character for the formulas in a text. */
@@ -136,6 +140,7 @@ export const READERS = {
 	"later-dice": (m, one) => m.laterDice?.([one]) ?? null,
 	"cast-levels": (m, one) => (m.castLevels ? [...m.castLevels(one.entries || [])] : null),
 	"spell-holders": (m, one) => m.spellHolder?.(one) ?? null,
+	"item-weapon-text": (m, one) => m.weaponInText?.(SOME_WEAPONS, one)?.base.name ?? null,
 	"item-spell-numbers": (m, one) => m.itemSpellNumbers?.(one.entries || []) ?? null,
 	"roll-hints": (m, one) => (m.rollHint ? m.allTexts(one.entries || []).flatMap(m.sentences).map(m.rollHint).filter(Boolean) : null),
 	"armor-and-slots": (m, {feature: {entries = []}}) => [armorInText(m, entries), m.allowsSlots(entries) || null],
@@ -161,7 +166,7 @@ export const SPELL_READERS = {
 
 const MODULES = [
 	"natural-weapons", "better-strikes", "feature-weapons", "weapon-options", "text-uses", "text-grants", "mastery-rules", "actions", "turn-attacks",
-	"natural-armor", "fixed-values", "moment-values", "moment-amounts", "word-values", "roll-extras", "later-dice", "cast-levels", "spell-holders", "roll-hints", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "text-rolls", "feature-text",
+	"natural-armor", "fixed-values", "moment-values", "moment-amounts", "word-values", "roll-extras", "later-dice", "cast-levels", "spell-holders", "roll-hints", "score-texts", "text-states", "spell-list", "scrolls", "items", "companions", "casting", "text-proficiencies", "critical-rolls", "text-criticals", "text-gear", "gear-rules", "form-values", "item-values", "item-weapon-text", "text-rolls", "feature-text",
 ].map(name => `shared/engine/${name}.js`);
 
 /** The functions of the readers in the working copy or the older commit below `root`. */

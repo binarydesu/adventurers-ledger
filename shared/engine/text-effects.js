@@ -18,7 +18,7 @@ const WEARING = "(?:while|when) (?:you are |you['’]re )?wearing (?:(light|medi
 const TWO_WEAPONS = "(?:while|when) you(?: are|['’]re) wielding a separate melee weapon in each hand";
 const ONE_WEAPON = "(?:while|when) you(?: are|['’]re) (?:holding|wielding) an? ([a-z' -]{3,40}) with two hands";
 
-const BONUS_TO = "(?:you (?:gain|have) an? |an? )\\+(\\d+) bonus to ";
+const BONUS_TO = "(?:you (?:gain|have) an? |an? )([+-]\\d+) bonus to ";
 const ROLLS = "(?:made |you make )?";
 const UNARMED = "(?:with|using|of) (?:your )?unarmed strikes?( and (?:your )?natural weapons)?";
 /** "attack and damage rolls", "the attack rolls and the damage rolls" */
@@ -132,7 +132,7 @@ const FORMS = [
 		form("when you and any creatures of your choice within \\d+ feet of you roll initiative, you all gain a bonus to initiative equal to ", AMOUNT),
 		([amount, minimum]) => ({initiative: amountOf(amount, minimum)}),
 	],
-	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", INITIATIVE), ([bonus]) => ({initiative: () => Number(bonus)})],
+	[form("you (?:gain|have) an? ([+-]\\d+) bonus to ", INITIATIVE), ([bonus]) => ({initiative: () => Number(bonus)})],
 	[
 		form("you (?:gain|have) a bonus to ((?:[a-z() ]+(?:checks|saving throws)(?:,? and |, )?){2,5}) equal to (half )?", AMOUNT),
 		([list, half, amount, minimum]) => rollsRule(list, amountOf(amount, minimum), Boolean(half)),
@@ -149,10 +149,10 @@ const FORMS = [
 		([names, amount, minimum]) => saveRule(names, amountOf(amount, minimum)),
 	],
 	[
-		form("you (?:gain|have) an? \\+(\\d+) bonus to ", SAVES, "( (?:per|for each) magic item (?:that )?you are (?:currently )?attuned to)?"),
+		form("you (?:gain|have) an? ([+-]\\d+) bonus to ", SAVES, "( (?:per|for each) magic item (?:that )?you are (?:currently )?attuned to)?"),
 		([bonus, names, ofItems]) => saveRule(names, c => Number(bonus) * (ofItems ? c.attuned : 1)),
 	],
-	[form("you (?:gain|have) an? \\+(\\d+) bonus to (?:your )?death saving throws?"), ([bonus]) => ({deathSaveBonus: Number(bonus)})],
+	[form("you (?:gain|have) an? ([+-]\\d+) bonus to (?:your )?death saving throws?"), ([bonus]) => ({deathSaveBonus: Number(bonus)})],
 	[
 		form("you (?:can )?add ", AMOUNT, " to (?:your |all )?death saving throws?"),
 		([amount, minimum]) => ({deathSaveBonus: amountOf(amount, minimum)}),
@@ -165,7 +165,7 @@ const FORMS = [
 		form("you can (?:apply|add|use) your full dexterity modifier(?: \\([^)]{5,60}\\))? (?:when determining|to) your (?:ac|armor class)"),
 		() => ({mediumArmorDexCap: NO_CAP}),
 	],
-	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS), ([bonus]) => ({ac: Number(bonus)})],
+	[form("you (?:gain|have) an? ([+-]\\d+) bonus to ", ARMOR_CLASS), ([bonus]) => ({ac: Number(bonus)})],
 	// One sentence from two, see `inOneSentence` in state-sentence.js
 	[
 		form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS, ", or \\+(\\d+) at ([a-z' -]{3,30}) level (\\d+)"),

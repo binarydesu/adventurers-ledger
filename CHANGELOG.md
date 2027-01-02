@@ -142,6 +142,10 @@
 - Sheet: a later feature that gives an earlier one a larger die now changes the notes, the extra damage and the effects of spells. Examples are the Greater Marks and Foe Slayer (2024).
 - Sheet: "Notes for rolls and values" also names abilities that a text gives only in words: a sight through magical darkness, languages and telepathy, magic that cannot slow you, rules for Hit Dice, and extra dice for the damage of a spell or a hit, such as Divine Smite (2014) and Savage Attacker. Indomitable Might and half cover from an aura are there too. A value that you share with your allies counts for you. This works in both rules, with partner content and homebrew too.
 - Sheet: more items count. The Ioun Stone of Mastery raises the proficiency bonus, and items such as the dragon masks, the Efreeti Chain and the rings of elemental command teach their language.
+- Sheet: items that measure spell levels or time have a counter, such as the Ring of Spell Storing, the Rod of Absorption, the Cloak of Invisibility and the Boots of Speed. The name of the counter says what it counts.
+- Sheet: an item that only its text calls a weapon, such as the Pirate's Cutlass or the Ruby Rod of Asmodeus, has an attack. An item whose spells stand only in its text, such as the Primal Amulet, has these spells in the tab "Spells".
+- Sheet: a penalty in a text, such as "you take a -5 penalty to initiative rolls", changes the number, or it is a note when it counts only for a moment. The Barrier Tattoos give their armor class. Sorcerous Restoration (2014) gives back 4 sorcery points at a short rest.
+- Sheet: Durable (2014), Hypervigilance and Purity of Spirit are in "Notes for rolls and values". An item that makes your darkvision wider does so in all wordings.
 
 **Changed**
 

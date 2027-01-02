@@ -17,7 +17,10 @@ const TWO_SENSES = /^you (?:have|gain) (darkvision|blindsight|tremorsense|truesi
 const SENSE_OR_MORE = new RegExp(`^you (?:have|gain) ${RANGE.replace("with a range of", "with a (?:range|radius) of")}, or (?:to )?an additional (\\d+) feet`
 	+ "(?: of \\1)? if you already have that sense$", "i");
 const GRANTED_SENSE = new RegExp(`^your [a-z' ]{1,80} grants? you ${RANGE}$`, "i");
-const WIDER_SENSE = /^if you already have (darkvision|blindsight|tremorsense|truesight)(?: when you gain this feature|( from your (?:race|species)))?, (?:its range increases|(?:wearing|holding) [a-z' ]{2,40} increases its range) by (\d+) feet$/i;
+const WIDER_SENSE = new RegExp("^if you already have (darkvision|blindsight|tremorsense|truesight)"
+	+ "(?: when you gain this feature| from another source|( from your (?:race|species)))?, (?:(?:its|the) range (?:increases|is extended)"
+	+ "|(?:this effect|the [a-z]+|(?:wearing|holding|being attuned to) [a-z' ]{2,40}) increases "
+	+ "(?:its range|the range of your \\1|your \\1's range)) by (\\d+) feet(?: instead)?$", "i");
 /** "The range of your darkvision increases to 90 feet", "Your darkvision increases by 30 feet": only for a character that has it. */
 const WIDER = /^(?:the (?:range|radius) of )?your (darkvision|blindsight|tremorsense|truesight)(?:['’]s)?(?: range| radius)? (?:increases|becomes) (?:(to )|(by ))?(?:an additional )?(\d+) feet$/i;
 const RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage$/i;
@@ -85,8 +88,8 @@ const NO_ARMOR = "(?:(?:while|when|if) )?(?:you (?:aren['’]t|are not) wearing 
 const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:(?:wielding|using|carrying) )?a|wield no) shield)?";
 /** "While you aren't wearing armor, your base Armor Class equals 10 plus your Dexterity and Charisma modifiers" */
 const CLASS_IS = "(?:your (?:base )?(?:ac|armor class) (?:is equal to|is|equals|becomes)|you can calculate your (?:ac|armor class) as)";
-const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, ${CLASS_IS} (\\d+) (?:\\+|plus) `
-	+ `your ${ABILITY}(?: modifier)?(?: (?:and|\\+ your|plus your) ${ABILITY})?(?: modifiers?)?$`, "i");
+const ARMOR_CLASS = new RegExp(`^${NO_ARMOR}${NO_SHIELD}, ${CLASS_IS} (\\d+)(?: (?:\\+|plus) `
+	+ `your ${ABILITY}(?: modifier)?(?: (?:and|\\+ your|plus your) ${ABILITY})?(?: modifiers?)?(?: \\((?:a )?maximum (?:of )?\\+?(\\d)\\))?)?$`, "i");
 /** The same without "while you aren't wearing armor". Two modifiers never count in armor. */
 const ARMOR_CLASS_OF_TWO = new RegExp(`^${CLASS_IS} (\\d+) (?:\\+|plus) your ${ABILITY}(?: modifier)? (?:and|\\+|plus)(?: your)? ${ABILITY} modifiers?$`, "i");
 
@@ -230,8 +233,9 @@ const VALUES = [
 		return true;
 	}],
 	[ARMOR_CLASS, (m, out) => {
-		const [, noShield, base, ...abilities] = m;
-		out.armorClass = {base: Number(base), abilities: abilities.filter(Boolean).map(name => lc(name).slice(0, 3)), shield: !noShield};
+		const [, noShield, base, one, other, most] = m;
+		const abilities = [one, other].filter(Boolean).map(name => lc(name).slice(0, 3));
+		out.armorClass = {base: Number(base), abilities, shield: !noShield, ...(most ? {most: Number(most)} : {})};
 		return true;
 	}],
 ];

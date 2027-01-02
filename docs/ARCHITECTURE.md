@@ -145,6 +145,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   `read-part.js` puts the sentences of a text together. A text that is not clear gives no counter. It also reads pools of dice, and features with several named parts that each have their own uses.
   `uses/table-pools.js` reads the pools whose number stands in a table of the text or of the class.
   Each of these parts has a counter with its name at the end of the id.
+- `item-weapon-text.js` finds the weapon that an item is by its text alone, such as "this +1 dagger". The item then has the values of this weapon.
 - `item-uses.js` reads how often a character can use an item, such as "until the next dawn". The id of such a counter is
   the id of the charges, then `#` and the name of the part. The spells of an item with a number of uses for each day or
   rest have a counter too, from the field `attachedSpells`.

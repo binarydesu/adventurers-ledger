@@ -17,7 +17,7 @@ import {entKey, lc, stripTags} from "../util.js";
  * are lasting values that no reader knows.
  */
 const notesFor = (sheet, target) => (sheet.rollNotes || []).filter(({kind, targets, isOpen}) => (
-	["bonus", "add", "gets", "doubled"].includes(kind) && !isOpen && targets.some(one => one.split(".")[0] === target)
+	["bonus", "penalty", "add", "gets", "doubled"].includes(kind) && !isOpen && targets.some(one => one.split(".")[0] === target)
 ));
 
 const FACETS = {

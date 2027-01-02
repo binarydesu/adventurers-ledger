@@ -13,6 +13,7 @@ test("the mark of the data and the words of the text say the level", () => {
 	assert.deepEqual(levels("You can cast {@spell spark bolt|tst} at 3rd level from the lance."), [["spark bolt", 3]]);
 	assert.deepEqual(levels("You can cast {@spell spark bolt} (save {@dc 15}) as a level 4 spell."), [["spark bolt", 4]]);
 	assert.deepEqual(levels("You can cast {@spell spark bolt} (level 3 version, 2 charges)."), [["spark bolt", 3]]);
+	assert.deepEqual(levels("You can expend 1 or more charges to cast one of these spells: {@spell spark bolt} (level 3 version, 2 charges)."), [["spark bolt", 3]]);
 });
 
 test("a sentence about other casts or a price for a level says nothing", () => {

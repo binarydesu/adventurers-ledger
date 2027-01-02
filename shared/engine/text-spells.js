@@ -15,7 +15,7 @@ const withMarks = text => text.replace(SPELL_TAG, (_, name, source = "") => `«$
 
 /** "without expending a spell slot", "without using a 3rd-level spell slot", "once with this trait" */
 const NO_SLOT = "(?:without (?:(?:expending|using|spending|needing|requiring|consuming) )?(?:a|any|one of your|your)? ?(?:\\d\\w\\w-level )?(?:spell )?slots?"
-	+ "|once with this (?:trait|feature|feat))\\b";
+	+ "|(?:rather than|instead of) (?:expending|using|spending) a spell slot|once with this (?:trait|feature|feat))\\b";
 const AT_WILL = "at will\\b";
 /** Who casts: the character, and not "a creature can cast". */
 const CAST = "\\b(?:you|and) (?:(?:can|may|also|now|then|instead|immediately) )*cast ";
@@ -110,9 +110,37 @@ export function spellsInText (entries, {withLine = false} = {}) {
 }
 
 const AS_LEVEL = /\bas an? ([1-9])(?:st|nd|rd|th)-level spell\b|\bat level ([1-9])\b/;
+/** "While wearing the helm, you can use an action to cast levitate", "the amulet allows its wearer to cast locate object", "As an action, you can cast ..." */
+const ITEM_CASTS = new RegExp("(?:^|[,:] |\\band )(?:additionally, |in addition, )?"
+	+ "(?:you can|(?:the|this) [a-z' -]{2,40} (?:allows|lets) (?:its|the) (?:wearer|wielder|bearer|holder) (?:to )?)"
+	+ "([^.;«]{0,120}?)\\bcast (?!a particular)([^.;]{0,200}»)");
+/** Only after another event, or only as a part of another cast. */
+const AFTER_EVENT = /\b(?:when|whenever|if|once|after|each time|until|instead of|sorcery points?|slots?)\b/;
+/** No rest and no dawn brings such a cast back. */
+const ONE_TIME = /» (?:spell )?once without\b/;
+const WHILE_HELD = /\b(?:when|once) (?:worn|held|attuned|wielded)\b/g;
+const OF_CHARGES = /\b(?:expend|spend|use) (an?|one|two|three|four|five|\d+) (?:of (?:its|the [a-z' -]{2,30}) )?charges?\b/;
+/** "it can't be used to cast that spell again until the next dawn", "it can't cast either spell until the next dawn" */
+const EACH_ONCE = /\b(?:that spell can't be cast|can't be used to cast that(?: same)? spell|can't cast (?:either|that)(?: same)? spell)\b[^.;]*\bun(?:til|less)\b[^.;]*\b(?:dawn|dusk)\b/;
+/** The spells that an item casts by its text: [[key, names]] with the keys of the field of the data, such as "daily.1e" or "other". */
+function castsOfItem (entries) {
+	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? withMarks(value) : value));
+	return blocksOf(null, marked, READING.asWritten).flatMap(({lines}) => lines.map(lc).flatMap((line, i) => {
+		const plain = line.replace(WHILE_HELD, "");
+		const match = ITEM_CASTS.exec(plain);
+		if (!match || ONE_TIME.test(plain) || AFTER_EVENT.test(plain.slice(0, match.index)) || AFTER_EVENT.test(match[1])) return [];
+		const [, cost] = OF_CHARGES.exec(match[1]) || [];
+		const isEachOnce = lines.slice(i + 1, i + 3).some(next => EACH_ONCE.test(lc(next)));
+		const names = namesIn(match[2]).map(name => name.replace("^", "|"));
+		if (cost) return [["charges", String(numberOf(cost)), names]];
+		return [isEachOnce ? ["daily", "1e", names] : ["other", null, names]];
+	}));
+}
+
 /**
- * What an item without a field for its spells gives at will, in the form of this field, or null: "While wearing the mask, you can
- * cast the feather fall spell at will", "While attuned to the staff, you know the True Strike cantrip".
+ * What an item without a field for its spells gives, in the form of this field, or null: "While wearing the mask, you can cast the feather
+ * fall spell at will", "While attuned to the staff, you know the True Strike cantrip". A spell with a limit that is a counter of the item,
+ * such as "can't be used again until the next dawn", is in the list `other`.
  */
 export function itemSpellsInText (entries) {
 	const isAlways = ({kind, isAtWill, line}) => (kind === "free" ? isAtWill : kind === "known" && /\bcantrips?\b/.test(line));
@@ -121,7 +149,17 @@ export function itemSpellsInText (entries) {
 		const [name, source] = ref.split("|");
 		return `${name}${before || behind ? `#${before || behind}` : ""}${source ? `|${source}` : ""}`;
 	});
-	return will.length ? {will: [...new Set(will)]} : null;
+	const found = will.length ? {will: [...new Set(will)]} : {};
+	const plainName = ref => ref.replace(/#\d/, "");
+	const known = new Set(will.map(plainName));
+	for (const [key, amount, refs] of castsOfItem(entries || [])) {
+		const names = refs.filter(ref => !known.has(ref));
+		names.forEach(ref => known.add(ref));
+		if (!names.length) continue;
+		if (amount === null) found[key] = [...(found[key] || []), ...names];
+		else found[key] = {...found[key], [amount]: [...(found[key]?.[amount] || []), ...names]};
+	}
+	return Object.keys(found).length ? found : null;
 }
 
 /** "You always have the listed spells prepared", "you gain domain spells at the cleric levels listed in the table" */

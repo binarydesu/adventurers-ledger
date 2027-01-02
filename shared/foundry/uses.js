@@ -24,7 +24,8 @@ const POINTS = new Map([
 
 /** `system.uses` of an item for a counter. */
 export function usesField (counter, spent) {
-	return {max: String(counter.max), spent, recovery: (RECOVERY.get(counter.recharge) || []).map(r => ({...r}))};
+	const ofCounter = r => (r.formula && counter.atShortRest ? {...r, formula: String(counter.atShortRest)} : {...r});
+	return {max: String(counter.max), spent, recovery: (RECOVERY.get(counter.recharge) || []).map(ofCounter)};
 }
 
 /** When Foundry gives charges back. It has no midnight, but it has a new day. */

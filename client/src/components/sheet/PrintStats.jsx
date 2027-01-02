@@ -4,7 +4,7 @@ import {ABILITIES, fmtMod, displayName} from "@shared/util.js";
 import {abilitiesOf} from "@shared/engine/more-abilities.js";
 import {extraDamageText} from "@shared/engine/item-rules.js";
 import {timeText} from "@shared/engine/attack-time.js";
-import {coinsText, damageType} from "../../lib/format.js";
+import {coinsText, damageType, rechargeText} from "../../lib/format.js";
 import {sheetSpeedText} from "../../lib/speed.js";
 
 /** The saving throws and the abilities that only some rules have. */
@@ -70,7 +70,7 @@ function Resources ({resources}) {
 	const textOf = r => {
 		if (r.unlimited) return `${r.name}: ${t("sheet.unlimited")}`;
 		const more = r.max > 20 ? ` (${r.max})` : "";
-		return `${r.name}: ${"☐".repeat(Math.min(r.max, 20))}${more} (${t(`sheet.recharge.${r.recharge}`)})`;
+		return `${r.name}: ${"☐".repeat(Math.min(r.max, 20))}${more} (${rechargeText(t, r)})`;
 	};
 	return <><h4 className="rd__h rd__h--1">{t("sheet.resources")}</h4><p>{resources.map(textOf).join("; ")}</p></>;
 }

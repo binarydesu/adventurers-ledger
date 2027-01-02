@@ -4,7 +4,7 @@
 // sentence with another form gives nothing.
 import {MAX_SENTENCE} from "./feature-text.js";
 import {concentrationBonus} from "./text-concentration.js";
-import {ABILITIES, SKILLS, lc} from "../util.js";
+import {ABILITIES, SKILLS, abilityMod, lc} from "../util.js";
 
 const ABILITY = "(?:strength|dexterity|constitution|intelligence|wisdom|charisma)";
 const SKILL_NAMES = Object.keys(SKILLS).join("|");
@@ -163,9 +163,17 @@ function bonusOf (line) {
 	return PURPOSE.test(condition || "") ? {changes: [], notes: [{targets, condition, kind: "bonus", value: Number(value)}]} : null;
 }
 
+/** "Whenever you roll Initiative, you can reroll the d20 if the number rolled is 9 or lower" */
+const REROLL_LOW = /^when(?:ever)? you (?:make an? )?([^,.]{4,60}), you can reroll the d20 if (?:the number rolled|the number|it) is (?:an? )?(\d+) or lower$/i;
+/** "The minimum number of hit points you regain from the roll equals twice your Constitution modifier (minimum of 2)" */
+const HIT_DIE_AT_LEAST = /\broll a hit die\b.*\bthe minimum number of hit points you regain from the roll equals twice your ([a-z]+) modifier \(minimum of 2\)$/i;
+
+/** "You have disadvantage on attack rolls against demons and on saving throws against their spells": each roll has its own words. */
+const SAME_MODE = /^(you (?:also )?have ((?:dis)?advantage) on [^,.]{3,60}\b(?:against|to|made|that) [^,.]{3,80}?) and on (?=[^,.]{0,40}\b(?:rolls?|throws?|checks?)\b)/i;
+
 /** The advantage and the disadvantage of a sentence with one or both, as a list, or null. */
 function modesOf (sentence) {
-	const [first, ...rest] = sentence.replace(/\.$/, "").split(OTHER_MODE);
+	const [first, ...rest] = sentence.replace(/\.$/, "").replace(SAME_MODE, "$1 and $2 on ").split(OTHER_MODE);
 	const parts = [first, ...rest.map(part => `you have ${part.replace(/^(?:you )?(?:also )?(?:(?:have|gain|suffer) )?/i, "")}`)];
 	const found = parts.map(advantageOf);
 	if (!found[0]) return null;
@@ -195,6 +203,14 @@ export function rollsOf (sentence) {
 	const [, total, ability] = AT_LEAST.exec(line) || [];
 	const least = total && rollsIn(total);
 	if (least) return {changes: [], notes: [{...least, kind: "atLeast", value: ({scores}) => scores[abilityOf(lc(ability))]}]};
+	const [, again, lowRoll] = REROLL_LOW.exec(line) || [];
+	const rolled = again && rollsIn(again.replace(/^roll initiative$/i, "initiative rolls"));
+	if (rolled) return {changes: [], notes: [{...rolled, kind: "gets", value: `roll a ${lowRoll} or lower on the d20 again`}]};
+	const [, healing] = HIT_DIE_AT_LEAST.exec(line) || [];
+	if (healing) {
+		const value = ({scores}) => Math.max(2, 2 * abilityMod(scores[abilityOf(lc(healing))]));
+		return {changes: [], notes: [{targets: ["hitDice"], condition: null, kind: "atLeast", value}]};
+	}
 	const [, low, value] = LOWEST.exec(line) || [];
 	const [, one] = LUCKY.exec(line) || [];
 	const [, failed, madeAndFailed] = FAILED.exec(line) || [];

@@ -58,12 +58,12 @@ from the data, or `{label, value}` for a word of the app. A field that only some
 | `attacks`, `attacksPerAction`, `attacksWithPact` (some) | One row for each attack: `toHit`, `toHitParts`, `damage`, `damageType`, `properties`, `mastery`, `critical` (some) |
 | `criticalFrom`, `criticalRule`, `spellCritical` (some), `formCritical` (some) | Critical hits |
 | `spellcasting` | `classes` (DC, attack bonus, numbers of spells), `slots`, `pact`, `points` (some), `other` (spells from features, some with `castLevel`), `itemSpells`, `missing` |
-| `resources`, `modes` (some), `idleCounters` (some) | Counters: `{id, name, max, recharge, origin}`. `recharge` is `short`, `short1`, `long`, `day` or `none`. |
+| `resources`, `modes` (some), `idleCounters` (some) | Counters: `{id, name, max, recharge, origin}`. `recharge` is `short`, `short1`, `long`, `day` or `none`. With `short1`, a short rest gives back one use, or `atShortRest` uses. |
 | `classDice`, `hitDamage` | Dice that grow with a class, and extra damage of a hit |
 | `actions`, `standardActions` | Actions, bonus actions and reactions with their texts |
 | `inventory`, `attunement`, `carry`, `jumps`, `falls`, `cover` (some) | Items, load and movement. An item that holds a spell has `scroll` |
 | `effects`, `spellEffects`, `effectBonus`, `states` (some) | Effects that the player switches on, and states such as a rage |
-| `rollMods`, `rollNotes` (some), `withoutEffect` (some) | Advantage and disadvantage, and notes for rolls and values. The `kind` of a note can also be `temp`, `heal`, `harm` or `less`: hit points, damage and less damage at a moment. With `atLeast`, the total of the roll is at least the value. A note with the target `sight`, `language`, `magic`, `hitDice` or `dice` has an ability in words |
+| `rollMods`, `rollNotes` (some), `withoutEffect` (some) | Advantage and disadvantage, and notes for rolls and values. The `kind` of a note can also be `temp`, `heal`, `harm` or `less`: hit points, damage and less damage at a moment. With `penalty`, the value counts below zero. With `atLeast`, the total of the roll is at least the value. A note with the target `sight`, `language`, `magic`, `hitDice` or `dice` has an ability in words |
 | `companionNotes` (some), `formTempHp` (some), `formName` (some) | Companions and Wild Shape |
 | `exhaustion`, `masteries`, `textOwner` | Exhaustion level, weapon masteries, and the values that formulas in texts use |
 

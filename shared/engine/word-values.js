@@ -9,6 +9,9 @@ const SEES = "\\byou(?: can)?(?: also)? ";
 /** What the words "see" and "invisible" can have between them. */
 const A_CREATURE = "(?:(?:an?|any|all|the|creatures?|objects?|and|within|that|have|has|with|condition|\\d+|feet|of|you|yourself) ){0,12}";
 const KNOWS_TONGUES = "(?:(?:speak|read|write|understand|comprehend)(?:,? and |,? or |, | )){1,4}";
+/** "…, you instead use the highest number possible for each die", "…, don't roll those dice; instead, use the highest number …". */
+const HIGHEST = "[^.]{0,160}[,;] (?:you )?(?:can )?(?:instead,? )?(?<value>use the (?:highest number possible for each [a-z ]{0,10}die"
+	+ "|maximum possible result instead of rolling)\\b)";
 
 /**
  * [target, form, isLasting]. The group "value" has the words. With `isLasting`, a sentence that gives it only for a time or an action has no note, because
@@ -33,9 +36,17 @@ const FORMS = [
 	["magic", "\\b(?<value>(?:spells and other )?magic(?:al effects)? can(?:'t| neither) "
 		+ "(?:put you to sleep|(?:reduce|cause|slow|magically)\\b[^.]{4,160}))"],
 	["magic", "\\byou are (?<value>immune to magic that [^.]{4,200})"],
+	["magic", "\\b(?:you(?: are|'re)|are) (?:always|constantly|permanently) (?<value>under the effects? of (?:the|an?) [a-z' -]{3,40} spell\\b)"],
 	["dice", "\\byou (?:can |may )?(?<value>treat (?:any|a) (?:roll of (?:an? )?)?\\d(?! or lower\\b)(?: or (?:\\d|less))? [^.]{0,80}?\\bas an? \\d+\\b)"],
+	["hp", ", (?<value>increase the number of temporary hit points you gain by \\d+)"],
+	["initiative", "\\byou can (?:expend it to )?give yourself(?: and your allies)? (?<value>advantage on that initiative roll)"],
 	["hitDice", "\\b(?<value>double the number of hit points (?:it restores|restored)\\b)"],
-	["hitDice", "\\byou (?:can )?(?:instead )?(?<value>use the highest number possible for each (?:hit )?(?:point )?die\\b)"],
+	["hp", `\\bdice to restore hit points\\b${HIGHEST}`],
+	["hitDice", `\\bhit (?:point )?dice\\b${HIGHEST}`],
+	["damage", `\\b(?:damage roll|poison damage)\\b${HIGHEST}`],
+	// A roll of a d20 is a note of text-rolls.js.
+	["dice", "\\b(?:damage die|hit die|(?:feed|martial arts) die|die to determine the)\\b[^.]{0,160}, you can "
+		+ "(?<value>reroll the die(?: if it rolls an? \\d(?: or \\d)?)?)\\b"],
 	["hitDice", "\\byou (?:also )?(?<value>regain (?:\\d+|an) (?:additional|extra) hit points? "
 		+ "(?:per|for (?:each|every)) hit (?:point )?di(?:c?e)\\b[^.]{0,40})"],
 	["hitDice", "\\byou (?<value>regain hit points equal to the maximum roll of the dice\\b[^.]{0,60})"],
@@ -52,8 +63,10 @@ const OF_OTHERS = /\b(?:target|creature|ally|companion|familiar|homunculus|weare
 /** In a sentence before the ability, only a state counts for it: "While wearing the crown, you gain the following benefits:" */
 const STATE = /^(?:while|during|for (?!each\b)|until|as long as|so long as)\b/i;
 /** "While you wear this ring, difficult terrain doesn't cost you extra movement": the state ends before the other value. */
-const OTHER_START = /, difficult terrain\b.*$/i;
-function conditionOf (start, before) {
+const OTHER_START = /, (?:difficult terrain|don't roll (?:those|the) dice)\b.*$/i;
+const FROM_LEVEL = /^(?:starting|beginning) at \d+(?:st|nd|rd|th) level, /i;
+function conditionOf (written, before) {
+	const start = written.replace(FROM_LEVEL, "");
 	const own = timeIn(start, [], "");
 	const around = own ? null : timeIn(start, before, "");
 	return (own || (STATE.test(around || "") ? around : null))?.replace(OTHER_START, "") || null;

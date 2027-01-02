@@ -20,6 +20,7 @@ test("spells in a text: free casts", () => {
 	assert.deepEqual(read("You can cast the {@spell fog} spell at will."), ["free fog will"]);
 	assert.deepEqual(read("When you wake, you can cast one of the following spells, without expending a spell slot: {@spell fog}, or {@spell mist}."), ["free fog", "free mist"]);
 	assert.deepEqual(read("You can expend two moss points to cast {@spell fog} without expending a spell slot."), ["free fog 2 moss points"]);
+	assert.deepEqual(read("You can expend a use of your Moss Pool to cast {@spell fog} or {@spell mist} rather than expending a spell slot."), ["free fog 1 moss pool", "free mist 1 moss pool"]);
 	assert.deepEqual(read("Starting at 7th level, you can cast {@spell fog} without expending a spell slot."), ["free fog 7"]);
 });
 
@@ -170,3 +171,24 @@ test("an item gives the spells that its text has at will", () => {
 	assert.deepEqual(itemSpellsInText(["You can cast {@spell fog} at will as a 3rd-level spell."]), {will: ["fog#3"]});
 	assert.equal(itemSpellsInText(["You can cast {@spell fog} once without expending a spell slot."]), null);
 });
+
+test("spells in the text of an item: each for its limit", () => {
+	const again = "Once the amulet has been used to cast a spell, it can't be used to cast that spell again until the next dawn.";
+	assert.deepEqual(itemSpellsInText([`When worn, the amulet allows its wearer to cast {@spell fog}, {@spell mist}, and {@spell glow}. ${again}`]), {daily: {"1e": ["fog", "mist", "glow"]}});
+	assert.deepEqual(itemSpellsInText(["While wearing it, you can use a Bonus Action to expend 1 of its charges to cast {@spell fog|TST}."]), {charges: {1: ["fog|tst"]}});
+	assert.deepEqual(itemSpellsInText(["While wearing these robes, you can cast the {@spell fog} spell.", "It can't be used again until the next dawn."]), {other: ["fog"]});
+	assert.deepEqual(itemSpellsInText(["You can use an action to expend a use of your Channel Divinity to cast {@spell fog} (6th-level version) or {@spell mist} from it."]), {other: ["fog", "mist"]});
+	for (const text of [
+		"Whenever you hit, you can cast {@spell fog}.",
+		"If you can cast the {@spell fog} spell, you can use the toy as the component.",
+		"A creature that casts {@spell fog} on the robe blinds you.",
+	]) assert.equal(itemSpellsInText([text]), null, text);
+});
+
+for (const ruleset of RULESETS) {
+	test(`a spell in the text of an item is on the sheet with its counter (${ruleset})`, () => {
+		const again = "Once the amulet has been used to cast a spell, it can't be used to cast that spell again until the next dawn.";
+		const {sheet} = runKeeper({ruleset, items: [{name: "Amulet", reqAttune: true, entries: [`The amulet allows its wearer to cast {@spell burst|TST}. ${again}`]}]});
+		assert.deepEqual(sheet.spellcasting.itemSpells.map(({name, usage}) => [name, usage.id, usage.count]), [["Burst", "day", 1]]);
+	});
+}

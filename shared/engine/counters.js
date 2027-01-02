@@ -1,5 +1,5 @@
 // The counters of a character: what the sheet shows under "Resources". A counter has an id, a maximum and a
-// recharge: "short", "short1" (one use on a short rest, all on a long rest), "long", "day" or "none". The play state
+// recharge: "short", "short1" (one use on a short rest, or `atShortRest` uses, and all on a long rest), "long", "day" or "none". The play state
 // stores the spent uses under the id, so the form of an id must not change (docs/adr/0003-ids-of-counters.md).
 // `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
 import {displayName, slug, stripTags, lc} from "../util.js";
@@ -9,6 +9,7 @@ import {sentenceReader} from "./feature-text.js";
 import {gainInText} from "./item-text-fixes.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
+import {numberOf} from "./number-words.js";
 import {poolOf} from "./uses/table-pools.js";
 import {textUses, withoutUses} from "./text-uses.js";
 import {ruleFor} from "./rule-differences.js";
@@ -247,6 +248,20 @@ function withoutLimits (counters, features) {
 	return counters.map(counter => (names.has(lc(counter.name)) && counter.origin?.type !== "item" ? {...counter, max: 0, unlimited: true} : counter));
 }
 
+/** "You regain 4 expended sorcery points whenever you finish a short rest": a part of the points of a class comes back sooner. */
+const PART_BACK = /\byou regain (\w+) expended ([a-z' -]{2,40}?) when(?:ever)? you finish a short rest$/i;
+const partsBack = sentenceReader(line => {
+	const [, count, name] = PART_BACK.exec(stripTags(line).replace(/\.$/, "")) || [];
+	return numberOf(count) > 1 ? {name: lc(name), count: numberOf(count)} : null;
+});
+
+/** Gives the counters of a long rest the part that a feature brings back at a short rest, as `atShortRest`. */
+function withPartsBack (counters, features) {
+	const parts = new Map(features.flatMap(({entries}) => partsBack(entries)).map(({name, count}) => [name, count]));
+	const isWithPart = ({name, recharge, unlimited}) => parts.has(lc(name)) && recharge === "long" && !unlimited;
+	return counters.map(counter => (isWithPart(counter) ? {...counter, recharge: "short1", atShortRest: parts.get(lc(counter.name))} : counter));
+}
+
 /** Whether the blocks of a feature are the options of a Mode. Without a pick, the character has none of them. */
 const isOfMode = ({name}) => FEATURE_MODES.some(({feature, also = []}) => [feature, ...also].some(one => lc(one) === lc(name)));
 
@@ -298,8 +313,9 @@ function itemUseCounters (inventory, itemSpells, pb) {
 		const {id, label, uses} = one;
 		const same = limited.filter(other => other.label === label);
 		const name = same.length > 1 ? `${label} (${same.indexOf(one) + 1})` : label;
-		return uses.map(({part, count, recharge}) => ({
-			id: itemUseId(id, part), name: part && !lc(label).includes(lc(part)) ? `${name}: ${part}` : name, max: count === "pb" ? pb : count, recharge,
+		const nameOf = part => (part && !lc(label).includes(lc(part)) ? `${name}: ${part}` : name);
+		return uses.map(({part, count, recharge, unit}) => ({
+			id: itemUseId(id, part), name: unit ? `${nameOf(part)} (${unit})` : nameOf(part), max: count === "pb" ? pb : count, recharge,
 			origin: {type: "item", name: label, entryId: id, ...(part ? {part} : {})},
 		}));
 	});
@@ -407,7 +423,7 @@ export function buildCounters ({
 	const ofItems = [...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells, pb), ...itemSpellCounters(itemSpells)];
 	list.counters.push(...ofItems);
 	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
-	return withoutLimits(list.counters, features);
+	return withPartsBack(withoutLimits(list.counters, features), features);
 }
 
 const PER = {__proto__: null, short: "rest", long: "daily", short1: "daily", day: "daily"};
@@ -480,7 +496,7 @@ const REST_RECHARGE = {short: ["short", "short1"], long: ["short", "short1", "lo
 export function restCounters (state, counters, kind) {
 	for (const c of counters) {
 		if (!REST_RECHARGE[kind].includes(c.recharge) || !spentUses(state, c)) continue;
-		setSpent(state, c, c.recharge === "short1" && kind === "short" ? spentUses(state, c) - 1 : 0);
+		setSpent(state, c, c.recharge === "short1" && kind === "short" ? spentUses(state, c) - (c.atShortRest || 1) : 0);
 	}
 }
 

@@ -66,7 +66,7 @@ All editions have the features on this page. What only one edition has is in its
 - A spellbook view lists the spells that a caster could prepare after the next long rest.
 - Inventory with bags and containers, weight, coins and attunement.
 - Own items: weapons, armor, shields, potions and magic items such as a ring or a wand, with or without an item of the data as a template. They can have bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.
-- Values and limits that stand only in the text of an item count while you use the item: senses, speeds, bonuses, proficiencies, and counters such as "until the next dawn". This works for homebrew too, if the sentence is clear.
+- Values and limits that stand only in the text of an item count while you use the item: senses, speeds, bonuses, proficiencies, and counters such as "until the next dawn", for stored spell levels or for minutes of use. A weapon and spells that only the text has are on the sheet too. This works for homebrew too, if the sentence is clear.
 - Packs of the starting equipment, from "Add item" and from the treasury come as single items. A pack from the shop stays whole until the player selects "Unpack".
 - Split a stack into two, for example to put a part of the rations into a bag. Equal stacks in the same place combine with one click.
 - One click uses up a piece of a stack, such as a ration.

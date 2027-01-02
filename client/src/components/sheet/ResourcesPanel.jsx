@@ -3,12 +3,8 @@ import {useApp} from "../../lib/app.jsx";
 import {useT} from "../../i18n/index.js";
 import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {setSpent, spentUses} from "@shared/engine/counters.js";
+import {rechargeText} from "../../lib/format.js";
 import {Counter} from "../Counter.jsx";
-
-/** "New day: +1d6+1" for the charges of an item, "Long rest" and so on for the other resources. */
-function rechargeText (t, r) {
-	return r.amount ? t("sheet.recharge.dayAmount", {amount: r.amount}) : t(`sheet.recharge.${r.recharge}`);
-}
 
 /** The entry that a click on a resource shows: a spell, an item or the feature it comes from. */
 function detailsOfResource (r, char, {sheet, features, idx}) {

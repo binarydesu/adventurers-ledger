@@ -122,3 +122,25 @@ for (const ruleset of ["2014", "2024"]) {
 		assert.deepEqual(countersOf([{entries: parts}], ruleset).map(([, , max, recharge]) => [max, recharge]), [[2, "short"]]);
 	});
 }
+
+for (const ruleset of ["2014", "2024"]) {
+	test(`spell levels and minutes have a counter that says what it counts (${ruleset})`, () => {
+		const counterOf = entry => {
+			const [counter] = runKeeper({ruleset, items: [{name: "Oak Ring", entries: [entry]}]}).sheet.resources.filter(({origin}) => origin.type === "item");
+			return counter && [counter.name, counter.max, counter.recharge];
+		};
+		for (const [entry, ...counter] of [
+			["The ring can store up to 5 levels worth of spells at a time.", "Oak Ring (spell levels)", 5, "none"],
+			["Once the ring has canceled 20 levels of spells, it burns out and turns gray.", "Oak Ring (spell levels)", 20, "none"],
+			["When the ring's property has been used for a total of 10 minutes, the magic ceases to function until you finish a long rest.", "Oak Ring (minutes)", 10, "long"],
+			["When you've used the ring's property for a total of 10 minutes, the magic ceases to function until you finish a long rest.", "Oak Ring (minutes)", 10, "long"],
+			["Deduct the time you are hidden, in increments of 1 minute, from the ring's maximum duration of 2 hours.", "Oak Ring (minutes)", 120, "none"],
+			["You can fly for up to 4 hours, all at once or in several shorter flights, each one using a minimum of 1 minute from the duration.", "Oak Ring (minutes)", 240, "none"],
+			["You gain five uses of the Oak Resistance property.", "Oak Ring", 5, "day"],
+			["The ring emits a ward of magic from it that has 30 hit points.", "Oak Ring (hit points)", 30, "none"],
+			["If you take damage, the ring takes the damage instead. The ring has 30 hit points.", "Oak Ring (hit points)", 30, "none"],
+		]) assert.deepEqual(counterOf(entry), counter, entry);
+		assert.equal(counterOf("The ring has 30 hit points."), undefined);
+		assert.equal(counterOf("The chest can store up to 5 levels of boxes."), undefined);
+	});
+}

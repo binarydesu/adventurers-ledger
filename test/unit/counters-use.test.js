@@ -1,6 +1,7 @@
 // The spent uses of counters: how many are left, a change by hand or by a cast, a rest and a new day.
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {runKeeper} from "../helpers/keeper.mjs";
 import {dayRolls, newDayCounters, restCounters, setSpent, spendUses, spentUses, usesLeft, spentCharges, withCharges, withoutCharges} from "../../shared/engine/counters.js";
 
 const rage = {id: "rage", name: "Rage", max: 3, recharge: "short1"};
@@ -83,3 +84,20 @@ test("the spent charges go with their item", () => {
 	assert.deepEqual(withoutCharges({pactUsed: 1}, ["a"]), {pactUsed: 1});
 	assert.deepEqual(state, stateOf({"item:a": 2, rage: 1}), "the input stays as it is");
 });
+
+for (const ruleset of ["2014", "2024"]) {
+	test(`a feature brings a part of the points back at a short rest (${ruleset})`, () => {
+		const features = ["You have an oak pool. You can use this feature 6 times, and you regain all expended uses when you finish a long rest."]
+			.map(text => ({name: "Oak Points", entries: [text], level: 1}));
+		const back = {name: "Oak Return", entries: ["At 20th level, you regain 4 expended oak points whenever you finish a short rest."], level: 1};
+		const counterOf = list => runKeeper({ruleset, features: list}).sheet.resources.find(({name}) => name === "Oak Points");
+		assert.deepEqual([counterOf(features).recharge, counterOf(features).atShortRest], ["long", undefined]);
+		const counter = counterOf([...features, back]);
+		assert.deepEqual([counter.recharge, counter.atShortRest], ["short1", 4]);
+		const state = {resourcesUsed: {[counter.id]: 6}};
+		restCounters(state, [counter], "short");
+		assert.equal(state.resourcesUsed[counter.id], 2);
+		restCounters(state, [counter], "long");
+		assert.equal(state.resourcesUsed[counter.id], 0);
+	});
+}

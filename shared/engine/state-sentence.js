@@ -59,8 +59,10 @@ function usualValues (part) {
 	return form ? read(form.exec(part)) : sentenceValues(part);
 }
 
+/** A spell changes a roll with it, and then the sheet can say that the spell weakens. */
+const IS_PENALTY = /\bpenalty\b/i;
 /** The same for a text with more forms, see `readMore` of readLasting. */
-export const valuesOf = (part, readMore) => usualValues(part) || readMore?.(part) || null;
+export const valuesOf = (part, readMore) => (IS_PENALTY.test(part) && readMore?.(part)) || usualValues(part) || readMore?.(part) || null;
 
 const LISTS = ["skills", "expertise", "saves", "resist", "immune", "vulnerable", "conditionImmune", "senses", "speeds", "rules", "changes", "notes"];
 /** Adds the values of a sentence to the ones of a state. */

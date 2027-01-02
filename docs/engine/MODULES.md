@@ -497,7 +497,7 @@ Exports: `CORE_VALUES`, `measureCoreValues`, `missingCoreValues`
 
 ### counters.js
 
-The counters of a character: what the sheet shows under "Resources". A counter has an id, a maximum and a recharge: "short", "short1" (one use on a short rest, all on a long rest), "long", "day" or "none". The play state stores the spent uses under the id, so the form of an id must not change (docs/adr/0003-ids-of-counters.md). `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
+The counters of a character: what the sheet shows under "Resources". A counter has an id, a maximum and a recharge: "short", "short1" (one use on a short rest, or `atShortRest` uses, and all on a long rest), "long", "day" or "none". The play state stores the spent uses under the id, so the form of an id must not change (docs/adr/0003-ids-of-counters.md). `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
 
 Exports: `chargeId`, `counterOwner`, `rechargeAmount`, `itemCharges`, `freeUseCounters`, `itemSpellUseId`, `buildCounters`, `withFeatureCounters`, `countersNamed`, `spentUses`, `usesLeft`, `setSpent`, `spendUses`, `restCounters`, `dayRolls`, `dayAmount`, `newDayCounters`, `spentCharges`, `withCharges`, `withoutCharges`
 
@@ -740,6 +740,12 @@ Exports: `itemUses`
 What an item gives only in its text while it is in use: "While wearing these goggles, you have darkvision out to a range of 60 feet." The books often leave the fields of the data empty, and homebrew does it even more. The module brings the sentences of an item into the form of a feature, and the readers of features then find the values. A value that has a field in the data does not count again.
 
 Exports: `asFeature`, `ownCriticalRanges`, `itemValues`
+
+### item-weapon-text.js
+
+The weapon that an item is by its text alone: "this +1 dagger can detect water", "The key transforms into a magic longsword", "The rod functions as a morningstar". The data of such an item has no weapon. The sheet then takes the values of the weapon that the text names.
+
+Exports: `weaponInText`
 
 ### items.js
 

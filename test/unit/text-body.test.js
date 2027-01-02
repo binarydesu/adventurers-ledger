@@ -70,10 +70,16 @@ test("a shield counts beside a formula only when the text allows it", () => {
 	assert.equal(acOf("While you aren't wearing armor or wielding a shield, your base AC is 13 + your Dexterity modifier.", shield), 14, "only 10 + Dexterity + the shield");
 });
 
-test("an armor class in a form, with a maximum or of another creature gives nothing", () => {
+test("an armor class can have a maximum for the modifier", () => {
+	for (const ruleset of RULESETS) {
+		assert.equal(acOf("While you aren't wearing armor, your AC equals 15 + your Dexterity modifier (maximum of 2).", {}, ruleset), 17);
+		assert.equal(acOf("While you aren't wearing armor, your AC equals 15 + your Dexterity modifier (maximum of 1).", {}, ruleset), 16);
+	}
+});
+
+test("an armor class in a form or of another creature gives nothing", () => {
 	for (const text of [
 		"As a bonus action, you turn into a tree. While you aren't wearing armor, your AC equals 16 + your Dexterity modifier.",
-		"While you aren't wearing armor, your AC equals 15 + your Dexterity modifier (maximum of 2).",
 		"Your companion's AC equals 16 + your Dexterity modifier.",
 		"Your AC equals 16 + your Dexterity modifier.",
 	]) assert.equal(acOf(text), 12, text);

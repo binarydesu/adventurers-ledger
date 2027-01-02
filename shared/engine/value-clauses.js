@@ -9,9 +9,10 @@ const BINDS_ALL = new RegExp("\\b(?:while|until|unless|during|only|except|but|(?
 /** Where a part with its own subject starts. "10 + your Dexterity modifier and your Wisdom modifier" is one part. */
 const NEW_SUBJECT = /(?:[,;](?: and)?|(?<=[a-z)]) and) (?=you\b)|[,;](?: and)? (?=your\b(?! [a-z]+ modifier\b))/i;
 const THING = "(?:resistance|immunity|immune|vulnerability|advantage|proficiency|an? [a-z-]+(?: and an? [a-z]+)? speed\\b"
-	+ "|(?:darkvision|blindsight|tremorsense|truesight) out to\\b|an? \\+\\d+ bonus)";
+	+ "|(?:darkvision|blindsight|tremorsense|truesight) out to\\b|an? [+-]\\d+ bonus)";
 /** Where a part starts that has the subject of the one before it. */
-const SAME_SUBJECT = new RegExp(`,?(?: and|(?<=,)) (?=(?:(?:gain|have|are) )?${THING}|add your\\b|(?:can|can['’]t|cannot|learn|do not|don['’]t)\\b)`, "i");
+const SAME_SUBJECT = new RegExp(`,?(?: and|(?<=,)) (?=(?:(?:gain|have|are) )?${THING}|add your\\b`
+	+ "|(?:can|can['’]t|cannot|learn|do not|don['’]t)\\b)", "i");
 
 /** The words in front of a part without a subject. `before` is the start of the part before it. */
 function withSubject (part) {

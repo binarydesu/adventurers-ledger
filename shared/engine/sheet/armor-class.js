@@ -47,7 +47,8 @@ function wornArmorValue ({item, active}, {mod, effects}) {
 	return (Number(item.ac) || 10) + (active ? itemBonus(item, "bonusAc") : 0) + dex;
 }
 
-const wayOf = (label, {base, abilities}, mod) => ({label, value: base + sum(abilities.map(ability => mod[ability]))});
+/** `most` is the most that each modifier can add. */
+const wayOf = (label, {base, abilities, most = Infinity}, mod) => ({label, value: base + sum(abilities.map(ability => Math.min(mod[ability], most)))});
 
 /** The ways of the rules without armor: [{label, value}], with the value before shield and bonuses. A form has its own way. */
 function unarmoredWays (facts, shield) {
@@ -57,8 +58,8 @@ function unarmoredWays (facts, shield) {
 	const isDefense = n => lc(n.name) === "unarmored defense";
 	const named = withUses.filter(n => !n.feature.state || n.feature.state === "unarmored");
 	const firstDefense = named.find(n => n.origin === "class" && isDefense(n));
-	const add = (label, {base, abilities, shield: allowsShield}) => {
-		if (!shield || allowsShield) ways.push(wayOf(label, {base, abilities}, mod));
+	const add = (label, way) => {
+		if (!shield || way.shield) ways.push(wayOf(label, way, mod));
 	};
 	const isSecond = ({name, classKey}) => lc(name) === "unarmored defense" && classKey && classKey !== firstDefense?.classKey;
 	const fromTexts = textEffects.filter(e => e.armorClass && !(form && e.isSpecies));

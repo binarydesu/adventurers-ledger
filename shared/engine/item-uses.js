@@ -81,6 +81,53 @@ const HOLDS = new RegExp(`\\bcan hold up to ${COUNT} uses at a time and regains 
 /** "These bracers have six charges, and regain all expended charges each day at dawn." */
 const CHARGES = new RegExp(`\\b(?:has|have) ${COUNT} charges,? and regains? all expended charges (?:daily|each day) at dawn[.]$`);
 
+/**
+ * What an item measures in something else than uses: [form, match => {count, unit, ...time}]. "The ring can store up to 5 levels worth of spells at a
+ * time", "When the boots' property has been used for a total of 10 minutes, the magic ceases to function until you finish a long rest."
+ */
+const MEASURES = [
+	[
+		new RegExp(`\\bcan (?:absorb and )?store up to ${COUNT} levels (?:worth )?of (?:spells|energy)\\b`),
+		([count]) => ({count: numberOf(count), unit: "spell levels", isByHand: true}),
+	],
+	[
+		new RegExp(`^once the [a-z]+ has canceled ${COUNT} levels of spells, it burns out\\b`),
+		([count]) => ({count: numberOf(count), unit: "spell levels", isByHand: true}),
+	],
+	[new RegExp(`\\bcan store up to ${COUNT} spells in this way[.]$`), ([count]) => ({count: numberOf(count), unit: "spells", isByHand: true})],
+	[new RegExp(`\\bward [^.;:]{3,60} that has ${COUNT} hit points\\b`), ([count]) => ({count: numberOf(count), unit: "hit points", isByHand: true})],
+	[
+		new RegExp(`^(?:additionally, [^.;:]{3,80}, and )?you gain ${COUNT} uses of the [a-z' -]{3,40} property\\b`),
+		([count]) => ({count: numberOf(count), dawn: true}),
+	],
+	[
+		new RegExp(`\\b(?:used (?:[a-z' ]{3,40} )?|glowed )for a total of ${COUNT} (minutes|hours), [^.;:]{3,60}? ${UNTIL}`),
+		([count, unit, ...when]) => ({count: numberOf(count), unit, ...timeOf(when)}),
+	],
+	[
+		new RegExp(`\\bdeduct the time [^.;:]{3,60} in increments of 1 minute, from [^.;:]{3,40}'s maximum duration of ${COUNT} hours\\b`),
+		([count]) => ({count: numberOf(count) * 60, unit: "minutes", isByHand: true}),
+	],
+	[
+		new RegExp(`\\bfor up to ${COUNT} hours?, all at once or in several shorter [a-z]+, each (?:one )?using a minimum of 1 minute\\b`),
+		([count]) => ({count: numberOf(count) * 60, unit: "minutes", isByHand: true}),
+	],
+];
+/** "The thimble takes the damage instead. The thimble has 30 hit points." */
+const TAKES_DAMAGE = /\btakes the damage instead\b/;
+const OWN_HIT_POINTS = new RegExp(`^the [a-z' -]{3,30} has ${COUNT} hit points\\.?$`);
+function measureOf (line, before = "") {
+	const own = TAKES_DAMAGE.test(before) && OWN_HIT_POINTS.exec(line);
+	if (own) return {count: numberOf(own[1]), unit: "hit points", recharge: "none", isMeasure: true};
+	for (const [form, read] of MEASURES) {
+		const match = form.exec(line);
+		if (!match) continue;
+		const {count, unit, isByHand, ...when} = read(match.slice(1));
+		return {count, unit, recharge: isByHand ? "none" : rechargeOf(when), isMeasure: true};
+	}
+	return null;
+}
+
 /** When the uses come back. The player counts days by hand. */
 function rechargeOf ({rest, days, time}) {
 	if (days || time) return "none";
@@ -91,7 +138,9 @@ function rechargeOf ({rest, days, time}) {
 /** "Once a creature has benefited from this property, it can't benefit from it again for 1 hour." */
 const OF_OTHERS = /^(?:once|after|when) (?:an?|any|the) (?:[a-z]+ )?(?:creature|target|fiend|devil)\b|\btimes in one day\b|\btry to\b/;
 
-function limitOf (line, before) {
+function limitOf (line, before, earlier) {
+	const measure = measureOf(line, before || earlier);
+	if (measure) return measure;
 	const [, number] = COUNTED.exec(`${before} ${line}`) || COUNTED.exec(line) || [];
 	if (number) return {count: numberOf(number), recharge: "day"};
 	const [, rest] = OF_BONUS.exec(`${before} ${line}`) || OF_BONUS.exec(line) || [];
@@ -117,11 +166,14 @@ function limitOf (line, before) {
 const FOR_ONE_OF_THEM = /(?<!^once you use the [a-z' ]{3,60} property, )\b(?:that|the same|that same|each|chosen) (?:spell|rune|property|effect|power|damage type)\b|^(?:once|after|when) (?:you cast )?an? spell\b/;
 const SPELL = /\{@spell ([^|}]{1,80})/g;
 
-/** The limits of one paragraph, with the names of the spells in it. `isForSpell`: the sentence is about a spell. */
-function limitsOf (lines, raw) {
+/**
+ * The limits of one paragraph, with the names of the spells in it. `isForSpell`: the sentence is about a spell. `earlier` is the last
+ * sentence of the paragraph before it.
+ */
+function limitsOf (lines, raw, earlier = "") {
 	const spells = [...raw.matchAll(SPELL)].map(([, name]) => lc(name));
-	return lines.filter(line => !FOR_ONE_OF_THEM.test(line))
-		.map((line, i, all) => ({line, limit: limitOf(line, all[i - 1] || "")}))
+	return lines.filter(line => !FOR_ONE_OF_THEM.test(line) || measureOf(line))
+		.map((line, i, all) => ({line, limit: limitOf(line, all[i - 1] || "", earlier)}))
 		.filter(({limit}) => limit)
 		.map(({line, limit}) => (
 			{...limit, isRaised: /^your ability to\b/.test(line), isForSpell: /\bcast\b|\bspells?\b/.test(line), spells}
@@ -143,7 +195,7 @@ function readParts (entries) {
 	const byPart = new Map();
 	for (const {name, texts, raw} of blocksOf(null, entries, READING.uses)) {
 		const part = name || null;
-		byPart.set(part, [...(byPart.get(part) || []), ...texts.flatMap((lines, i) => limitsOf(lines, raw[i]))]);
+		byPart.set(part, [...(byPart.get(part) || []), ...texts.flatMap((lines, i) => limitsOf(lines, raw[i], texts[i - 1]?.at(-1)))]);
 	}
 	hit = [...byPart].map(([part, limits]) => ({part, limits}));
 	cache.set(entries, hit);
@@ -151,16 +203,19 @@ function readParts (entries) {
 }
 
 /**
- * The limits in the entries of an item: [{part, count, recharge}]. `part` is the name of the block with the limit, or
+ * The limits in the entries of an item: [{part, count, recharge, unit?}].
+ * `unit` says what the number counts, when it is no use, such as "minutes". `part` is the name of the block with the limit, or
  * null. A block with two limits gives none, because nobody can say which use has which limit. `counted` are the names of
  * the spells that have a counter from the data already: what the text says about them does not count again.
  * `count` is "pb" for the proficiency bonus. `hasCharges`: the data has the charges of the item, so the text does not count them again.
  * A pause such as "for 1 hour" gives way to a limit such as "until the next dawn" in the same block.
  */
 export function itemUses (entries, counted = new Set(), {hasCharges = false} = {}) {
-	const isNew = ({isForSpell, spells, isCharges}) => !(isCharges && hasCharges) && (!counted.size || !(isForSpell || spells.some(name => counted.has(name))));
+	const isNew = ({isForSpell, spells, isCharges, isMeasure}) => isMeasure || (!(isCharges && hasCharges)
+		&& (!counted.size || !(isForSpell || spells.some(name => counted.has(name)))));
 	const parts = readParts(entries).map(({part, limits}) => ({part, limits: withoutPauses(limits.filter(isNew))}));
 	// "Your ability to gain a bonus can be used three times between rests": the better state of the item changes the number before it.
 	const last = parts.findLastIndex(({limits}) => limits.some(({isRaised}) => isRaised));
-	return parts.slice(Math.max(0, last)).filter(({limits}) => limits.length === 1).map(({part, limits: [{count, recharge}]}) => ({part, count, recharge}));
+	return parts.slice(Math.max(0, last)).filter(({limits}) => limits.length === 1)
+		.map(({part, limits: [{count, recharge, unit}]}) => ({part, count, recharge, ...(unit ? {unit} : {})}));
 }

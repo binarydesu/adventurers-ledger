@@ -78,3 +78,9 @@ export function coinsText (c) {
 
 /** The name of the list of all spells that a class can prepare. Only some classes, such as the wizard, have a book. */
 export const bookTitle = ({fromBook, className}, t) => t(fromBook ? "sheet.spellbookTitle" : "sheet.spellListTitle", {cls: className});
+
+/** "New day: +1d6+1" for the charges of an item, "Long rest" and so on for the other resources. */
+export function rechargeText (t, r) {
+	if (r.atShortRest) return t("sheet.recharge.shortPart", {n: r.atShortRest});
+	return r.amount ? t("sheet.recharge.dayAmount", {amount: r.amount}) : t(`sheet.recharge.${r.recharge}`);
+}

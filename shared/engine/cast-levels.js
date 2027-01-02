@@ -23,8 +23,9 @@ export function castLevels (entries) {
 	const found = new Map();
 	if (!JSON.stringify(entries ?? null).includes("{@spell ")) return found;
 	for (const line of allTexts(entries).flatMap(text => sentences(text.replace(SPELL_TAG, "«$1»"))).map(lc)) {
-		if (!/\bcast/.test(line) || OTHER_CASTS.test(line)) continue;
-		for (const [, name, ...levels] of [...line.matchAll(AS_LEVEL), ...line.matchAll(VERSION)]) {
+		if (!/\bcast/.test(line)) continue;
+		// "Expend 1 or more charges to cast one of the following spells: fire test (level 3 version, 3 charges)" has no price for a level.
+		for (const [, name, ...levels] of [...(OTHER_CASTS.test(line) ? [] : line.matchAll(AS_LEVEL)), ...line.matchAll(VERSION)]) {
 			const level = levels.find(Boolean);
 			found.set(name, WORDS[level] || Number(level));
 		}

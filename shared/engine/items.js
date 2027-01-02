@@ -12,6 +12,7 @@ import {fillPlaceholders} from "./item-text.js";
 import {isCoreBook} from "./core-books.js";
 import {fitsRuleset} from "./rules-version.js";
 import {makeSourceFilter} from "./sources.js";
+import {weaponInText} from "./item-weapon-text.js";
 import {ruleFor} from "./rule-differences.js";
 
 /** "M|XPHB" -> "M" */
@@ -186,6 +187,13 @@ function dataItem (idx, entry) {
 	if (base) {
 		const {value: _, ...stats} = base; // A magic item does not cost what the plain item costs.
 		return {...stats, ...item, _baseKey: entKey(base.name, base.source)};
+	}
+	const inText = weaponInText(idx, item);
+	if (inText) {
+		const {value: _, ...stats} = inText.base;
+		const type = itemTypeCode(item) === "OTH" ? stats.type : item.type || stats.type;
+		const bonus = inText.bonusWeapon && !item.bonusWeapon ? {bonusWeapon: inText.bonusWeapon} : {};
+		return {...stats, ...item, ...bonus, type, _baseKey: entKey(inText.base.name, inText.base.source)};
 	}
 	const isBase = item.weaponCategory || isArmor(item) || isShield(item);
 	return {...item, _baseKey: isBase ? entKey(item.name, item.source) : item._baseKey};

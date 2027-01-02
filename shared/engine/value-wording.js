@@ -36,6 +36,7 @@ const WORDS = [
 	[/,? and give off an? [^.,]{3,40}$/i, ""],
 	[/\bresistance to falling damage\b/gi, "resistance to damage from falling"],
 	// Bonuses, and the numbers in them
+	[/\b(?:take|suffer|have|gain) an? [-\u2013\u2212](\d{1,2}) penalty (?:to|on) /gi, "gain a -$1 bonus to "],
 	[/^you (?:gain|have) \+(\d+) (?:(?:bonus )?to )?(?=(?:your |all |the )?[a-z ]*\b(?:ac|armor class|initiative|saving throws|checks)\b)/i, "you gain a +$1 bonus to "],
 	[/^you (gain|have) a \+(\d+) bonus to (?:your )?speed$/i, "your speed increases by $2 feet"],
 	[/^\+(\d+) bonus to /i, "you gain a +$1 bonus to "],
@@ -48,6 +49,7 @@ const WORDS = [
 	[/ \((?:(?:to )?a )?minimum (?:bonus )?(?:of )?\+?1\)/gi, " (minimum of +1)"],
 	[/(?<=\binitiative),? and (?:you )?(?:can['’]t|cannot) be surprised$/i, ""],
 	// The armor class without armor
+	[/(?<=\barmor, )the [a-z]+ (?:grants|gives) you an armor class of (?=\d)/i, "your armor class is "],
 	[/^(?:so|as) long as (?=you\b[^,]{3,60}\barmor\b)/i, "while "],
 	[new RegExp(`^(your (?:base )?(?:ac|armor class) [^,]{5,120}?),? (?:while|when|if|(?:so|as) long as) (${NO_ARMOR})$`, "i"), "while $2, $1"],
 	// Resistances and immunities
