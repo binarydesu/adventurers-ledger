@@ -1,0 +1,146 @@
+// The spells that a feature gives only in its text: "You can cast the haste spell without expending a spell slot." The
+// data has most of them in the field `additionalSpells`. This module reads the others, and the picks of a feature such as
+// "Choose two level 3 spells in your spellbook". It knows a small set of forms, and another sentence gives nothing.
+import {blocksOf, READING} from "./feature-text.js";
+import {numberOf} from "./number-words.js";
+import {lc, stripTags} from "../util.js";
+
+/** A name of a spell without its tag, between signs that no text has. */
+const SPELL_TAG = /\{@spell ([^|}]{1,80})(\|[^|}]*)?[^}]*\}/g;
+const NAMED = /«([^»]{1,120})»/g;
+
+/** "without expending a spell slot", "without using a 3rd-level spell slot" */
+const NO_SLOT = "without (?:(?:expending|using|spending|needing|requiring|consuming) )?(?:a|any|one of your|your)? ?(?:\\d\\w\\w-level )?(?:spell )?slots?\\b";
+const AT_WILL = "at will\\b";
+/** Who casts: the character, and not "a creature can cast". */
+const CAST = "\\b(?:you|and) (?:(?:can|may|also|now|then|instead|immediately) )*cast ";
+const ITSELF = /^(?:it|(?:the|this|that|each|either) spell|(?:each of )?(?:these|those) spells)\b/;
+const FREE_CAST = new RegExp(`${CAST}([^.;]{0,240}?)(?:${NO_SLOT}|(${AT_WILL}))`);
+/** "You can cast one of the following spells, without expending a spell slot: haste, fly, or jump." */
+const ONE_OF_LIST = new RegExp(`${CAST}one of the following spells\\b[^.;:]{0,80}${NO_SLOT}[^.;:]{0,80}: ?(.+)`);
+/** A plain sentence with no moment in front of it. When the feature has no limit at all, the cast has none. */
+const PLAIN = /^(?:in addition, )?you can (?:also )?cast /;
+const A_LIMIT = /\bfinish a\b|\bnumber of times\b|\bonce\b|\btwice\b|\b\w+ times\b|\bper (?:day|rest|turn)\b|\buntil\b|\bexpend (?!ing)|\bspend\b/;
+/** "When you cast haste without expending a spell slot" only speaks of a cast. */
+const ONLY_WHEN = /\b(?:when|whenever|if|once|after|each time|the next time|before|until) you (?:can )?(?:also )?cast [^.;]*$/;
+/** The cost in front of the cast: "you can expend one soul fragment to cast", "you can spend 3 sorcery points to cast". */
+const COST = /\byou can (?:also )?(?:expend|spend|use) (?:(an?|one|two|three|four|five|six|\d+) )?(?:uses? of (?:your |the )?)?([a-z' -]{2,40}?) (?:and|to) cast ([^.;]{0,160})/;
+const WITHOUT_SLOT = new RegExp(NO_SLOT);
+/** An action is no cost that a counter has. */
+const ACTION = /\b(?:action|reaction|turn|movement)\b/;
+
+/** "You know the guidance cantrip", "you learn the haste spell" */
+const KNOWN = /\byou (?:also |already |now )?(?:know|learn|gain) (?:the )?(?:spells? |cantrips? )?((?:«[^»]+»(?:,? (?:and|or) |, )?)+)/;
+const PREPARED = /\byou always have (?:the )?((?:«[^»]+»(?:,? and |, )?)+)(?: spells?)? prepared\b/;
+const OR = /»,? or «/;
+
+/** The level that a sentence needs: "starting at 7th level, you can ..." */
+const FROM_LEVEL = /(?:^|, )(?:(?:starting|beginning|also|then) )?(?:at|when you reach|once you reach|after you reach) (?:(\d+)(?:st|nd|rd|th) level|(?:[a-z ]+ )?level (\d+))\b/;
+const levelIn = line => {
+	const [, before, behind] = FROM_LEVEL.exec(line) || [];
+	return Number(before || behind || 1);
+};
+
+const namesIn = text => [...text.matchAll(NAMED)].map(([, name]) => name);
+
+/** The spells that a sentence lets the character cast without a slot: {names, isAtWill, cost?}, or null. `last` are the names before it. */
+function freeCast (line, last) {
+	const paid = WITHOUT_SLOT.test(line) && COST.exec(line);
+	if (paid && !ACTION.test(paid[2])) {
+		const names = namesIn(paid[3].split(WITHOUT_SLOT)[0]);
+		return names.length ? {names, isAtWill: false, cost: {name: paid[2].trim(), count: numberOf(paid[1]) || 1}} : null;
+	}
+	const listed = ONE_OF_LIST.exec(line);
+	if (listed) return {names: namesIn(listed[1]), isAtWill: false};
+	const match = FREE_CAST.exec(line);
+	if (!match || ONLY_WHEN.test(line.slice(0, match.index + match[0].length))) return null;
+	const names = namesIn(match[1]);
+	if (names.length) return {names, isAtWill: Boolean(match[2])};
+	// "You always have haste prepared and can cast it without ..."
+	const before = namesIn(line.slice(0, match.index));
+	const about = before.length ? before : last;
+	return ITSELF.test(match[1]) && about.length ? {names: about, isAtWill: Boolean(match[2])} : null;
+}
+
+/**
+ * The spells in the text of a feature: [{ref, kind, minLevel, isAtWill?, isOpen?, cost?, block?}]. `kind` is "free" (without a
+ * spell slot), "known" or "prepared". `ref` is "name" or "name|source". `minLevel` is the level that the sentence needs.
+ * `isOpen`: the text has no limit and no moment for the cast. `cost` is {name, count}, what a cast uses up. `block` is the name of the part with the sentence.
+ */
+export function spellsInText (entries) {
+	if (!JSON.stringify(entries ?? null).includes("{@spell ")) return [];
+	const marked = JSON.parse(JSON.stringify(entries).replace(SPELL_TAG, (_, name, source = "") => `«${name}${source.replace("|", "^")}»`));
+	const found = [];
+	const hasLimit = A_LIMIT.test(lc(stripTags(JSON.stringify(entries))));
+	for (const {name: block, lines} of blocksOf(null, marked, READING.asWritten)) {
+		let last = [];
+		for (const line of lines.map(lc)) {
+			const at = {minLevel: levelIn(line), ...(block ? {block} : {})};
+			const add = (names, kind, more = {}) => names.forEach(name => found.push({ref: name.replace("^", "|"), kind, ...at, ...more}));
+			const isChoice = OR.test(line);
+			const known = KNOWN.exec(line);
+			if (known && !isChoice) add(namesIn(known[1]), "known");
+			const prepared = PREPARED.exec(line);
+			if (prepared) add(namesIn(prepared[1]), "prepared");
+			const free = freeCast(line, last);
+			const isOpen = !hasLimit && PLAIN.test(line);
+			if (free) add(free.names, "free", {isAtWill: free.isAtWill, ...(isOpen ? {isOpen} : {}), ...(free.cost ? {cost: free.cost} : {})});
+			const names = namesIn(line);
+			if (names.length) last = names;
+		}
+	}
+	return found;
+}
+
+const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
+const CASTS_WITH = new RegExp(`\\b${ABILITY} is your spellcasting ability for\\b|\\busing ${ABILITY} as (?:the|your) spellcasting (?:ability|modifier)\\b`);
+/** The ability that the text names for its spells, such as "wis", or null. */
+export function spellAbilityInText (entries) {
+	const lines = blocksOf(null, entries, READING.asWritten).flatMap(block => block.lines);
+	const found = lines.map(line => CASTS_WITH.exec(lc(line))).find(Boolean);
+	return found ? (found[1] || found[2]).slice(0, 3) : null;
+}
+
+// ---------- Picks ----------
+
+const COUNT = "(an?|one|two|three)";
+const OF_BOOK = "(?: of your choice)?(?: that are)? (?:in|from) your spellbook";
+/** [form, match => the levels of the spells]. All of them are about the spellbook of a wizard. */
+const PICKS = [
+	[new RegExp(`\\bchoose ${COUNT} (\\d)(?:st|nd|rd|th)-level (?:[a-z]+ )?spells?${OF_BOOK}`), ([, count, level]) => Array(numberOf(count) || 1).fill(level)],
+	[new RegExp(`\\bchoose ${COUNT} level (\\d) (?:[a-z]+ )?spells?${OF_BOOK}`), ([, count, level]) => Array(numberOf(count) || 1).fill(level)],
+	[new RegExp(`\\bchoose a (\\d)(?:st|nd|rd|th)-level (?:[a-z]+ )?spell and a (\\d)(?:st|nd|rd|th)-level (?:[a-z]+ )?spell${OF_BOOK}`), ([, a, b]) => [a, b]],
+	[new RegExp(`\\bchoose a level (\\d) and a level (\\d) (?:[a-z]+ )?spell${OF_BOOK}`), ([, a, b]) => [a, b]],
+];
+const CAST_THEM = new RegExp(`${CAST}(?:those|these|each of (?:these|those|them)|them|it|either|both)\\b[^.;]{0,80}${NO_SLOT}`);
+const ONCE = /\bonce\b/;
+/** A number of uses for all picks together is a counter of the feature, and no form of this module. */
+const SEVERAL = /\bnumber of times\b|\b(?:twice|(?:two|three|four) times)\b/;
+const BACK = /\b(?:again|before)\b[^.]*\bfinish a (?:(short)(?: rest)? or (?:a )?long|long) rest/;
+
+/**
+ * The spells of the spellbook that the player picks for free casts, or null: {levels, per, isPrepared, isAction}. `per` is
+ * "will", "rest" or "daily". `isPrepared`: they are always prepared. `isAction`: only spells with the casting time of an action.
+ */
+export function spellPicksInText (entries) {
+	const text = JSON.stringify(entries ?? null);
+	if (!/spellbook/i.test(text) || !/\bchoose\b/i.test(text)) return null;
+	for (const {lines} of blocksOf(null, entries, READING.asWritten)) {
+		const words = lines.map(lc);
+		const at = words.findIndex(line => PICKS.some(([form]) => form.test(line)));
+		if (at < 0) continue;
+		const [form, levelsOf] = PICKS.find(([one]) => one.test(words[at]));
+		const behind = words.slice(at);
+		const cast = behind.find(line => CAST_THEM.test(line));
+		if (!cast) continue;
+		const back = behind.map(line => BACK.exec(line)).find(Boolean);
+		if ((ONCE.test(cast) && !back) || behind.some(line => SEVERAL.test(line))) continue;
+		return {
+			levels: levelsOf(form.exec(words[at])),
+			per: !ONCE.test(cast) ? "will" : back[1] ? "rest" : "daily",
+			isPrepared: behind.some(line => /\byou always have (?:those|these) spells prepared\b/.test(line)),
+			isAction: /\bcasting time of an action\b/.test(words[at]),
+		};
+	}
+	return null;
+}

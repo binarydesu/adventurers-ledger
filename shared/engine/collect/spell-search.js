@@ -34,6 +34,7 @@ export function spellFilter (rules, text) {
 	const without = sources.filter(x => x.startsWith("!")).map(x => x.slice(1));
 	const misc = filter.get("components & miscellaneous") || [];
 	const attacks = filter.get("spell attack");
+	const times = filter.get("casting time");
 	return spell => {
 		const source = lc(spell.source);
 		if (levels && !levels.includes(String(spell.level))) return false;
@@ -43,6 +44,7 @@ export function spellFilter (rules, text) {
 		if (misc.includes("ritual") && !spell.meta?.ritual) return false;
 		if (misc.includes("concentration") && !(spell.duration || []).some(d => d?.concentration)) return false;
 		if (attacks && !(spell.spellAttack || []).some(kind => attacks.includes(lc(kind)))) return false;
+		if (times && !(spell.time || []).some(time => time?.number === 1 && times.includes(lc(time.unit)))) return false;
 		return !classes || classes.some(name => isOfClass(rules, spell, name));
 	};
 }

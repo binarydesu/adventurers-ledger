@@ -62,7 +62,7 @@ All editions have the features on this page. What only one edition has is in its
 - Roll on a table of the books with a click on the die in its head. The line with the result has a mark, and the dice log has its text.
 - Spells in tables by level, with concentration, ritual and material marks. The columns of all boxes line up.
 - A casting time column: Action, Bonus action, Reaction or a longer time.
-- A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it.
+- A mark names each spell that comes from a species, a feat, a feature, a subclass or an item, and how you use it. A spell that only the text of a feature gives is there too, and its free casts use the counter of the feature.
 - A spellbook view lists the spells that a caster could prepare after the next long rest.
 - Inventory with bags and containers, weight, coins and attunement.
 - Own items: weapons, armor, shields, potions and magic items such as a ring or a wand, with or without an item of the data as a template. They can have bonuses, extra damage, ability scores, resistances, attunement and charges. They count on the sheet like an item of the data.

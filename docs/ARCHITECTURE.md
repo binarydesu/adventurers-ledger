@@ -86,6 +86,10 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `moment-bonuses.js` reads the bonuses that count only for a moment or under a condition, such as "+2 to AC until the end of
   your turn". They change no number. `sheet/moment-notes.js` writes them into `sheet.rollNotes`, and leaves out each value
   that the sheet already has from the same feature.
+- `text-spells.js` reads the spells that a feature gives only in its text, such as "You can cast the haste spell without
+  expending a spell slot", and the picks from the spellbook. The field `additionalSpells` of the data comes first.
+  `GrantedSpells.addFromTexts` adds the rest. `withFeatureCounters` in `counters.js` ties such a cast to the counter of its
+  feature. A cast without a counter stays text, because only the text says when the character can do it.
 - `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
   the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the

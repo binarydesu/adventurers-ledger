@@ -4,7 +4,7 @@
 // `buildCounters` gets plain values and never changes them. The data and the character are untrusted.
 import {displayName, slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
-import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, matchesRule} from "./curated.js";
+import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, matchesRuleOfOwner} from "./curated.js";
 import {sentenceReader} from "./feature-text.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
@@ -86,7 +86,7 @@ function freeUseGroups (granted) {
 	const bySpell = new Map(); // origin and spell -> group
 	const byList = new Map();
 	for (const g of granted) {
-		if (g.kind !== "innate" || !g.uses?.per || g.uses.per === "resource") continue;
+		if (g.kind !== "innate" || !g.uses?.per || ["resource", "feature"].includes(g.uses.per)) continue;
 		const origin = originOf(g);
 		let group = bySpell.get(`${origin}|${g.key}`) || (g.useList && byList.get(`${origin}|${g.useList}`));
 		if (!group) {
@@ -347,11 +347,14 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 
 	const free = freeUseGroups(granted);
 	const isFreeSpell = (feature, spells) => free.some(({grants}) => grants.some(g => isFrom(feature, g.origin) && spells.has(lc(g.name))));
+	// The player picked the spells of the feature, and each of them has its own counter.
+	const hasPicks = ({name, classKey}) => free.some(({grants}) => grants.some(g => g.feature === name && g.origin?.classKey === classKey));
 	const texts = textUses(features.filter(f => f.origin !== "class" || f.classKey));
 	const values = {mod, pb, totalLevel};
 	for (const feature of features) {
-		const {name, cls, origin, classKey} = feature;
-		const rules = FEATURE_RESOURCES.filter(r => matchesRule(r, {name, cls, ruleset, origin}));
+		const {name, origin, classKey} = feature;
+		if (hasPicks(feature)) continue;
+		const rules = FEATURE_RESOURCES.filter(r => matchesRuleOfOwner(r, {...feature, ruleset}));
 		const uses = texts.get(feature);
 		for (const rule of rules) {
 			const counter = ruleCounter(feature, rule, {classes, inventory, ...values});
@@ -370,6 +373,25 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 	list.counters.push(...ofItems);
 	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
 	return withoutLimits(list.counters, features);
+}
+
+const PER = {__proto__: null, short: "rest", long: "daily", short1: "daily", day: "daily"};
+/**
+ * The free casts of `spells` that the counter of a feature pays for, with the number and the rest of this counter. A spell
+ * of a feature without a counter goes, because only the text says when the character can cast it. `uses.part` names the
+ * part of the feature with the spell. `uses.isOpen`: the data has the spell without a limit, and that counts without a counter.
+ */
+export function withFeatureCounters (spells, counters) {
+	return spells.flatMap(spell => {
+		if (spell.uses?.per !== "feature") return [spell];
+		const {feature, part, isOpen} = spell.uses;
+		const isOfClass = c => (c.origin?.classKey || null) === (spell.origin?.classKey || null);
+		const own = counters.filter(c => isOfClass(c) && [c.origin?.name, c.name].includes(feature));
+		const counter = own.length === 1 ? own[0] : own.find(c => lc(c.origin.part) === lc(part)) || own.find(c => !c.origin.part);
+		if (!counter) return isOpen ? [{...spell, uses: {will: true}}] : [];
+		const uses = counter.unlimited ? {will: true} : {per: PER[counter.recharge] || counter.recharge, count: counter.max};
+		return [{...spell, uses, ...(counter.unlimited ? {} : {counterId: counter.id})}];
+	});
 }
 
 // -------------------------------------------------------------------------------------------------

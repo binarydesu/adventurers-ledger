@@ -3,7 +3,7 @@
 import {notesWithNumbers, stateRows} from "../state-values.js";
 import {standardActions} from "../actions.js";
 import {classDice} from "../class-dice.js";
-import {buildCounters} from "../counters.js";
+import {buildCounters, withFeatureCounters} from "../counters.js";
 import {stateCost} from "../state-cost.js";
 import {criticalOf, criticalRanges} from "../critical-rolls.js";
 import {EXTRA_ATTACK_FEATURES, PACT_ATTACK_FEATURES} from "../curated.js";
@@ -213,6 +213,7 @@ export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 
 	const counters = countersAndModes(facts, spells);
 	const {resources} = counters;
+	spellcasting.other = withFeatureCounters(spellcasting.other, resources);
 	const attuned = attunement(facts);
 	if (attuned.count > attuned.max) warn("warn.attunement", {...attuned});
 	const inventory = inventoryRows(facts, {counters: resources, scrolls});

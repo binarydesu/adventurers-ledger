@@ -46,6 +46,8 @@ function hasSpells (sheet, sentence, feature, fits = () => true) {
 	const named = [...new Set([...JSON.stringify(feature.entries).matchAll(/\{@spell ([^|}#]+)/g)].map(m => lc(m[1])))];
 	const words = ` ${lc(sentence).replace(/[^a-z0-9'/-]+/g, " ")} `;
 	const here = named.filter(name => words.includes(` ${name} `));
+	// "You learn two spells of your choice": the data of the class or the subclass has the Decision for them.
+	if (!named.length) return spellsOf(sheet).some(one => one.origin?.type === feature.origin?.type && one.origin.name === feature.origin.name && fits(one));
 	return here.length ? here.every(name => known.has(name)) : named.some(name => known.has(name));
 }
 
@@ -54,6 +56,9 @@ function hasCounter ({resources}, {name}) {
 	const plain = text => lc(text).replace(/\(.*?\)/g, "").trim();
 	return resources.some(counter => plain(name).includes(plain(counter.name)) || plain(counter.name).includes(plain(name)));
 }
+
+/** "You now regain all your expended uses of Bardic Inspiration": the counter of the other feature has this rest. */
+const isAboutCounter = ({resources}, sentence) => /\bregain\b/i.test(sentence) && resources.some(({name}) => lc(sentence).includes(lc(name).replace(/ \(.*$/, "")));
 
 /** These are no values, so the sheet does not mark them with "see text". For the count, they are a part of the rules. */
 export const MORE = {
@@ -92,7 +97,9 @@ export const MORE = {
 	},
 	alsoFrom: {
 		spell: hasSpells,
-		uses: (sheet, sentence, feature) => hasCounter(sheet, feature) || /\bcast/i.test(sentence) && hasSpells(sheet, sentence, feature, ({uses}) => Boolean(uses)),
+		uses: (sheet, sentence, feature) => (
+			hasCounter(sheet, feature) || isAboutCounter(sheet, sentence) || hasSpells(sheet, sentence, feature, ({uses}) => Boolean(uses))
+		),
 	},
 };
 

@@ -178,6 +178,7 @@ export function evaluate (char, idx, opts = {}) {
 	addReplacements(collectors);
 	levels.addByFinalLevel();
 	readFeatsAndOptions(collectors);
+	spells.addFromTexts(features.all);
 
 	const inventory = readInventory(rules, notes);
 	const form = enterForm(collectors, inventory);
