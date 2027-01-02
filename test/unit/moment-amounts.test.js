@@ -82,3 +82,19 @@ both("a long story in front of the damage does not hide it", ruleset => {
 		["harm", "4d6 thunder", "on a failed save"],
 	]);
 });
+
+both("with two amounts in a text, the one with the die of the later level grows", ruleset => {
+	const text = [
+		"When you fell a tree, the target takes 1d6 bludgeoning damage.", "When you spit, the target takes 2d10 acid damage.",
+		"This damage increases by 1d10 when you reach 5th level (3d10).",
+	];
+	assert.deepEqual(notes(ruleset, text, {level: 6}).map(([, value]) => value), ["1d6 bludgeoning", "3d10 acid"]);
+});
+
+both("the damage of a natural weapon stands in its attack, and in no note", ruleset => {
+	const bite = {name: "Bite", entries: ["Your jaws are a natural weapon, which you can use to make unarmed strikes. If you hit with them, "
+		+ "you deal piercing damage equal to {@damage 1d6} + your Strength modifier."]};
+	const {attacks, rollNotes = []} = runKeeper({ruleset, species: {name: "Oakling", entries: [{type: "entries", ...bite}]}, char: {species: {key: "oakling|hb"}}}).sheet;
+	assert.ok(attacks.some(({name}) => name === "Bite"));
+	assert.deepEqual(rollNotes.filter(({kind}) => kind === "harm"), []);
+});

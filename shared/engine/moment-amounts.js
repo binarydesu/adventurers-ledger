@@ -172,11 +172,12 @@ function grownIn (lines, about) {
 	return steps.filter(({level, isTotal}) => level <= levelFor(about, isTotal)).sort((a, b) => a.level - b.level).at(-1)?.to || null;
 }
 
-/** The notes with the amount of this level: the first amount of the same form grows. */
+/** The notes with the amount of this level: the first amount with the same die grows, or else the first one of the same form. */
 function grown (notes, lines, about) {
 	const to = notes.length ? grownIn(lines, about) : null;
 	const isSameForm = ({value}) => /^\d+d/.test(value) === /d/.test(to) && /^\d/.test(value);
-	const first = to && notes.find(isSameForm);
+	const die = /d\d+/.exec(to)?.[0];
+	const first = to && (notes.find(note => die && isSameForm(note) && die === /d\d+/.exec(note.value)[0]) || notes.find(isSameForm));
 	const [before] = first ? first.value.split(" ") : [];
 	return notes.map(note => (first && note.value.split(" ")[0] === before ? {...note, value: note.value.replace(before, to)} : note));
 }

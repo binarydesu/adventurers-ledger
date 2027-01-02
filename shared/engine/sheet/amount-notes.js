@@ -18,9 +18,10 @@ export function addAmountNotes (sheet, named) {
 	const states = (sheet.states || []).filter(({changes, gives}) => (
 		[...changes, ...gives].some(({target, kind}) => groupOf(target || kind || "") === "damage")
 	));
-	/** The attack with the item has these dice already. */
-	const inAttack = (name, {value, condition}) => ON_HIT.test(condition || "") && sheet.attacks.some(attack => (
-		plainName(attack.name) === plainName(name) && !value.includes(" + ")
+	/** The attack with the item, or with the natural weapon of the feature, has these dice already. */
+	const inAttack = (name, {value, condition}) => sheet.attacks.some(attack => (
+		[attack.name, attack.feature].some(own => own && plainName(own) === plainName(name)) && !value.includes(" + ")
+			&& (attack.natural || ON_HIT.test(condition || ""))
 			&& JSON.stringify([attack.damage, attack.versatile, attack.extra]).includes(value.split(/[ +]/)[0])
 	));
 	const dealsIt = name => [sheet.hitDamage, sheet.classDice, states].some(list => has(list, name));
