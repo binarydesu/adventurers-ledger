@@ -69,7 +69,8 @@ const FORMS = [
 	["ac", "\\b(?<value>(?:lowers|reduces) your (?:ac|armor class) by \\d+.*)"],
 	["ac", "\\b(?<value>your (?:ac|armor class) increases by \\d+.*)"],
 	["ac", "\\b(?<value>(?:this|the|your) (?:shield|armor) (?:increases|raises) your (?:ac|armor class) by \\d+.*)"],
-	["ac", "\\byou benefit from (?<value>(?:a )?(?:perpetual )?(?:half|three-quarters) cover\\b.*)"],
+	["ac", "(?<!\\b(?:if|when|whenever|while|as) )\\byou (?:benefit from|have|gain) (?<value>(?:a )?(?:perpetual )?(?:half|three-quarters) cover\\b.*)"],
+	["ac", "\\b(?:gives?|grants?|giving|granting|providing) you (?:with )?(?<value>(?:half|three-quarters) cover\\b.*)"],
 	["speed", `\\b(?<value>your ${MODE} speed (?:increases|is increased) by \\d+.*)`],
 	["damage", "\\b(?:deals?|takes?|dealing|adds?|causes?) (?<value>(?:an? )?(?:bonus|extra|additional) "
 		+ "(?:(?:[^.,]{1,40} )?damage\\b(?! rolls?\\b)|\\d*d\\d+ of (?:that|the same) type\\b).*)"],
@@ -133,7 +134,12 @@ const asUser = line => line.replace(USER, (_, creature, dose, verb, painted, ver
 	return `${state}, you ${YOUR_FORM[lc(verb || verb2)]}`;
 });
 
-export const plain = text => asUser(text.replace(/[’‘]/g, "'")
+/** "You and your allies have Half Cover while in your Aura of Protection": the character has it too. */
+const WITH_ALLIES = /\byou and (?:your |any |each |all )?(?:chosen |friendly |willing )?(?:allies|ally|companions?|creatures?)(?: of your choice)?(?: (?:within|in) (?:(?!\b(?:while|when|if|can|can't)\b)[^,.]){3,50}?)? (have|has|gain|gains|are|is)\b/gi;
+const YOUR_FORMS = {__proto__: null, have: "have", has: "have", gain: "gain", gains: "gain", are: "are", is: "are"};
+const withoutAllies = line => line.replace(WITH_ALLIES, (_, verb) => `you ${YOUR_FORMS[lc(verb)]}`);
+
+export const plain = text => asUser(withoutAllies(text).replace(/[’‘]/g, "'")
 	.replace(/\b(resistance|immunity) against\b/gi, "$1 to").replace(/\bcannot\b/g, "can't").replace(/[.!]+$/, ""));
 const CLAUSE = new RegExp("^(?:(?:in addition|additionally|also|finally|moreover|furthermore),? |[^.]{3,120},? and (?=when\\b))?"
 	+ "((?:as an? (?=(?:magic |bonus )?(?:action|reaction)\\b)|if|the next time|when|whenever|while|once|for|during|until|as long as"

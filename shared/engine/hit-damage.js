@@ -61,7 +61,9 @@ const OTHERS = new RegExp(`\\b${OTHER}`);
 const BY_YOU = new RegExp("\\byou (?:can |also |may )*(?:deal|add|cause|gain)\\b|\\byou(?: can see)? hit\\b"
 	+ `|\\byour (?:(?!${OTHER})[a-z']+ ){0,3}(?:attacks?|weapon)\\b`);
 const BY_YOU_OR_ALLY = /\byou (?:or|and) (?:an ally|another|your allies)\b/;
-const isByYou = before => !OTHERS.test(before) || BY_YOU.test(before) || BY_YOU_OR_ALLY.test(before);
+/** "The bear's Bite attack deals an extra 1d8 damage" */
+const OF_ANIMAL = /^the (?!(?:wielder|wearer|bearer|holder|owner|user|weapon|blade)'s)[a-z]+'s [a-z]+ attacks? deals? $/;
+const isByYou = before => (!OTHERS.test(before) && !OF_ANIMAL.test(before)) || BY_YOU.test(before) || BY_YOU_OR_ALLY.test(before);
 const PAID_MORE = /^[^.]{0,60}\b(?:for each|per (?!turn\b))/;
 
 const EXTRA_DICE = new RegExp(`\\b(?:an )?(?:extra|additional) ${DICE} (?:points of |magical |as )?${TYPES} ?damage\\b`, "g");

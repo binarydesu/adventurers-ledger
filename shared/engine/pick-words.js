@@ -30,7 +30,7 @@ export const MAY_LIST_OPTIONS = /\b(?<!\bwhen you )(?:choose|chosen|choice|one o
 
 /** Each part below such words is one of several, or it is for something else than the character. */
 export const OPENS_PARTS = new RegExp([
-	"\\b(?:depending|depends?|dependent|based) (?:on|upon) (?:the|your|which)\\b", "\\bdetermined by (?:the|your)\\b",
+	"\\b(?:depending|depends?|dependent|(?<!\\bproperties )based) (?:on|upon) (?:the|your|which)\\b", "\\bdetermined by (?:the|your)\\b",
 	"\\b(?:select|choose|choosing|chosen|choice|pick)\\b[^.]{0,120}\\bbelow\\b",
 	"\\bchoose (?:the|an?|your) (?:type|form|kind)\\b",
 	"\\byou (?:learn|gain|get|know) (?:one|two|three|four) (?![^.]{0,60}\\b(?:languages?|skills?|cantrips?|spells?|tools?|weapons?|sets?|instruments?)\\b)"

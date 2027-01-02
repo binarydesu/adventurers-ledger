@@ -187,20 +187,36 @@ function scaleLevels (text) {
 	return /^\s*\d(\s*,\s*\d)*\s*$/.test(text) ? text.split(",").map(Number) : null;
 }
 
+const TWO_TAGS = /\{@scale(?:damage|dice) [^{}]*\} and \{@scale(?:damage|dice) [^{}]*\},? respectively\b/;
 const ONE_OF_TWO = /\bor\b[^.]*\byour choice\b/i;
+
+const facesOf = dice => /d(\d+)$/.exec(dice)?.[1];
+/**
+ * Whether a tag that names `dice` is for a roll. "The initial and ongoing damage increases by 1d10 and 1d6": homebrew can name the first roll in both
+ * tags, and then the size of the dice says which roll grows.
+ */
+function growsBy ({expression, kind}, dice, more, rolls) {
+	const isNamed = dice.includes(expression);
+	const size = facesOf(more);
+	const isOther = one => one.kind === "damage" && !dice.includes(one.expression) && facesOf(one.expression) === size;
+	if (!size || dice.some(one => facesOf(one) === size) || !rolls.some(isOther)) return isNamed;
+	return !isNamed && kind === "damage" && facesOf(expression) === size;
+}
 
 /** What the "higher levels" text says, first its words (spell-growth.js) and then its scale tags: {@scaledamage 8d6|3-9|1d6}. */
 function scaleRules (spell) {
-	const out = growthInText(strings(spell.entriesHigherLevel));
+	// "increases by 1d10 and 1d6, respectively": only the tags say which roll gets which dice.
+	const out = growthInText(strings(spell.entriesHigherLevel).filter(text => !TWO_TAGS.test(text)));
 	for (const text of strings(spell.entriesHigherLevel)) {
 		for (const m of text.matchAll(/\{@scale(?:damage|dice) ([^{}]*)\}/g)) {
 			const [base, levels, more] = m[1].split("|");
 			// "The Cold or Acid damage (your choice) increases by ...": only one of the damage types grows.
 			const sentence = text.slice(text.lastIndexOf(". ", m.index) + 1, m.index);
-			const rule = {levels: scaleLevels(String(levels || "")), more: cleanDice(more), either: ONE_OF_TWO.test(sentence)};
+			const added = cleanDice(String(more || "").replace(/,\s*$/, ""));
+			const rule = {levels: scaleLevels(String(levels || "")), more: added, either: ONE_OF_TWO.test(sentence)};
 			if (rule.levels && rule.more) {
 				const dice = String(base || "").split(";").map(cleanDice);
-				out.push({...rule, pick: rolls => rolls.filter(({expression}) => dice.includes(expression))});
+				out.push({...rule, pick: rolls => rolls.filter(roll => growsBy(roll, dice, rule.more, rolls))});
 			}
 		}
 	}

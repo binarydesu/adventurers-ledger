@@ -28,10 +28,21 @@ const BEHIND = new RegExp(`,? ${IN_USE}(?=[.:]?$|(?<=^[Ww]hen(?:ever)? you roll 
 const GIVES = /^(?:it|they|(?:this|these|the|its|[A-Z])[A-Za-z' -]{1,60}?)(?: also)? (?:grants?|gives?|provides?) (?:(?:you|(?:its|the) (?:wearer|wielder|bearer|holder|owner|user)) )?(?=an? |\+\d|resistance|immunity|darkvision|proficiency|advantage|the following)/i;
 /** "A flute of extraordinary quality that grants +2 to Performance checks" */
 const THAT_GIVES = /^an? [a-z][a-z' -]{3,80} that (?:grants?|gives?) (?:you )?(?=an? \+\d|\+\d)/i;
-const WEARER = /^(?:the|its) (?:wearer|wielder|bearer|holder) (?:also )?(gains?|receives?|has|is|can)\b/i;
+const WEARER = new RegExp("^(?:(?:the|its) (?:wearer|wielder|bearer|holder)|a (?:creature|character) (?:attuned to (?:it|(?:this|the) [a-z' -]{3,40}?)"
+	+ "|(?:with|holding|carrying|looking through) the [a-z' -]{3,40}?(?: in its possession)?)) (?:also )?(gains?|receives?|has|is|can)\\b", "i");
+/** Behind "While wearing this helmet,": the creature is the wearer. */
+const SOME_CREATURE = /^a creature (gains|has|is|can)\b/i;
+/** "To its intended wearer, the armor grants advantage": the species stands in the attunement. */
+const INTENDED = /^to its intended wearer, (?=the\b)/i;
+/** "This battleaxe floats on water, and grants its bearer advantage on": what stands before it is no value. */
+const ALSO_GRANTS = /^(?:this|the) [^.;:]{3,80},? and (?:grants?|gives?) (?:its (?:bearer|wearer|wielder)|you) (?=advantage\b)/i;
+/** "Using a crowbar grants advantage to Strength checks" */
+const USING_IT = /^using an? [a-z' -]{3,30} (?:grants|gives you) advantage (?:to|on) /i;
+/** "You and your allies gain the following benefits: Each subject has Advantage on its Initiative rolls." */
+const EACH_SUBJECT = /^each subject has (advantage on) its (?=initiative rolls\.?$)/i;
 const VERBS = {__proto__: null, gain: "gain", gains: "gain", receive: "gain", receives: "gain", has: "have", is: "are", can: "can"};
 /** A sentence with several values: "you know Aquan, you gain a swim speed of 60 feet, and it grants you ...". */
-const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add)\b|your (?:walking )?speed increases\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add|always)|it(?: also)? (?:grants?|gives?))\b)/;
+const NEXT_VALUE = /,? and (?=(?:have|gain|are immune|add|can (?:speak|understand))\b|your (?:walking )?speed increases\b)|(?:, and |, |,? and |,? but (?=you (?:have|are)\b))(?=(?:you(?: also)? (?:have|gain|are|can|know|add|always)|it(?: also)? (?:grants?|gives?))\b)/;
 /** Words that can belong to all values of a sentence, so it stays as it is. */
 const CONDITION = /\b(?:while|when|whenever|until|unless|if|during|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?|for the next (?:minute|hour|day)|as an? (?:[a-z]+ )?(?:action|reaction))\b/i;
 /** "a +2 bonus to damage rolls made with such weapons": the weapons stand before it. */
@@ -63,12 +74,16 @@ const MADE_WITH_IT = /(?<=\b(?:checks?|throws?|rolls?)) (?:you make|made)(?=\.?$
 
 /** The sentence as one of a feature, without the words that say that the item is in use. */
 function toFeature (sentence) {
-	const inUse = sentence.replace(BEFORE, "").replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "").replace(AIMING, "")
+	const ownWords = sentence.replace(BEFORE, "");
+	const isUsed = ownWords !== sentence;
+	const inUse = (isUsed ? ownWords.replace(SOME_CREATURE, (_, verb) => `you ${VERBS[lc(verb)]}`) : ownWords)
+		.replace(INTENDED, "").replace(USING_IT, "you have advantage on ").replace(EACH_SUBJECT, "you have $1 ")
+		.replace(ADDED, "").replace(BEHIND, "").replace(HARMLESS, "").replace(MADE_WITH_IT, "").replace(AIMING, "")
 		.replace(SAYS_LITTLE, "")
 		.replace(PASSIVE, "a $1 bonus to ")
 		.replace(DOUBLED, "Your proficiency bonus is doubled for any ability check you make that uses $1")
 		.replace(DOUBLES, "Whenever you make $1, your proficiency bonus is doubled if it applies to the check");
-	const plain = [GIVES, THAT_GIVES, GRANTING].reduce((words, gives) => words.replace(gives, "you gain "), inUse)
+	const plain = [GIVES, THAT_GIVES, GRANTING, ALSO_GRANTS].reduce((words, gives) => words.replace(gives, "you gain "), inUse)
 		.replace(WEARER, (_, verb) => `you ${VERBS[lc(verb)]}`);
 	return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
@@ -82,7 +97,7 @@ function partsOf (line) {
 	if (value) return [...partsOf(`${value}.`), toFeature(line.slice(both.length))];
 	if (CONDITION.test(line) || !/^your?\b/i.test(line)) return [line];
 	const parts = line.replace(/\.$/, "").split(NEXT_VALUE);
-	return parts.map(part => `${toFeature(/^(?:have|gain|are|add)\b/i.test(part) ? `you ${part}` : part)}.`);
+	return parts.map(part => `${toFeature(/^(?:have|gain|are|add|can (?:speak|understand))\b/i.test(part) ? `you ${part}` : part)}.`);
 }
 
 /** "In addition, attuned to the rapier, you have": a word is missing. */

@@ -40,7 +40,9 @@ test("advantage adds 5 to a passive value, and advantage with a condition does n
 
 test("advantage with a condition is a note, because the player decides", () => {
 	for (const ruleset of RULESETS) {
-		assert.deepEqual(notes("You have advantage on saving throws against being charmed, and magic can't put you to sleep.", {ruleset}), [["save", "advantage", "against being charmed"]]);
+		assert.deepEqual(notes("You have advantage on saving throws against being charmed, and magic can't put you to sleep.", {ruleset}), [
+			["save", "advantage", "against being charmed"], ["magic", "gets", "magic can't put you to sleep"],
+		]);
 	}
 	assert.deepEqual(notes("While Bloodied, you have Advantage on attack rolls."), [["attack,spellAttack", "advantage", "while Bloodied"]]);
 	assert.equal(modeOf(sheet("While Bloodied, you have Advantage on attack rolls."), "attack"), "normal");

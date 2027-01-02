@@ -19,7 +19,7 @@ const skillsIn = text => (text.match(new RegExp(`\\b(?:${SKILL_NAMES})\\b`, "g")
 /** [form of the thing that has advantage, match => targets]. The text is in lower case. */
 const THINGS = [
 	[new RegExp(`^(?:all |your )?(?:ability )?checks? (?:and|or) (?:all |your )?saving throws?$`), () => ["check", "save"]],
-	[/^(?:all |any |every |your )?(?:ability )?checks?$/, () => ["check"]],
+	[/^(?:all |any |every |your |an? )?(?:ability )?checks?$/, () => ["check"]],
 	[/^(?:all |any |every |your |a )?saving throws?$/, () => ["save"]],
 	[/^death saving throws?$/, () => ["deathSave"]],
 	[new RegExp(`^(?:all |any |your |an? )?(${NAMES}) saving throws?$`), ([, names]) => abilitiesIn(names).map(ability => `save.${ability}`)],
@@ -50,15 +50,19 @@ const OTHER_MODE = /,? (?:but|and|although|though)(?: also)? (?=(?:you (?:also )
 /** Such words at the end of a sentence are about both rules. */
 const FOR_ALL = /^(?:while|when|whenever|if|unless|as long as|within)\b/i;
 /** The words that start the condition of the roll. */
-const CONDITION = /,? (?=(?:against|to|that|made|when|while|if|unless|related|involving|you (?:make|are forced)|caused|imposed|from|of|on|in|provided|whenever|as long as|within)\b)/g;
+const CONDITION = /,? (?=(?:against|to|that|made|when|where|while|if|unless|related|involving|you (?:make|are forced)|caused|imposed|from|of|on|in|provided|whenever|as long as|within)\b)/g;
 
 /** The targets of a list of things, "Strength checks and Strength saving throws", or null when one of them is unknown. */
 function readThings (text) {
 	const whole = targetsOf(text);
 	if (whole) return whole;
-	const parts = text.split(/,? (?:and|or) (?:on )?|, (?:on )?/);
-	const targets = parts.length > 1 ? parts.map(targetsOf) : [null];
-	return targets.every(Boolean) ? [...new Set(targets.flat())] : null;
+	// "an Intelligence or Wisdom check or a Constitution saving throw" has two things.
+	for (const between of [/,? (?:and|or) (?:on )?|, (?:on )?/, /,? (?:and|or) (?=an? )/]) {
+		const parts = text.split(between);
+		const targets = parts.length > 1 ? parts.map(targetsOf) : [null];
+		if (targets.every(Boolean)) return [...new Set(targets.flat())];
+	}
+	return null;
 }
 
 /** The targets of a list of rolls in a text: "attack rolls and saving throws", or null when one of them is unknown. */
@@ -98,13 +102,20 @@ export function advantageOf (sentence) {
 // ---------- The lowest roll, and rolls that the player repeats ----------
 
 /** "When you make a Charisma (Persuasion) check, you can treat a d20 roll of 9 or lower as a 10." */
-const LOWEST = /^when(?:ever)? you (?:make|roll) (.{5,160}), (?:you can )?treat an? (?:d20 )?roll of \d+ or lower(?: on the d20)? as an? (\d+)$/i;
+const LOWEST = new RegExp("^(?:when(?:ever)?|if) you (?:[^,.]{3,40} and )?(?:make|roll) (.{5,160}?),? "
+	+ "(?:you (?:can |may )?(?:choose to )?)?"
+	+ "(?:treat (?:an?|any) (?:d20 )?roll of \\d+ or lower(?: on (?:the|your) (?:d20|die))? as (?:if you (?:had )?rolled )?an?"
+	+ "|change a roll of \\d+ or lower to an?) (\\d+)\\b", "i");
 /** "When you roll a 1 on the d20 for an attack roll, you can reroll the die and must use the new roll." */
 const LUCKY = /^when(?:ever)? you roll a 1 on (?:the d20 (?:for|of) )?(.{5,120}), you can reroll the (?:die|d20)\b/i;
 /** "If you fail a saving throw, you can reroll it", "whenever you make a saving throw and fail, you can spend 1 ki point to reroll it" */
 const FAILED = /^(?:additionally, )?(?:if|when(?:ever)?) you (?:fail (.{5,120}?)|make (.{5,120}?) and fail), you can (?:.{3,60} to )?reroll (?:it|the (?:die|d20|roll|check|save|saving throw))\b/i;
 /** Reliable Talent: the skills with a proficiency. */
 const WITH_PROFICIENCY = /^an ability check that (?:lets you add your proficiency bonus|uses one of your skill or tool proficiencies)$/i;
+
+/** "If your total for a Strength check or Strength saving throw is less than your Strength score, you can use that score in place of the total." */
+const AT_LEAST = new RegExp(`^(?:.{3,40}, )?if your total for an? (.{5,80}?) is (?:less|lower) than your (${ABILITY}) score, `
+	+ "you can use (?:that|your [a-z]+) score\\b", "i");
 
 /** "You gain a +5 bonus to Strength (Athletics) checks made to climb or swim." Without a condition, the number is in the value. */
 const BONUS = /^you(?: also)? (?:have|gain) an? \+(\d{1,2}) bonus (?:to|on) (.{5,200})$/i;
@@ -124,14 +135,23 @@ function initiativeDieOf (line) {
 /** What the roll is for. The kind of weapon and the use of an item are no such condition: text-effects.js counts them. */
 const PURPOSE = /^(?:(?:you )?(?:make|made) (?!with\b|using\b)|that |to |against |related |involving )/i;
 
+/** "an Intelligence or a Wisdom check" */
+const ONE_OR_OTHER = new RegExp(`\\b(?:an? )?(${ABILITY}) or an? (?=${ABILITY} (?:check|sav))`, "gi");
+
+/** "an Intelligence check using a skill in which you have proficiency" */
+const WITH_SKILL = /^(.{5,60}?) (using (?:a|any) (?:skill|tool)s? .{5,60})$/i;
+
 /** The rolls that such a sentence is about: {targets, condition}, or null. */
 function rollsIn (text) {
 	if (WITH_PROFICIENCY.test(text)) return {targets: ["proficient"], condition: null};
 	const words = lc(text);
 	const whole = readThings(words) || readThings(words.replace(/ or an? | or |, an? /g, " and ").replace(/^an? /, ""));
 	if (whole) return {targets: whole, condition: null};
-	const found = advantageOf(`You have advantage on ${text}`);
-	return found && {targets: found.targets, condition: found.condition};
+	const found = advantageOf(`You have advantage on ${text.replace(ONE_OR_OTHER, "$1 or ")}`);
+	if (found) return {targets: found.targets, condition: found.condition};
+	const [, roll, skill] = WITH_SKILL.exec(text) || [];
+	const targets = roll && readThings(lc(roll));
+	return targets ? {targets, condition: skill} : null;
 }
 
 /** The note for a bonus that counts only for some rolls of a kind, in the form of `rollsOf`, or null. */
@@ -172,6 +192,9 @@ export function rollsOf (sentence) {
 	const modes = modesOf(sentence);
 	if (modes) return fromModes(modes);
 	const line = sentence.replace(/\.$/, "");
+	const [, total, ability] = AT_LEAST.exec(line) || [];
+	const least = total && rollsIn(total);
+	if (least) return {changes: [], notes: [{...least, kind: "atLeast", value: ({scores}) => scores[abilityOf(lc(ability))]}]};
 	const [, low, value] = LOWEST.exec(line) || [];
 	const [, one] = LUCKY.exec(line) || [];
 	const [, failed, madeAndFailed] = FAILED.exec(line) || [];

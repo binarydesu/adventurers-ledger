@@ -140,6 +140,8 @@
 - Inventory: items that hold one spell of choice, such as the Enspelled Staff, the Enspelled Weapon, the Spellwrought Tattoo and the spell gems, have the button "Choose spell". The spell is then in the tab "Spells", with the save DC, the attack bonus and the charges of the item.
 - Spells: amounts without dice, such as the hit points of Heal and the temporary hit points of Armor of Agathys and Heroism, stand in the dialog to cast and in "Actions". A higher slot raises them.
 - Sheet: a later feature that gives an earlier one a larger die now changes the notes, the extra damage and the effects of spells. Examples are the Greater Marks and Foe Slayer (2024).
+- Sheet: "Notes for rolls and values" also names abilities that a text gives only in words: a sight through magical darkness, languages and telepathy, magic that cannot slow you, rules for Hit Dice, and extra dice for the damage of a spell or a hit, such as Divine Smite (2014) and Savage Attacker. Indomitable Might and half cover from an aura are there too. A value that you share with your allies counts for you. This works in both rules, with partner content and homebrew too.
+- Sheet: more items count. The Ioun Stone of Mastery raises the proficiency bonus, and items such as the dragon masks, the Efreeti Chain and the rings of elemental command teach their language.
 
 **Changed**
 
@@ -192,6 +194,9 @@
 
 **Fixed**
 
+- Sheet: some values of items counted too often. The poison immunity of the Axe of the Dwarvish Lords (2014) is only for dwarves, the Badge of the Watch counts only without a shield, and a shield that the Platinum Scarf makes no longer raises your armor class at once.
+- Sheet: the damage type of a weapon and the charges that come back follow the text, for example force damage for the Energy Bow and necrotic damage for Reaper's Scream.
+- Sheet: the extra damage of the Lightning Launcher shows only while your armor is the Infiltrator model. The bite of a companion is no longer a hit of your own.
 - Sheet: a character with certain options of partner content, such as the background "Experiment" or the feat "Altered", had no sheet at all. The sheet now shows.
 - Items: a magic form that asks for a special kind of weapon, such as a tommybow, now offers the weapons that fit.
 - Sheet: "A number of times per day equal to your proficiency bonus, you may …" has a counter. A speed that webbed hands or other parts of the body give counts.

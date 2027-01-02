@@ -166,7 +166,7 @@ export class Grants {
 
 	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree. */
 	#knownLanguages (grant) {
-		const names = new Set([...this.rules.idx.languages.values()].map(language => lc(language.name)));
+		const names = new Set([...this.rules.idx.languages.values()].flatMap(({name, dialects = []}) => [name, ...dialects].map(lc)));
 		if (grant.choose) return {choose: {...grant.choose, from: grant.choose.from.filter(name => names.has(name))}};
 		return Object.fromEntries(Object.entries(grant).filter(([name, value]) => value !== true || names.has(name)));
 	}

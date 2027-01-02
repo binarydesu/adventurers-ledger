@@ -38,9 +38,21 @@ export function namedFeatures (features, modes, classes) {
 	return list;
 }
 
-/** The features that count only while the player picks them at the table, or for a time, in the same form. */
-export function featuresAtTable (features, classes) {
-	return features.filter(({state}) => ["choice", "time"].includes(state)).map(feature => {
+const REFERENCES = {__proto__: null, refSubclassFeature: "subclassFeature", refClassFeature: "classFeature"};
+/** The names of the features to which entries refer, at any depth. */
+function referredNames (node, depth = 0) {
+	if (!node || typeof node !== "object" || depth > 8) return [];
+	const own = node[REFERENCES[node.type]];
+	return [...(typeof own === "string" ? [lc(own.split("|")[0])] : []), ...Object.values(node).flatMap(child => referredNames(child, depth + 1))];
+}
+
+/**
+ * The features that count only while the player picks them at the table, or for a time, in the same form. `idle` are the parts of `idleParts`: a feature
+ * of an armor model that is not in use does not count.
+ */
+export function featuresAtTable (features, classes, idle = []) {
+	const unused = new Set(idle.flatMap(({entries}) => referredNames(entries)));
+	return features.filter(({state, name}) => ["choice", "time"].includes(state) && !unused.has(lc(name))).map(feature => {
 		const classKey = feature.classKey || feature.origin?.classKey || null;
 		const {name, entries} = feature;
 		return {name, origin: "class", cls: classKey ? classes.ruleName(classKey) : null, classKey, entries, feature};

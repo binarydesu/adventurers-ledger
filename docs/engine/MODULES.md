@@ -703,7 +703,7 @@ Exports: `newItemId`
 
 The fields of an item with a value that its text gives only for a time, against something or for one roll. The data has such a value in the same field as one that always counts. The sheet then has it as a note with its condition (sheet/moment-notes.js).
 
-Exports: `withLastingBonuses`, `forbiddenForBonus`
+Exports: `makesShield`, `withLastingBonuses`, `forbiddenForBonus`
 
 ### item-rules.js
 
@@ -716,6 +716,12 @@ Exports: `BONUSES`, `BONUS_FIELDS`, `ITEM_KINDS`, `kindGroup`, `ARMOR_WEIGHTS`, 
 The rules that an item of the data gives as the template of an own item.
 
 Exports: `fitsKind`, `rulesOfItem`
+
+### item-text-fixes.js
+
+Two values of an item that its text says clearly, while the field of the data has an older or a general one: the type of the damage of a weapon ("which deals force damage instead of piercing damage") and the charges that come back ("has 10 charges and regains 1d6 + 4 expended charges").
+
+Exports: `damageTypeInText`, `gainInText`
 
 ### item-text.js
 
@@ -962,6 +968,12 @@ Exports: `pickOne`, `pickMany`, `rollAbilityScores`, `classAbilityPriority`, `as
 Short and long rests: the new play state, what a rest changes, and whether a state is still the one after a rest, so that the sheet can undo it. What a rest does to the counters is in counters.js.
 
 Exports: `newDaysOf`, `hitDiceRegained`, `hitDieHeal`, `restState`, `restChanges`, `replaceState`, `samePlayState`
+
+### roll-extras.js
+
+What a text adds to a roll of damage or healing at a moment, or to the dice of it: "roll a d6, and you gain a bonus to one damage or healing roll of the spell equal to the number rolled", "you can roll one additional damage die", "you can roll 1d8 and use the number rolled instead of expending a Superiority Die". The sheet shows it with the number of this character. moment-bonuses.js has the bonuses to checks, attacks and saves.
+
+Exports: `rollExtrasIn`
 
 ### roll-hints.js
 
@@ -1286,6 +1298,12 @@ Exports: `optionsBehind`, `weaponOptions`
 Which weapons a character is proficient with: by category, by name, or by a filter of the data.
 
 Exports: `readWeaponFilter`, `fitsWeaponFilter`, `describeWeaponFilter`, `isProficientWeapon`
+
+### word-values.js
+
+The abilities that a text gives in words only: "You can see normally in darkness, both magical and nonmagical, to a distance of 120 feet", "You understand all spoken languages", "Magic can't put you to sleep", "double the number of hit points it restores". The sheet has no number for them, so it shows the words as a note, with the ones that say when they count. moment-values.js has the values of a defense, a sense or a speed.
+
+Exports: `wordValuesIn`
 
 ## shared/engine/collect
 
@@ -1682,6 +1700,12 @@ Exports: `characterSpells`
 The checks with tools: for each tool that the character is proficient with or carries, the value with each ability. The rules leave the ability to the DM (2014) or name the usual one (2024), so the player can change it.
 
 Exports: `toolChecks`
+
+### word-notes.js
+
+The abilities that the texts give in words, and what they add to the dice of a roll, as notes of the sheet. word-values.js and roll-extras.js read them.
+
+Exports: `addWordNotes`
 
 ## shared/engine/uses
 

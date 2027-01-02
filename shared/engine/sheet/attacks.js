@@ -1,5 +1,6 @@
 // The attacks: one row for each weapon in hand, for each weapon that a feature creates and for each natural weapon, and
 // the unarmed strike.
+import {damageTypeInText} from "../item-text-fixes.js";
 import {boostsOf} from "../attack-boosts.js";
 import {betterStrikes, limitedStrikes} from "../better-strikes.js";
 import {columnDie} from "../class-dice.js";
@@ -180,7 +181,7 @@ function weaponAttack (facts, style, {entry, item: usual, active, own = null, is
 		...(mods.length ? {mods} : {}),
 		...rollField(facts, "toHitDice", toHit, {bonus: proficient ? pb : 0, times: 1}),
 		...weaponDamage({entry, item}, {bonus, abilityBonus: mod[ability], monkDie, isRanged, isThrown}, style),
-		damageType: item.dmgType || null,
+		damageType: (active && !item.rules && damageTypeInText(item)) || item.dmgType || null,
 		...(active && item.extraDamage ? {extra: item.extraDamage} : {}),
 		range: item.range || null,
 		reach: isRanged ? null : Math.max(style.reach + (properties.includes("R") ? 5 : 0), item.reach || 0),

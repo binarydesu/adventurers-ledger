@@ -125,6 +125,8 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `moment-amounts.js` reads the hit points and the damage that a text gives at a moment, such as "temporary hit points equal
   to your Charisma modifier + your warlock level". `sheet/amount-notes.js` adds the amount of this character to
   `sheet.rollNotes`. What the rows of the actions or the damage of the hits show gets no note.
+- `word-values.js` reads the abilities that a text gives in words only, such as "see normally in darkness" or "understand all
+  spoken languages". `roll-extras.js` reads what a text adds to the dice of a roll. `sheet/word-notes.js` adds both to `sheet.rollNotes`.
 - `later-dice.js` reads a larger die that a later feature gives to an earlier one. The notes and the effects of spells then
   have the larger die.
 - `cast-levels.js` reads the level at which a feature or an item casts a spell. `spell-amounts.js` reads the amounts of a

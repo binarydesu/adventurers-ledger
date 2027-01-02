@@ -38,6 +38,11 @@ test("a damage type says which of two dice grow", () => {
 	assert.deepEqual(at(3, "The damage increases by 1d8 for each slot level above 2nd.", TWO), ["2d6", "2d8"], "only one of them has such a die");
 });
 
+test("two tags with two sizes of dice grow two rolls, also if both name the first one", () => {
+	const text = tag => `The initial and ongoing damage increases by {@scaledamage 2d6|2-9|1d6} and {@scaledamage ${tag}}, respectively, for each slot level above 2nd.`;
+	for (const tag of ["1d8|2-9|1d8", "2d6|2-9|1d8,"]) assert.deepEqual(at(4, text(tag), TWO), ["4d6", "3d8"], tag);
+});
+
 test("healing and temporary hit points grow", () => {
 	assert.deepEqual(at(4, "The healing increases by 2d4 for each slot level above 2nd.", HEAL), ["6d4"]);
 	assert.deepEqual(at(3, "The target regains an additional 1d4 hit points for each slot level above 2nd.", HEAL), ["3d4"]);

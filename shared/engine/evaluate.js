@@ -24,7 +24,7 @@ import {addStates, giveValues} from "./collect/states.js";
 import {findSpell} from "./collect/spell-search.js";
 import {pickExpertise} from "./expertise.js";
 import {armorMods} from "./gear-rules.js";
-import {isArmor} from "./items.js";
+import {isArmor, itemParts} from "./items.js";
 import {ownDefenses} from "./own-defenses.js";
 import {named as part, shownParts, totalOf} from "./parts.js";
 import {activeEffects, effectParts, exhaustionName, rollMods} from "./roll-mods.js";
@@ -36,6 +36,7 @@ import {companionNotes} from "./companion-notes.js";
 import {grownValue, laterDice, withLaterDice} from "./later-dice.js";
 import {addAmountNotes} from "./sheet/amount-notes.js";
 import {addMomentNotes} from "./sheet/moment-notes.js";
+import {addWordNotes} from "./sheet/word-notes.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
 import {exhaustionLoss} from "./rule-differences.js";
@@ -187,6 +188,7 @@ export function evaluate (char, idx, opts = {}) {
 	spells.addFromTexts(features.all);
 
 	const inventory = readInventory(rules, notes);
+	rules.pb += totalOf(itemParts(inventory.rows, "bonusProficiencyBonus"));
 	const form = enterForm(collectors, inventory);
 	// The items merge with the form.
 	if (!form) {
@@ -232,11 +234,12 @@ export function evaluate (char, idx, opts = {}) {
 	const tempHp = form ? null : formTempHp(collectors, inventory);
 	if (tempHp) sheet.formTempHp = tempHp;
 	const ownerOf = () => textOwner(sheet, {features: features.all, increases: increases.all, classes: classes.keys.map(key => classes.of(key))});
-	const withText = [...withUses, ...featuresAtTable(features.all, classes)];
+	const withText = [...withUses, ...featuresAtTable(features.all, classes, idleParts(features.all, modes, classes))];
 	const ofItems = form ? [] : itemsAsFeatures(inventory.active);
 	addFeatureDice(sheet, [...withText, ...ofItems], ownerOf);
 	addMomentNotes(sheet, [...withText, ...ofItems], effects, states.onlyInState);
 	addAmountNotes(sheet, [...withText, ...ofItems]);
+	addWordNotes(sheet, [...withText, ...ofItems], effects);
 	if (sheet.rollNotes) sheet.rollNotes = withLaterDice(sheet.rollNotes, withText, later);
 	const forCompanions = companionNotes(withText);
 	if (forCompanions.length) sheet.companionNotes = forCompanions;

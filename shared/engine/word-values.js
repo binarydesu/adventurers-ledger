@@ -1,0 +1,88 @@
+// The abilities that a text gives in words only: "You can see normally in darkness, both magical and nonmagical, to a distance of 120 feet",
+// "You understand all spoken languages", "Magic can't put you to sleep", "double the number of hit points it restores". The sheet has no number for
+// them, so it shows the words as a note, with the ones that say when they count. moment-values.js has the values of a defense, a sense or a speed.
+import {linesIn, plain, timeIn} from "./moment-values.js";
+import {inWords} from "./roll-hints.js";
+import {lc} from "../util.js";
+
+const SEES = "\\byou(?: can)?(?: also)? ";
+/** What the words "see" and "invisible" can have between them. */
+const A_CREATURE = "(?:(?:an?|any|all|the|creatures?|objects?|and|within|that|have|has|with|condition|\\d+|feet|of|you|yourself) ){0,12}";
+const KNOWS_TONGUES = "(?:(?:speak|read|write|understand|comprehend)(?:,? and |,? or |, | )){1,4}";
+
+/**
+ * [target, form, isLasting]. The group "value" has the words. With `isLasting`, a sentence that gives it only for a time or an action has no note, because
+ * the row of the action says it. The targets are words of their own, so that such a note never stands for a number that the sheet has to have.
+ */
+const FORMS = [
+	// "see in dim light as if it were bright light" is darkvision, and the sheet has its distance.
+	["sight", `${SEES}(?<value>see (?:(?:normally|clearly) in|(?:normally |clearly )?through) [^.]{0,30}?(?:dark|dim\\b|obscured)[^.]{0,160})`],
+	["sight", `${SEES}(?<value>see ${A_CREATURE}invisible\\b[^.]{0,160})`],
+	["sight", `${SEES}(?<value>see into the ethereal plane\\b[^.]{0,80})`],
+	["sight", `${SEES}(?<value>see the true form of [^.]{4,200})`],
+	["sight", `${SEES}(?<value>see up to \\d+ (?:miles?|feet) away [^.]{4,200})`, true],
+	["sight", "\\byou(?: are|'re)(?: also)? (?<value>aware of the (?:location|presence) of [^.]{4,200})"],
+	["sight", `${SEES}(?<value>sense the (?:location|presence) of any creatures? [^.]{4,160})`, true],
+	["language", `${SEES}(?<value>understand the literal meaning of any [^.]{4,120})`],
+	["language", `${SEES}(?:also )?(?<value>(?:read all writing,? and )?${KNOWS_TONGUES}(?:all|any|every)(?: [a-z]+)? languages?\\b[^.]{0,80})`],
+	["language", "\\byou (?:have|gain) (?<value>telepathy (?:with|within|out to) [^.]{4,120})"],
+	["language", `${SEES}(?<value>(?:speak|communicate) telepathically (?:to|with) (?!(?:it|them|each other)\\b)[^.]{4,160})`],
+	["language", `${SEES}(?<value>telepathically speak to [^.]{4,160})`],
+	["language", `${SEES}(?:use [^.]{4,40} to )?(?<value>send telepathic messages to [^.]{4,160})`],
+	["language", `${SEES}(?<value>communicate with [^.]{3,60} as if you shared [^.]{2,30}\\blanguage)`],
+	["magic", "\\b(?<value>(?:spells and other )?magic(?:al effects)? can(?:'t| neither) "
+		+ "(?:put you to sleep|(?:reduce|cause|slow|magically)\\b[^.]{4,160}))"],
+	["magic", "\\byou are (?<value>immune to magic that [^.]{4,200})"],
+	["dice", "\\byou (?:can |may )?(?<value>treat (?:any|a) (?:roll of (?:an? )?)?\\d(?! or lower\\b)(?: or (?:\\d|less))? [^.]{0,80}?\\bas an? \\d+\\b)"],
+	["hitDice", "\\b(?<value>double the number of hit points (?:it restores|restored)\\b)"],
+	["hitDice", "\\byou (?:can )?(?:instead )?(?<value>use the highest number possible for each (?:hit )?(?:point )?die\\b)"],
+	["hitDice", "\\byou (?:also )?(?<value>regain (?:\\d+|an) (?:additional|extra) hit points? "
+		+ "(?:per|for (?:each|every)) hit (?:point )?di(?:c?e)\\b[^.]{0,40})"],
+	["hitDice", "\\byou (?<value>regain hit points equal to the maximum roll of the dice\\b[^.]{0,60})"],
+	["hitDice", "\\byou can (?<value>roll the (?:hit )?(?:point )?die twice and use the higher roll)"],
+].map(([target, form, isLasting = false]) => [target, new RegExp(form, "i"), isLasting]);
+
+/** Behind such words, the sentence gives something else. */
+const OTHER_VALUE = /,? (?:and|but) (?:you\b|your\b|creatures?\b|it\b|they\b|have\b|are (?:immune|able)\b|(?:dis)?advantage\b).*$|, (?:turning|granting|allowing|which)\b.*$/i;
+/** "If you can see invisible creatures", "a creature that you can see within": no ability. */
+const IS_CONDITION = /\b(?:if|when|whenever|unless|(?<!so )that|whom|which|where|while|because)(?: only)?$/i;
+/** The speech or the eyes of somebody else. */
+const OF_OTHERS = /\b(?:target|creature|ally|companion|familiar|homunculus|wearer)s? (?:can|who|has|have)$/i;
+
+/** In a sentence before the ability, only a state counts for it: "While wearing the crown, you gain the following benefits:" */
+const STATE = /^(?:while|during|for (?!each\b)|until|as long as|so long as)\b/i;
+/** "While you wear this ring, difficult terrain doesn't cost you extra movement": the state ends before the other value. */
+const OTHER_START = /, difficult terrain\b.*$/i;
+function conditionOf (start, before) {
+	const own = timeIn(start, [], "");
+	const around = own ? null : timeIn(start, before, "");
+	return (own || (STATE.test(around || "") ? around : null))?.replace(OTHER_START, "") || null;
+}
+
+function notesOf ({line: written, before}) {
+	const line = plain(written);
+	const notes = [];
+	for (const [target, form, isLasting] of FORMS) {
+		const match = form.exec(line);
+		if (!match) continue;
+		const start = line.slice(0, match.index + match[0].length - match.groups.value.length);
+		const ahead = line.slice(0, match.index).trim();
+		if (IS_CONDITION.test(ahead) || OF_OTHERS.test(ahead)) continue;
+		const value = match.groups.value.replace(OTHER_VALUE, "").trim();
+		const condition = conditionOf(start, before);
+		if (isLasting && condition) continue;
+		notes.push({targets: [target], kind: "gets", value: inWords(value), condition});
+	}
+	return notes;
+}
+
+const known = new WeakMap();
+/** The abilities in words of a text, as notes of the sheet: [{targets, kind: "gets", value, condition}]. */
+export function wordValuesIn (entries) {
+	if (!Array.isArray(entries)) return [];
+	if (!known.has(entries)) {
+		const notes = linesIn(entries).flatMap(notesOf);
+		known.set(entries, [...new Map(notes.map(note => [lc(note.value), note])).values()]);
+	}
+	return known.get(entries);
+}

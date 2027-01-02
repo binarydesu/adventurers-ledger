@@ -42,19 +42,23 @@ const TARGETS = {temp: ["hp"], heal: ["hp"], harm: ["damage"], less: ["resist"]}
 const NOT_OURS = new RegExp("\\b(?:homunculus|companion|familiar|servant|steed|mount|drake|beast|cannon|defender|eidolon)(?:'s)? "
 	+ "(?:[a-z]+ )?(?:has|have|gains?|regains?|deals?|takes?)\\b"
 	+ "|\\b(?:can't|cannot|don't|doesn't|no longer|would|must have) (?:[a-z]+ )?(?:regain|gain|take|deal|restore|heal)"
-	+ "|\\binstead of (?:taking|dealing|regaining)\\b", "i");
+	+ "|\\binstead of (?:taking|dealing|regaining)\\b|^for example\\b", "i");
 /** "Starting at 6th level, when you": the sheet has the feature only from this level on. */
 const OPENING = /^(?:(?:starting|beginning) (?:at|when)|at|when you (?:reach|choose)|from|by) [^,]{3,70}(?:level|archetype|origin|path|domain|patron)[^,]{0,20}, (?=[a-z])/i;
 const AVERAGE = /\b\d{1,3} \((\d{1,2}d\d{1,3}(?: ?\+ ?\d{1,3})?)\)/g;
 /** "until the creature regains", "if you take": the amount is only a condition. */
-const IS_CONDITION = /\b(?:until|unless|if|when|whenever|while|once|after|that|who|which|time) (?:(?:an?|the|that|this|your|each) )?(?:[a-z'-]+ )?$/i;
-const OPEN_END = /(?<!\bother than),? (?:it|its|which|and|or|that creature|you|you can)$/i;
+const IS_CONDITION = /\b(?:until|unless|if|when|whenever|while|once|after|who|which|time) (?:(?:an?|the|that|this|your|each) )?(?:[a-z'-]+ )?$|\bthat $/i;
+const OPEN_END = /(?:^|(?<!\bother than),? )(?:it|its|which|and|or|(?:for )?that creature|you|you can|with|for|tries to wield)$/i;
+/** "if a creature is frightened of you, its speed is reduced to 0 while in the aura, and": the end has a rule of its own. */
+const OTHER_RULE = /, its speed is reduced [^,]{3,60}(?:, and)?$/i;
 /** Where the words of an amount end: "the damage dealt, and", "your level until". */
 const END = /,|;|\(|\b(?:and (?!half|twice|your|the)|when|whenever|if|until|while|at the (?:start|end)|for (?:the|each|every|\d)|once|as long as|unless|from|against|to)\b/i;
 const WHEN = /^[^,.;]{0,40}?,? ?\b((?:when|whenever|if|until|while|at the|for|once|as long as|unless|from|against|on|within|every|after|before)\b.*)$/i;
 const ENDS_WITH_ACT = /,? (?:and|but) (?:you|it|the|its|can|is|has|have|must|regain|gain|take)\b.*$/i;
 const SAVE_BEFORE = /\b(?:saving throw|save)\b[^.]{0,40}\bor (?:\w+ )?$/i;
 const MAX_WORDS = 70;
+/** "1d6+2 fire", "(half the damage you take) radiant" */
+const withType = (amount, type) => (type ? `${/^[a-z]/i.test(amount) ? `(${amount})` : amount} ${type}` : amount);
 const MAX_CONDITION = 200;
 
 /** "the number rolled", "the roll's total", "that total": the dice stand in the words before. */
@@ -112,9 +116,10 @@ function notesOf ({line: written, before}, about) {
 		const time = timeIn(`${start}${/, $/.test(start) ? "" : " "}`, before, later);
 		const onSave = kind === "harm" && !later && SAVE_BEFORE.test(start) ? "on a failed save" : null;
 		const when = [onSave, inWords(later), time].filter(Boolean);
-		const condition = [kind === "harm" && when.length ? null : otherIn(start), ...when].filter(Boolean).join(", ").replace(OPEN_END, "");
+		const condition = [kind === "harm" && when.length ? null : otherIn(start), ...when].filter(Boolean).join(", ")
+			.replace(OPEN_END, "").replace(OTHER_RULE, "");
 		if (condition.length > MAX_CONDITION) continue;
-		notes.push({targets: TARGETS[kind], kind, value: `${amount} ${lc(type)}`.trim(), condition: condition || null});
+		notes.push({targets: TARGETS[kind], kind, value: withType(amount, lc(type).trim()), condition: condition || null});
 	}
 	return notes;
 }
@@ -125,7 +130,7 @@ const GROWS = /\bincreas(?:es?|ing)\b|\bbecomes?\b/i;
 const AT_LEVEL = new RegExp(`\\b(\\d{1,2}(?:d\\d{1,2})?) (?:at|when you reach) (?:[a-z]+ )?(?:levels? )?(\\d{1,2})${ORDINAL}\\b`, "gi");
 const IN_BRACKETS = new RegExp(`\\b(\\d{1,2})${ORDINAL}(?: level)? \\((\\d{1,2}d\\d{1,2})\\)`, "gi");
 const TO_AT = new RegExp(`^(?:at|when you reach|starting at) (?:[a-z]+ )?(?:level )?(\\d{1,2})${ORDINAL}\\b`
-	+ `[^.]*\\bincreases to (\\d{1,2}(?:d\\d{1,2})?)\\b`, "i");
+	+ `[^.]*\\bincreases to (\\d{1,2}(?:d\\d{1,2})?)\\b(?!-| (?:feet|foot|ft|miles?|hours?|minutes?|rounds?))`, "i");
 
 /** The amount after the last increase that the text gives up to the level of the character, or null. */
 function grownIn (lines, about) {

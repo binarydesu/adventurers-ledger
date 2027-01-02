@@ -6,6 +6,7 @@ import {displayName, slug, stripTags, lc} from "../util.js";
 import {parseDice} from "../dice.js";
 import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, matchesRuleOfOwner} from "./curated.js";
 import {sentenceReader} from "./feature-text.js";
+import {gainInText} from "./item-text-fixes.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
 import {poolOf} from "./uses/table-pools.js";
@@ -66,7 +67,7 @@ export function itemCharges (entry, item) {
 	if (item.reqAttune && !entry?.attuned) return null;
 	if (!(Number(entry?.qty ?? 1) > 0)) return null;
 	const recharge = RECHARGE.get(item.recharge) || "none";
-	return {max, recharge, amount: recharge === "day" ? rechargeAmount(item.rechargeAmount) : null};
+	return {max, recharge, amount: recharge === "day" ? (!item.rules && gainInText(item)) || rechargeAmount(item.rechargeAmount) : null};
 }
 
 // -------------------------------------------------------------------------------------------------

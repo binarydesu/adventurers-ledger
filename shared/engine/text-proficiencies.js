@@ -231,7 +231,7 @@ const LANGUAGES = [
 /** "You know the Light cantrip" */
 const IS_MAGIC = /\b(?:cantrips?|spells?|how to)\b/;
 
-const SPEAKS = /^you can speak, read, and write [a-z]+(?: and [a-z]+)?$/;
+const SPEAKS = /^you (?:know|can speak, read, and write) [a-z]+(?: and [a-z]+)?$/;
 
 function readLanguages (text) {
 	for (const [form, read] of LANGUAGES) {
@@ -329,6 +329,8 @@ const TO_THE_LAST_LEVEL = /\buntil you suffer level \d exhaustion\b|\byou must s
 /** "While they are more subtle than others, their motives are selfish": a story about others starts nothing. */
 const STORY = /^(?:while|when) (?:they|most|many|some|others)\b(?!.*\b(?:your?|active|lasts?|effects?|duration)\b)/;
 const startsSomething = line => !STORY.test(line) && STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""));
+/** "You can expend 2 charges to cast dominate monster": no state starts, so a language after it still counts. */
+const isOnlySpent = line => /\b(?:expend|spend)\b/.test(line) && !startsSomething(line.replace(/\b(?:expend|spend)\b/g, ""));
 /** "you can use it or one of the following items as a Spellcasting Focus": the player picks nothing in the builder. */
 const AS_FOCUS = /\bone of the following items as a spellcasting focus\b/i;
 const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line.replace(AS_FOCUS, "")));
@@ -395,7 +397,10 @@ function readBlock ({lines, above}, {className, level}, out) {
 		const expert = readExpertise(text);
 		if (expert) expertise.push(...(expert === "same" ? namedProficiencies(last) : expert));
 		// What follows can depend on this sentence, and what stands before it does not.
-		else if (startsSomething(lc(line))) break;
+		else if (startsSomething(lc(line))) {
+			if (!isOnlySpent(lc(line))) break;
+			isAfterChoice = true;
+		}
 		else if (isOption(line)) isAfterChoice = true;
 	}
 	out.grants.push(...grants);

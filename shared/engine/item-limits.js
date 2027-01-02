@@ -20,8 +20,12 @@ const OF_SOME = /\b(?:death|strength|dexterity|constitution|intelligence|wisdom|
 const NEXT_BONUS = /^ and (?:to )?[a-z]/i;
 
 /** "if you are wearing no armor and using no shield": the sheet knows what a character wears. */
-const WITHOUT_ARMOR = /\b(?:no armor|(?:not|n't|never) wear(?:ing)? (?:any )?armor|without armor)\b/i;
+const WITHOUT_ARMOR = /(?:\bno armor|(?:\bnot|n't|\bnever) wear(?:ing)? (?:any )?armor|\bwithout armor)\b/i;
 const WITHOUT_SHIELD = /\b(?:no|or|nor|a) shield\b/i;
+/** "if you aren't using a shield": armor does not matter. */
+const ONLY_WITHOUT_SHIELD = /(?:\bno shield|(?:\bnot|n't|\bnever) (?:us|wield|hold|wear)(?:e|ing)? (?:a|any) shield|\bwithout (?:a|any) shield)\b/i;
+/** "the scale becomes a +1 shield, which you or another creature can use": the bonus is the one of another item. */
+const MAKES_SHIELD = /\bbecomes an? \+\d (?:magic )?shield\b/i;
 
 /** "This bonus is in addition to the shield's normal bonus to AC." */
 const NORMAL_BONUS = /\bthis (?:bonus|is)\b[^.]*\bin addition to\b[^.]*\bnormal bonus\b/i;
@@ -61,6 +65,13 @@ function isSpeedLimited (item) {
 	return isByChance(item) && allTexts(item.entries).some(text => GIVES_SPEED.test(text));
 }
 
+/** "Once the ring has 50 marks, your Dexterity ability score increases by 2": only the player knows when. */
+const SCORE_AFTER_COUNT = /^once (?:the|this) [a-z' -]{3,40} has \d+ [^,.]{3,40}, your [a-z]+ (?:ability )?score\b/i;
+const isScoreLater = ({ability, entries}) => Boolean(ability) && allTexts(entries).flatMap(sentences).some(line => SCORE_AFTER_COUNT.test(line));
+/** Whether an item that is no shield turns something into one. */
+export const makesShield = ({type, entries}) => !/^S(?:\||$)/.test(type || "") && allTexts(entries).flatMap(sentences).some(line => MAKES_SHIELD.test(line));
+const isBonusOfShield = (item, form) => Boolean(item.bonusAc) && makesShield(item) && !sentencesAbout(item, form).length;
+
 const lasting = new WeakMap();
 
 /**
@@ -69,7 +80,7 @@ const lasting = new WeakMap();
  */
 export function withLastingBonuses (item) {
 	const fields = BONUS_IN_TEXT.filter(([field]) => item[field]);
-	if (!(fields.length || item.modifySpeed) || !Array.isArray(item.entries)) return item;
+	if (!(fields.length || item.modifySpeed || item.ability) || !Array.isArray(item.entries)) return item;
 	if (lasting.has(item)) return lasting.get(item);
 	const isLimited = ({isInTable, 1: before, 2: name, 3: behind, input}) => isInTable
 		|| (!WITHOUT_ARMOR.test(input) && (ONLY_THEN.test(before) || OF_SOME.test(name) || (ONLY_FOR.test(behind) && !NEXT_BONUS.test(behind))));
@@ -77,7 +88,10 @@ export function withLastingBonuses (item) {
 		const found = sentencesAbout(item, form);
 		return found.length > 0 && found.every(isLimited);
 	});
-	const names = [...limited.map(([field]) => field), ...(isSpeedLimited(item) ? ["modifySpeed"] : [])];
+	const names = [
+		...limited.map(([field]) => field), ...(isSpeedLimited(item) ? ["modifySpeed"] : []), ...(isScoreLater(item) ? ["ability"] : []),
+		...(isBonusOfShield(item, BONUS_IN_TEXT[0][1]) ? ["bonusAc"] : []),
+	];
 	const result = names.length ? {...item, ...Object.fromEntries(names.map(name => [name, undefined]))} : item;
 	lasting.set(item, result);
 	return result;
@@ -87,6 +101,8 @@ export function withLastingBonuses (item) {
 export function forbiddenForBonus (item) {
 	if (!item.bonusAc || !Array.isArray(item.entries)) return null;
 	const found = sentencesAbout(item, BONUS_IN_TEXT[0][1]).map(({input}) => input);
-	if (!found.length || !found.every(line => WITHOUT_ARMOR.test(line))) return null;
+	if (!found.length) return null;
+	if (found.every(line => ONLY_WITHOUT_SHIELD.test(line) && !WITHOUT_ARMOR.test(line))) return {armor: false, shield: true};
+	if (!found.every(line => WITHOUT_ARMOR.test(line))) return null;
 	return {armor: true, shield: found.every(line => WITHOUT_SHIELD.test(line))};
 }

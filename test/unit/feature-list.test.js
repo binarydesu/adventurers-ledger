@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {actionSources} from "../../shared/engine/collect/action-sources.js";
-import {featureEffects, idleParts, namedFeatures} from "../../shared/engine/collect/named-features.js";
+import {featuresAtTable, featureEffects, idleParts, namedFeatures} from "../../shared/engine/collect/named-features.js";
 import {createIndex} from "../../shared/engine/data-index.js";
 import {collectorsFor} from "../helpers/collectors.mjs";
 
@@ -66,4 +66,12 @@ test("a speed in the text of a feature counts unless curated.js has a rule with 
 	assert.deepEqual(featureEffects(named, texts, {classes, ruleset: "2014", onlyInState: new Map()}).map(e => [e.named.name, e.named.origin]), [
 		["Tough", "optionalfeature"], ["Fast Movement", "class"], ["Quick", "class"], ["Trait", "optionalfeature"],
 	]);
+});
+
+test("a feature of an option that is not in use does not count, and one of the picked option does", () => {
+	const features = ["Oak Bow", "Oak Fist"].map(name => ({name, state: "choice", classKey: "keeper|hb", entries: ["Test."]}));
+	const classes = {ruleName: () => "keeper"};
+	const idle = [{name: "Oak Armor: Fist", entries: [{type: "list", items: [{type: "refSubclassFeature", subclassFeature: "Oak Fist|Keeper|HB|Oak|HB|3"}]}]}];
+	assert.deepEqual(featuresAtTable(features, classes, idle).map(({name}) => name), ["Oak Bow"]);
+	assert.deepEqual(featuresAtTable(features, classes).map(({name}) => name), ["Oak Bow", "Oak Fist"]);
 });

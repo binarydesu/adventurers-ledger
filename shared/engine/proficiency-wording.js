@@ -52,6 +52,10 @@ const WORDS = [
 	[/\byou instead (?=gain\b)/g, "you "],
 	// Languages
 	[/\b(?:read, write,? and speak|read, speak,? and write|speak, read and write)\b/g, "speak, read, and write"],
+	// "You can speak and understand Draconic", "you gain the ability to understand the Draconic language", "you can speak Aquan fluently"
+	[/^(in addition, |also, )?you (?:(?:can|may)(?: also)?|(?:also )?(?:gain|have) the ability to) (?:(?:speak|understand|comprehend|read|write)(?:,? and |, )){1,3}(?:speak|understand|comprehend|read|write) (?!all\b|any\b|every\b)(?:your choice of )?(?:either )?(?=[a-z][a-z ,'-]{2,60}\.?$)/,
+		"$1you know "],
+	[/^you can speak ([a-z]{3,20}) fluently(\.?)$/, "you know $1$2"],
 ];
 
 /** The sentence in lower case and in the usual words. */

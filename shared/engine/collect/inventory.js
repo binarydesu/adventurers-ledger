@@ -3,9 +3,9 @@ import {isBag} from "../bags.js";
 import {findSpell} from "./spell-search.js";
 import {castLevels} from "../cast-levels.js";
 import {getAnyItem} from "../data-index.js";
-import {plainTexts, sentenceReader} from "../feature-text.js";
+import {allTexts, plainTexts, sentenceReader, sentences} from "../feature-text.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
-import {withLastingBonuses} from "../item-limits.js";
+import {makesShield, withLastingBonuses} from "../item-limits.js";
 import {itemValues, ownCriticalRanges} from "../item-values.js";
 import {itemSpellsInText} from "../text-spells.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
@@ -87,7 +87,7 @@ function withScore (item) {
  * - `active`: the items that count
  * - `attunedCount`
  * - `spells`: the spells of the active items, as {item, entryId, spells, ability, numbers}
- * - `defenses`: their resistances, immunities and vulnerabilities, as {kind, value, from}
+ * - `defenses`: their resistances, immunities and vulnerabilities, as {kind, value, from, onlyFor}. `onlyFor` has the species, when nobody else gets it.
  */
 export function readInventory (rules, notes) {
 	const rows = inventoryRows(rules, notes);
@@ -100,7 +100,10 @@ export function readInventory (rules, notes) {
 			const {ability, spells} = parseAttachedSpells(attached);
 			return {item: itemLabel(item), entryId: entry.id, numbers: itemSpellNumbers(item.entries), ability, spells: withTexts(spells, item, rules)};
 		}),
-		defenses: inUse.flatMap(({item}) => defensesOf(item).filter(one => isLasting(one, item, notes)).map(({kind, value, from}) => ({kind, value, from}))),
+		defenses: inUse.flatMap(({item}) => defensesOf(item).filter(one => isLasting(one, item, notes)).map(({kind, value, from, isField}) => {
+			const onlyFor = isField ? speciesFor(kind, item.entries) : null;
+			return {kind, value, from, ...(onlyFor ? {onlyFor} : {})};
+		})),
 	};
 }
 
@@ -146,16 +149,41 @@ const isAboutField = kind => line => DEFENSE_WORD[kind].test(line) && DEFENDS[ki
 const momentIn = kind => line => (isAboutField(kind)(line) ? {isShort: FOR_A_MOMENT.test(line)} : null);
 const momentsOf = Object.fromEntries(Object.keys(DEFENDS).map(kind => [kind, sentenceReader(momentIn(kind))]));
 
+/** "The scale becomes a +1 shield. A creature wielding the shield has immunity": the other item gives it. */
+const shieldReaders = Object.fromEntries(Object.keys(DEFENDS).map(kind => [
+	kind, sentenceReader(line => /^a creature wielding the shield\b/i.test(line) && isAboutField(kind)(line)),
+]));
+const ofTheShield = kind => shieldReaders[kind] || (() => []);
+
 /** Whether the text gives the defense of a field only for a moment. A note then names it with its condition. */
 function isForAMoment (kind, {entries}) {
 	const lines = momentsOf[kind]?.(entries) || [];
 	return lines.length > 0 && lines.every(({isShort}) => isShort);
 }
 
+/** "If you are a dwarf attuned to the axe, you gain the following benefits:" */
+const FOR_SPECIES = /(?:^|[.:] )if you(?: are|'re) an? ([a-z]+(?:,? or (?:an? )?[a-z]+)?)\b[^.]*\bfollowing benefits:$/i;
+/** The species to whom the text gives the defense of a field, when it gives it to nobody else, or null. */
+function speciesFor (kind, entries) {
+	if (!DEFENSE_WORD[kind] || !Array.isArray(entries)) return null;
+	const isAbout = isAboutField(kind);
+	const found = [];
+	const walk = list => list.forEach((entry, i) => {
+		const [, names] = (typeof list[i - 1] === "string" && FOR_SPECIES.exec(stripTags(list[i - 1]))) || [];
+		const isIn = allTexts(entry).flatMap(sentences).some(line => isAbout(line));
+		if (!isIn) return;
+		if (names) found.push(lc(names).split(/,? or (?:an? )?/));
+		else if (Array.isArray(entry?.entries)) walk(entry.entries);
+		else found.push(null);
+	});
+	walk(entries);
+	return found.length && found.every(Boolean) ? found.flat() : null;
+}
+
 /** Whether a defense of an item counts while the item is in use. A vulnerability from the fields of the data needs a text for it. */
 function isLasting ({kind, isField}, item, notes) {
 	if (!isField || !Array.isArray(item.entries)) return true;
-	if (isForAMoment(kind, item)) return false;
+	if (isForAMoment(kind, item) || (makesShield(item) && ofTheShield(kind)(item.entries).length)) return false;
 	if (kind === "vulnerable" ? lastingVulnerabilities(item.entries).length : !isOneOfField(kind, item)) return true;
 	notes.addData(item.name, "time", kind);
 	return false;
@@ -180,7 +208,9 @@ function twiceResisted (inUse, known) {
 export function addItemValues ({values, proficiencies, grants}, inventory, species) {
 	const inUse = inventory.rows.filter(row => row.active);
 	const immune = twiceResisted(inUse, values.resist);
-	for (const {kind, value, from} of inventory.defenses) values.addDefense(kind, value, from);
+	for (const {kind, value, from, onlyFor} of inventory.defenses) {
+		if (!onlyFor || isOfSpecies(species, onlyFor)) values.addDefense(kind, value, from);
+	}
 	for (const {type, from} of immune) values.addDefense("immune", type, from);
 	for (const {item} of inUse) {
 		const found = itemValues(item);

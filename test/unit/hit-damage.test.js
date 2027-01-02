@@ -21,6 +21,11 @@ for (const ruleset of BOTH) {
 		assert.deepEqual(rolls("When you hit a creature with a weapon, the target takes an extra 1d6 Cold, Fire, or Lightning damage (your choice).", {ruleset}), ["1d6 cold/fire/lightning"]);
 	});
 
+	test(`${ruleset}: the bite of a companion is no hit of the character`, () => {
+		assert.deepEqual(rolls("The bear's Bite attack deals an extra 1d8 damage.", {ruleset}), []);
+		assert.deepEqual(rolls("The wielder's melee attacks deal an extra 1d8 cold damage.", {ruleset}), ["1d8 cold"]);
+	});
+
 	test(`${ruleset}: the dice grow with the class, in each way that the books write it`, () => {
 		const at = (text, level) => rolls(`${ONCE} ${text}`, {ruleset, level})[0];
 		for (const text of [

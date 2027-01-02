@@ -113,3 +113,11 @@ for (const ruleset of BOTH) {
 		assert.deepEqual(kinds("The oak hums, which gives a bonus to your AC."), ["ac"]);
 	});
 }
+
+for (const ruleset of ["2014", "2024"]) {
+	test(`the condition of a bonus keeps the whole list of properties (${ruleset})`, () => {
+		const text = "Your reach is 5 feet greater with any Melee weapon that lacks the Reach, Two-Handed, and Versatile properties.";
+		const {rollNotes} = runKeeper({ruleset, features: [text]}).sheet;
+		assert.match(rollNotes[0].condition, /Two-Handed, and Versatile properties/);
+	});
+}

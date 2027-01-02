@@ -25,7 +25,7 @@ function wornGear ({inventory, prof, ruleset}) {
 	const shield = equipped.find(i => isShield(i.item));
 	const isForbidden = ({item}) => {
 		const without = forbiddenForBonus(item);
-		return Boolean(without && (armor || (shield && without.shield)));
+		return Boolean(without && ((armor && without.armor) || (shield && without.shield)));
 	};
 	const others = equipped.filter(i => i !== armor && i !== shield && i.active && !isForbidden(i));
 	const canUse = ruleFor(ruleset, "untrainedShield").givesArmorClass || prof.armor.has("shield");

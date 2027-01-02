@@ -37,7 +37,10 @@ const withCount = dice => (dice.startsWith("d") ? `1${dice}` : dice);
 /** The one die with a name that the words have, such as "one Superiority Die" or "use of Bardic Inspiration". */
 function dieOf (words, {owner}) {
 	const found = owner.dice.filter(({name}) => [`${name} die`, `${name} dice`, `${name} inspiration`].some(text => words.includes(text)));
-	return new Set(found.map(({value}) => value)).size === 1 ? found[0].value.replace(/^\d+(?=d)/, "1") : null;
+	if (new Set(found.map(({value}) => value)).size !== 1) return null;
+	// "a roll of your Fisticuffs die" is all of 2d6, and "one Sneak Attack die" is one of them.
+	const isWhole = found.some(({name}) => words.includes(`your ${name} die`));
+	return isWhole ? withCount(found[0].value) : found[0].value.replace(/^\d+(?=d)/, "1");
 }
 
 const NAMED_DIE = /\b((?:one|an?|your|the) (?!damage\b|hit\b)[a-z']+(?: [a-z']+)? die)\b/;
@@ -78,8 +81,10 @@ function amountOf (words, before, about) {
 
 /** "the check", "that roll", "it": the sentence says before which roll it is. */
 const THE_ROLL = /^(?:the|that|this|your)?(?: (?:triggering|failed|ability|d20|total|same))*(?: (?:check|roll|save|saving throw|attack roll|attack|d20 test|total|result|test|d20))(?:'s (?:roll|total|result))?$|^it$/;
-const MADE = new RegExp("\\b(?:make|making|made|fail|failed|failing|roll|rolling|miss|miss with|succeed on|for|on|to|with|by)(?: on)? (?:an?|your|any|one) "
-	+ "([^.;]{2,160}?(?:checks?|saving throws?|saves?|attack rolls?|attacks?|d20 tests?))\\b(?! or an? )", "g");
+const MADE_ROLL = "\\b(?:make|making|made|fail|failed|failing|roll|rolling|miss|miss with|succeed on|for|on|to|with|by)(?: on)? (?:an?|your|any|one) "
+	+ "([^.;]{0,160}?(?:checks?|saving throws?|saves?|attack rolls?|attacks?(?! rolls?\\b)|d20 tests?|initiative rolls?))\\b(?! or an? )";
+/** The whole list of rolls first, then its first one. */
+const MADE = [new RegExp(`${MADE_ROLL}(?!, [a-z ]{5,30}, or |,? or (?:ability|saving))`, "g"), new RegExp(MADE_ROLL, "g")];
 const AC = /^(?:your |its )?(?:ac|armor class)\b/;
 const SPEED = /^(?:your )?(?:walking |base )?(?:movement )?speed\b/;
 const REACH = /^(?:your )?reach\b/;
@@ -89,14 +94,19 @@ const INITIATIVE = /^(?:your |the )?initiative(?: (?:rolls?|checks?))?$/;
 const asList = rolls => rolls.replace(/ (?:checks?|saving throws?) or an? (?=[^,]*(?:check|saving throw)s?$)/g, " or ")
 	.replace(/,? or an? /g, " or ").replace(/, an? /g, ", ");
 
+const AND_WHENEVER = /\bwhenever\b.* and whenever\b/;
+
+const rollsMade = (words, form) => [...words.matchAll(form)].reverse()
+	.map(([, roll]) => rollsIn(asList(roll).replace(/\b(?:melee |ranged |weapon )*attacks?$/, "attack roll"))).filter(Boolean);
+
 /** The rolls that the words before name: "when you make a Charisma check". */
 function madeIn (before) {
 	for (const words of before) {
 		if (/\broll(?:ing)?(?: for)? initiative\b/.test(words)) return {targets: ["initiative"]};
-		for (const [, roll] of [...words.matchAll(MADE)].reverse()) {
-			const rolls = rollsIn(asList(roll).replace(/\b(?:melee |ranged |weapon )*attacks?$/, "attack roll"));
-			if (rolls) return rolls;
-		}
+		const made = MADE.map(form => rollsMade(words, form)).find(rolls => rolls.length) || [];
+		// "Whenever you make a saving throw and whenever you make an ability check, add 1d6" counts for both.
+		if (made.length > 1 && AND_WHENEVER.test(words)) return {targets: [...new Set(made.flatMap(({targets}) => targets))].reverse()};
+		if (made.length) return made[0];
 		if (/\b(?:miss|missed)\b[^.]*\battack\b|\battack\b[^.]*\bmiss(?:es)?\b/.test(words)) return {targets: ["attack", "spellAttack"]};
 	}
 	return null;
@@ -203,7 +213,7 @@ function asWritten (words, texts) {
 }
 
 /** Behind such words, the sentence gives something else. */
-const NEXT_RULE = new RegExp("^ and (?!damage\\b).*$|, and .*$|, (?:you )?(?:have|has|gain)\\b.*$|,? but\\b.*$"
+const NEXT_RULE = new RegExp("^ and (?!damage\\b).*$|, and (?![a-z-]+ properties\\b).*$|, (?:you )?(?:have|has|gain)\\b.*$|,? but\\b.*$"
 	+ "|,? and (?:have|has|proficiency|resistance|advantage|disadvantage|opportunity)\\b.*$");
 
 /** Words behind the roll that do not say when the bonus counts. */
@@ -243,10 +253,16 @@ const OF_SOMEONE = /^ ?of (?:your|an?|another|each|any|all|the|that) (?!choice\b
 
 const noteOf = (found, condition) => ({...found, condition: condition || null, ...(condition ? {} : {isOpen: true})});
 
+/** "You can expend one use of your Channel Divinity and give that roll a +10 bonus" */
+const GIVES_ROLL = /\bgive (?:that|the) roll an? (\+\d{1,2}|\d?d\d{1,2}) bonus\b/g;
+/** "When you or a creature within 30 feet of you misses with an attack roll": the character has it too. */
+const YOU_OR_OTHERS = /\byou or (?:an?|another|one) (?:ally|creature)[^,.]{0,40}? (miss|fail|make)(?:s|es)?\b/g;
+
 /** The notes of one sentence. `before` are the sentences before it, the nearest first. */
 function notesOf (written, earlier, next, about) {
 	const clean = text => lc(text).replace(/[’‘]/g, "'").replace(/[.!]+$/, "")
-		.replace(/(?<=\+\d{1,2}) to (?=(?:your )?(?:ac|armor class|speed)\b)/g, " bonus to ");
+		.replace(/(?<=\+\d{1,2}) to (?=(?:your )?(?:ac|armor class|speed)\b)/g, " bonus to ")
+		.replace(GIVES_ROLL, "gain a $1 bonus to the roll").replace(YOU_OR_OTHERS, "you $1");
 	const line = clean(written);
 	if (!/\byour?\b|\badd\b/.test(line) || OF_OTHERS.test(line) || !MOMENT.test(line) || READ_ELSEWHERE.test(line) || isLasting(written)) return [];
 	const before = earlier.map(clean);

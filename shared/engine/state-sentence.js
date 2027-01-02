@@ -5,7 +5,7 @@ import {pickedValues} from "./state-picks.js";
 import {criticalRuleOf} from "./text-criticals.js";
 import {DEPENDS, GRANTING, NEXT_PART, isAboutOthers, withYou} from "./state-words.js";
 import {concentrationBonus} from "./text-concentration.js";
-import {advantageOf} from "./text-rolls.js";
+import {advantageOf, rollsOf} from "./text-rolls.js";
 import {weaponAbility} from "./weapon-ability.js";
 import {lc} from "../util.js";
 
@@ -74,6 +74,8 @@ export function merge (into, more) {
 /** "You have a Fly Speed equal to your Speed if you aren't wearing any armor." */
 const NO_ARMOR = / (?:if|while|as long as) you (?:aren't|are not) wearing (?:any )?armor$/i;
 
+const LOWEST = new Set(["lowest", "atLeast"]);
+
 /** What a sentence gives in its state: {values, options}, or null. */
 export function readSentence (text, readMore) {
 	if (NO_ARMOR.test(text)) {
@@ -86,6 +88,9 @@ export function readSentence (text, readMore) {
 	if (critical) return {values: {rules: [critical]}, options: null};
 	const note = concentrationBonus(text);
 	if (note) return {values: {notes: [note]}, options: null};
+	// "Whenever you make an ability check, you can treat a roll of 9 or lower on the d20 as a 10"
+	const lowest = rollsOf(text)?.notes.filter(({kind}) => LOWEST.has(kind));
+	if (lowest?.length) return {values: {notes: lowest}, options: null};
 	if (DEPENDS.test(text)) return null;
 	const options = pickedValues(text);
 	if (options) return {values: null, options};
