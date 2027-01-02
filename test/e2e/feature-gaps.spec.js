@@ -147,7 +147,7 @@ test("features: see text marks a value that is not on the sheet, and dice in a f
 	await addHomebrew("Words", {
 		_meta: {sources: [{json: "HBWords", full: "Book of Words", abbreviation: "HBW"}]},
 		feat: [
-			{name: "Brief Guard", source: "HBWords", category: "O", entries: ["Until the end of the turn, you gain a +2 bonus to AC."]},
+			{name: "Brief Guard", source: "HBWords", category: "O", entries: ["The oak hums, which gives a bonus to your AC."]},
 			{name: "Moss Mend", source: "HBWords", category: "O", entries: ["As an action, you regain a number of hit points equal to {@dice 1d8} plus your Wisdom modifier."]},
 		],
 	});

@@ -40,8 +40,8 @@ const claws = [
 	{type: "entries", name: `Thorns ${LONG}`, entries: ["As a bonus action, you grow thorns for 1 minute. They count as a simple melee weapon for you.", "A hit counts as a simple melee weapon and deals {@damage 1d8} piercing damage."]},
 	{type: "entries", name: `Horns ${LONG}`, entries: ["Your horns are natural weapons. If you hit with them, you deal {@damage 1d6} piercing damage if the target is a fiend."]},
 ];
-/** The app applies none of these values, so the sheet names them. */
-const onlyText = {type: "entries", name: `Glow ${LONG}`, entries: ["While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws. When you hit a creature, the attack deals an extra 1d6 damage."]};
+/** The notes have the first values. The app does not apply the last one, so the sheet names it. */
+const onlyText = {type: "entries", name: `Glow ${LONG}`, entries: ["While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws. When you hit a creature, the attack deals an extra 1d6 damage. The moss on your skin gives a bonus to your AC."]};
 /** A homebrew file with long names in every place. */
 export const BREW = {
 	_meta: {sources: [{json: "HBLong", full: `The Handbook ${LONG}`, abbreviation: "HBLong'24"}], edition: "one"},
@@ -531,7 +531,7 @@ export async function walkPages (page, check, app, {tools = true} = {}) {
 	const glow = page.locator("details.feature").filter({hasText: `Glow ${LONG}`});
 	await expect(glow.locator("summary")).toContainText("See text");
 	await glow.locator("summary").click();
-	await expect(glow).toContainText("Not on the sheet, only in this text: speed.");
+	await expect(glow).toContainText("Not on the sheet, only in this text: armor class.");
 	await check("features, a value that is only text");
 	// An item with a roll table, before and after a roll.
 	await page.getByRole("tab", {name: "Inventory"}).click();
