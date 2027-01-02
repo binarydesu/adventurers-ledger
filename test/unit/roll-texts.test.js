@@ -57,16 +57,39 @@ test("the lowest roll and the rolls that the player repeats are notes", () => {
 	]) assert.deepEqual(notes(text), [note], text);
 });
 
-test("a text about others, about one roll or about something that the player starts gives nothing", () => {
+test("a text about others gives nothing", () => {
 	for (const text of [
-		"You have advantage on your next attack roll this turn.",
 		"Your allies have advantage on saving throws.",
 		"All creatures in the hall are happy and have advantage on Charisma checks.",
-		"As a bonus action, you become one with the dark. You gain advantage on Dexterity (Stealth) checks.",
-		"You can use a bonus action to run faster, and you have advantage on Dexterity saving throws.",
-		"For 1 minute, you have advantage on saving throws.",
+		"If you have advantage on the attack roll, the target falls.",
+		"Creatures that are friendly to you have advantage on this save.",
 	]) assert.deepEqual([notes(text), sheet(text).rollMods], [[], []], text);
 	assert.equal(rollsOf("You have a hat."), null);
+});
+
+test("advantage for one roll or for a time is a note, and the rolls of the sheet stay as they are", () => {
+	const all = "attack,spellAttack";
+	for (const [text, ...note] of [
+		["You have advantage on your next attack roll this turn.", all, "advantage", "only the next attack roll this turn"],
+		["Doing so gives you advantage on melee weapon attack rolls using Strength during this turn, but attack rolls against you have advantage.",
+			"attack", "advantage", "only melee attacks using Strength during this turn"],
+		["If you miss a creature, you have Advantage on your next attack roll against it before the end of your next turn.",
+			all, "advantage", "only the next attack roll against it before the end of your next turn, if you miss a creature"],
+		["You have advantage on a Dexterity (Stealth) check if you move no more than half your speed on the same turn.",
+			"skill.stealth", "advantage", "if you move no more than half your speed on the same turn"],
+		["When you make a Charisma (Intimidation or Persuasion) check, you can do so with advantage.", "skill.intimidation,skill.persuasion", "advantage", null],
+		["As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn.", all, "advantage", "only the next attack roll on the current turn"],
+		["You make this attack with advantage.", all, "advantage", "only this attack"],
+		["During that time, you and any friendly creatures within 30 feet of you have advantage on saving throws against being charmed.",
+			"save", "advantage", "against being charmed, during that time"],
+		["As a bonus action, you call the moon. For 1 hour, you have advantage on Insight checks.", "skill.insight", "advantage", "for 1 hour"],
+		["You can use a bonus action to run faster, and you have advantage on Dexterity saves.", "save.dex", "advantage", null],
+	]) {
+		for (const ruleset of RULESETS) assert.equal(sheet(text, {ruleset}).rollNotes?.length, 1, `${ruleset}: ${text}`);
+		const {rollMods, rollNotes = []} = sheet(text);
+		assert.deepEqual([rollMods, rollNotes.map(({targets, kind, condition}) => [targets.join(), kind, condition])], [[], [note]], text);
+		assert.equal(Boolean(rollNotes[0].isOpen), note[2] === null, "without words for the time, the note says so");
+	}
 });
 
 test("an item gives its advantage only while it is in use", () => {

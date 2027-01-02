@@ -6,6 +6,7 @@ import {isBrew} from "./fixed-values.js";
 import {givesChosenType, tableOptions, typesToChoose} from "./state-picks.js";
 import {inOneSentence, merge, readSentence} from "./state-sentence.js";
 import {COUNT, NEXT_PART, OWN_STATE, SAME_TIME, plain, timeOf, usualWords, withYou, withoutLimits, withoutState} from "./state-words.js";
+import {rollHint} from "./roll-hints.js";
 import {rollsOf} from "./text-rolls.js";
 import {canGoOn, durationIn, featureDuration} from "./durations.js";
 import {MAX_DEPTH, MAX_SENTENCE, NOT_ABOUT_FEATURE, sentences} from "./feature-text.js";
@@ -85,8 +86,8 @@ function onlyWhen ({changes, notes}, when) {
 }
 
 class Reader {
-	constructor ({name, entries, names, inner, isClass, readMore}) {
-		Object.assign(this, {name, entries, names, inner, isClass, readMore});
+	constructor ({name, entries, names, inner, isClass, isActive, readMore}) {
+		Object.assign(this, {name, entries, names, inner, isClass, isActive, readMore});
 		this.found = new Map(); // name of the state -> {name, values, options, ends, rests, lasts}
 		this.always = {changes: [], notes: []}; // the rolls that the text changes without a state
 		this.isMany = false; // several options can count at the same time
@@ -151,8 +152,10 @@ class Reader {
 			return;
 		}
 		const isElsewhere = at.time || at.rests || at.option || at.acts || at.isForm || at.isBrew || named;
+		const known = this.always.changes.length + this.always.notes.length;
 		if (!isElsewhere && !isInState && !time) this.#readRolls(line);
 		else if (!isElsewhere && isOnlyWhile(line)) this.#readRolls(line, {onlyNotes: true});
+		if (known === this.always.changes.length + this.always.notes.length) this.#readHint(line, at);
 		if (ACTS.test(line)) at.acts = true;
 		if (time) {
 			if (!at.time && FOR_THE_NEXT.test(line)) at.nextAt = at.depth;
@@ -165,6 +168,12 @@ class Reader {
 		if (FOR_EACH.test(line)) this.isMany = true;
 		at.isSome = SOME_OF.test(line) || /^(?:if|based on|depending on)\b.*:$/i.test(line);
 		this.types = typesToChoose(line) || this.types;
+	}
+
+	/** What counts only for a moment. Of several options, nobody knows which one counts. */
+	#readHint (line, at) {
+		const note = this.isActive || at.isBrew || at.option || at.isChoice ? null : rollHint(line);
+		if (note) this.always.notes.push(note);
 	}
 
 	/** What counts all the time for a roll, or what the player has to know at a roll. */
@@ -256,7 +265,7 @@ export const readStates = (feature, options) => readLasting(feature, options).st
  * in text-rolls.js.
  */
 export function readLasting ({name, entries}, {names = [], inner = () => null, isClass = false, isActive = false, readMore = null} = {}) {
-	const reader = new Reader({name, entries, names, inner, isClass, readMore});
+	const reader = new Reader({name, entries, names, inner, isClass, isActive, readMore});
 	reader.read(entries, {time: isActive ? "short" : null, of: null, rests: null, option: null, isChoice: false});
 	const states = [...reader.found.values()].map(state => ({
 		...state,

@@ -95,6 +95,7 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `text-states.js` reads the states of a feature, such as a rage, with their values, their options and the rest that ends
   them. `state-words.js` has the words around a value, `state-sentence.js` reads the values of a sentence, and
   `state-picks.js` reads what the player picks. `text-rolls.js` reads what a text says about rolls: advantage, the lowest roll and repeated rolls.
+  `roll-hints.js` reads the advantage that counts only for a moment or under a condition, and it always gives a note.
   Advantage without a condition goes to `sheet.rollMods`, and the rest goes to `sheet.rollNotes` for the player. `collect/states.js` makes one switch for each state, and the
   play state keeps them in `state.modes` with the ids `state-…` and `pick-…`. `sheet.states` has the switches. A sentence
   with a condition that the app cannot check gives no value.

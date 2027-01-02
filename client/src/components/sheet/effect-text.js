@@ -83,7 +83,9 @@ export const stateText = (t, {gives, changes}) => [
 ].join(" · ");
 
 /** A note about rolls in words: "advantage on saves against being charmed". The condition comes from the text of the feature. */
-export function rollNoteText (t, {targets, kind, condition, value}) {
+export function rollNoteText (t, {targets, kind, condition, value, isOpen}) {
 	const what = targets.includes("proficient") ? t("rollNotes.proficient") : targetList(t, targets);
-	return [t(`rollNotes.${kind}`, {what, value}), condition].filter(Boolean).join(" ");
+	const when = isOpen ? t("rollNotes.seeText") : condition;
+	// "advantage on attacks, only the next attack roll", "advantage on saves against poison"
+	return [t(`rollNotes.${kind}`, {what, value}), when].filter(Boolean).join(/^only\b/.test(when || "") ? ", " : " ");
 }

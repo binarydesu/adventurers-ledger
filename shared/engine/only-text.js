@@ -25,7 +25,7 @@ const FACETS = {
 	senses: s => s.senses,
 	attacks: s => s.attacks.map(a => [a.name, a.toHit, a.damage, a.versatile, a.thrownDamage, a.duelingApplies, a.reach, a.range, a.extra, a.offhand, a.when]),
 	spellcasting: s => s.spellcasting.classes.map(c => [c.dc, c.attack]),
-	classDice: s => [s.classDice, s.hitDamage],
+	classDice: s => [s.classDice, s.hitDamage, (s.states || []).flatMap(({changes}) => changes.filter(({target}) => target === "damage"))],
 	critical: s => s.criticalFrom,
 	rolls: s => [(s.states || []).flatMap(({changes}) => changes), s.rollMods.filter(({source}) => source === "effect"), s.rollNotes],
 };

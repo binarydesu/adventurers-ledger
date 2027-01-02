@@ -18,6 +18,9 @@ export function addFeatureDice (sheet, named, ownerOf) {
 	sheet.classDice = [...sheet.classDice, ...dice.filter(isNew).map(die => ({...die, dice: true, damage: true}))];
 	sheet.textOwner = ownerOf();
 	const inRows = new Set(sheet.actions.rows.filter(row => !row.spell).map(row => row.name));
-	const found = hitDamage(named, feature => ({...aboutFeature(feature, sheet), slotLevel: sheet.spellcasting.pact?.level || 1}), isKnown);
+	// A switch for a state adds its damage to the attacks.
+	const inStates = new Set((sheet.states || []).filter(({changes}) => changes.some(({target}) => target === "damage")).map(({name}) => lc(name)));
+	const slotLevel = sheet.spellcasting.pact?.level || 1;
+	const found = hitDamage(named, feature => ({...aboutFeature(feature, sheet), slotLevel}), name => isKnown(name) || inStates.has(lc(name)));
 	sheet.hitDamage = found.map(one => ({...one, isInRow: inRows.has(one.name)}));
 }

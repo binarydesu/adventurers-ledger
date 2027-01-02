@@ -154,6 +154,7 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - Advantage and disadvantage that a feature
   - unit/roll-texts.test.js: advantage without a condition changes the roll, in both rules
   - unit/roll-texts.test.js: the lowest roll and the rolls that the player repeats are notes
+  - unit/roll-texts.test.js: advantage for one roll or for a time is a note, and the rolls of the sheet stay as they are
   - unit/roll-texts.test.js: an item gives its advantage only while it is in use
 - Each advantage and each disadvantage has its reason
   - e2e/reasons.spec.js: a phone shows the reason of each disadvantage (${ruleset})

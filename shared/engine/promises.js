@@ -61,7 +61,7 @@ export const PROMISES = {
 		not: /\bproficiency with (?:this|these)\b/i,
 		facets: ["skills", "initiative"],
 	},
-	advantage: {form: anyOf(raw`${YOU}(?:have|gain|make [^.]{1,60} with) advantage\b`), facets: ["rolls"]},
+	advantage: {form: anyOf(raw`(?<!\bif )${YOU}(?:have|gain|(?:can )?give yourself|make [^.]{1,60} with) advantage\b`), facets: ["rolls"]},
 	resist: {
 		form: anyOf(raw`${YOU}(?:have|gain) (?:[a-z]+ )?resistance\b`, raw`\bgain[^.]{0,40} resistance to (?:${DAMAGE}|all)\b`),
 		not: /\bignores?\b/i,

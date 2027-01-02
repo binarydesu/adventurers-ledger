@@ -1501,6 +1501,7 @@ export default {
 	"rollNotes.lowest": "a d20 below {value} counts as {value} for {what}",
 	"rollNotes.lucky": "you can roll a 1 on the d20 again for {what}",
 	"rollNotes.failed": "you can roll again when you fail {what}",
+	"rollNotes.seeText": "at the time that its rules say",
 	"rollNotes.proficient": "checks with a skill or tool proficiency",
 	"states.acAtLeast": "armor class at least {value}",
 	"states.armorClass": "armor class {value} without armor",

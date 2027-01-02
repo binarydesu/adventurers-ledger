@@ -21,7 +21,6 @@ const trait = text => ({type: "entries", name: "Trait", entries: [text]});
 
 test("a value that no reader applies is only text", () => {
 	for (const ruleset of RULESETS) {
-		assert.deepEqual(ofFeature("You have advantage on your next attack roll.", {ruleset}), ["advantage"]);
 		assert.deepEqual(ofFeature("While you glow, your speed increases by 10 feet and you have resistance to fire damage.", {ruleset}), ["speed", "resist"]);
 		assert.deepEqual(ofFeature("Until the end of the turn, you gain a +2 bonus to AC.", {ruleset}), ["ac"]);
 		assert.deepEqual(ofFeature("When your beast hits a creature, the beast deals an extra 1d6 damage.", {ruleset}), ["damage"]);
@@ -33,7 +32,7 @@ test("a value that the sheet has from the feature is not only text", () => {
 		"Your speed increases by 10 feet.", "You have resistance to fire damage.", "You gain a +2 bonus to initiative.", "You have darkvision with a range of 60 feet.",
 		"You have advantage on initiative rolls.", "You have advantage on saving throws against poison.",
 		"You gain proficiency in the Stealth skill.", "You can add your Wisdom modifier to your initiative rolls.",
-		"When you hit a creature, the attack deals an extra 1d6 damage.",
+		"When you hit a creature, the attack deals an extra 1d6 damage.", "You have advantage on your next attack roll.",
 	];
 	for (const ruleset of RULESETS) for (const text of applied) assert.deepEqual(ofFeature(text, {ruleset}), [], text);
 });
@@ -101,16 +100,16 @@ test("another ability for attacks is on the sheet, or the note names it", () => 
 
 test("the check tells the values on the sheet, in the text and behind a Decision apart", () => {
 	const features = [
-		{name: "Both", entries: ["You have resistance to fire damage. You have advantage on your next attack roll."]},
-		{name: "Pick", entries: ["You gain proficiency in one of the following skills of your choice: Arcana or History. You have advantage on your next attack roll."]},
+		{name: "Both", entries: ["You have resistance to fire damage. Until the end of the turn, you gain a +2 bonus to AC."]},
+		{name: "Pick", entries: ["You gain proficiency in one of the following skills of your choice: Arcana or History. Until the end of the turn, you gain a +2 bonus to AC."]},
 		{name: "Story", entries: ["You remember the names of all birds."]},
 	];
 	for (const ruleset of RULESETS) {
 		const {char, idx} = keeperCase({features, ruleset});
 		const check = createTextCheck(char, idx);
 		const of = name => check.valuesOf(evaluate(char, idx).features.find(f => f.name === name));
-		assert.deepEqual(of("Both"), {promised: ["advantage", "resist"], missing: ["advantage"], behindDecision: []});
-		assert.deepEqual(of("Pick"), {promised: ["advantage", "proficiency"], missing: [], behindDecision: ["proficiency", "advantage"]});
+		assert.deepEqual(of("Both"), {promised: ["ac", "resist"], missing: ["ac"], behindDecision: []});
+		assert.deepEqual(of("Pick"), {promised: ["ac", "proficiency"], missing: [], behindDecision: ["proficiency", "ac"]});
 		assert.deepEqual(of("Story"), {promised: [], missing: [], behindDecision: []});
 	}
 });
@@ -131,7 +130,7 @@ test("the check takes more kinds of values, with the parts of the sheet that sho
 
 test("a value counts as applied when a version of the species or an option gives it", () => {
 	const entries = [trait("You gain a +2 bonus to initiative.")];
-	const option = {name: "Ember Skin", source: "HB", featureType: ["EI"], entries: ["You have resistance to cold damage. You have advantage on your next attack roll."]};
+	const option = {name: "Ember Skin", source: "HB", featureType: ["EI"], entries: ["You have resistance to cold damage. Until the end of the turn, you gain a +2 bonus to AC."]};
 	const change = data => {
 		const version = {name: "Folk; Ember", source: "HB", size: ["M"], speed: 30, entries, _versionOf: {name: "Folk", source: "HB"}};
 		data.race.push(version, {...version, name: "Folk; Frost"});
@@ -139,7 +138,7 @@ test("a value counts as applied when a version of the species or an option gives
 	};
 	for (const ruleset of RULESETS) {
 		const char = {choices: {"species:version": "folk; ember|hb"}, pools: {"extra:options": ["ember skin|hb"]}};
-		assert.deepEqual(onlyText({ruleset, species: {entries}, change, char}), {"Ember Skin": ["advantage"]});
+		assert.deepEqual(onlyText({ruleset, species: {entries}, change, char}), {"Ember Skin": ["ac"]});
 	}
 });
 

@@ -123,7 +123,8 @@ both("a disadvantage under a condition is a note", ruleset => {
 	const notesOf = text => sheetOf(ruleset, {features: [{name: "Pale Eyes", entries: [text]}]}).rollNotes;
 	assert.deepEqual(notesOf("When you stand in sunlight, you have disadvantage on attack rolls."),
 		[{name: "Pale Eyes", targets: ["attack", "spellAttack"], kind: "disadvantage", condition: "when you stand in sunlight"}]);
-	assert.equal(notesOf("When you roll the die, you have disadvantage on Dexterity saving throws until the end of your next turn."), undefined);
+	assert.deepEqual(notesOf("When you roll the die, you have disadvantage on Dexterity saving throws until the end of your next turn."),
+		[{name: "Pale Eyes", targets: ["save.dex"], kind: "disadvantage", condition: "until the end of your next turn, when you roll the die"}]);
 });
 
 both("advantage and disadvantage in one sentence both count", ruleset => {
@@ -186,7 +187,7 @@ both("advantage that counts only while something is so is a note", ruleset => {
 	assert.deepEqual(notesOf("You have advantage on Dexterity ({@skill Stealth}) checks while you are in dim light."), [["advantage", "while you are in dim light"]]);
 	assert.deepEqual(notesOf("You have disadvantage on attack rolls as long as you stand in sunlight."), [["disadvantage", "as long as you stand in sunlight"]]);
 	assert.deepEqual(notesOf("While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws."), [["advantage", "while you glow"]]);
-	assert.deepEqual(notesOf("For 1 minute, you have advantage on attack rolls while you are in dim light."), []);
+	assert.deepEqual(notesOf("For 1 minute, you have advantage on attack rolls while you are in dim light."), [["advantage", "while you are in dim light, for 1 minute"]]);
 	const bag = {name: "Bag", entries: ["You gain a +1 bonus to Dexterity ({@skill Sleight of Hand}) checks made while wearing this bag."]};
 	assert.equal(sheetOf(ruleset, {items: [bag]}).rollNotes, undefined, "a number that counts is no note too");
 });

@@ -49,7 +49,7 @@ All editions have the features on this page. What only one edition has is in its
 - A switch spends what the state costs, such as one use of a rage, and "Take back" gives it back.
 - Effects, conditions and states with a time of up to 1 minute end by themselves. The initiative of the party counts the turns, or "New turn" does. "On again" brings back what is over.
 - Switches for a lower attack roll with more damage, such as Great Weapon Master of 2014, and for one better weapon, such as Sacred Weapon or the weapon of Hex Warrior. They change only the attacks that the text names.
-- Advantage and disadvantage that a feature or an item always gives count in the rolls. "Notes for rolls" names advantage and disadvantage under a condition, the lowest roll and rolls that you can repeat.
+- Advantage and disadvantage that a feature or an item always gives count in the rolls. "Notes for rolls" names advantage and disadvantage under a condition or for a moment, such as the one of Reckless Attack, the lowest roll and rolls that you can repeat.
 - Each advantage and each disadvantage has its reason in the row of the skill or the attack, such as "Disadvantage: Plate Armor (no training)". If both cancel each other, the row says so.
 - "Where the numbers come from" shows each part of a number: of the armor class, the speed, the attacks, the saving throws, the skills and the death saves, with the name of each part. It is in the menu "More" of the sheet. It also names what has no effect, such as a condition that an immunity stops.
 - Armor without training, loud armor and heavy weapons give disadvantage by themselves, as the rules version says.
@@ -138,7 +138,7 @@ All editions have the features on this page. What only one edition has is in its
   - Proficiency dice: the sheet shows and rolls a die in the place of the proficiency bonus.
   - No weapon mastery (2024 rules): the sheets and the builder show no masteries. The choices of the players stay stored.
 - A banner above the sheet names the parts of a character that the app does not apply.
-- In the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as an advantage or a speed for a time. The open feature names these values.
+- In the tab "Features", "see text" marks a feature with a value that is not on the sheet, such as a speed for a time. The open feature names these values.
 - Formulas in the texts of features and items show the number of your character, such as "8 plus your Wisdom modifier and Proficiency Bonus = 14". Dice in such a formula roll with a click. The rows of the actions show the save DC, the healing, the temporary hit points and the damage. This does not work for the texts of spells.
 - The app reads files in the 5etools homebrew format, also partner content. A homebrew file can add only entries of its own sources.
 - The goal is that partner content and homebrew always work, as well as the official books. The tests at each change use invented homebrew. The tests with real data read real homebrew files only for the check of the spell slots.
