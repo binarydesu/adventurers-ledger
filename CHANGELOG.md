@@ -188,6 +188,9 @@
 
 **Fixed**
 
+- Sheet: a character with certain options of partner content, such as the background "Experiment" or the feat "Altered", had no sheet at all. The sheet now shows.
+- Items: a magic form that asks for a special kind of weapon, such as a tommybow, now offers the weapons that fit.
+- Sheet: "A number of times per day equal to your proficiency bonus, you may …" has a counter. A speed that webbed hands or other parts of the body give counts.
 - Sheet: an armor that allows the full Dexterity modifier, such as Serpent Scale Armor, now has it. The armor class was too low before.
 - Sheet: a spell whose damage is "equal to" some dice now shows its type, for example Spiritual Weapon.
 - Sheet: the sentence "you know the direction and distance" no longer adds a language.

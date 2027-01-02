@@ -173,3 +173,8 @@ test("the number stands in front of the rest in other words", () => check([
 		+ "You regain all expended uses when you finish a short rest.", "pb/short"],
 	["Once you use this feature a second time, you can't use it again until you finish a long rest.", "2/long"],
 ]));
+
+test("the number of times can stand in front of what the player does", () => check([
+	["A number of times per day equal to your proficiency bonus, you may hum a tune that opens a small door.", "pb/day"],
+	["A number of times per long rest equal to your Charisma modifier, you can call the moss.", "cha/long"],
+]));

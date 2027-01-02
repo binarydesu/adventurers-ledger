@@ -324,7 +324,7 @@ function kindsOfPools (check, char, pools, idx) {
  * each option. A kind that no option gives is missing: a feat can open a Decision for an ability score, and have another value
  * that the app does not know.
  */
-function valuesWithOptions (check, idx, feature, empty) {
+export function valuesWithOptions (check, idx, feature, empty) {
 	const values = check.valuesOf(feature);
 	if (!values?.behindDecision.length) return values;
 	const opened = check.openedBy(feature);

@@ -110,3 +110,10 @@ test("a magic form fits only the items that it names", () => {
 	assert.deepEqual(basesFor(idx, {requires: [{type: "M"}, {name: "Rope"}]}, "2024").map(x => x.name), ["Longsword", "Rope"]);
 	assert.deepEqual(basesFor(idx, {}, "2024"), []);
 });
+
+test("a magic form can name a field inside a field of the item", () => {
+	const guns = {...idx, baseitems: mapOf([{name: "Loud Bow", source: "TST", customProperties: {loud: true}}, {name: "Quiet Bow", source: "TST"}])};
+	for (const ruleset of ["2014", "2024"]) {
+		assert.deepEqual(basesFor(guns, {requires: [{customProperties: {loud: true}}]}, ruleset).map(x => x.name), ["Loud Bow"]);
+	}
+});

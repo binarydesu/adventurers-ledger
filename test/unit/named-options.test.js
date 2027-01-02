@@ -36,6 +36,7 @@ both("the player picks a benefit, and only this one counts", ruleset => {
 const ASKS = [
 	"Choose one of the following benefits.", "You gain two of the following benefits of your choice.", "When you gain this gift, choose one of the options below.",
 	"At 7th level, you gain one of the following features of your choice.", "You can choose one benefit from the following list.",
+	"You have a visible growth of your choice from the options below.",
 ];
 const NO_ASKS = [
 	"Whenever you finish a long rest, choose one of the following benefits.", "As an action, you gain one of the following benefits of your choice.",

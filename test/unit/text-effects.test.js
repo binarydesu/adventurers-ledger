@@ -250,3 +250,10 @@ test("words about a direction are no language", () => {
 	const languages = text => ofFeature(text).languages;
 	assert.deepEqual(languages("You know the direction and distance to the creature."), languages("You are quick."));
 });
+
+test("a part of the body that grants a speed gives this speed", () => {
+	for (const ruleset of RULESETS) {
+		const {speed} = ofFeature("You have gills that allow you to breathe water, and you have webbed hands that grant you a swim speed equal to your speed.", {ruleset});
+		assert.equal(speed.swim, speed.walk);
+	}
+});

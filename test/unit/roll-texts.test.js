@@ -82,13 +82,22 @@ test("advantage for one roll or for a time is a note, and the rolls of the sheet
 		["You make this attack with advantage.", all, "advantage", "only this attack"],
 		["During that time, you and any friendly creatures within 30 feet of you have advantage on saving throws against being charmed.",
 			"save", "advantage", "against being charmed, during that time"],
-		["As a bonus action, you call the moon. For 1 hour, you have advantage on Insight checks.", "skill.insight", "advantage", "for 1 hour"],
 		["You can use a bonus action to run faster, and you have advantage on Dexterity saves.", "save.dex", "advantage", null],
 	]) {
 		for (const ruleset of RULESETS) assert.equal(sheet(text, {ruleset}).rollNotes?.length, 1, `${ruleset}: ${text}`);
 		const {rollMods, rollNotes = []} = sheet(text);
 		assert.deepEqual([rollMods, rollNotes.map(({targets, kind, condition}) => [targets.join(), kind, condition])], [[], [note]], text);
 		assert.equal(Boolean(rollNotes[0].isOpen), note[2] === null, "without words for the time, the note says so");
+	}
+});
+
+test("a skill without its ability is the same roll, so an hour with advantage on it is a switch", () => {
+	for (const ruleset of RULESETS) {
+		for (const skill of ["Insight", "Wisdom (Insight)"]) {
+			const {states, rollNotes} = sheet(`As a bonus action, you call the moon. For 1 hour, you have advantage on ${skill} checks.`, {ruleset});
+			assert.deepEqual(states.map(({changes}) => changes), [[{target: "skill.insight", mode: "advantage"}]], `${ruleset}: ${skill}`);
+			assert.equal(rollNotes, undefined);
+		}
 	}
 });
 

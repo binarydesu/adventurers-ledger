@@ -37,7 +37,12 @@ function hasValue (item, key, want) {
 	return [item[key]].flat().some(have => [want].flat().some(w => isSame(have, w)));
 }
 
-const matches = (item, needs) => Object.entries(needs).every(([key, want]) => hasValue(item, key, want));
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** Whether an item has all values of `needs`. "customProperties: {tommybow: true}" looks into the field of the item. */
+function matches (item, needs) {
+	if (!isObj(item)) return false;
+	return Object.entries(needs).every(([key, want]) => (isObj(want) ? matches(item[key], want) : hasValue(item, key, want)));
+}
 
 /** A test for common items: whether a magic form such as "+1 Weapon" fits them. */
 export function fitsVariant (variant) {

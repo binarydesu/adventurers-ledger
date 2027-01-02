@@ -13,12 +13,12 @@ import {textProficiencies} from "./text-proficiencies.js";
 
 const USING = "(?:wear(?:ing)?|hold(?:ing)?|carry(?:ing)?|wield(?:ing)?|grasp(?:ing)?|attuned to|bonded (?:to|with))";
 /** The item itself: "this armor", "it", "Snicker-Snack". Any other word can be a condition: "while wearing no armor". */
-const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted|indoors|outdoors"
-	+ "|hood|(?:this|that) (?:state|form))\\b";
+const OTHER_STATE = "\\b(?:and|no|not|without|within|against|until|sunlight|light|darkness|underwater|awakened|exalted|expanded|indoors|outdoors"
+	+ "|hood (?:up|down)|(?:this|that) (?:state|form))\\b";
 const ITSELF = `(?:this|these|the|it|them|either|both|your|[A-Z])(?:(?!${OTHER_STATE})[^,.:;]){0,70}?`;
 const IN_USE = `(?:[Ww]hile|[Ww]hen|[Ii]f|[Aa]s long as) (?:(?:you(?:'re| are)? |the wearer is )?(?:${USING}(?: (?:or|and) )?){1,2} ${ITSELF}`
 	+ "(?: and (?:are )?attuned to it)?|worn|(?:this|the) [a-z', -]{2,60} (?:orbits your head|is on your (?:skin|person|body)))";
-const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urthermore|[Mm]oreover), )?";
+const JOINED = "(?:(?:[Ii]n addition|[Aa]dditionally|[Aa]lso|[Ff]urther(?:more)?|[Mm]oreover), )?";
 /** "While you wear this cloak, " */
 const BEFORE = new RegExp(`^${JOINED}${IN_USE}(?:, | (?=you (?:have|gain|add|can)\\b))`);
 const ADDED = new RegExp(`^${JOINED}`);
@@ -113,6 +113,8 @@ const OF_RARITY = /\((?:uncommon|rare|very rare|legendary)\+?\)$/i;
 /** A named part that says what the item does. One such as "Awakened" is a state of the item. */
 const isNamedPart = ({type, name}) => [undefined, "entries"].includes(type) && Boolean(name) && !STATE_NAME.test(name);
 
+const BY_ACTION = /\byou can (?:use|take|spend) (?:an?|your) (?:bonus |magic )?action\b/i;
+
 /** Whether a sentence binds its part to an action, a time or a choice. */
 const isBound = entry => typeof entry === "string" && (CONDITION.test(entry) || picksPart(entry));
 
@@ -132,7 +134,9 @@ function splitOwn (entries, onlyOwn, depth) {
 		isOwnList = false;
 		if (typeof entry === "string") {
 			const lines = linesOf(entry);
-			const isFree = line => line.isOwn && !LIMITS.test(line.text);
+			// "While wearing the cloak, you can use an action to speak its word. The wings give you ...": the action stays in front of
+			// what it gives.
+			const isFree = ({isOwn, text}) => isOwn && !LIMITS.test(text) && (onlyOwn || !BY_ACTION.test(text));
 			const ownLines = lines.filter(isFree).map(line => line.text);
 			// What only the use of the item limits is no part of an effect before it, and a time after it is not for it.
 			const isLasting = text => !isBound(text) && !LISTS_BENEFITS.test(text) && !text.endsWith(":");

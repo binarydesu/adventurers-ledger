@@ -308,3 +308,18 @@ both("what an item gives in other words", ruleset => {
 	assert.equal(sheet("While wearing the cloak, you receive a +1 bonus to AC.").ac.value, plain(ruleset).ac.value + 1);
 	assert.equal(sheet("While you wear the belt, your hit point maximum increases by 10 + your Constitution modifier.").hp.max > plain(ruleset).hp.max + 9, true);
 });
+
+both("the action stays in front of what it gives", ruleset => {
+	const sheet = sheetWith(["While wearing this cloak, you can use an action to speak its word. This turns the cloak into wings for 1 hour. The wings give you a flying speed of 60 feet."], {ruleset});
+	assert.equal(sheet.speed.fly, undefined);
+	assert.deepEqual(sheet.rollNotes.map(({targets, value, condition}) => [targets, value, condition]), [[["speed"], "a flying speed of 60 feet", "when you use an action to speak its word"]]);
+	const greaves = sheetWith(["While wearing the greaves, your long jump is up to 25 feet. Further, your walking speed increases by 5 feet.", "While wearing the greaves, you can use an action to hum."], {ruleset});
+	assert.equal(greaves.speed.walk, plain(ruleset).speed.walk + 5);
+});
+
+both("a value that the item gives only in another form stays with this form", ruleset => {
+	const text = "While holding this shield, you can take a Magic action to expand it. While holding the expanded shield in place, your speed becomes 0, and you have disadvantage on Dexterity checks.";
+	const sheet = sheetWith([text], {ruleset});
+	assert.equal(sheet.speed.walk, plain(ruleset).speed.walk);
+	assert.deepEqual(sheet.rollNotes.filter(({targets}) => targets.includes("speed")).map(({condition}) => condition), ["while holding the expanded shield in place"]);
+});

@@ -264,6 +264,14 @@ const TEXTS = {
 	"animate objects|xphb": {higherLevel: "others"},
 	// The book does not say which of the two kinds of damage grows.
 	"emberstorm|wow": {higherLevel: "story"},
+	"ionbreaker, the tempest's reach|24griffonssaddlebag1": {speed: "story"},
+	"otyugh cloak|24griffonssaddlebag1": {sense: "row"},
+	"arista, wand of the spire|griffonssaddlebag2": {sense: "needs"},
+	"xorn-sole boots|griffonssaddlebag2": {sense: "row"},
+	"body knowledge|partnereddddod": {attackAbility: "needs"},
+	"orb of the stein rune|skt": {resist: "needs"},
+	"survivor|dungeonsdrakkenheim": {uses: "noLimit"},
+	"variant survivor (veteran of the civil war)|dungeonsdrakkenheim": {uses: "noLimit"},
 	// Spells of partner books
 	"overexposure|magus2024": {critical: "row"},
 	"perforating shot|valdagunslinger": {higherLevel: "row"},

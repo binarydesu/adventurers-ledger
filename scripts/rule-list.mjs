@@ -152,7 +152,7 @@ function isUntouched (known, print, {engine, counter, all, open}) {
 function tasksOf (set, own, units = {}) {
 	const parts = own ? 1 : PARTS;
 	const known = Object.fromEntries(Object.entries(units).map(([id, {found, ...prints}]) =>
-		[id, {...prints, misses: found.some(({missing}) => missing.length)}]));
+		[id, {...prints, misses: found.some(({missing, state}) => missing.length || ["decision", "unknown"].includes(state))}]));
 	return Array.from({length: parts}, (_, part) => () => ({set, part, parts, known}));
 }
 

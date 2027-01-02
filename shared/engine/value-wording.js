@@ -25,10 +25,13 @@ const WORDS = [
 	[/^you (?:can )?add a bonus to (?=[^.]*\bequal to\b)/i, "you gain a bonus to "],
 	[/ \(rounded (?:down|up)\)$/i, ""],
 	[/\ban additional (?=\+\d)/gi, "a "],
+	// "You have gills that allow you to breathe water, and you have webbed hands that grant you a swim speed"
+	[/^you have [^,.]{3,60} that (?:allow|let) you (?:to )?breathe [a-z ]{3,30}, and (?=you\b)/i, ""],
+	[/^you have [^,.]{3,60} that (?:grant|give) you (?=an? (?:\+\d|(?:swim|climb|fly|burrow)))/i, "you gain "],
 	[/\byou receive (?=an? \+\d)/gi, "you gain "],
 	[/ \(see [^)]{3,80}\)/gi, ""],
 	// What stands behind a value and says nothing about it
-	[/(?<=\bspeed\b[^.]*),? and (?:you )?can hover(?=\.?$)/i, ""],
+	[/(?<=\bspeed\b[^.]{0,40}),? and (?:you )?can hover(?=\.?$)/i, ""],
 	[/,? and (?:you )?can hold your breath\b[^.]*$/i, ""],
 	[/,? and give off an? [^.,]{3,40}$/i, ""],
 	[/\bresistance to falling damage\b/gi, "resistance to damage from falling"],

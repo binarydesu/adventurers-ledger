@@ -2,7 +2,7 @@
 // and also spells, items, magic variants, backgrounds and the features of sidekicks. A unit is what can be counted alone.
 // Its two fingerprints tell whether the stored lines are still right.
 import {createHash} from "node:crypto";
-import {BASE, LEVEL, MORE, errorLine, groupsOf, lineOf, measureGroup, rulesetOf} from "./rule-coverage.mjs";
+import {BASE, LEVEL, MORE, errorLine, groupsOf, lineOf, measureGroup, rulesetOf, valuesWithOptions} from "./rule-coverage.mjs";
 import {textOf} from "./feature-texts.mjs";
 import {READERS, SPELL_READERS} from "./text-readers.mjs";
 import {plain} from "./plain.mjs";
@@ -104,7 +104,10 @@ function entryUnit ({idx, set, kind, key, ent, origin, inHand, inHandToo = () =>
 	const owner = {group: `${kind} ${key}`, kind, ruleset, source: feature.source};
 	const measure = () => {
 		try {
-			const valuesWith = more => more && createTextCheck(owner20(ruleset, ent, more), idx, MORE).valuesOf(feature);
+			const valuesWith = more => {
+				const char = more && owner20(ruleset, ent, more);
+				return char && valuesWithOptions(createTextCheck(char, idx, MORE), idx, feature, char);
+			};
 			const values = valuesWith(inHand(ruleset));
 			const others = values?.missing.length ? valuesWith(inHandToo(ruleset)) : null;
 			if (others) values.missing = values.missing.filter(kind => others.missing.includes(kind));

@@ -68,6 +68,8 @@ const WORDS = [
 	[/\ban amount of (?=times\b|uses\b)/g, "a number of "],
 	[/\bas many times as\b/g, "a number of times equal to"],
 	[/\b(?:up to )(?=(?:a number of|two|three|four|five|six|\d+) times\b)/g, ""],
+	// "A number of times per day equal to your proficiency bonus, you may ask the game master"
+	[/^(a number of times (?:per|each) (?:day|(?:short or )?long rest|short rest) equal to your [a-z ]{3,40}), you can [^.]{2,200}(?=\.?$)/g, "you can do so $1"],
 	// "a number of times per day equal to your charisma modifier, and you regain all expended uses when you finish a long rest"
 	[/(?<=\b(?:times|once|twice)) per day(?=[^.]*\bregain[^.]* uses\b[^.]* rest\b)/g, ""],
 	[/\b1 time\b|\bone time\b/g, "once"],

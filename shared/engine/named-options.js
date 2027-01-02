@@ -28,7 +28,7 @@ const PICKS_AGAIN = /\b(?:each|every) time\b|\bwhenever\b|\brests?\b|\buntil\b|\
 function countIn (text) {
 	if (PICKS_AGAIN.test(text)) return 0;
 	const asked = sentences(text).map(line => ASKS.map(form => form.exec(line.replace(/[.:]$/, ""))).find(Boolean)).find(Boolean);
-	return asked ? numberOf(asked.groups.count || "one") : 0;
+	return asked ? numberOf(asked.groups?.count || "one") : 0;
 }
 
 /** The list with the question at `index` and the options behind it, as {count, options, rest}, or null. */
