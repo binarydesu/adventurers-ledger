@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {sampleOf} from "../helpers/pattern-sample.mjs";
 import {findSlowPattern} from "../helpers/slow-patterns.mjs";
 import {allowsSlots} from "../../shared/engine/spell-list.js";
+import {rollTargets} from "../../shared/engine/text-rolls.js";
 import {stripTags} from "../../shared/util.js";
 
 /** The slowest good pattern needs half a second for 20,000 characters, and the others a few milliseconds. */
@@ -40,6 +41,13 @@ test("a very long paragraph takes no time in the check for spell slots, and a no
 	const long = "if you have spell slots you can cast ".repeat(800);
 	const start = performance.now();
 	assert.equal(allowsSlots([long]), false);
+	assert.ok(performance.now() - start < 500);
+});
+
+test("a very long list of rolls takes no time, and a normal one counts", () => {
+	assert.deepEqual(rollTargets("Strength checks and Strength saving throws"), ["check.str", "save.str"]);
+	const start = performance.now();
+	for (let i = 0; i < 20; i++) assert.equal(rollTargets(`checks ${"and ".repeat(3000)}`), null);
 	assert.ok(performance.now() - start < 500);
 });
 

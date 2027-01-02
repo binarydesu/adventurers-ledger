@@ -2,6 +2,7 @@
 // roll of 9 or lower as a 10", "you can reroll the die". Features, states and items use the same sentences. A text that
 // names a condition for the roll ("against being frightened") gives the condition too, and then the player decides. A
 // sentence with another form gives nothing.
+import {MAX_SENTENCE} from "./feature-text.js";
 import {concentrationBonus} from "./text-concentration.js";
 import {ABILITIES, SKILLS, lc} from "../util.js";
 
@@ -61,7 +62,7 @@ function readThings (text) {
 }
 
 /** The targets of a list of rolls in a text: "attack rolls and saving throws", or null when one of them is unknown. */
-export const rollTargets = text => readThings(lc(text).replace(/\b(?:its|their|all of your) /g, ""));
+export const rollTargets = text => (text.length > MAX_SENTENCE ? null : readThings(lc(text).replace(/\b(?:its|their|all of your) /g, "")));
 
 /** Nobody plays an incapacitated character, so this is no condition. */
 const HARMLESS = / (?:unless you (?:have the incapacitated condition|are incapacitated)|(?:while|if|as long as) you (?:aren't|are not) incapacitated)$/i;
