@@ -4,6 +4,7 @@
 
 **New**
 
+- For developers: `docs/engine` describes how another tool can use the rules engine and the data layer, with an example that runs without the app.
 - Sheet: many more features from homebrew and partner content have a counter for their uses, because the app knows more wordings, such as "once per long rest, you can …" or "you may use this ability twice between rests". Dice and points with a name of their own have a counter too. More uses at a higher level count. If a text is not clear, there is still no counter.
 - Sheet: more counters for partner content and homebrew. The number of uses can depend on two values, on the spellcasting ability, on the better of two abilities or on the stage of a transformation. More uses at the levels that a text lists count too, and so do texts with a missing period.
 - Sheet: the extra damage that a feature gives a hit, such as Divine Strike, Radiant Strikes or Fury of the Small, stands below the attacks with a button for the roll. It grows with the level. Superiority Dice, Arcane Shot Dice and other dice with a name stand beside Sneak Attack. This works in both rules, with partner content and homebrew too.

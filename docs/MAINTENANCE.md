@@ -244,7 +244,7 @@ The Node.js version is in several places: `engines` in `package.json`, `Dockerfi
 [VERSIONS.md](VERSIONS.md) says when a release is due and which number it gets.
 
 1. Set the version in `package.json` and `package-lock.json`.
-2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub.
+2. Rename "Unreleased" in `CHANGELOG.md` to the version and the date. Write the part "In short" below it. It becomes the text of the release on GitHub. Run `node scripts/engine-modules.mjs`: it writes `docs/engine/MODULES.md` again.
 3. Run all tests: `npm run lint`, `npm test`, `npm run build && npm run test:e2e`, `npm run build:static && npm run test:static`, `WITH_DEMO=1 npm run build:hosted && npm run test:hosted`, and with a 5etools copy `npm run test:realdata`. Also test the update from the last release: `node scripts/build-older.mjs v<last version> <folder>`, then `OLDER_LEDGER=<folder> npm run test:static -- update`.
 4. If the pages look different, make new pictures for the README: `npm run build:static && node test/screenshots.mjs`. Look at the files in `docs/screenshots`, at the pages in `docs/guide` and at `client/preview.png`, the picture in the preview of a link.
 5. Build the packages: `node scripts/package-portable.mjs` and `node scripts/package-site.mjs`. They are in `release/`.
