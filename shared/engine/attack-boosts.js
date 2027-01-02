@@ -1,10 +1,11 @@
 // What the player switches on for some attacks only: a lower attack roll for more damage ("take a -5 penalty to the attack
 // roll. If the attack hits, you add +10 to the attack's damage"), and a weapon that a feature makes better for a time. A
-// boost is {on, words, attack, damage, ability, canUse, die, dice, type}: `on` says which attacks have it, in the form of
+// boost is {on, words, attack, damage, ability, canUse, die, dice, type, isEnhancement}: `on` says which attacks have it, in the form of
 // `allowedAttacks`, or as {id} for one weapon. `words` are the ones of the text. `attack` and `damage` are functions of
 // {mod, pb}. `ability` is one that a weapon can use instead of its own, see weapon-ability.js, and `canUse` gives the
 // proficiency with the weapon. A spell can also give `dice` with their `type`, and `die`, another die for the weapon, as a
-// function of {totalLevel}, see SPELL_EFFECTS in curated.js. A text in another form gives nothing.
+// function of {totalLevel}, see SPELL_EFFECTS in curated.js. `isEnhancement`: a weapon has only the best bonus of this kind.
+// A text in another form gives nothing.
 import {ABILITY, abilityOf} from "./ability-words.js";
 import {allowedAttacks} from "./attack-weapon.js";
 import {allTexts, sentences} from "./feature-text.js";
@@ -86,15 +87,30 @@ const withNumbers = ({attack, damage, die, dice, type, ability = null, canUse = 
 	...(die ? {die: die(given)} : {}),
 });
 
+/** Whether the other boost is a better bonus for the same weapon. */
+function isBetter (other, boost, given) {
+	if (!other.isEnhancement || other === boost || other.on.id !== boost.on.id) return false;
+	const sumOf = ({attack, damage}) => (attack?.(given) || 0) + (damage?.(given) || 0);
+	return sumOf(other) > sumOf(boost);
+}
+
+/** The attacks of `on`: one weapon, the attacks with these names, or the ones that the words mean. */
+function attacksWith (on, facts) {
+	if (on.id) return facts.known.filter(({id}) => id === on.id);
+	return on.names ? facts.known.filter(({name}) => on.names.includes(lc(name))) : allowedAttacks({line: "", ...on}, facts);
+}
+
 /**
  * Which attacks have which boosts: id -> [{name, attack, damage, ability, canUse, dice?, type?, die?}] with numbers. `effects` are
  * the ones of featureEffects, and `facts` are the ones of `attackFacts` with the rows without a boost.
  */
 export function boostsOf (effects, facts, given) {
 	const found = new Map();
-	for (const {rule: {attackBoost: boost}, named: {name}} of effects.filter(({rule}) => rule.attackBoost)) {
+	const inHand = effects.filter(({rule}) => rule.attackBoost).map(({rule: {attackBoost: boost}, named: {name}}) => ({boost, name}));
+	const isBest = ({boost}) => !boost.isEnhancement || !inHand.some(other => isBetter(other.boost, boost, given));
+	for (const {boost, name} of inHand.filter(isBest)) {
 		const {on} = boost;
-		const fitting = on.id ? facts.known.filter(({id}) => id === on.id) : allowedAttacks({line: "", ...on}, facts);
+		const fitting = attacksWith(on, facts);
 		for (const {id} of fitting.filter(hasNeeds(on, facts))) {
 			found.set(id, [...(found.get(id) || []), {name, ...withNumbers(boost, given)}]);
 		}

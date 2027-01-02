@@ -274,6 +274,12 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
   - unit/companion-values.test.js: the values follow the level of the character, with the 2014 and the 2024 rules
   - unit/companion-texts.test.js: the attacks follow the character, with the 2014 and the 2024 rules
   - unit/companion-values.test.js: variants: one of two numbers needs a choice, an extra for one variant does not
+- The tab of the companions names what the features
+  - unit/companion-notes.test.js: the sheet has the sentences about the companion with the name of the feature, in both rules
+  - GAP: no test checks the panel in the browser
+- A feature that makes one weapon better is a switch
+  - unit/weapon-bonus.test.js: ${ruleset}: the player picks the weapon that gets the bonus, and no other attack changes
+  - unit/weapon-bonus.test.js: ${ruleset}: the bonus grows with the level of the class
 - A star marks favorite forms
   - unit/consumables.test.js: favorite forms and companions stay with the character
   - e2e/feature-gaps.spec.js: favorites: the star keeps a form, and one click assumes it

@@ -9,6 +9,7 @@ import {evaluate} from "../../shared/engine/evaluate.js";
 import {fill} from "../../shared/engine/decisions.js";
 import {newCharacter} from "../../shared/character.js";
 import {entKey, lc} from "../../shared/util.js";
+import {reasonFor} from "./text-on-purpose.mjs";
 
 /** Values that a feature can give for good. The other kinds, such as advantage, mostly count only at a moment. */
 const LASTING = new Set(["ac", "hp", "speed", "initiative", "save", "resist", "immune", "sense", "critical", "proficiency"]);
@@ -24,7 +25,8 @@ export const ORIGINS = ["official", "partner", "homebrew"];
 /**
  * What the app does with a feature. `full`: the sheet has each kind of value that the text names. `part`: only some.
  * `text`: none. `decision`: a choice of the feature can give the rest, so the count cannot tell. `none`: the text names no
- * value that the count knows. `unknown`: the count cannot compare the feature.
+ * value that the count knows. `unknown`: the count cannot compare the feature. A value that is text on purpose
+ * (text-on-purpose.mjs) is not missing, and the line has its reason in `onPurpose`.
  */
 export const STATES = ["full", "part", "text", "decision", "none", "unknown"];
 
@@ -72,8 +74,9 @@ export const MORE = {
 			not: /\b(?:creature|target) can't\b|\bon (?:it|them|(?:the|that) (?:attacker|creature|target)) again\b|\bspell slots?\b|\bhit (?:point )?dice\b/i,
 			facets: ["counters", "spells"],
 		},
-		action: {form: /\b(?:as an?|(?<!when(?:ever)? you )(?:use|take) (?:your|an|a)) (?:magic )?action\b(?! surge)/i, not: NOT_YOURS, facets: ["actions"]},
-		bonusAction: {form: /\b(?:as a|(?<!when(?:ever)? you )(?:use|take) (?:your|a)) bonus action\b/i, not: NOT_YOURS, facets: ["bonusActions"]},
+		// "once you move or take an action" ends something.
+		action: {form: /\b(?:as an?|(?<!when(?:ever)? you )(?<!\bor )(?:use|take) (?:your|an|a)) (?:magic )?action\b(?! surge)/i, not: NOT_YOURS, facets: ["actions"]},
+		bonusAction: {form: /\b(?:as a|(?<!(?:when(?:ever)?|if) you )(?:use|take) (?:your|a)) bonus action\b/i, not: NOT_YOURS, facets: ["bonusActions"]},
 		reaction: {form: /\b(?:as a|(?<!when(?:ever)? you )(?:use|take) (?:your|a)) reaction\b/i, not: NOT_YOURS, facets: ["reactions"]},
 		spell: {
 			form: new RegExp([
@@ -250,10 +253,12 @@ export function groupsOf (bundle, set = OFFICIAL) {
 
 /** One line of the result. `values` are the ones of `valuesOf` in only-text.js, or null when nothing can be compared. */
 export function lineOf ({group, kind, ruleset}, set, feature, values) {
-	const {promised, missing, behindDecision} = values || {promised: [], missing: [], behindDecision: []};
+	const {promised, missing: notThere, behindDecision} = values || {promised: [], missing: [], behindDecision: []};
+	const onPurpose = Object.fromEntries(notThere.map(kind => [kind, reasonFor(feature, kind)]).filter(([, reason]) => reason));
+	const missing = notThere.filter(kind => !onPurpose[kind]);
 	const lasting = values ? lastingKinds(feature) : [];
 	const id = idOf(`${set.name} / ${group}`, feature);
-	return {id, name: feature.name, source: feature.source, kind, ruleset, origin: set.origin, state: stateOf(values), promised, missing, behindDecision, lasting};
+	return {id, name: feature.name, source: feature.source, kind, ruleset, origin: set.origin, state: stateOf(values && {promised, missing, behindDecision}), promised, missing, onPurpose, behindDecision, lasting};
 }
 
 /** The line for an entry that stops the count. */

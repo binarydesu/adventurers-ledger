@@ -269,3 +269,24 @@ test("a bonus to keep the concentration is a note with its number, in both rules
 		assert.deepEqual([numbersOf(ruleset, song), numbersOf(ruleset, song, {"state-calm": "on"})], [[], note(3)]);
 	}
 });
+
+test("an immunity to the type of the ancestry offers the types of this kind of dragon, in both rules", () => {
+	const options = text => switches([named("Oak Ward", `For 1 minute, you become immune to the damage type associated with your ${text}.`)])[0][1];
+	assert.deepEqual(options("Chromatic Ancestry"), ["acid", "cold", "fire", "lightning", "poison"]);
+	assert.deepEqual(options("Gem Ancestry"), ["force", "necrotic", "psychic", "radiant", "thunder"]);
+	for (const ruleset of RULESETS) {
+		const text = "For 1 minute, you become immune to the damage type associated with your Chromatic Ancestry.";
+		const on = more => sheet([named("Oak Ward", text)], {"state-oak-ward": more.value}, {ruleset, species: more.species});
+		assert.deepEqual(on({value: "cold"}).immune, ["cold"]);
+		const ofSpecies = on({value: "on", species: {resist: ["fire"]}});
+		assert.deepEqual([ofSpecies.states[0].options, ofSpecies.immune], [[], ["fire"]], "the species has its type already");
+	}
+});
+
+test("a resistance that the next sentence limits is a state", () => {
+	const text = "You gain resistance to all damage when you teleport using this trait. The resistance lasts until the start of your next turn.";
+	for (const ruleset of RULESETS) {
+		const on = sheet([named("Oak Step", text)], {"state-oak-step": "on"}, {ruleset});
+		assert.deepEqual([on.states[0].isOn, on.resist.length > 0], [true, true]);
+	}
+});

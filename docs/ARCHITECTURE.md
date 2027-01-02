@@ -86,6 +86,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `moment-bonuses.js` reads the bonuses that count only for a moment or under a condition, such as "+2 to AC until the end of
   your turn". They change no number. `sheet/moment-notes.js` writes them into `sheet.rollNotes`, and leaves out each value
   that the sheet already has from the same feature.
+- `weapon-bonus.js` reads the bonus that a feature gives to one weapon, such as "the weapon gains a +1 bonus to attack and
+  damage rolls". The sheet does not know which weapon it is. `collect/states.js` makes a switch from it, with an option for
+  each weapon. Of several such bonuses for one weapon, only the best one counts.
+- `companion-notes.js` reads what a feature gives to a companion. The sheet does not know which companion it is for, so it
+  changes no stat block. `sheet.companionNotes` has the sentences for the tab "Companions".
 - `text-spells.js` reads the spells that a feature gives only in its text, such as "You can cast the haste spell without
   expending a spell slot", and the picks from the spellbook. The field `additionalSpells` of the data comes first.
   `GrantedSpells.addFromTexts` adds the rest. `withFeatureCounters` in `counters.js` ties such a cast to the counter of its

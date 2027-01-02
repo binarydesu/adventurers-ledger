@@ -21,6 +21,7 @@ function ownUses (parts) {
 		recharge: rechargeOf(found.rest),
 		...(found.steps ? {steps: found.steps} : {}),
 		...(found.isCast ? {isCast: true} : {}),
+		...(found.minLevel ? {minLevel: found.minLevel} : {}),
 		...(found.label ? {label: found.label} : {}),
 		...(part && !found.isWhole ? {part} : {}),
 	});
@@ -40,6 +41,9 @@ function withoutName (name) {
 }
 
 const SPELL = /\{@spell ([^|}]{1,80})/g;
+/** A cantrip that the character knows needs no free use. */
+const KNOWN_CANTRIP = /\bknow the \{@spell [^}]{1,120}\} cantrip/gi;
+const spellsIn = text => [...text.replace(KNOWN_CANTRIP, "").matchAll(SPELL)].map(m => lc(m[1]));
 const cache = new WeakMap();
 const nothing = () => ({own: null, sooner: [], more: [], changes: [], each: [], spells: new Set()});
 /**
@@ -60,7 +64,7 @@ function readUses ({name: featureName, entries}) {
 		return !other;
 	};
 	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.map(plain).filter(isAboutThis)})));
-	found.spells = new Set(parts.flatMap(part => part.raw).flatMap(text => [...text.matchAll(SPELL)].map(m => lc(m[1]))));
+	found.spells = new Set(parts.flatMap(part => part.raw).flatMap(spellsIn));
 	// With more spells than uses, or with one that the player picks, the text does not say which spell has the free use.
 	found.own = uses?.isCast && found.spells.size !== uses.count ? false : uses;
 	cache.set(entries, found);
@@ -99,6 +103,7 @@ function countEach (uses, byClass) {
  * The uses of features from their texts, as a Map from the feature to an object:
  * - The number is {count}, {pb}, {ability, min} or {levelOf}, with the name of a class or "character".
  * - `plus` and `factor` change this number. `roundUp` rounds a half up, and not down as usual. `steps` has the numbers of higher levels as [level, count].
+ * - `minLevel` is the level with the first use, when the character has the feature before.
  * - `recharge` is the rest, and `spells` has the names of the spells in the text.
  * - `part` is the name of the block that has the limit, and `label` the name of the dice or the points.
  * - A feature with uses of their own in several named blocks has `parts`, with one of these objects for each.

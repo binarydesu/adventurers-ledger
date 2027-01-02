@@ -14,6 +14,8 @@ import {lc, slug, stripTags} from "../util.js";
 
 const BLOCKS = [undefined, "entries", "section", "options", "list", "item"];
 const CHOICE = /\b(?:choose|chose|chosen|choice|one of the following|either|options?|based on|depend(?:s|ing) on|determined by)\b/i;
+/** "You have proficiency in two skills of your choice": the builder asks for it, and the sentences behind it do not depend on it. */
+const PICKS_SKILLS = /\bproficiency (?:in|with) (?:[a-z]+ ){1,4}(?:skills?|tools?|languages?|weapons?|instruments?)(?: proficienc(?:y|ies))? of your choice\b/i;
 /** "You can select three of the following properties:" */
 const SOME_OF = new RegExp("\\b(?:choose|select|pick|gain|have|(?:gives?|grants?) (?:the )?\\w+|up to) "
 	+ `(?:up to )?(?:${COUNT}|four) of (?:the following|these)\\b`, "i");
@@ -162,7 +164,7 @@ class Reader {
 			at.time = time;
 		}
 		if (named) at.of = named;
-		if (CHOICE.test(line)) at.isChoice = true;
+		if (CHOICE.test(line.replace(PICKS_SKILLS, ""))) at.isChoice = true;
 		if (this.readMore && ALL_OF.test(line)) at.isChoice = false;
 		at.isOne = ONE_OF.test(line);
 		if (FOR_EACH.test(line)) this.isMany = true;

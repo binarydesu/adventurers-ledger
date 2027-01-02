@@ -11,8 +11,9 @@ const NAMED = /«([^»]{1,120})»/g;
 /** Each text on its own: homebrew can have a tag without its end, and such a tag must not take in what comes after the text. */
 const withMarks = text => text.replace(SPELL_TAG, (_, name, source = "") => `«${name}${source.replace("|", "^")}»`);
 
-/** "without expending a spell slot", "without using a 3rd-level spell slot" */
-const NO_SLOT = "without (?:(?:expending|using|spending|needing|requiring|consuming) )?(?:a|any|one of your|your)? ?(?:\\d\\w\\w-level )?(?:spell )?slots?\\b";
+/** "without expending a spell slot", "without using a 3rd-level spell slot", "once with this trait" */
+const NO_SLOT = "(?:without (?:(?:expending|using|spending|needing|requiring|consuming) )?(?:a|any|one of your|your)? ?(?:\\d\\w\\w-level )?(?:spell )?slots?"
+	+ "|once with this (?:trait|feature|feat))\\b";
 const AT_WILL = "at will\\b";
 /** Who casts: the character, and not "a creature can cast". */
 const CAST = "\\b(?:you|and) (?:(?:can|may|also|now|then|instead|immediately) )*cast ";

@@ -4,6 +4,7 @@
 import {useCallback, useMemo, useState} from "react";
 import {useT} from "../../i18n/index.js";
 import {SourceBadge, IntField} from "../ui.jsx";
+import {Entries} from "../Entries.jsx";
 import {HpBar} from "../HpBar.jsx";
 import {HpField} from "../HpField.jsx";
 import {MonsterModal, NoStat} from "../MonsterStat.jsx";
@@ -15,9 +16,11 @@ import {newItemId} from "@shared/engine/equipment.js";
 import {LIMITS} from "@shared/character.js";
 import {COMPANION_ROLES, companionHp, changeCompanionHp} from "@shared/engine/companions.js";
 import {companionChoices, companionOwner, companionStat} from "@shared/engine/companion-values.js";
+import {aboutFeature} from "@shared/engine/text-numbers.js";
 import {MonsterBrowser} from "../MonsterBrowser.jsx";
 import {FavoriteMonsters} from "./FavoriteMonsters.jsx";
 import {MonsterMini} from "./MonsterActions.jsx";
+import {SourceName} from "./SourceName.jsx";
 
 /** The choices that the formulas of a stat block need: the level of the spell and the kind of the creature. */
 function CompanionChoices ({comp, stat, edit, readOnly}) {
@@ -175,11 +178,26 @@ function AddCompanion ({char, features, owner, update, sources, t}) {
 	</div>;
 }
 
+/** What the features of the character give to companions. The stat blocks do not have it, and the player knows which one it is for. */
+function FeatureNotes ({sheet, t}) {
+	return <section className="panel" data-testid="companion-notes">
+		<div className="panel__head"><h3 className="panel__title">{t("comp.fromFeatures")}</h3></div>
+		<div className="panel__body">
+			<p className="small muted">{t("comp.fromFeaturesHint")}</p>
+			{sheet.companionNotes.map((note, i) => <div key={i} className="companion-note">
+				<b><SourceName name={note.name} /></b>
+				<Entries entries={note.entries} ctx={{label: note.name, about: aboutFeature(note, sheet)}} />
+			</div>)}
+		</div>
+	</section>;
+}
+
 export function CompanionsTab ({char, result, update, setState, roll, modeOf, readOnly, canEditState, sources}) {
 	const t = useT();
 	const list = char.companions || [];
 	const owner = useMemo(() => companionOwner(result.sheet), [result.sheet]);
 	return <>
+		{result.sheet.companionNotes ? <FeatureNotes sheet={result.sheet} t={t} /> : null}
 		{readOnly ? null : <AddCompanion char={{...char, companions: list}} features={result.features} owner={owner} update={update} sources={sources} t={t} />}
 		{list.length ? list.map(c => <CompanionCard key={c.id} comp={c} char={{...char, companions: list}} owner={owner} update={update} setState={setState}
 			roll={roll} modeOf={modeOf} readOnly={readOnly} canEditState={canEditState} t={t} />)

@@ -38,9 +38,13 @@ function knownGroups (sheet, effects) {
 	return known;
 }
 
-/** Sets `rollNotes` of a sheet. `named` are the features of named-features.js, and `effects` are the rules that count already. */
-export function addMomentNotes (sheet, named, effects) {
-	const known = knownGroups(sheet, effects);
+/**
+ * Sets `rollNotes` of a sheet. `named` are the features of named-features.js, `effects` are the rules that count already, and
+ * `onlyInState` has the ones that a feature gives to a state of another name, such as the rage.
+ */
+export function addMomentNotes (sheet, named, effects, onlyInState = new Map()) {
+	const inStates = [...onlyInState].flatMap(([feature, rules]) => rules.map(rule => ({rule, named: feature})));
+	const known = knownGroups(sheet, [...effects, ...inStates]);
 	const withOptions = new Set((sheet.states || []).filter(({options}) => options.length).map(({name}) => plainName(name)));
 	const isNew = (name, {targets, kind, value}) => {
 		const mode = kind === "gets" && MODES.find(([, form]) => form.test(value))?.[0];

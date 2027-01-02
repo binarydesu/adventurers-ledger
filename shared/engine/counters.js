@@ -363,7 +363,9 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 			list.add(uses && !uses.parts && origin !== "class" ? {...counter, ...valuesOf(uses, values)} : counter);
 		}
 		// "Rages" of the class table is the counter of Rage. A free spell with uses in the data has a counter below.
-		const isWithoutCounter = () => !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells);
+		const levelOfOwner = classes.find(c => c.key === classKey)?.level ?? totalLevel;
+		const isTooEarly = uses?.minLevel > levelOfOwner;
+		const isWithoutCounter = () => !isTooEarly && !list.hasName(`${name}s`, classKey) && !isFreeSpell(feature, uses.spells);
 		if (!rules.length && uses && !uses.isChanged && !(uses.parts && isOfMode(feature)) && isWithoutCounter()) {
 			for (const one of uses.parts || [uses]) list.add(textCounter(feature, one, {classes, ...values}, Boolean(uses.parts)));
 		}

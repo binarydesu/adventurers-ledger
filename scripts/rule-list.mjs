@@ -25,7 +25,8 @@ import {loadReaders} from "../test/helpers/text-readers.mjs";
 import {lc} from "../shared/util.js";
 
 /** These files say what counts. After a change of them, no stored line is right any more. */
-const COUNTER = ["shared/engine/promises.js", "shared/engine/only-text.js", "test/helpers/rule-coverage.mjs", "test/helpers/rule-list.mjs"];
+const COUNTER = ["shared/engine/promises.js", "shared/engine/only-text.js", "test/helpers/rule-coverage.mjs", "test/helpers/rule-list.mjs",
+	"test/helpers/text-on-purpose.mjs"];
 /** An official book has many units, so each worker takes a part of them. */
 const PARTS = 24;
 const SHOWN = 200;

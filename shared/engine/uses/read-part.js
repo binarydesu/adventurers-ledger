@@ -8,6 +8,8 @@ import {RULES} from "./rules.js";
 
 /** The first sentence can say when the character gets the feature. */
 const GETS_IT = new RegExp(`^${AT_LEVEL}, `);
+/** "You know the gust cantrip. At 3rd level, you can cast the gust of wind spell once": the use comes at this level. */
+const CASTS_LATER = new RegExp(`^${AT_LEVEL}, (?=you can (?:also )?cast )`);
 /** Words before a limit that change nothing. */
 const LEAD = new RegExp(`^(?:${[
 	"regardless of [^,.]{1,60}, ",
@@ -41,13 +43,16 @@ function readLines (lines) {
 	const limit = {};
 	let stock = null;
 	const isPool = lines.some(line => firstMatch(POOL_RULES, line)?.times);
-	for (const line of lines.map(withoutLead)) {
+	for (const text of lines.map(withoutLead)) {
+		const later = limit.times || limit.rest ? null : CASTS_LATER.exec(text);
+		const line = later ? text.slice(later[0].length) : text;
 		if (isNoLimit(line)) continue;
 		const made = firstMatch(STOCK, line);
 		const found = made ? null : firstMatch(isPool ? POOL_RULES : RULES, line);
 		if (made) stock ||= made;
 		else if (found) {
 			if (!add(limit, found)) return null;
+			if (later) limit.minLevel = Number(later[1]);
 			limit.isWhole ||= /\bthis feat\b/.test(line);
 		} else if (isUnreadLimit(line) || (isPool && poolGrows(withoutLooks(line)))) return null;
 	}

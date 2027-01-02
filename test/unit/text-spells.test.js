@@ -135,3 +135,14 @@ both("a class with the features of another class has their counters", ruleset =>
 	const {sheet} = runKeeper({ruleset, change, char: {levels, subclasses: {}}});
 	assert.deepEqual(sheet.resources.map(({name, max, recharge}) => [name, max, recharge]), [["Action Surge", 2, "short"]]);
 });
+
+both("a spell that the character casts once with the trait is free, and the cantrip in the same text needs no use", ruleset => {
+	const text = "You know the {@spell Ember} cantrip. You can cast the {@spell Glow} spell once with this trait, and you regain the ability to cast it when you finish a long rest.";
+	const found = spellsInText([text]).map(({ref, kind}) => [ref, kind]);
+	assert.deepEqual(found, [["ember", "known"], ["glow", "free"]]);
+	const {sheet} = runKeeper({ruleset, features: [{name: "Storm Gift", entries: [text]}]});
+	assert.deepEqual(sheet.resources.map(({max, recharge}) => [max, recharge]), [[1, "long"]]);
+	const later = [text.replace("You can cast", "Starting at 3rd level, you can cast")];
+	const countersAt = level => runKeeper({ruleset, level, features: [{name: "Storm Gift", entries: later}]}).sheet.resources.length;
+	assert.deepEqual([2, 3].map(countersAt), [0, 1], "the use comes with its level");
+});

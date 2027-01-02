@@ -56,7 +56,8 @@ function readBlock (lines, found) {
 export function spellUses (entries) {
 	const found = new Map();
 	if (!JSON.stringify(entries ?? null).includes("{@spell ")) return found;
-	const marked = JSON.parse(JSON.stringify(entries).replace(SPELL_TAG, "«$1»"));
+	// Each text alone: a tag of homebrew without its end must not reach into the next text.
+	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? value.replace(SPELL_TAG, "«$1»") : value));
 	for (const {lines} of blocksOf(null, marked, READING.uses)) readBlock(lines, found);
 	return new Map([...found].map(([name, {rest, isOwn}]) => [lc(name), {per: rest.includes("short") ? "rest" : "daily", isOwn}]));
 }

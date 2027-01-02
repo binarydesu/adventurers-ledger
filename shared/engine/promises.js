@@ -4,7 +4,7 @@ import {READING, blocksOf} from "./feature-text.js";
 
 /** The number and what it belongs to stand in one part of the sentence. */
 const SAME_PART = String.raw`(?:(?!, (?:and|but) (?:you|your)\b)[^.]){0,60}`;
-const NUMBER = String.raw`(?:\+ ?\d+|\bbonus(?! actions?\b)|\badd|\bplus|\bincreases?)\b${SAME_PART}`;
+const NUMBER = String.raw`(?:\+ ?\d+|\bbonus(?! actions?\b)|\badd|\bplus|(?<!can't )\bincreases?)\b${SAME_PART}`;
 const MODE = "(?:walking|flying|swimming|climbing|burrowing|walk|fly|swim|climb|burrow)";
 const DAMAGE = "(?:acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)";
 const CONDITION = "(?:charmed|frightened|poisoned|diseased|paralyzed|petrified|stunned|blinded|deafened|prone|exhausted)";
@@ -61,7 +61,10 @@ export const PROMISES = {
 		not: /\bproficiency with (?:this|these)\b/i,
 		facets: ["skills", "initiative"],
 	},
-	advantage: {form: anyOf(raw`(?<!\bif )${YOU}(?:have|gain|(?:can )?give yourself|make [^.]{1,60} with) advantage\b`), facets: ["rolls"]},
+	advantage: {
+		form: anyOf(raw`(?<!\b(?:if|feet of|can hear|can see) )${YOU}(?:have|gain|(?:can )?give yourself|make [^.]{1,60} with) advantage\b`),
+		facets: ["rolls"],
+	},
 	resist: {
 		form: anyOf(raw`${YOU}(?:have|gain) (?:[a-z]+ )?resistance\b`, raw`\bgain[^.]{0,40} resistance to (?:${DAMAGE}|all)\b`),
 		not: /\bignores?\b/i,
@@ -103,7 +106,7 @@ export const PROMISES = {
 };
 
 /** These describe what somebody else has or does as well, so their sentence must name only the character. */
-const MUST_BE_OWN = new Set(["ac", "hp", "speed", "save", "check", "attack", "resist", "immune"]);
+const MUST_BE_OWN = new Set(["ac", "hp", "speed", "initiative", "save", "check", "attack", "resist", "immune"]);
 
 /** A part of an entry that is a feature of its own. */
 const isOther = ({type}) => /^ref(?:ClassFeature|SubclassFeature|Optionalfeature)$/.test(type || "");

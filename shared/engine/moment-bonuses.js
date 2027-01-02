@@ -176,7 +176,7 @@ function bonusIn (line, before, about) {
 
 /** The words in front of the sentence that say when it counts. A comma can also stand in a list: "a Strength, Dexterity, or Wisdom check". */
 const LEAD = "^(?:(?:starting|beginning) at [^,]{3,20}, |(?:in addition|additionally|also|finally|moreover|furthermore), |[^.]{3,120}: )?";
-const CLAUSE = "((?:if|when|whenever|while|once|for|during|until|as long as|on a|after|against|within|at the (?:start|end) of|on your)\\b"
+const CLAUSE = "((?:if|when|whenever|while|once|for|during|until|as long as|on a|immediately after|after|against|within|at the (?:start|end) of|on your)\\b"
 	+ "(?:\\([^)]*\\)|[^(]){4,}?),?";
 const GOES_ON_WITH_YOU = "(?<!\\b(?:creature|enemy|ally|target|attacker|one|object|effect)) you (?:can|may|immediately|gain|have a)\\b";
 const WHEN_FIRST = [
@@ -209,11 +209,14 @@ const NEXT_RULE = new RegExp("^ and (?!damage\\b).*$|, and .*$|, (?:you )?(?:hav
 /** Words behind the roll that do not say when the bonus counts. */
 const SAYS_NO_TIME = /^you (?:make|made)$|^instead of your normal proficiency bonus$|^than normal(?:, )?|^of (?:the|your) check(?:, )?|,$/g;
 
+/** "You can add 1d4 to one roll, and you can do so after seeing the d20 roll but before the effects of the roll are resolved" */
+const DO_SO = /, and you can do so ((?:after|before) .+)$/;
+
 /** The words of the condition: what stands behind the roll, then the clause of the sentence or of the one before it. */
 function conditionOf ({kindOf, behind, start}, before, texts) {
 	const tail = behind.replace(EQUAL, "").replace(NEXT_RULE, "").replace(/,? (?:potentially|possibly)\b.*$|, which\b.*$/, "").replace(NEXT, "")
 		.replace(/^[, ]+/, "").replace(SAYS_NO_TIME, "").trim();
-	const own = clauseIn(start);
+	const own = clauseIn(start) || DO_SO.exec(behind)?.[1] || null;
 	const first = own || (SAYS_MORE.test(start) ? null : before.slice(0, 2).map(clauseIn).find(Boolean)) || "";
 	return [[kindOf, asWritten(tail, texts)].filter(Boolean).join(" "), asWritten(first, texts)].filter(Boolean).join(", ");
 }

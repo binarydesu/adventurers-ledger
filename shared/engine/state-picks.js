@@ -12,10 +12,17 @@ const PICKS = [
 	new RegExp(`^you (?:have|gain) resistance to ${ALL_TYPES}: ${TYPES}(?: damage)?$`, "i"),
 	new RegExp(`^you (?:have|gain) resistance to ${ALL_TYPES}(?:,? other than ([a-z]+))?$`, "i"),
 ];
-/** "You gain resistance to the damage type chosen for the drake's Draconic Essence": another feature names the types. */
-const CHOSEN_FOR = /^you (?:have|gain) resistance to the (?:damage type|type of damage) chosen for ([^,.]{3,60})$/i;
-const DRACONIC = /\b(?:draconic|dragon|drake)/i;
-const DRACONIC_TYPES = ["acid", "cold", "fire", "lightning", "poison"];
+/**
+ * "You gain resistance to the damage type chosen for the drake's Draconic Essence", "you become immune to the damage type
+ * associated with your Chromatic Ancestry": another feature names the types.
+ */
+const CHOSEN_FOR = new RegExp("^you (?:(?:have|gain) (resistance|immunity)|(?:are|become) (immune)) to the (?:damage type|type of damage)"
+	+ " (?:chosen for|associated with|determined by) ([^,.]{3,60})$", "i");
+/** [words, types]. The first one that fits counts. */
+const TYPES_OF_DRAGONS = [
+	[/\bgem\b/i, ["force", "necrotic", "psychic", "radiant", "thunder"]],
+	[/\b(?:draconic|dragon|drake|chromatic|metallic)/i, ["acid", "cold", "fire", "lightning", "poison"]],
+];
 const CHOOSES = [
 	new RegExp("\\bchoose (?:one of (?:the following|these|those) (?:damage types|types of damage)"
 		+ "|(?:one|a) (?:damage type|type of damage)(?: (?:from|among|of) the following(?: list)?)?"
@@ -47,8 +54,8 @@ function typesOf (match) {
 /** Each pair of a list, for "two of the following". */
 const pairs = list => list.flatMap((a, i) => list.slice(i + 1).map(b => [a, b]));
 
-const typeOptions = groups => groups.map(types => ({
-	value: slug(types.join(" ")), label: types.map(displayName).join(", "), values: {resist: types},
+const typeOptions = (groups, field = "resist") => groups.map(types => ({
+	value: slug(types.join(" ")), label: types.map(displayName).join(", "), values: {[field]: types},
 }));
 
 /** The options of the table that the text names, with a damage type in each row: "Arid" gives "Fire". */
@@ -73,8 +80,11 @@ const skillOptions = () => Object.keys(SKILLS).map(skill => ({value: slug(skill)
 /** The options of a sentence that lets the player pick damage types or a skill, or null. */
 export function pickedValues (text) {
 	if (SKILL_PICK.test(text) || HAS_SKILL.test(text) || LACKS_SKILL.test(text)) return skillOptions();
-	const [, chosenFor] = CHOSEN_FOR.exec(text) || [];
-	if (chosenFor) return typeOptions((DRACONIC.test(chosenFor) ? DRACONIC_TYPES : DAMAGE_TYPES).map(type => [type]));
+	const [, kind, immune, chosenFor] = CHOSEN_FOR.exec(text) || [];
+	if (chosenFor) {
+		const types = TYPES_OF_DRAGONS.find(([words]) => words.test(chosenFor))?.[1] || DAMAGE_TYPES;
+		return typeOptions(types.map(type => [type]), immune || lc(kind) === "immunity" ? "immune" : "resist");
+	}
 	const match = PICKS.map(form => form.exec(text)).find(Boolean);
 	const types = match && typesOf(match);
 	if (!types) return null;

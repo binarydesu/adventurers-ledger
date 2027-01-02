@@ -204,3 +204,11 @@ test("a class that has a feature of another class picks its Expertise too, and o
 	assert.deepEqual(poolsOf("2014", {change}), []);
 	assert.deepEqual(poolsOf("2024", {features: [{...ofWizard, source: "HB"}]}), [], "a feature of this class with the same name is another one");
 });
+
+test("a gaming set that the sentence before names is one that the player picks, in both rules", () => {
+	const entries = ["You gain a gaming set (playing cards). You have proficiency with this Gaming Set, and you can use it or one of the following items as a Spellcasting Focus: an orb or a candle."];
+	for (const ruleset of ["2014", "2024"]) {
+		const {choices} = runKeeper({ruleset, features: [{name: "Card Trick", entries}]});
+		assert.ok(choices.some(({id, count}) => id.includes("tool") && count === 1), ruleset);
+	}
+});

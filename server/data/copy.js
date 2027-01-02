@@ -469,6 +469,8 @@ export function expandVersions (parent, warnings) {
 				if (implCopy._variables) {
 					const vars = implCopy._variables;
 					tpl = walkStrings(tpl, s => s.replace(/\{\{([^}]+)\}\}/g, (m, name) => (vars[name] != null ? String(vars[name]) : m)));
+					// A list is no text to put in: the chromatic dragonborn have the field "resist" of their color in this place.
+					for (const [name, value] of Object.entries(vars)) if (Array.isArray(value)) implCopy[name] ??= value;
 					delete implCopy._variables;
 				}
 				for (const [k, v] of Object.entries(implCopy)) if (!UNSAFE_SEGMENTS.has(k)) tpl[k] = v;

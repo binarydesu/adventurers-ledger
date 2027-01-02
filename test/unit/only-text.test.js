@@ -23,7 +23,7 @@ test("a value that no reader applies is only text", () => {
 	for (const ruleset of RULESETS) {
 		assert.deepEqual(ofFeature("While you glow, your speed increases by 10 feet and you have resistance to fire damage.", {ruleset}), ["resist"]);
 		assert.deepEqual(ofFeature("The oak hums, which gives a bonus to your AC.", {ruleset}), ["ac"]);
-		assert.deepEqual(ofFeature("When your beast hits a creature, the beast deals an extra 1d6 damage.", {ruleset}), ["damage"]);
+		assert.deepEqual(ofFeature("When your ally hits a creature, the ally deals an extra 1d6 damage.", {ruleset}), ["damage"]);
 	}
 });
 
@@ -34,6 +34,7 @@ test("a value that the sheet has from the feature is not only text", () => {
 		"You gain proficiency in the Stealth skill.", "You can add your Wisdom modifier to your initiative rolls.",
 		"Until the end of the turn, you gain a +2 bonus to AC.", "While you glow, your speed increases by 10 feet.",
 		"When you hit a creature, the attack deals an extra 1d6 damage.", "You have advantage on your next attack roll.",
+		"When your beast hits a creature, the beast deals an extra 1d6 damage.",
 	];
 	for (const ruleset of RULESETS) for (const text of applied) assert.deepEqual(ofFeature(text, {ruleset}), [], text);
 });
@@ -160,4 +161,10 @@ test("a value that counts only in a Wild Shape form is on the sheet of the form"
 		assert.deepEqual(ofFeature(["While in a Wild Shape form, you gain the following benefits.", trait("You gain a +2 bonus to AC.")], {ruleset}), [], ruleset);
 		assert.deepEqual(ofFeature("While you are in a Wild Shape form and angry, you have advantage on your next attack roll.", {ruleset}), ["advantage"], ruleset);
 	}
+});
+
+test("a value of one option of a Mode is on the sheet", () => {
+	const armor = {type: "entries", name: "Oak Armor", entries: ["Choose one of the following models:",
+		{type: "entries", name: "Guard", entries: ["You gain a +1 bonus to AC."]}, {type: "entries", name: "Scout", entries: ["Your speed increases by 5 feet."]}]};
+	for (const ruleset of RULESETS) assert.deepEqual(onlyText({features: [armor], ruleset}), {}, ruleset);
 });

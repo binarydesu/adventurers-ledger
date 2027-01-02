@@ -106,6 +106,8 @@ const TOOL_CHOICE = new RegExp(`^${COUNT} (?:other |additional )?(?:(?:types?|se
 const LIMITS_THE_LIST = new RegExp(`^${COUNT} [^.]*\\b(?:out of|from|among)\\b|\\b(?:simple|martial)\\b.*\\bweapons?\\b`);
 /** What one name of a list gives as {kind, grant}, or null. */
 function readName (name) {
+	// "You gain a gaming set (playing cards). You have proficiency with this gaming set": the player picks the one that it is.
+	if (/^this (?:gaming set|musical instrument)$/.test(name)) return readName(`${name.replace("this", "one")} of your choice`);
 	if (isSkill(name)) return {kind: "skill", grant: {[name]: true}};
 	const [, category] = /^(?:all )?(simple|martial) weapons$/.exec(name) || [];
 	if (category) return {kind: "weapon", grant: {[category]: true}};
@@ -303,7 +305,9 @@ const STARTS = /\bas an? (?:[a-z]+ )?(?:action|reaction)\b|\b(?:bonus|magic) act
 /** "you can ignore the effects of exhaustion until you suffer level 6 exhaustion": no state starts here. */
 const TO_THE_LAST_LEVEL = /\buntil you suffer level \d exhaustion\b/g;
 const startsSomething = line => STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""));
-const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line));
+/** "you can use it or one of the following items as a Spellcasting Focus": the player picks nothing in the builder. */
+const AS_FOCUS = /\bone of the following items as a spellcasting focus\b/i;
+const isOption = line => [ASKS, LISTS_OPTIONS, OPENS_PARTS, PICKED_ONCE].some(form => form.test(line.replace(AS_FOCUS, "")));
 const READ = {
 	...READING.uses,
 	wording: line => asSentences(line).flatMap(one => one.split(SECOND)).map((part, i) => (i ? part.charAt(0).toUpperCase() + part.slice(1) : part)),

@@ -5,12 +5,15 @@ import {attackTrade, imbuedWeapon} from "../attack-boosts.js";
 import {tableValues} from "../class-dice.js";
 import {canGoOn, featureDuration} from "../durations.js";
 import {itemValues} from "../item-values.js";
-import {isMagicWeapon, isWeapon, itemLabel, itemTypeCode, propertyCodes} from "../items.js";
+import {isMagicWeapon, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes} from "../items.js";
 import {pickedMode} from "../modes.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
+import {merge} from "../state-sentence.js";
 import {readLasting} from "../text-states.js";
 import {isLostInForm} from "./rules.js";
+import {classKeyOf} from "../feature-weapons.js";
 import {pickedWeaponAbility} from "../weapon-ability.js";
+import {pickedWeaponBonus} from "../weapon-bonus.js";
 import {lc, slug} from "../../util.js";
 
 const ON = "on";
@@ -49,11 +52,31 @@ const kindOfWeapon = item => ({
 	isMelee: itemTypeCode(item) === "M", isMagic: isMagicWeapon(item), isTwoHanded: propertyCodes(item).includes("2H"),
 });
 
+/** The boosts of a feature for one weapon: {boosts, fits, label}, or null. Without a number to pick, there is one boost. */
+function bonusOfWeapon (feature, {classes, rules}) {
+	const {bonuses, attack, damage, isRanged, onlyWithout} = pickedWeaponBonus(feature) || {};
+	if (!bonuses) return null;
+	const classKey = classKeyOf({classKey: feature.classKey, feature});
+	const boosts = bonuses(classKey ? classes.levelOf(classKey) : rules.totalLevel).map(bonus => (
+		{isEnhancement: true, bonus, ...(attack ? {attack: () => bonus} : {}), ...(damage ? {damage: () => bonus} : {})}
+	));
+	const hasRange = item => itemTypeCode(item) === "R" || propertyCodes(item).includes("T");
+	return {boosts, fits: item => (!isRanged || hasRange(item)) && (!onlyWithout || !itemBonus(item, "bonusWeapon"))};
+}
+
+/** The options of a switch for a bonus: each weapon, and each number when the player pays for it. */
+function bonusOptions (inventory, {boosts, fits}) {
+	const weapons = weaponsOf(inventory).filter(({item}) => fits(item));
+	return boosts.flatMap(({bonus, ...boost}) => weaponOptions(weapons, boost).map(option => (
+		boosts.length > 1 ? {...option, value: `${option.value}-${bonus}`, label: `${option.label}, +${bonus}`} : option
+	)));
+}
+
 /**
  * The states of a feature that change some attacks only: a lower attack roll for more damage, and one better weapon.
  * `names` are the ones of all features.
  */
-function attackStates (feature, inventory, names) {
+function attackStates (feature, inventory, names, collectors) {
 	const state = {name: feature.name, values: {}, options: [], ends: null, rests: null, lasts: null};
 	const states = [];
 	const trade = attackTrade(feature);
@@ -69,7 +92,18 @@ function attackStates (feature, inventory, names) {
 		const options = weaponOptions(weaponsOf(inventory).filter(({item}) => fits(kindOfWeapon(item), names.map(lc))), {ability, canUse});
 		if (options.length) states.push({...state, options});
 	}
+	// A bond with a weapon can give the ability and a bonus. Then one pick would have to do both, so the bond comes first.
+	const bonus = states.some(({options}) => options.length) ? null : bonusOfWeapon(feature, collectors);
+	const options = bonus ? bonusOptions(inventory, bonus) : [];
+	if (options.length) states.push({...state, options});
 	return states;
+}
+
+/** "Immune to the damage type of your ancestry": with one of these types from the species, there is nothing to pick. */
+function withTypeOfSpecies (state, {values: lasting}) {
+	const isOfSpecies = ({values: {immune}}) => immune?.length === 1 && lasting.speciesDefenses.has(`resist:${immune[0]}`);
+	const own = state.options.filter(isOfSpecies);
+	return own.length === 1 ? {...state, values: merge({...state.values}, own[0].values), options: []} : state;
 }
 
 /**
@@ -86,7 +120,8 @@ function collectStates (collectors, inventory, always) {
 		const isClass = Boolean(feature.classKey);
 		const found = readLasting(feature, {names, isClass, isActive: Boolean(feature.isForATime), inner: ref => innerText(inOther, ref)});
 		always.push({name: feature.name, ...found.always});
-		for (const state of [...found.states, ...attackStates(feature, inventory, names)]) {
+		const states = found.states.map(state => withTypeOfSpecies(state, collectors));
+		for (const state of [...states, ...attackStates(feature, inventory, names, collectors)]) {
 			const name = plainName(state.name);
 			byName.set(name, [...(byName.get(name) || []), {feature, state}]);
 		}

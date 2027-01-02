@@ -83,6 +83,14 @@ test("_versions expand into variants", () => {
 	assert.equal(vers[0]._versionOf.name, "Dragonkin");
 });
 
+test("a list between the variables of a version is a field of the version", () => {
+	const color = (name, type) => ({_variables: {color: name, resist: [type]}});
+	const parent = {name: "Dragonkin", source: "S", resist: [{choose: {from: ["fire", "cold"]}}], entries: [], _versions: [
+		{_abstract: {name: "Dragonkin ({{color}})", source: "S"}, _implementations: [color("Red", "fire"), {...color("Blue", "cold"), resist: ["acid"]}]},
+	]};
+	assert.deepEqual(expandVersions(parent).map(v => [v.name, v.resist]), [["Dragonkin (Red)", ["fire"]], ["Dragonkin (Blue)", ["acid"]]]);
+});
+
 test("splitByTags handles nesting", () => {
 	assert.deepEqual(splitByTags("a {@b x {@i y}} c"), ["a ", "{@b x {@i y}}", " c"]);
 });

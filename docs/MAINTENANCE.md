@@ -316,6 +316,8 @@ The numbers are not exact in these points:
 
 `promises.js` finds the values in a sentence, and `test/helpers/rule-coverage.mjs` adds uses, actions and spells. A change of these two files changes the numbers without a change of the app. Then store the result again.
 
+Some values stay text on purpose, for example a value of another creature or one that only the DM can decide. `test/helpers/text-on-purpose.mjs` names each of them with its reason. The count does not call them missing, and the list shows the reason in `onPurpose`. There are few reasons, and the file explains them. Before you add an entry, read the text of the feature. If a reader can find the value, change the reader.
+
 ### List every rules text
 
 `scripts/rule-list.mjs` writes a list of all rules texts with what the app applies of each one. Use it to find what is open, and to see the effect of a change in seconds.
@@ -328,7 +330,7 @@ The script keeps the lines of the last run. An entry counts again only in these 
 
 - Its data changed, or the official books changed.
 - The code changed, and a reader of `test/helpers/text-readers.mjs` gives another result for one of its texts.
-- One of the files that say what counts changed: `promises.js`, `only-text.js`, `rule-coverage.mjs` or `rule-list.mjs`.
+- One of the files that say what counts changed: `promises.js`, `only-text.js`, `rule-coverage.mjs`, `text-on-purpose.mjs` or `rule-list.mjs`.
 
 | Run over the official books, 4 processor cores | Time |
 |---|---|

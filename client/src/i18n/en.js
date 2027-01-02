@@ -3884,6 +3884,8 @@ export default {
 	"comp.move.burrow": "Burrow",
 	"comp.full": "A character can have up to {max} companions.",
 	"comp.added": "Added: {name}",
+	"comp.fromFeatures": "What your features give to companions",
+	"comp.fromFeaturesHint": "The stat blocks below do not include this. Add it when your companion is one that the rules mean.",
 	"comp.none": "This character has no companions. Add one from the monster list above.",
 	"comp.ws.title": "Wild Shape",
 	"comp.ws.assumeBtn": "Assume a form...",

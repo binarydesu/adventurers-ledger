@@ -84,6 +84,18 @@ for (const ruleset of BOTH) {
 		assert.deepEqual(notesOf(["When you rest, roll on the table.", table], {ruleset}), []);
 	});
 
+	test(`${ruleset}: a note says when the player decides about the bonus`, () => {
+		const text = "You can add 1d4 to one ability check you make, and you can do so after seeing the d20 roll but before the effects of the roll are resolved.";
+		assert.deepEqual(short(text, {ruleset}), [["1d4", "check", "after seeing the d20 roll but before the effects of the roll are resolved"]]);
+	});
+
+	test(`${ruleset}: a sentence about the roll before it gives the advantage for this roll, also behind a pick of skills`, () => {
+		const text = "You have proficiency in two skills of your choice. Moreover, when you make an ability check using any skill in which you have proficiency, "
+			+ "you can give yourself advantage on the check before rolling the d20.";
+		const [note, ...others] = notesOf(text, {ruleset});
+		assert.deepEqual([note.kind, note.targets, others], ["advantage", ["check"], []]);
+	});
+
 	test(`${ruleset}: a value that the sheet has already gets no note`, () => {
 		assert.deepEqual(notesOf("You gain a +1 bonus to saving throws.", {ruleset}), []);
 		assert.deepEqual(notesOf("Your speed increases by 10 feet while you aren't wearing heavy armor.", {ruleset}), []);

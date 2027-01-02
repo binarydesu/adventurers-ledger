@@ -83,6 +83,8 @@ All editions have the features on this page. What only one edition has is in its
 - 2014 rules: the variant "Encumbrance" for a party.
 - Companions and Wild Shape with a monster browser. It has the filters of the 5etools bestiary, for example ranges for CR, armor class and hit points.
 - The armor class and the hit points of a companion follow its character when the stat block has a formula for them. The attack bonus, the damage and the save DC in its texts do too. For a creature of a spell, the card has the level of the spell and the variant.
+- The tab of the companions names what the features of the character give to a companion, with the numbers.
+- A feature that makes one weapon better is a switch with the list of the weapons. The attack of this weapon then has the bonus.
 - A star marks favorite forms and companions. One click assumes a favorite form.
 - The box "Actions" has a button "Use" for each healing potion. It rolls the dice, adds the hit points and takes one potion.
 - A private journal.

@@ -15,7 +15,11 @@ const BONUS_EQUALS = /\b(you gain a bonus to [^.]{3,120})\. The bonus equals (yo
 const LOOKS = "(?:,? as (?!long\\b|if\\b|though\\b)[^.]{3,120})?";
 const BONUS_GROWS = new RegExp(`\\b(you gain a \\+\\d bonus to (?:your )?(?:AC|Armor Class))${LOOKS}\\. `
 	+ "This bonus increases to (\\+\\d) when you reach ([a-z' -]{3,30}) level (\\d+)\\.", "gi");
-export const inOneSentence = text => text.replace(BONUS_EQUALS, "$1 equal to $2.").replace(BONUS_GROWS, "$1, or $2 at $3 level $4.");
+/** "You also gain resistance to all damage when you teleport using this trait. The resistance lasts until the start of your next turn." */
+const DEFENSE_LASTS = new RegExp("\\byou (?:also )?gain (resistance|immunity) to ([^.,]{3,60}?) when(?:ever)? you [^.,]{3,60}\\. "
+	+ "The \\1 lasts until ([^.,]{3,60})\\.", "gi");
+export const inOneSentence = text => text.replace(DEFENSE_LASTS, "you gain $1 to $2 until $3.")
+	.replace(BONUS_EQUALS, "$1 equal to $2.").replace(BONUS_GROWS, "$1, or $2 at $3 level $4.");
 
 const THE_TARGET = "(?:the|your) (?:[a-z]+ )?(?:target|creature|foe|enemy|quarry)";
 /** What counts only against the target of the state. The player switches the state off for another target. */

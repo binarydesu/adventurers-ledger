@@ -8,7 +8,7 @@ import {classFeatureId, subclassFeatureId} from "./data-index.js";
 import {isMagicWeapon} from "./items.js";
 import {PROMISES, promisesIn} from "./promises.js";
 import {isBookOf} from "./rules-version.js";
-import {entKey, lc} from "../util.js";
+import {entKey, lc, stripTags} from "../util.js";
 
 // ---------- The parts of the sheet that show a value ----------
 
@@ -26,7 +26,7 @@ const FACETS = {
 	speed: s => [s.speed, notesFor(s, "speed")],
 	initiative: s => [s.initiative, notesFor(s, "initiative")],
 	saves: s => [Object.values(s.saves).map(save => [save.prof, save.total]), notesFor(s, "save")],
-	skills: s => [Object.values(s.skills).map(skill => [skill.prof, skill.total]), notesFor(s, "skill"), notesFor(s, "check")],
+	skills: s => [Object.values(s.skills).map(skill => [skill.prof, skill.total]), notesFor(s, "skill"), notesFor(s, "check"), s.tools],
 	proficiencies: s => s.proficiencies,
 	resist: s => s.resist,
 	immune: s => [s.immune, s.conditionImmune],
@@ -50,10 +50,10 @@ const OPEN = "open";
 const OF_STATES = {
 	ac: ["ac", "acAtLeast", "armorClass", "cover"], speed: ["speed", "speedTimes", "speedAtMost", "climb", "swim", "fly", "burrow"],
 	initiative: ["initiative"], saves: ["save", "saves"],
-	skills: ["skills"], resist: ["resist"], immune: ["immune", "conditionImmune"], senses: ["sense"],
+	skills: ["skills", "skill", "check"], rolls: ["note"], resist: ["resist"], immune: ["immune", "conditionImmune"], senses: ["sense"],
 	attacks: ["reach", "strengthDamage", "damage", "attackBoost"], critical: ["criticalFrom"],
 };
-const inStates = (sheet, name) => (sheet.states || []).flatMap(({gives}) => gives.filter(({kind}) => OF_STATES[name]?.includes(kind)));
+const inStates = (sheet, name) => (sheet.states || []).flatMap(({gives}) => gives.filter(({kind}) => OF_STATES[name]?.includes(kind.split(".")[0])));
 
 function facetsOf ({sheet, choices, pools}, read) {
 	const facets = Object.entries(read).map(([name, valuesOf]) => [name, JSON.stringify([valuesOf(sheet), inStates(sheet, name)])]);
@@ -205,8 +205,16 @@ const ALSO_FROM_OTHERS = {
 		const isUsed = die => [`${die} die`, `${die} dice`, `${die} inspiration`].some(text => words.includes(text));
 		return classDice.some(die => lc(die.name) === lc(name)) || textOwner.dice.some(die => isUsed(die.name));
 	},
+	/** A later feature can give a longer reach in the same state. */
+	reach: ({states = []}, sentence) => {
+		const feet = Number(/(\d+) feet/.exec(sentence)?.[1]);
+		return states.some(({gives}) => gives.some(({kind, value}) => kind === "reach" && value >= feet));
+	},
 	critical: (sheet, sentence) => sheet.criticalFrom <= Number(/roll of (\d+)/i.exec(sentence)?.[1]),
 };
+
+const lettersOf = text => lc(stripTags(text)).replace(/[^a-z0-9]+/g, " ").trim();
+const isSameText = (a, b) => lettersOf(a) === lettersOf(b);
 
 /** The table of the class has the value, and the feature only explains it. */
 const isInClassTable = ({name, classKey}, idx) => lc(name) === "unarmored movement" && unarmoredMovement(idx.classes.get(classKey), 20) > 0;
@@ -228,6 +236,10 @@ export function createTextCheck (char, idx, more = {}) {
 	const inForm = probes.push({...char, abilities: {method: "manual", base: PROBE_SCORES}}) - 1;
 	const evaluateProbe = (i, data) => evaluate(probes[i], data, i === inForm ? {form: PLAIN_FORM} : {});
 	const resultOf = i => (results[i] ??= evaluateProbe(i, idx));
+	// Some features count only with one option of a Mode, such as the model of an armor.
+	const withMode = (id, value) => ({...char, state: {...char.state, modes: {[id]: value}}});
+	const ofModes = (resultOf(0).sheet.modes || []).flatMap(({id, options}) => options.map(({value}) => withMode(id, value)));
+	const order = [...Array(inForm).keys(), ...ofModes.map(probe => probes.push(probe) - 1), inForm];
 
 	/** The names of the facets that the feature changes, of one probe. */
 	const changesWithout = (variants, i) => variants.flatMap(({idx: less, facets}) => {
@@ -238,11 +250,14 @@ export function createTextCheck (char, idx, more = {}) {
 
 	/** {missing, opens}: the kinds that no probe shows, and whether the feature opens a Decision. `untilOpen` stops at the first one. */
 	function compare (feature, promises, variants, {untilOpen}) {
-		const isAlsoThere = ({kind, sentence}) => alsoFrom[kind]?.(resultOf(0).sheet, sentence, feature);
+		const isForCompanions = ({sentence}) => resultOf(0).sheet.companionNotes?.some(({entries}) => entries.some(line => isSameText(line, sentence)));
+		// In 2024, a weapon attack is no unarmed strike, so a critical hit of it needs the second probe with its weapons.
+		const sheetsFor = ({kind}) => (kind === "critical" ? [0, 1] : [0]).map(i => resultOf(i).sheet);
+		const isAlsoThere = promise => sheetsFor(promise).some(sheet => alsoFrom[promise.kind]?.(sheet, promise.sentence, feature)) || isForCompanions(promise);
 		let missing = [...new Set(promises.filter(p => !isAlsoThere(p)).map(p => p.kind))];
 		let opens = false;
-		const count = formValues(feature) ? probes.length : inForm;
-		for (let i = 0; i < count && missing.length && !(opens && untilOpen); i++) {
+		for (const i of formValues(feature) ? order : order.slice(0, -1)) {
+			if (!missing.length || (opens && untilOpen)) break;
 			const changes = new Set(changesWithout(variants, i));
 			opens ||= changes.has(OPEN);
 			missing = missing.filter(kind => !kinds[kind].facets.some(name => changes.has(name)));

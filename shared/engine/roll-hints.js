@@ -16,6 +16,10 @@ const WITH_IT = new RegExp(`^when(?:ever)? you make an? (.{5,120}?), you (?:can 
 /** "You make this attack with advantage" */
 const THIS_ATTACK = /\byou (?:can )?make (this|that|the) (?:attack|attack roll) with ((?:dis)?advantage)\b/i;
 
+/** "When you make an ability check using any skill in which you have proficiency, you can give yourself advantage on the check" */
+const SAME_ROLL = new RegExp(`^${THE_ROLL}(?= before\\b|$)`, "i");
+const ROLL_MADE = /\bwhen(?:ever)? you make (?:an?|any) ([^,]{5,120})/i;
+
 /** The words behind the rolls that say when they count. */
 export const WHEN = new RegExp(",? (?=(?:against|to|that|made|when|while|if|unless|related|involving|you|caused|imposed|from|of|on|in|provided|whenever|as"
 	+ "|within|using|with|until|before|during|by|for|this|directed)\\b)|, (?=which\\b)", "g");
@@ -81,6 +85,9 @@ export function rollHint (sentence) {
 	const first = clausesIn(line.slice(0, match.index));
 	const text = match[2].replace(NEXT, "");
 	const ends = [...text.matchAll(WHEN)].map(({index}) => index);
+	const made = SAME_ROLL.test(text) && ROLL_MADE.exec(line.slice(0, match.index))?.[1];
+	const before = made && rollsIn(made.replace(/ using any (?:skill|tool)\b.*$/, ""));
+	if (before) return noteOf({kind: match[1], rolls: before, conditions: ["", first]});
 	// The longest list of rolls counts: "Strength checks and saving throws with Strength".
 	for (const end of [text.length, ...ends]) {
 		const rolls = rollsIn(text.slice(0, end));

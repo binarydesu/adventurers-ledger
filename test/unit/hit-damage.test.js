@@ -95,12 +95,12 @@ for (const ruleset of BOTH) {
 			{name: "Oak Arts", entries: ["You have four Oak Might Dice, which are d8s."]},
 			{name: "Oak Strike", entries: [ONCE]},
 			{name: "Oak Push", entries: ["When you hit, you can expend one Oak Might Die and add it to the attack's damage roll."]},
-			{name: "Beast Bite", entries: ["The beast deals an extra 1d6 damage."]},
+			{name: "Call Help", entries: ["The ally deals an extra 1d6 damage."]},
 		];
 		const {char, idx} = keeperCase({features, ruleset});
 		const check = createTextCheck(char, idx);
 		const open = evaluate(char, idx).features.filter(feature => check.kindsOf(feature).includes("damage")).map(({name}) => name);
-		assert.deepEqual(open, ["Beast Bite"]);
+		assert.deepEqual(open, ["Call Help"]);
 	});
 }
 

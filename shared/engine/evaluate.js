@@ -32,6 +32,7 @@ import {buildSheet} from "./sheet/sheet.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
 import {addFeatureDice} from "./sheet/feature-dice.js";
+import {companionNotes} from "./companion-notes.js";
 import {addMomentNotes} from "./sheet/moment-notes.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
@@ -226,7 +227,9 @@ export function evaluate (char, idx, opts = {}) {
 	const ownerOf = () => textOwner(sheet, {features: features.all, increases: increases.all, classes: classes.keys.map(key => classes.of(key))});
 	const withText = [...withUses, ...featuresAtTable(features.all, classes)];
 	addFeatureDice(sheet, withText, ownerOf);
-	addMomentNotes(sheet, withText, effects);
+	addMomentNotes(sheet, withText, effects, states.onlyInState);
+	const forCompanions = companionNotes(withText);
+	if (forCompanions.length) sheet.companionNotes = forCompanions;
 	proficiencies.markKnown(decisions.choices);
 	levels.checkMulticlass(scores.current);
 	new Qualification(collectors, {background, sheet, scores}).check();

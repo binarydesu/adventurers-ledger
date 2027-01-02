@@ -356,6 +356,11 @@ export const FLAT_EFFECTS = [
 	{feature: "Aura of Protection", origin: "class", cls: "paladin", saveBonus: c => Math.max(1, c.mod.cha)},
 	// The text speaks of "the paladin" and its aura, so no reader takes it for the character.
 	{feature: "Aura of Hate", origin: "class", cls: "paladin", meleeWeaponDamage: c => Math.max(1, c.mod.cha)},
+	// The text says only "the special weapon of your Arcane Armor model".
+	{
+		feature: "Improved Armorer", origin: "class", cls: "artificer",
+		attackBoost: {on: {names: ["force demolisher", "thunder pulse", "lightning launcher"]}, attack: () => 1, damage: () => 1},
+	},
 	{feature: "Thaumaturge", origin: "class", cls: "cleric", ruleset: "2024", bonusCantrips: 1},
 	{feature: "Magician", origin: "class", cls: "druid", ruleset: "2024", bonusCantrips: 1},
 ];
