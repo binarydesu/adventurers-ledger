@@ -1,5 +1,6 @@
 // The speeds of a character: from the species, features, items and exhaustion.
 import {unarmoredMovement} from "../class-table.js";
+import {ARMOR_KINDS} from "../gear-rules.js";
 import {isArmor, isShield, itemLabel, itemTypeCode} from "../items.js";
 import {dataNumber} from "../numbers.js";
 import {labeled, named as part, shownParts, totalOf} from "../parts.js";
@@ -61,7 +62,10 @@ function walkingParts (facts, items) {
 	const isUnarmored = !equipped.some(item => isArmor(item) || isShield(item));
 
 	const parts = [form ? part(form.name, baseSpeed.walk) : labeled("base", Number(baseSpeed.walk) || DEFAULT_WALK)];
-	parts.push(...effects.filter(e => e.rule.speed && !(heavy && e.rule.noHeavyArmor)).map(({rule, named: {name}}) => part(name, rule.speed)));
+	const worn = equipped.filter(isArmor).map(item => ARMOR_KINDS[itemTypeCode(item)]);
+	const counts = ({noHeavyArmor, notIn, noShield}) => !(heavy && noHeavyArmor) && !worn.some(kind => notIn?.includes(kind))
+		&& !(noShield && equipped.some(isShield));
+	parts.push(...effects.filter(({rule}) => rule.speed && counts(rule)).map(({rule, named: {name}}) => part(name, rule.speed)));
 	if (isUnarmored) parts.push(...classes.map(({cls, level}) => part("Unarmored Movement", unarmoredMovement(cls, level))));
 	parts.push(...items.plus("*"), ...items.plus("walk"));
 	for (const {rule, named: {name}} of effects) raiseTo(parts, name, rule.walkAtLeast || 0);

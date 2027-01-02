@@ -51,7 +51,6 @@ test("a condition, a time, a choice or another form gives nothing", () => {
 		"You have a fly speed of 60 feet. You can't use this flying speed while wearing heavy armor.",
 		"While in dim light, you have darkvision with a range of 60 feet.",
 		"You have darkvision with a range of 60 feet when it is dark.",
-		"Your speed increases by 10 feet while you aren't wearing heavy armor.",
 		"As an action, your speed increases by 10 feet.",
 		"The target's speed increases by 10 feet.",
 		"You have a flying speed equal to three times your walking speed.",
@@ -118,9 +117,25 @@ test("darkvision: the larger range wins, and a wider range counts once", () => {
 test("the walking speed, and speeds of their own", () => {
 	assert.deepEqual(after("Your walking speed increases by 10 feet."), {walk: 40});
 	assert.deepEqual(after("Your walking speed increases by 5, and you gain a climbing speed and a swimming speed equal to your walking speed."), {walk: 35, climb: 35, swim: 35});
-	assert.deepEqual(after("Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."), {climb: 30, swim: 30});
+	assert.deepEqual(after("Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed."), {climb: 40, swim: 40, walk: 40});
 	assert.deepEqual(after("You gain a swimming speed of 40 feet, and you can breathe underwater."), {swim: 40});
 	assert.deepEqual(after("In addition, you gain a magical flying speed of 60 feet."), {fly: 60});
+});
+
+test("a bonus that counts only without some armor or a shield", () => {
+	const armor = {name: "Shell", type: "HA", armor: true, ac: 16};
+	const leather = {name: "Hide", type: "LA", armor: true, ac: 11};
+	const shield = {name: "Lid", type: "S", ac: 2};
+	for (const ruleset of ["2014", "2024"]) {
+		const withText = (text, ...items) => sheet({features: [text], items, ruleset});
+		const speeds = text => [[], [leather], [armor], [shield]].map(items => withText(text, ...items).speed.walk);
+		assert.deepEqual(speeds("Your speed increases by 10 feet while you aren't wearing heavy armor."), [40, 40, 30, 40]);
+		assert.deepEqual(speeds("While you are not wearing armor or wielding a shield, your walking speed increases by 10 feet."), [40, 30, 30, 30]);
+		const plain = [[], [leather], [armor], [shield]].map(items => withText("You like moss.", ...items).ac.value);
+		const more = text => [[], [leather], [armor], [shield]].map((items, i) => withText(text, ...items).ac.value - plain[i]);
+		assert.deepEqual(more("While you aren't wearing heavy armor, you gain a +1 bonus to your AC."), [1, 1, 0, 1]);
+		assert.deepEqual(more("You gain a +1 bonus to AC while you are unarmored."), [1, 0, 0, 1]);
+	}
 });
 
 test("a speed that the character has already: the higher one counts, also with an item", () => {

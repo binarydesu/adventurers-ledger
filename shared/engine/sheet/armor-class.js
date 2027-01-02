@@ -75,7 +75,8 @@ function hasTwoWeapons (equipped) {
 function effectCheck ({inventory}, armor) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const kind = armor && ARMOR_KINDS[itemTypeCode(armor.item)];
-	return ({noArmor, noHeavy, requiresArmor, requiresWeapon}, inArmor) => {
+	return ({noArmor, noHeavy, notIn, noShield, requiresArmor, requiresWeapon}, inArmor) => {
+		if (notIn?.includes(kind) || (noShield && equipped.some(({item}) => isShield(item)))) return false;
 		if ((noArmor && (armor || inArmor)) || (noHeavy && kind === "heavy")) return false;
 		if (requiresArmor && (!inArmor || (requiresArmor !== true && requiresArmor !== kind))) return false;
 		if (requiresWeapon === "two") return hasTwoWeapons(equipped);

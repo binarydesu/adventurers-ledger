@@ -83,6 +83,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `hit-damage.js` reads the extra damage of a hit, such as "an extra 1d8 radiant damage", and the dice with a name of their
   own, such as "Superiority Die". The player knows when the damage counts, so it changes no attack. `sheet.hitDamage` has it
   for the rows below the attacks. Damage that a companion or another creature deals is not in it.
+- `moment-bonuses.js` reads the bonuses that count only for a moment or under a condition, such as "+2 to AC until the end of
+  your turn". They change no number. `sheet/moment-notes.js` writes them into `sheet.rollNotes`, and leaves out each value
+  that the sheet already has from the same feature.
 - `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives in its text. A choice in
   the text, such as "one skill of your choice", becomes a Choice of the builder. `Grants` counts them after all fields.
 - A subclass feature can name other features, and these can name more. `collect/subclass-features.js` follows the

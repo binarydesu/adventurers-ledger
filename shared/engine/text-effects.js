@@ -176,8 +176,36 @@ const FORMS = [
 	...CRITICAL_FORMS,
 ];
 
+/** "while you aren't wearing heavy armor", "when you are not wearing armor or wielding a shield", "while not wearing any armor" */
+const UNWORN = "(?:while|when|if|as long as) (?:(?:you(?: are|['’]re)? ?(?:not|n['’]t) |not )wearing (any |heavy |medium or heavy )?armou?r"
+	+ "|(?:you(?: are|['’]re) )?(?:wearing no armou?r|unarmou?red))"
+	+ "( or (?:(?:wielding|using|carrying|holding) )?a shield)?";
+/** Such words behind the condition are about something else. */
+const TERRAIN = "(?:,? and (?:moving through )?(?:nonmagical )?difficult terrain [^.]*)?";
+const UNWORN_FORMS = [
+	[form(UNWORN, ", (you (?:gain|have) an? .+|your .+)"), ([kind, shield, value]) => ({kind, shield, value})],
+	[form("(you (?:gain|have) an? .+?|your .+?),? ", UNWORN, TERRAIN), ([value, kind, shield]) => ({kind, shield, value})],
+];
+const WALK = form("your (?:walking )?speed (?:increases|is increased) by (\\d+) feet");
+
+/** A bonus to the armor class or the speed that counts only without some armor: `notIn` has its kinds. */
+function unwornRule (sentence) {
+	for (const [expr, read] of UNWORN_FORMS) {
+		const match = expr.exec(sentence);
+		if (!match) continue;
+		const {kind, shield, value} = read(match.slice(1));
+		const [, feet] = WALK.exec(value) || [];
+		const rule = feet ? {speed: Number(feet)} : effectOf(value);
+		if (!rule?.ac && !rule?.speed) return null;
+		const kinds = lc(kind || "").match(/medium|heavy/g) || ["light", "medium", "heavy"];
+		return {...rule, notIn: kinds, ...(shield ? {noShield: true} : {})};
+	}
+	return null;
+}
+
 /**
- * The rule that a sentence gives, or null. The sentence has no point at its end. `requiresArmor` is true, or the only kind
+ * The rule that a sentence gives, or null. The sentence has no point at its end. `notIn` are the kinds of armor in which
+ * the bonus does not count, and `noShield` says the same of a shield. `requiresArmor` is true, or the only kind
  * of armor that counts. `requiresWeapon` is "two" for a melee weapon in each hand, or the name of a weapon. `saves` are
  * the abilities of the saving throws, and without it all of them count. `checks` does the same for ability checks.
  */
@@ -187,5 +215,5 @@ export function effectOf (sentence) {
 		if (match) return read(match.slice(1).map(group => group && lc(group)));
 	}
 	const boost = weaponAbility(sentence);
-	return boost ? {attackBoost: boost} : criticalRangeOf(sentence);
+	return boost ? {attackBoost: boost} : criticalRangeOf(sentence) || unwornRule(sentence);
 }

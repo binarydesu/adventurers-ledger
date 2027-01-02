@@ -12,18 +12,29 @@ import {entKey, lc} from "../util.js";
 
 // ---------- The parts of the sheet that show a value ----------
 
+/**
+ * The notes with a number or a speed for such a target. A note that does not know when it counts is no value: most of them
+ * are lasting values that no reader knows.
+ */
+const notesFor = (sheet, target) => (sheet.rollNotes || []).filter(({kind, targets, isOpen}) => (
+	["bonus", "add", "gets", "doubled"].includes(kind) && !isOpen && targets.some(one => one.split(".")[0] === target)
+));
+
 const FACETS = {
-	ac: s => s.ac.candidates.map(c => c.value),
+	ac: s => [s.ac.candidates.map(c => c.value), notesFor(s, "ac")],
 	hp: s => s.hp.max,
-	speed: s => s.speed,
-	initiative: s => s.initiative,
-	saves: s => Object.values(s.saves).map(save => [save.prof, save.total]),
-	skills: s => Object.values(s.skills).map(skill => [skill.prof, skill.total]),
+	speed: s => [s.speed, notesFor(s, "speed")],
+	initiative: s => [s.initiative, notesFor(s, "initiative")],
+	saves: s => [Object.values(s.saves).map(save => [save.prof, save.total]), notesFor(s, "save")],
+	skills: s => [Object.values(s.skills).map(skill => [skill.prof, skill.total]), notesFor(s, "skill"), notesFor(s, "check")],
 	proficiencies: s => s.proficiencies,
 	resist: s => s.resist,
 	immune: s => [s.immune, s.conditionImmune],
 	senses: s => s.senses,
-	attacks: s => s.attacks.map(a => [a.name, a.toHit, a.damage, a.versatile, a.thrownDamage, a.duelingApplies, a.reach, a.range, a.extra, a.offhand, a.when]),
+	attacks: s => [
+		s.attacks.map(a => [a.name, a.toHit, a.damage, a.versatile, a.thrownDamage, a.duelingApplies, a.reach, a.range, a.extra, a.offhand, a.when]),
+		notesFor(s, "attack"), notesFor(s, "reach"),
+	],
 	spellcasting: s => s.spellcasting.classes.map(c => [c.dc, c.attack]),
 	classDice: s => [s.classDice, s.hitDamage, (s.states || []).flatMap(({changes}) => changes.filter(({target}) => target === "damage"))],
 	critical: s => s.criticalFrom,

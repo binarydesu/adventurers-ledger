@@ -179,6 +179,18 @@ const DIE_BECOMES = new RegExp(`\\byour ${DIE_NAME} (?:dice|die) (?:turn into|be
 /** "The die becomes a d8 at level 10, a d10 at level 15" */
 const DIE_GROWS = new RegExp(`\\ba d(\\d{1,2}) at (?:level )?(\\d{1,2})(?:${ORDINAL} level)?`, "g");
 
+/** "It is represented by your Psionic Energy Dice": a table below says how large they are. */
+const DIE_IN_TABLE = new RegExp(`\\brepresented by your ${DIE_NAME} dice\\b`);
+/** The faces in a table with the columns "Fighter Level" and "Die Size" at a level, or null. */
+function facesInTable (entries, level) {
+	const table = entries.find(entry => entry?.type === "table" && Array.isArray(entry.colLabels) && Array.isArray(entry.rows));
+	const labels = (table?.colLabels || []).map(label => lc(stripTags(String(label))));
+	const [levels, sizes] = [labels.findIndex(label => /\blevel$/.test(label)), labels.indexOf("die size")];
+	if (levels < 0 || sizes < 0) return null;
+	const row = table.rows.filter(cells => Array.isArray(cells) && parseInt(cells[levels], 10) <= level).at(-1);
+	return /^\d?d(\d{1,2})$/.exec(lc(stripTags(String(row?.[sizes]))))?.[1] || null;
+}
+
 /** "Superiority Dice" and "Sneak Attack" as the sheet writes a name. */
 const withCapitals = words => words.replace(/\b[a-z]/g, letter => letter.toUpperCase());
 
@@ -191,10 +203,13 @@ export function namedDice (named, aboutOf) {
 		const level = levelFor(aboutOf(feature), false);
 		const own = lines.map(line => DIE_IS.exec(line)).find(Boolean);
 		if (own) add(own[1], own[2]);
-		for (const [, name, faces] of lines.map(line => DIE_BECOMES.exec(line)).filter(Boolean)) add(name, faces);
+		const [, ofTable] = lines.map(line => DIE_IN_TABLE.exec(line)).find(Boolean) || [];
+		const faces = ofTable ? facesInTable(entries, level) : null;
+		if (faces) add(ofTable, faces);
+		for (const [, name, grown] of lines.map(line => DIE_BECOMES.exec(line)).filter(Boolean)) add(name, grown);
 		if (!own) continue;
 		for (const line of lines.filter(text => text.startsWith("the die becomes "))) {
-			for (const [, faces, from] of line.matchAll(DIE_GROWS)) if (Number(from) <= level) add(own[1], faces);
+			for (const [, grown, from] of line.matchAll(DIE_GROWS)) if (Number(from) <= level) add(own[1], grown);
 		}
 	}
 	return [...size].map(([name, faces]) => ({id: `die:${slug(name)}`, name: `${withCapitals(name)} Die`, value: `1d${faces}`}));

@@ -17,25 +17,25 @@ const WITH_IT = new RegExp(`^when(?:ever)? you make an? (.{5,120}?), you (?:can 
 const THIS_ATTACK = /\byou (?:can )?make (this|that|the) (?:attack|attack roll) with ((?:dis)?advantage)\b/i;
 
 /** The words behind the rolls that say when they count. */
-const WHEN = new RegExp(",? (?=(?:against|to|that|made|when|while|if|unless|related|involving|you|caused|imposed|from|of|on|in|provided|whenever|as"
+export const WHEN = new RegExp(",? (?=(?:against|to|that|made|when|while|if|unless|related|involving|you|caused|imposed|from|of|on|in|provided|whenever|as"
 	+ "|within|using|with|until|before|during|by|for|this|directed)\\b)|, (?=which\\b)", "g");
 /** The words in front of the sentence that say when it counts. */
 const WHEN_FIRST = /^(?:if|when|whenever|while|once|for|during|until|as long as|on a|after|on your next turn|against|within)\b/i;
 /** Words at the start of a sentence that say nothing about the roll. */
 const OPENING = /^(?:in addition|additionally|also|finally|furthermore), /i;
 /** Behind such words, the sentence is about something else. */
-const NEXT = /,? as do \b.*$|, your\b.*$|,? (?:and|but),? (?:(?:you|they|it|the|each|any|attack rolls|creatures?|its|your|if|when)\b.*|(?:have|gain|are|can|take)\b.*)$|;.*$/i;
+export const NEXT = new RegExp(",? as do \\b.*$|, your\\b.*$|,? (?:and|but),? (?:(?:you|they|it|the|each|any|attack rolls|creatures?|its|your|if|when)\\b.*"
+	+ "|(?:have|gain|are|can|take)\\b.*)$|;.*$", "i");
 const ATTACK_OF = /^(melee|ranged|weapon|melee weapon|ranged weapon|strength-based) attack rolls?$/;
 const NEXT_ROLL = /^(?:the|your)(?: (?:first|next))? (.{5,60})$/;
 
-const inWords = text => (text ? text.charAt(0).toLowerCase() + text.slice(1).trim() : "");
+export const inWords = text => (text ? text.trim().charAt(0).toLowerCase() + text.trim().slice(1) : "");
 
 /** The clauses of the start of a sentence that say when it counts: the first one, and the one right before the "you have". */
-function clausesIn (start) {
+export function clausesIn (start) {
 	const clauses = start.replace(OPENING, "").split(",").map(clause => clause.trim().replace(/^(?:and|but|then) /i, "")).filter(Boolean);
 	return [...new Set([clauses[0], clauses.at(-1)])].filter(clause => clause && WHEN_FIRST.test(clause)).map(inWords).join(", ");
 }
-
 
 const SKILL = `(?:${Object.keys(SKILLS).join("|")})`;
 /** "Athletics and Acrobatics checks" */
@@ -47,7 +47,7 @@ function targetsIn (words) {
 }
 
 /** {targets, kindOf} of the rolls in the words, or null. `kindOf` has the kind of attack or "the next one". */
-function rollsIn (words) {
+export function rollsIn (words) {
 	const list = lc(words).replace(/\bsaves?\b/g, "saving throws").replace(/\battacks\b/g, "attack rolls")
 		.replace(/^((?:your|the) (?:next|first) .{0,20}attack)$/, "$1 roll");
 	const attack = ATTACK_OF.exec(list);

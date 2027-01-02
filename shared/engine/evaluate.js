@@ -32,6 +32,7 @@ import {buildSheet} from "./sheet/sheet.js";
 import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
 import {addFeatureDice} from "./sheet/feature-dice.js";
+import {addMomentNotes} from "./sheet/moment-notes.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
 import {exhaustionLoss} from "./rule-differences.js";
@@ -222,7 +223,9 @@ export function evaluate (char, idx, opts = {}) {
 	const tempHp = form ? null : formTempHp(collectors, inventory);
 	if (tempHp) sheet.formTempHp = tempHp;
 	const ownerOf = () => textOwner(sheet, {features: features.all, increases: increases.all, classes: classes.keys.map(key => classes.of(key))});
-	addFeatureDice(sheet, [...withUses, ...featuresAtTable(features.all, classes)], ownerOf);
+	const withText = [...withUses, ...featuresAtTable(features.all, classes)];
+	addFeatureDice(sheet, withText, ownerOf);
+	addMomentNotes(sheet, withText, effects);
 	proficiencies.markKnown(decisions.choices);
 	levels.checkMulticlass(scores.current);
 	new Qualification(collectors, {background, sheet, scores}).check();

@@ -7,8 +7,8 @@ import {keeperCase} from "../helpers/keeper.mjs";
 const RULESETS = ["2014", "2024"];
 const FEATURES = [
 	{name: "Applied", entries: ["Your speed increases by 10 feet."]},
-	{name: "Half", entries: ["You gain a +2 bonus to initiative. Until the end of the turn, you gain a +2 bonus to AC."]},
-	{name: "Words", entries: ["Until the end of the turn, you gain a +2 bonus to AC."]},
+	{name: "Half", entries: ["You gain a +2 bonus to initiative. The oak hums, which gives a bonus to your AC."]},
+	{name: "Words", entries: ["The oak hums, which gives a bonus to your AC."]},
 	{name: "Story", entries: ["You remember the names of all birds."]},
 ];
 

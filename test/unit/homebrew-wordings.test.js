@@ -81,11 +81,11 @@ both("a brew that the player learns is no lasting value", ruleset => {
 	assert.deepEqual([learned.defenseSources.vulnerable, learned.defenseSources.resist], [{}, {}]);
 });
 
-both("a bonus for a time or for each of something is no note", ruleset => {
+both("a bonus of an effect that the player starts is no note, and one for each of something has its words", ruleset => {
 	const notesOf = (...entries) => (sheetOf(ruleset, {features: [{name: "Focus", entries}]}).rollNotes || []).filter(note => note.kind === "bonus");
 	assert.equal(notesOf("You gain a +2 bonus to saving throws against spells.").length, 1);
 	assert.deepEqual(notesOf("Each time you cast a cantrip on a friend, you gain a +1 bonus to ability checks to a maximum of +3."), []);
-	assert.deepEqual(notesOf("For each broken curse, you gain a +1 bonus to any attack roll you make."), []);
+	assert.deepEqual(notesOf("For each broken curse, you gain a +1 bonus to any attack roll you make.").map(note => note.condition), ["for each broken curse"]);
 	assert.deepEqual(notesOf("You can use a bonus action to focus. When you do, you gain the following benefits for the next minute:", list("You gain a +1 bonus to saving throws against spells.")), []);
 	assert.deepEqual(notesOf("You mark one creature, gaining the following effects:", list("You gain a +2 bonus to attack rolls against the target."), "This effect lasts up to 8 hours."), []);
 	const form = "As a bonus action, you can expend one use of your Wild Shape feature to become a tree, gaining the option's benefits:";
@@ -186,7 +186,7 @@ both("advantage that counts only while something is so is a note", ruleset => {
 	const notesOf = text => (sheet(text).rollNotes || []).map(({kind, condition}) => [kind, condition]);
 	assert.deepEqual(notesOf("You have advantage on Dexterity ({@skill Stealth}) checks while you are in dim light."), [["advantage", "while you are in dim light"]]);
 	assert.deepEqual(notesOf("You have disadvantage on attack rolls as long as you stand in sunlight."), [["disadvantage", "as long as you stand in sunlight"]]);
-	assert.deepEqual(notesOf("While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws."), [["advantage", "while you glow"]]);
+	assert.deepEqual(notesOf("While you glow, your speed increases by 10 feet, and you have advantage on Dexterity saving throws."), [["advantage", "while you glow"], ["bonus", "while you glow"]]);
 	assert.deepEqual(notesOf("For 1 minute, you have advantage on attack rolls while you are in dim light."), [["advantage", "while you are in dim light, for 1 minute"]]);
 	const bag = {name: "Bag", entries: ["You gain a +1 bonus to Dexterity ({@skill Sleight of Hand}) checks made while wearing this bag."]};
 	assert.equal(sheetOf(ruleset, {items: [bag]}).rollNotes, undefined, "a number that counts is no note too");
