@@ -13,6 +13,10 @@ const FORMS = [
 	"^(?:while [^,]{3,60}, |at \\d+(?:st|nd|rd|th) level, )?(?:in addition, )?"
 		+ `you (?:also )?gain ${COUNT} (?:additional|extra) uses? of (?:your |the )?${NAMES}${END}`,
 	`^(?:while [^,]{3,60}, )?(?:in addition, )?you can (?:also )?use (?:each of )?your ${NAMES} ${COUNT} (?:additional|extra|more) times?${END}`,
+	// "You gain one use of the Channel Divinity feature from the Cleric class": for a character that has the feature already
+	`^you gain ${COUNT} use of the (?<names>[a-z' ]{3,40}) feature from the [a-z]+ class\\b.*$`,
+	// "You gain a craft slot and a craft of your choice from the list."
+	`^you gain ${COUNT} (?<names>(?!spell\\b)[a-z]{3,20} slot)s?\\b.*$`,
 ].map(form => new RegExp(form, "i"));
 /** "This feature" and "it" are the feature itself, and uses/rules.js reads its own number. */
 const ITSELF = /^(?:this|the|it)\b/;
@@ -41,7 +45,7 @@ export function withMoreUses (counters, texts) {
 	const more = texts.flatMap(({entries}) => moreUsesIn(entries));
 	if (!more.length) return counters;
 	return counters.map(counter => {
-		const own = more.filter(({name}) => name === lc(counter.name));
+		const own = more.filter(({name}) => [name, `${name}s`].includes(lc(counter.name)));
 		if (!own.length || counter.unlimited || ["item", "custom"].includes(counter.origin?.type)) return counter;
 		const isSooner = counter.recharge === "long" && own.some(one => one.isBackSooner);
 		return {...counter, max: own.reduce((sum, {count}) => sum + count, counter.max), ...(isSooner ? {recharge: "short1"} : {})};

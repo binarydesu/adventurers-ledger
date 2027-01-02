@@ -32,13 +32,27 @@ function ownLines (entries) {
 /** "Choose Strength or Dexterity. Your Intelligence and the chosen ability score increase by 2, to a maximum of 23." */
 const AND_CHOSEN = new RegExp(`^your (${ABILITY_NAMES}) and the chosen ability scores? increase by (\\w+), to a maximum of (\\d+)\\.$`, "i");
 const CHOOSE_ABILITY = new RegExp(`^choose ((?:${ABILITY_NAMES})(?:(?:, | or |, or )(?:${ABILITY_NAMES}))+)\\.$`, "i");
-/** The increase with one score of the player's choice, in the form of the field `ability` of the data, or null. */
+/** "Pick four Ability Scores. Increase each chosen Ability Score by 2, to a maximum of 25.", "Choose one ability score. You lose 2 points in that ability" */
+const CHOOSE_ANY = /^(?:choose|pick) (one|two|three|four|five) ability scores?(?: of your choice)?\.$/i;
+const EACH_CHOSEN = /^increase (?:the|each) chosen ability scores? by (\w+), to a maximum of (\d+)\.$/i;
+const CHOSEN_LOSES = /^you lose (\w+) points? in (?:that|the chosen) ability\b/i;
+/** The change of scores that the player picks from all six. */
+function anyChosen (lines) {
+	const at = lines.findIndex(line => CHOOSE_ANY.test(line));
+	const count = numberOf(CHOOSE_ANY.exec(lines[at])?.[1]);
+	const [, more, max] = EACH_CHOSEN.exec(lines[at + 1] || "") || [];
+	const [, less] = CHOSEN_LOSES.exec(lines[at + 1] || "") || [];
+	if (!count || (!more && !less)) return null;
+	return [{...(max ? {max: Number(max)} : {}), choose: {from: [...ABILITIES], count, amount: more ? numberOf(more) : -numberOf(less)}}];
+}
+
+/** The increase with scores of the player's choice, in the form of the field `ability` of the data, or null. */
 export function chosenIncrease ({ability, entries}) {
 	if (ability || !Array.isArray(entries)) return null;
 	const lines = ownLines(entries).flatMap(sentences);
 	const at = lines.findIndex(line => AND_CHOSEN.test(line));
 	const [, names] = CHOOSE_ABILITY.exec(lines[at - 1] || "") || [];
-	if (!names) return null;
+	if (!names) return anyChosen(lines);
 	const [, fixed, number, max] = AND_CHOSEN.exec(lines[at]);
 	const amount = numberOf(number);
 	return [{[abilityOf(fixed)]: amount, max: Number(max), choose: {from: names.match(new RegExp(ABILITY_NAMES, "gi")).map(abilityOf), amount}}];

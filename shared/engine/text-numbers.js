@@ -299,6 +299,14 @@ function numbersIn (words, about) {
 	return out;
 }
 
+const FIXED_DC = /\b(?:save )?dc(?: (?:of|is|equals?))? (\d{1,2})(?! ?(?:\+|plus\b|-))\b/i;
+/** The DC of a saving throw that a sentence gives this character, as "14", or null. */
+export function dcIn (text, about) {
+	const words = stripTags(text);
+	const [found] = numbersIn(words, about).filter(({kind}) => kind === "dc");
+	return found?.text || FIXED_DC.exec(words)?.[1] || null;
+}
+
 /** The amount at the start of a text in small letters, such as "your wisdom modifier": "2d6 + 5" or "+3", or null. */
 export function amountIn (text, about) {
 	const found = readSum(text, 0, about);
@@ -348,6 +356,12 @@ function entryValue ({type, attributes}, about) {
 	return (type === "abilityDc" ? 8 : 0) + owner.pb + Math.max(...mods);
 }
 
+/** The first save DC that the entries have as a field of its own, as "14", or null. */
+export function ownDc (entries, about) {
+	const [value] = entriesOfType(entries, "abilityDc").map(entry => entryValue(entry, about)).filter(Number.isFinite);
+	return value ? String(value) : null;
+}
+
 const NO_TEXT = new Set(["type", "style", "name", "source", "href", "path", "by", "from", "roll", "colStyles"]);
 
 /**
@@ -368,7 +382,7 @@ export function withNumbers (entries, about, depth = 0) {
 /** What `withNumbers` needs for a feature or for a row of the actions of a sheet. */
 export const aboutFeature = ({origin}, sheet) => ({
 	owner: sheet.textOwner,
-	classKey: origin?.classKey || null,
+	classKey: origin?.classKey || origin?.from?.classKey || null,
 	feat: origin?.type === "feat" ? lc(origin.name) : null,
 });
 

@@ -5,8 +5,10 @@ import {lc, stripTags} from "../util.js";
 
 const CODES = {
 	__proto__: null, acid: "A", cold: "C", fire: "F", force: "O", lightning: "L", necrotic: "N", poison: "I", psychic: "Y", radiant: "R", thunder: "T",
+	bludgeoning: "B", piercing: "P", slashing: "S",
 };
-const OTHER_TYPE = new RegExp(`^(.*)\\bdeals? (${Object.keys(CODES).join("|")}) damage,? (?:instead of|rather than) (?:bludgeoning|piercing|slashing)\\b`, "i");
+const OTHER_TYPE = new RegExp(`^(.*)\\bdeals? (${Object.keys(CODES).join("|")}) damage,? `
+	+ "(?:instead of|rather than) (?:bludgeoning|piercing|slashing|its normal damage)\\b", "i");
 /** Words before the type that say that it counts only for a time or after a choice. */
 const ONLY_THEN = /\b(?:while|when|whenever|if|can|as an?|once|until|choose|on a hit)\b/i;
 const typesIn = sentenceReader(line => {

@@ -7,7 +7,7 @@ import {AT_LEVEL, REST, complete} from "./phrases.js";
 
 const DICE = "(?:d\\d+s?|dice)";
 const NUMBER_WORD = "one|two|three|four|five|six|seven|eight|nine|ten|\\d+";
-const OF_POOL = "(?: that you (?:can )?(?:spend|expend|use) to [^.]{1,80}| to fuel [^.]{1,80}|, (?:and they|which) [^.]{1,120})?";
+const OF_POOL = "(?: that you (?:can )?(?:spend|expend|use) (?:to|on|instead of) [^.]{1,80}| to fuel [^.]{1,80}|, (?:and they|which) [^.]{1,120})?";
 const SPENT_DICE = "(?:of )?(?:your |the )?(?:expended|spent) (?:([a-z' ]{3,30}) )?dice";
 /** One group: the name of the points or the dice of a feature. Hit Dice and spell slots belong to something else. */
 const NAME = "((?!(?:expended|spent)\\b|[a-z' ]*\\bhit\\b|temporary\\b|additional\\b|extra\\b|more\\b)[a-z' ]{3,25} (?:dice|points|charges))";
@@ -21,6 +21,8 @@ const amountText = text => {
 };
 const STEP = /(\d+) \((\d+) dice\)/g;
 
+const onlyRest = ([, rest]) => ({rest});
+
 /** [sentence, match => {times, rest, label, steps, oneMoreAt}]. `label` is the name of the dice. */
 export const POOL_RULES = complete([
 	[`you have a pool of ([a-z]+|\\d+) ${DICE}${OF_POOL}`, ([, count]) => numberText(count)],
@@ -29,6 +31,17 @@ export const POOL_RULES = complete([
 		`(?:the number of dice in (?:the|this|your) pool|this pool has a number of ${DICE}) (?:equals|equal to|is equal to) ${AMOUNT}`,
 		([, amount]) => amountText(amount),
 	],
+	// The Sneak Attack column has one die for each two levels of the rogue.
+	[
+		"the number of (?:damage )?dice in the pool equals the number of (?:damage )?dice (?:as )?shown in the sneak attack column of the rogue features table",
+		() => amountText("half your rogue level (rounded up)"),
+	],
+	// "You can't have more oak dice than the number of damage dice in the column for your level": the number above is this one.
+	[
+		"you can't have more [a-z' ]{3,25} dice than the number of (?:damage )?dice shown in the sneak attack column for your level(?:, unless [^.]{1,80})?",
+		() => ({}),
+	],
+	[`you have (?:an amount|a number) of motes equal to ${AMOUNT}`, ([, amount]) => amountText(amount)],
 	[
 		`you have (?:a pool of [a-z ]{3,40} represented by )?a number of (?:these )?${DICE} equal to ${AMOUNT}${OF_POOL}`,
 		([, amount]) => amountText(amount),
@@ -47,6 +60,14 @@ export const POOL_RULES = complete([
 	[
 		`(?:[^.;]{1,200},? and )?you regain (?:(?:all|any) (?:of )?)?(?:your |the )?(?:expended |spent )?(?:${NAME}|points|charges) when you finish ${REST}`,
 		([, label, rest]) => ({rest, label}),
+	],
+	// "You have nine lives, which can be expended in the following ways: ... You regain all expended lives when you finish a long rest."
+	[`you have (${NUMBER_WORD}) lives, which can be (?:expended|spent) in the following ways`, ([, count]) => numberText(count)],
+	[`you regain all (?:expended|spent) lives when you finish ${REST}`, onlyRest],
+	// "When you spend a wick point, it is unavailable until you finish a short or long rest, at the end of which you regain all ..."
+	[
+		`when you (?:expend|spend) an? [a-z' ]{3,20} (?:die|point|mote), it is unavailable until you finish ${REST}(?:, at the end of which you [^.]{1,90})?`,
+		onlyRest,
 	],
 	// "You gain two additional jinx points at 13th level."
 	[

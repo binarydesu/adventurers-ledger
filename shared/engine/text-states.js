@@ -80,6 +80,8 @@ const EFFECT_LASTS = /^(?:this|the|these) (?:effects?|benefits?|bonus(?:es)?) la
 /** Such a part of an item counts as long as the character has the item, whatever a use of it before that part gives. */
 const ALWAYS_COUNTS = /^(?:curse|flaw|drawback|side effect)s?$/i;
 const ACTS = /\b(?:as an? (?:bonus |magic )?action|(?:use|take) (?:an?|your|the) (?:bonus |magic )?action to)\b/i;
+/** The next sentence says how often the one before it counts: "You have Advantage on Arcana checks. You can use this feature twice, ..." */
+const COUNTS_USES = /^you can use this (?:feature|trait|benefit|ability) (?:a number of times|once|twice|\w+ times)\b/i;
 
 /** The changes and the notes of a sentence that count only under a condition: all of them are notes. */
 function onlyWhen ({changes, notes}, when) {
@@ -134,7 +136,7 @@ class Reader {
 		else merge(state.values, values);
 	}
 
-	#readLine (line, at) {
+	#readLine (line, at, next = "") {
 		if (line.length > MAX_SENTENCE) return;
 		const {text, isInState} = withoutState(usualWords(line, at));
 		// "During that time" is the time that a sentence before it gave.
@@ -161,7 +163,7 @@ class Reader {
 		}
 		const isElsewhere = at.time || at.rests || at.option || at.acts || at.isForm || at.isBrew || named;
 		const known = this.always.changes.length + this.always.notes.length;
-		if (!isElsewhere && !isInState && !time) this.#readRolls(line);
+		if (!isElsewhere && !isInState && !time) this.#readRolls(line, {isCounted: COUNTS_USES.test(next)});
 		else if (!isElsewhere && isOnlyWhile(line)) this.#readRolls(line, {onlyNotes: true});
 		// "If you fail a saving throw while you're raging, you can reroll it": no value of the rage, so the player has to know it.
 		else if (named) this.#readRolls(line, {onlyNotes: true, onlyWithCondition: true});
@@ -187,11 +189,12 @@ class Reader {
 	}
 
 	/** What counts all the time for a roll, or what the player has to know at a roll. */
-	#readRolls (line, {onlyNotes = false, onlyWithCondition = false} = {}) {
+	#readRolls (line, {onlyNotes = false, onlyWithCondition = false, isCounted = false} = {}) {
 		const text = plain(line);
-		const add = ({changes, notes}) => merge(this.always, {
-			changes: onlyNotes ? [] : changes, notes: onlyWithCondition ? notes.filter(({condition}) => condition) : notes,
-		});
+		const add = rolls => {
+			const {changes, notes} = isCounted ? onlyWhen(rolls, "when you use this feature") : rolls;
+			merge(this.always, {changes: onlyNotes ? [] : changes, notes: onlyWithCondition ? notes.filter(({condition}) => condition) : notes});
+		};
 		const whole = rollsOf(text);
 		if (whole) {
 			add(whole);
@@ -229,7 +232,8 @@ class Reader {
 			if (typeof entry === "string") {
 				if (!depth) at.isForm = false;
 				at.acts = Boolean(at.inAct); // a new paragraph is about something else, but a list belongs to the paragraph before it
-				for (const line of sentences(inOneSentence(entry)).flatMap(sentence => sentence.split(OWN_STATE))) this.#readLine(line, at);
+				const lines = sentences(inOneSentence(entry)).flatMap(sentence => sentence.split(OWN_STATE));
+				lines.forEach((line, i) => this.#readLine(line, at, lines[i + 1]));
 				continue;
 			}
 			if (!entry || typeof entry !== "object" || NOT_ABOUT_FEATURE.includes(entry.type)) continue;

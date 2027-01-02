@@ -1,6 +1,6 @@
 // The increases of ability scores that the player spreads: which ones a grant of the data allows, and whether the stored
 // Answer fits. The Answer comes from a document, so every ability and every number is checked.
-import {ABILITIES} from "../util.js";
+import {ABILITIES, fmtMod} from "../util.js";
 
 const NOTHING = {value: null, complete: false};
 const orNull = value => (Object.keys(value).length ? value : null);
@@ -24,7 +24,7 @@ export function onlyAbilityValue ({kind, from, weights, count, amount}) {
 /** The part of an Answer that a spec allows: {value: {[ability]: number} or null, complete}. */
 export function validateAbilityValue (spec, raw) {
 	if (!spec || !raw || typeof raw !== "object") return {...NOTHING};
-	const entries = Object.entries(raw).filter(([ab, v]) => spec.from.includes(ab) && Number.isInteger(v) && v > 0);
+	const entries = Object.entries(raw).filter(([ab, v]) => spec.from.includes(ab) && Number.isInteger(v) && v !== 0);
 	const value = {};
 	if (spec.kind === "weighted") {
 		const left = [...spec.weights];
@@ -61,14 +61,15 @@ export function validateAsiValue (raw, feats, abilities = ABILITIES) {
 	return {value: {mode: "asi", bonuses}, complete: total === ASI_POINTS};
 }
 
+
 /** One alternative of an `ability` grant in short words, such as "STR +2, 1× +1". */
 export function describeAbilityAlt (alternative) {
 	const parts = [];
 	for (const ab of ABILITIES) {
-		if (typeof alternative?.[ab] === "number") parts.push(`${ab.toUpperCase()} +${alternative[ab]}`);
+		if (typeof alternative?.[ab] === "number") parts.push(`${ab.toUpperCase()} ${fmtMod(alternative[ab])}`);
 	}
 	const choose = alternative?.choose;
 	if (choose?.weighted) parts.push(choose.weighted.weights.map(w => `+${w}`).join("/"));
-	else if (choose) parts.push(`${choose.count || 1}× +${choose.amount || 1}`);
+	else if (choose) parts.push(`${choose.count || 1}× ${fmtMod(choose.amount || 1)}`);
 	return parts.join(", ");
 }

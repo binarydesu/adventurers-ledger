@@ -14,7 +14,7 @@ const TIME = `${AMOUNT} (?:hours?|days?|years?)`;
 /** "Until 7 days have passed", "until dawn seven days later" */
 const DAYS = `(?:(?:at least )?${TIME} (?:have|has) (?:passed|elapsed)|dawn ${TIME} later)`;
 const DAWN = "(?:the )?(next (?:dawn|dusk|sunrise|sunset|midnight|day)|following dawn)";
-const UNTIL = `(?:again )?(?:in this way |this way |to do so )?(?:again )?(?:until (?:after )?(?:${DAWN}|${REST}|(${DAYS}))|(for ${TIME}))`;
+const UNTIL = `(?:again )?(?:in this way |this way |to do so )?(?:again )?(?:until (?:after )?(?:${DAWN}|${REST}|(${DAYS}))|(for (?:another )?${TIME}))`;
 /** Another creature has the limit, or something else than the item. */
 const OTHER = "(?!(?:a|an|that|each|the|its) (?:creature|target|humanoid|ally|curse|spell's|effect)\\b)";
 const CANT = "(?:can't|can not|may not|shouldn't) ";
@@ -22,7 +22,7 @@ const CANT = "(?:can't|can not|may not|shouldn't) ";
 const SUBJECT = `(?:${OTHER}|(?=a set of ))(?:it|you|they|(?:this|these|the|that|a set of) [a-z' -]{2,60}?)`;
 const NOT_AGAIN = `${SUBJECT} ${CANT}(?!be (?:affected|targeted|charmed|frightened)\\b)[a-z' ,-]{2,90}? ?${UNTIL}`;
 /** "Once you have used it three times, ", "Once three objects have been pulled from the bag, " */
-const AFTER = `(?:(?:once|after|when) (?:(?:${COUNT} [a-z' -]{3,60}|[^.;:]{2,120}? ${COUNT} times)|[^.;:]{2,200}?), |once used )`;
+const AFTER = `(?:(?:once|after|when) (?:(?:${COUNT} [a-z' -]{3,60}|[^.;:]{2,120}? ${COUNT} times)|[^.;:]{2,200}?)(?:, |(?<=\\bin this way) )|once used )`;
 
 const A_REST = "(a short or long rest|a long rest|a short rest)";
 const OFTEN = `(once|twice|(?:${COUNT.slice(1, -1)}) times)`;
@@ -34,8 +34,32 @@ const timeOf = ([dawn, rest, days, time]) => ({dawn, rest, days, time});
 const LEAD = "(?:regardless of [^.;:]{3,80}, |in either case, |whether or not [^.;:]{3,80}, |then |if the target [^.;:]{3,40}, )?";
 const complete = text => new RegExp(`^${LEAD}${text}[.;]?"?$`);
 const LIMITED = [
-	[complete(`${AFTER}${NOT_AGAIN}(?:, .{1,120})?`), ([many, times, ...when]) => ({count: numberOf(many || times) || 1, ...timeOf(when)})],
+	[
+		complete(`${AFTER}${NOT_AGAIN}(?:(?:,| when| or until| and a new) .{1,140})?`),
+		([many, times, ...when]) => ({count: numberOf(many || times) || 1, ...timeOf(when)}),
+	],
 	[complete(`${NOT_AGAIN}(?: when .{1,80})?`), when => ({count: 1, ...timeOf(when)})],
+	// "You choose the direction of the light when you use this property, which can't be used again until the next dawn."
+	[complete(`[^.;:]{3,200}? you use (?:it|this [a-z]+), which can't be used ${UNTIL}`), when => ({count: 1, ...timeOf(when)})],
+	// "Once this property has been used, it can't be used again, and the medal becomes nonmagical."
+	[/^once this [a-z]+ (?:has been|is) used, it can't be used again(?:,? and .{3,100})?\.$/, () => ({count: 1, time: true})],
+	// "The scarf can be thrown in this way 3 times, and it regains all expended uses daily at dawn."
+	[
+		new RegExp(`^(?:[^.;:]{3,90}? )?(?:can|may) (?:be |deal )[^.;:]{3,90}? ${OFTEN}(?: \\([^)]{3,40}\\))?,? `
+			+ "(?:and (?:(?:it|the [a-z' -]{2,40}?) )?regains?|regaining) (?:all )?(?:of its )?expended uses "
+			+ "(?:daily |each day )?at (?:the next )?(?:dawn|dusk)\\.$"),
+		([number]) => ({count: numberOfTimes(number), dawn: true}),
+	],
+	// "Twice per day you can use your action to activate this cube", "three times per day, you can"
+	[
+		new RegExp(`^(?:additionally, as an? [a-z ]{3,20} )?${OFTEN} (?:per|a|each) day,? (?:when [^.;:]{3,80}, )?you can .{5,300}$`),
+		([number]) => ({count: numberOfTimes(number), dawn: true}),
+	],
+	[/^(?:once per week, you can .{5,300}|(?:this|the) [a-z' -]{3,40} can only be used once per week)\.$/, () => ({count: 1, days: true})],
+	[
+		new RegExp(`\\b(?:can be used) ${OFTEN} per day and recharges at (?:midnight|dawn|dusk)\\.$`),
+		([number]) => ({count: numberOfTimes(number), dawn: true}),
+	],
 	[complete(`[^.;:]{3,200}?,? (?:and|but|after which) ${NOT_AGAIN}`), when => ({count: 1, ...timeOf(when)})],
 	// "but once you return to your normal form, you can't use it again until after a long rest"
 	[complete(`[^.;:]{3,200}?,? (?:and|but) once [^.,;:]{2,80}, ${NOT_AGAIN}`), when => ({count: 1, ...timeOf(when)})],

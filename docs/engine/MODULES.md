@@ -825,6 +825,12 @@ The bonus that a text gives only for a moment or for some rolls: "When you fail 
 
 Exports: `rolledIn`, `momentBonusesIn`
 
+### moment-saves.js
+
+The saving throws that a text makes others roll, with the DC of this character: "When you hit a creature, it must succeed on a Constitution saving throw (DC 8 plus your Proficiency Bonus and Strength modifier)". A feature with a row in "Actions" has the DC there. For all others the sheet shows it as a note with the words that say when it counts.
+
+Exports: `momentSavesIn`, `usualDcIn`
+
 ### moment-values.js
 
 The defenses, senses and speeds that a text gives only for a moment or under a condition: "While you manifest your other form, you are immune to the charmed condition". The sheet cannot know when that is, so it shows the value with the words of the rule that say when it counts. Values that always count, or that a switch turns on, belong to fixed-values.js and text-states.js.
@@ -1237,7 +1243,7 @@ Exports: `gearRules`
 
 What a feature gives only in its text. 5etools has fields for proficiencies, resistances and senses, but homebrew often leaves them empty and writes "You have proficiency in the Stealth skill", and this module reads a small set of fixed sentences in feats, optional features and traits. A sentence with another form gives nothing: a missing bonus is better than a wrong one. fixed-values.js does the same for the features of classes and subclasses.
 
-Exports: `textGrants`
+Exports: `entriesByPick`, `textGrants`
 
 ### text-movement.js
 
@@ -1249,7 +1255,7 @@ Exports: `MOVEMENT_FORMS`
 
 The numbers in the text of a feature that depend on the character: "DC 8 plus your Wisdom modifier and Proficiency Bonus", "Hit Points equal to 1d10 plus your Fighter level", "your spell save DC". The words stay, and the number comes behind them as the tag {@sheetNumber}. A formula that has a part without a known value gets no number.
 
-Exports: `textOwner`, `amountIn`, `withNumbers`, `aboutFeature`, `numbersOf`
+Exports: `textOwner`, `dcIn`, `amountIn`, `ownDc`, `withNumbers`, `aboutFeature`, `numbersOf`
 
 ### text-proficiencies.js
 
@@ -1724,6 +1730,12 @@ Exports: `groupOf`, `plainName`, `isInClassTable`, `addMomentNotes`
 Jumps and falls. The rules of 2014 and 2024 have the same numbers: a long jump of the Strength score in feet, a high jump of 3 feet plus the Strength modifier, the half without a running start, and 1d6 damage for each 10 feet of a fall.
 
 Exports: `jumps`, `fallRules`, `fallDice`, `fall`, `fallDamage`
+
+### save-notes.js
+
+The saving throws that a feature makes others roll, as notes of the sheet. moment-saves.js reads them.
+
+Exports: `addSaveNotes`
 
 ### sheet.js
 

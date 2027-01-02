@@ -112,6 +112,12 @@ const NUMBER_AND_REST = [
 		`(?:(?:this|the) [a-z]+ can be used|you can use ${THIS}) ${TIMES}, and all expended uses are restored ${AT_REST}`,
 		numberAndRest,
 	],
+	// "When you finish a long rest, roll two d20s and record the numbers rolled.": each number can be used once
+	[
+		`when(?:ever)? you finish ${REST}, (?:you roll|the (?:dm|gm) rolls|roll) (an?|one|two|three) \\d?d20s?(?: and an? d\\d+ in secret)?,? `
+			+ "and records? [^.]{1,120}",
+		([, rest, count]) => ({times: {count: numberOf(count) || 1}, rest}),
+	],
 	// "You can use this trait a number of times per long rest equal to your proficiency bonus."
 	[`you can (?:use ${THIS}|do so) a number of times ${PER_REST} equal to (your ${BONUS})`, numberAroundRest],
 	[`you can (?:use ${THIS}|do so) ${TIMES} ${PER_REST}`, numberAndRest],
@@ -138,6 +144,15 @@ const NUMBER_AND_REST = [
 	[`${CAN} ${TIMES}(?:,| and|, and|, but|, after which) ${AGAIN}`, numberAndRest],
 	[`${CAN} ${TIMES},? and (?:you )?regain the ability to do so when you finish ${REST}`, numberAndRest],
 	[`${CAN} ${TIMES},? and (?:you )?${ONE_ON_SHORT}`, ([, times]) => ({times, rest: "one"})],
+	// "You can use this feature twice, you regain all expended uses when you finish a long rest."
+	[`you can ${DO} ${TIMES}, you ${ALL_BACK} when you finish ${REST}`, numberAndRest],
+	// "You can use this feature to retrieve a number of items equal to your proficiency bonus, and you regain all expended uses of it when …"
+	[
+		`you can use ${THIS} to [a-z]+ a number of [a-z' -]{3,30} equal to ${AMOUNT}, and (?:you )?${ALL_BACK} when you finish ${REST}`,
+		([, amount, rest]) => ({times: `a number of times equal to ${amount}`, rest}),
+	],
+	// "Once you use this feature three times, you can't do so again until you finish a long rest."
+	[`once you (?:use ${THIS}|do so) ${COUNT}, ${AGAIN}`, numberAndRest],
 ];
 
 // ---------- More uses at a higher level, as `steps` with [level, count] ----------
@@ -204,6 +219,12 @@ const ONE_OF_BOTH = [
 	// "You can use this feature again when you finish a long rest."
 	[
 		`you (?:can use ${THIS} again|regain (?:the )?(?:use of |ability to use )?${THIS}|regain the ability to do so) when you finish ${REST}`,
+		restAfterOneUse,
+	],
+	// "You regain your expended blood well when you finish a long rest or when a creature takes 10 damage from you at one time."
+	[
+		"you regain your expended (?![a-z' ]*\\b(?:dice|points|charges|uses|slots)\\b)[a-z' ]{3,30} "
+			+ `when you finish ${REST}(?: or when [^.]{1,160})?`,
 		restAfterOneUse,
 	],
 	[`you regain your ability to use [^.,]{3,60} when you finish ${REST}`, restAfterOneUse],

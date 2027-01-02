@@ -120,6 +120,25 @@ function withoutFixedValues (first, ent) {
 	return {...others, ...(left?.length ? {rules: left} : {}), ...(way && !armorClass ? {armorClass: way} : {})};
 }
 
+const needsMore = entry => typeof entry?.entries?.[0] === "string" && AGAIN.test(entry.entries[0]);
+/** The effect of a further pick without "If you take this trait twice": the character has it. */
+function asTaken (entry) {
+	const [first, ...others] = entry.entries;
+	const effect = first.replace(AGAIN, "");
+	return {...entry, entries: [effect.charAt(0).toUpperCase() + effect.slice(1), ...others]};
+}
+
+const byPicks = new WeakMap();
+/** The texts of an entry as [for the first pick, with the blocks that need a further pick]. Both are the same object each time. */
+export function entriesByPick (ent) {
+	if (!byPicks.has(ent)) {
+		const entries = Array.isArray(ent.entries) ? ent.entries : [];
+		const has = entries.some(needsMore);
+		byPicks.set(ent, has ? [entries.filter(one => !needsMore(one)), entries.map(one => (needsMore(one) ? asTaken(one) : one))] : [entries, entries]);
+	}
+	return byPicks.get(ent);
+}
+
 const cache = new WeakMap();
 /**
  * {first, again, times}: what the first pick gives, what each further pick adds, and how often a player can take the

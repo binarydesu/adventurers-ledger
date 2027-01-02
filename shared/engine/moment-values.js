@@ -44,6 +44,9 @@ const FORMS = [
 	["resist", "\\b(?:give|grant(?:ing)?) (?:yourself|you) (?<value>resistance (?:to|against) .+)"],
 	["immune", "\\b(?:give|grant(?:ing)?) (?:yourself|you) (?<value>immunity (?:to|against) .+)"],
 	["resist", `${YOU}(?:have|gain) (?<value>resistance to one of the following damage types of your choice: .+)`],
+	// "Once per round, a creature with this boon can roll a d6, adding the result to a skill check, saving throw, or attack roll"
+	["rolls", "\\bcan (?<value>roll an? d\\d+,? (?:and add|adding) the result to (?:an? |any |one )?(?:skill|ability|attack|saving|d20)\\b.{3,80})"],
+	["rolls", "\\b(?<value>your (?:weapon )?attacks are made with (?:dis)?advantage)\\b"],
 	["rolls", "\\byou can (?<value>reroll one of the (?:dice|d20s)\\b.*)"],
 	["rolls", `${BY_ACTION} (?<value>advantage\\b.{5,})`],
 	["resist", `${BY_ACTION} (?<value>resistance to .+)`],
@@ -65,7 +68,8 @@ const FORMS = [
 	["speed", "(?<!\\b(?:while|if|when|unless) )\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
 		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?(?:\\d+|a number of feet equal to ).*)"],
 	["speed", `(?:${BY_ACTION}|\\b(?:charges?|action)(?: to)?,? (?:and |to )?gain(?:ing)?) (?<value>an? ${MODE} speed (?:of|equal to) .+)`],
-	["speed", "\\b(?<value>your (?:walking )?speed is (?:reduced|decreased) by \\d+ feet)"],
+	["speed", "\\b(?<value>your (?:walking )?(?:speed|movement) (?:is (?:reduced|decreased)|decreases) by \\d+(?: feet)?(?: for every .{3,60})?)"],
+	["speed", "\\b(?<value>all nonmagical speeds you possess are reduced to \\d+ feet)"],
 	["speed", "\\b(?<value>your only method of movement is an? [^.,]{4,60})"],
 	["speed", "\\b(?<value>doubles? your (?:walking )?speed)\\b"],
 	["speed", "\\byou can (?<value>(?:fly|swim|climb|burrow) twice as fast as your [a-z]+ speed\\b.*)"],
@@ -84,13 +88,23 @@ const FORMS = [
 		+ "(?:(?:[^.,]{1,40} )?damage\\b(?! rolls?\\b)|\\d*d\\d+ of (?:that|the same) type\\b).*)"],
 	["damage", `\\b(?<value>(?:an? )?(?:\\+\\d+ )?bonus to (?:[a-z]+ ){0,4}?(?:attack (?:rolls )?and )?damage rolls?\\b.*)`],
 	["damage", `\\b(?<value>${ADD} (?:your |the |its |an? )?[^.,]{2,70} ${TO}damage\\b.*)`],
+	// "You can deal double your Rage Damage bonus to a target", "taking twice your Vessel Damage on a failed save"
+	["damage", "\\b(?:deals?|dealing|takes?|taking) (?<value>(?:double|triple|twice) your [a-z ]{3,30}? damage\\b(?: bonus)?.*)"],
+	["damage", "\\b(?<value>roll another die of the same type and add its result to the damage\\b.*)"],
+	["damage", "\\bto (?<value>deal d\\d+s of [a-z]+ damage instead of d\\d+s\\b.*)"],
+	["hp", "\\bto regain hit points?\\b.{0,60}?, you can (?<value>roll one extra die and discard the lowest die)"],
 	["save", "\\b(?<value>\\+\\d+ bonus to (?:your )?(?:ac|armor class) and [a-z]+ saving throws\\b.*)"],
 	["save", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}(?:saving throws?|saves?)\\b.*)`],
 	["save", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bsaving throws?\\b(?! dcs?\\b).*)`],
+	// "You can spend one of your Hit Dice, rolling it and adding the number rolled to the result of the save."
+	["save", "\\byou can (?<value>(?:spend|expend) one of your hit (?:point )?dice, rolling it and adding the number rolled to the (?:result of the )?save)"],
+	["check", `\\byou (?:can|may) (?:choose to )?(?<value>use (?:your )?(?:${ABILITY})(?: or (?:${ABILITY}))? `
+		+ `to make (?:${ABILITY}) (?:ability )?checks\\b.*)`],
 	["check", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{3,70} ${TO}(?:\\([a-z ]+\\) )?checks?\\b.*)`],
 	["check", `(?:${HAVE}|${YOU}give yourself) (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bchecks?\\b.*)`],
 	["attack", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}attack(?: rolls?)?\\b(?!'s).*)`],
 	["attack", "\\byou (?:can |may |must )?(?<value>use (?:your|its|the) [^.]{3,40}\\bmodifier\\b,? (?:instead of|in place of|rather than) .*)"],
+	["attack", "\\bmake an? (?<value>(?:ranged|melee) attack using your [a-z]+ modifier (?:\\+|plus) your proficiency bonus)"],
 	["attack", "^(?<value>apply your proficiency bonus and .{3,40} to the attack roll)$"],
 	["attack", "^(?<value>your proficiency bonus applies to the attack roll)$"],
 	["attack", "\\byou can choose to (?<value>use your [a-z]+ modifier for the attack (?:roll )?and damage rolls?\\b.*)"],
@@ -154,6 +168,9 @@ const ABOUT_USER = [
 	[/\bany creature within that light whose alignment matches (that of [^.]{3,40}?) makes ([^.]{5,80}) with advantage\b/i,
 		"while you are within that light and your alignment matches $1, you have advantage on $2"],
 	[/\bout to a range of (\d+ (?:feet|foot)), granting you ([a-z]+) within that range\b/i, "granting you $2 with a range of $1"],
+	[/\byou and (?:any |your |all )?allies (?:that|who) can see you (?=have\b)/i, "you "],
+	// "Druids wielding this weapon can use their Wisdom modifier instead of Strength"
+	[/^([a-z]{4,12})s wielding this weapon can use their (?=[a-z]+ modifier\b)/i, "while you are a $1, you can use your "],
 	[/^(?:the|a) target adds (\d*d\d+) to its initiative rolls?\b/i, "you add $1 to your initiative rolls"],
 	[/^to its intended wearer, the (?:armor|item) grants (?=(?:dis)?advantage\b)/i, "while you are its intended wearer, you have "],
 ];
@@ -171,7 +188,7 @@ const LIMITS = /^(?:you lose (?:this|these) [^.]{3,160}|this (?:benefit|bonus|sp
 const ACTS = /^(?:as an?|you can (?:take|use) (?:an?|your)) (?:magic |bonus )?(?:action|reaction)\b[^.]{3,200}$/i;
 /** This opens the benefits after it: "While you are in the form, you gain the following benefits:" */
 const OPENS = /\bfollowing (?:benefits?|effects?|features?|traits?|abilities|properties)\b|\byour choice of the\b|:$/i;
-const SAYS_NOTHING = /^if (?:your|the) attunement\b.*\bends$|^(?:when|once|if) you (?:do(?: so| this)?$|use this (?:feature|trait)$|(?:choose|reach|gain|take this (?!trait twice)|select|learn|adopt|finish|join)\b)/i;
+const SAYS_NOTHING = /^if (?:your|the) attunement\b.*\bends$|^(?:when|once|if) you (?:do(?: so| this)?$|use this (?:feature|trait)$|(?:choose|reach|gain|take this |select|learn|adopt|finish|join)\b)/i;
 /** "You gain one of the following benefits of your choice:" */
 const CHOOSES = new RegExp("\\b(?:choos(?:e|ing)|select(?:ing)?|gain|have) (?:your choice of )?(?:one|an? [a-z ]{3,40}) (?:of (?:the|these) |of your choice )?"
 	+ "(?:following|from the (?:list|options))\\b|\\bchoosing from the (?:list|options) below\\b|\\bone of (?:the following|these) [a-z]+ of your choice\\b"

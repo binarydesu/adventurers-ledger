@@ -16,6 +16,7 @@ const AMOUNT = `(?<sum>(?:${NUMBER}|half your|twice your|your\\b) ?(?:(?!\\bnumb
 const TYPE = `(?:(?:${TYPES})(?:,? (?:or|and) (?:${TYPES})|, (?:${TYPES}),? or (?:${TYPES}))?)`;
 const WHO = "(?:(?!\\b(?:damage|hit|for|when|if)\\b)[a-z']+ ){0,6}?";
 const EQUAL = "(?: to [a-z' ]{2,40}?| [a-z' ]{2,30}?)? equal to (?<formula>.+)";
+const YOUR_CHOICE = "(?: \\(your choice\\))?";
 
 /**
  * [kind, form]. The group `sum` or `formula` has the amount, `type` the type of the damage, and `verb` shows where the subject
@@ -35,7 +36,9 @@ const FORMS = [
 	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) (?!by\\b)${WHO.replace("damage|", "damage|by|")}(?:an? )?(?:extra |additional )?`
 		+ `(?<sum>\\d{1,2}d\\d{1,3}(?: ?\\+ ?\\d{1,3}| \\+ your [^,.;]{3,50}?)?) (?:(?:extra|additional) )?(?<type>${TYPE} )?damage(?<behind>.*)`],
 	["harm", "\\b(?<verb>takes?|deals?) (?<sum>\\d{1,3}) (?<type>)damage (?<behind>of the (?:same )?type .*)"],
-	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) ${WHO}(?:extra |additional )?(?<type>${TYPE} )?damage${EQUAL}`],
+	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) ${WHO}(?:extra |additional )?(?:either )?(?<type>${TYPE} )?damage${YOUR_CHOICE}${EQUAL}`],
+	// "You can deal Bludgeoning damage to each creature. The damage equals one roll of your Fisticuffs die plus your Strength modifier."
+	["harm", "^the (?<verb>damage) equals (?<formula>.+)"],
 	["less", "\\bdamage\\b[^.;]{0,60}? (?:is )?reduced by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
 	["less", "\\b(?:reduces?|reducing) [^.;]{0,50}?\\bdamage\\b[^.;]{0,50}? by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
 	// "You can reduce the total damage you take, to a minimum of 0. The reduction equals your Constitution modifier plus your level."
@@ -56,6 +59,8 @@ const NOT_OURS = new RegExp("\\b(?:homunculus|companion|familiar|servant|steed|m
 const OPENING = /^(?:(?:starting|beginning) (?:at|when)|at|when you (?:reach|choose)|from|by) [^,]{3,70}(?:level|archetype|origin|path|domain|patron)[^,]{0,20}, (?=[a-z])/i;
 /** "taking (6d6) force damage" */
 const DICE_IN_BRACKETS = /(?<=\b(?:taking|takes?|deals?|dealing) )\((\d{1,2}d\d{1,2})\)/g;
+/** "radiant (if you are good-aligned) or necrotic (if you are evil-aligned) damage" */
+const IF_YOU_ARE = / \(if you are [^)]{3,60}\)/gi;
 const AVERAGE = /\b\d{1,3} \((\d{1,2}d\d{1,3}(?: ?\+ ?\d{1,3})?)\)/g;
 /** "until the creature regains", "if you take": the amount is only a condition. */
 const IS_CONDITION = /\b(?:until|unless|if|when|whenever|while|once|after|who|which|time) (?:(?:an?|the|that|this|your|each) )?(?:[a-z'-]+ )?$|\bthat $/i;
@@ -122,7 +127,8 @@ function otherIn (start) {
 }
 
 function notesOf ({line: written, before}, about) {
-	const line = plain(written).replace(AVERAGE, "$1").replace(DICE_IN_BRACKETS, "$1").replace(/\bthe wielder's\b/gi, "your").replace(OPENING, "");
+	const line = plain(written).replace(AVERAGE, "$1").replace(DICE_IN_BRACKETS, "$1").replace(IF_YOU_ARE, "")
+		.replace(/\bthe wielder's\b/gi, "your").replace(OPENING, "");
 	if (NOT_OURS.test(line)) return [];
 	const notes = [];
 	for (const [kind, form] of FORMS) {

@@ -12,7 +12,7 @@ import {ruleOf} from "@shared/engine/rule-text.js";
 import {prerequisiteText} from "@shared/prerequisite.js";
 import {ABILITIES, capital, summarizeEntries} from "@shared/util.js";
 import {getAnyItem} from "@shared/engine/data-index.js";
-import {spellLevelLabel} from "../../lib/format.js";
+import {fmtMod, spellLevelLabel} from "../../lib/format.js";
 import {inOrder} from "../../lib/builder-steps.js";
 import {sourceText} from "../../lib/source-text.js";
 import {isMixedGain} from "@shared/engine/gains.js";
@@ -260,7 +260,7 @@ function AbilityChoice ({choice, onSet}) {
 		</label>)}</div>;
 	}
 	return <div>
-		<div className="small muted">{t("choice.chooseN", {count: spec.count, amount: spec.amount})}</div>
+		<div className="small muted">{t("choice.chooseN", {count: spec.count, amount: fmtMod(spec.amount)})}</div>
 		<div className="chips">{spec.from.map(ab => {
 			const on = value[ab] != null;
 			return <button key={ab} type="button" className={`chip${on ? " on" : ""}`} disabled={!on && Object.keys(value).length >= spec.count}

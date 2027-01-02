@@ -155,9 +155,9 @@ test("a pool that grows in words that no rule knows has no counter", () => {
 	}
 });
 
-test("a use that comes twice before the rest is not one use", () => {
+test("a use that comes twice before the rest counts two uses", () => {
 	const text = "Once you use this feature twice, you can't use it again until you finish a long rest.";
-	for (const ruleset of ["2014", "2024"]) assert.deepEqual(counters([["Glow", text]], {ruleset}), []);
+	for (const ruleset of ["2014", "2024"]) assert.deepEqual(counters([["Glow", text]], {ruleset}), ["Glow 2/long"]);
 });
 
 test("a pool without a clear number or rest has no counter", () => {

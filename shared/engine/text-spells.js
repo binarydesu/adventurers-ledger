@@ -31,7 +31,9 @@ const A_LIMIT = /\bfinish a\b|\bnumber of times\b|\bonce\b|\btwice\b|\b\w+ times
 /** "When you cast haste without expending a spell slot" only speaks of a cast. */
 const ONLY_WHEN = /\b(?:when|whenever|if|once|after|each time|the next time|before|until) you (?:can )?(?:also )?cast [^.;]*$/;
 /** The cost in front of the cast: "you can expend one soul fragment to cast", "you can spend 3 sorcery points to cast". */
-const COST = /\byou can (?:also )?(?:expend|spend|use) (?:(an?|one|two|three|four|five|six|\d+) )?(?:uses? of (?:your |the )?)?([a-z' -]{2,40}?) (?:and|to) cast ([^.;]{0,160})/;
+const COST = /\byou can (?:also )?(?:(?:use|take) an? (?:[a-z]+ )?action (?:to|and) )?(?:expend|spend|use) (?:(an?|one|two|three|four|five|six|\d+) )?(?:uses? of (?:your |the )?)?([a-z' -]{2,40}?) (?:and|to) cast ([^.;]{0,160})/;
+/** Who pays with the points of a class uses no slot: "you can expend 3 blood points to cast the haste spell on yourself". */
+const POINTS = / points?$/;
 const WITHOUT_SLOT = new RegExp(NO_SLOT);
 /** An action is no cost that a counter has. */
 const ACTION = /\b(?:action|reaction|turn|movement)\b/;
@@ -55,8 +57,8 @@ const namesIn = text => [...text.matchAll(NAMED)].map(([, name]) => name);
 
 /** The spells that a sentence lets the character cast without a slot: {names, isAtWill, cost?}, or null. `last` are the names before it. */
 function freeCast (line, last) {
-	const paid = WITHOUT_SLOT.test(line) && COST.exec(line);
-	if (paid && !ACTION.test(paid[2])) {
+	const paid = COST.exec(line);
+	if (paid && !ACTION.test(paid[2]) && (WITHOUT_SLOT.test(line) || POINTS.test(paid[2]))) {
 		const names = namesIn(paid[3].split(WITHOUT_SLOT)[0]);
 		return names.length ? {names, isAtWill: false, cost: {name: paid[2].trim(), count: numberOf(paid[1]) || 1}} : null;
 	}

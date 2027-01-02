@@ -3,8 +3,8 @@ import {isInfusion} from "../infused-items.js";
 import {entKey, progressionAt, slug, stripTags} from "../../util.js";
 import {optionTimes, picksOf, pickId, pickName} from "../option-picks.js";
 import {comesFromOption} from "../origins.js";
-import {scoreIncreases} from "../score-texts.js";
-import {textGrants} from "../text-grants.js";
+import {chosenIncrease, scoreIncreases} from "../score-texts.js";
+import {entriesByPick, textGrants} from "../text-grants.js";
 import {chooseNamedOptions} from "./trait-choices.js";
 
 /** How many entries the player can add for what the DM gives. */
@@ -29,6 +29,7 @@ export class OptionalFeatures {
 	constructor ({rules, notes, decisions, features, spells, increases, grants, favored, values, featQueue, optionPools}) {
 		Object.assign(this, {rules, notes, decisions, features, spells, increases, grants, favored, values, featQueue, optionPools});
 		this.taken = new Map(); // key of an optional feature -> how often the character has it
+		this.firstPicks = new Map(); // key -> the feature of its first pick
 		this.pools = []; // {decision, picks}: the Pools of the rules with the entries of the data that the player took
 	}
 
@@ -190,14 +191,16 @@ export class OptionalFeatures {
 		const ent = isOnlyText ? fromText : {...fromText, ...of};
 		const key = entKey(of.name, of.source);
 		const more = {...extra, ...(isMutagen(of) ? {isForATime: true} : {}), ...(isInfusion(of) ? {isInfusion: true} : {}), ...transformationOf(of)};
+		const [onFirst, onFurther] = entriesByPick(of);
 		if (pick === 1) {
-			const feature = this.features.add(of, origin, more);
+			const feature = this.features.add({...of, entries: onFirst}, origin, more);
+			this.firstPicks.set(key, feature);
 			this.favored.add(feature, idPrefix, origin);
 			if (!isMutagen(of)) chooseNamedOptions(of, feature, {idPrefix}, this);
-		}
+		} else if (this.firstPicks.has(key)) this.firstPicks.get(key).entries = onFurther;
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (fromText.listSpell && !of.additionalSpells) this.spells.addFromClassList(fromText.listSpell, key, idPrefix, origin);
-		if (!isOnlyText) this.increases.add(of.ability, idPrefix, origin);
+		if (!isOnlyText) this.increases.add(of.ability || chosenIncrease(of), idPrefix, origin);
 		this.grants.add(ent, idPrefix, origin);
 		for (const kind of fromText.speeds || []) this.values.addSpeedLikeWalking(kind);
 		this.values.addTextEffect(of.name, fromText);

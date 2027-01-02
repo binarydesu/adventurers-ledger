@@ -36,6 +36,7 @@ import {companionNotes} from "./companion-notes.js";
 import {grownValue, laterDice, withLaterDice} from "./later-dice.js";
 import {addAmountNotes} from "./sheet/amount-notes.js";
 import {addMomentNotes} from "./sheet/moment-notes.js";
+import {addSaveNotes} from "./sheet/save-notes.js";
 import {addWordNotes} from "./sheet/word-notes.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
@@ -241,6 +242,7 @@ export function evaluate (char, idx, opts = {}) {
 	addMomentNotes(sheet, [...withText, ...ofItems], effects, states.onlyInState);
 	addAmountNotes(sheet, [...withText, ...ofItems]);
 	addWordNotes(sheet, [...withText, ...ofItems], effects);
+	addSaveNotes(sheet, [...withText, ...ofItems]);
 	if (sheet.rollNotes) sheet.rollNotes = withLaterDice(sheet.rollNotes, withText, later);
 	const forCompanions = companionNotes(withText);
 	if (forCompanions.length) sheet.companionNotes = forCompanions;

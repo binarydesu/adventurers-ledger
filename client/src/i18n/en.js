@@ -942,7 +942,7 @@ export default {
 	"choice.save.alt": "Saving throw option",
 	"choice.expertise.alt": "Expertise option",
 	"choice.asi": "Ability Score Improvement",
-	"choice.chooseN": "Choose {count} (+{amount} each)",
+	"choice.chooseN": "Choose {count} ({amount} each)",
 
 	"pool.optionalfeature": "{name}",
 	"pool.speciesTraits": "Traits of the {name}",
@@ -1627,6 +1627,7 @@ export default {
 	"effects.short.initiative": "initiative",
 	"effects.short.ac": "armor class",
 	"effects.short.hp": "hit point maximum",
+	"effects.short.dc": "saving throws of others",
 	"effects.short.speed": "speed",
 	"effects.short.reach": "reach",
 	"effects.short.score": "ability scores",

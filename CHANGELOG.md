@@ -38,6 +38,10 @@
 - Sheet: the notes name damage of two types completely, such as "1d4 bludgeoning + 3d4 thunder". Before, the second part was missing in about 40 texts. Damage without a type, dice in brackets and ability scores that change only for a time have a note too.
 - Sheet: the charges of an infusion, such as Mind Sharpener, and charges that only the text of an item has are counters now. A new day gives back the dice of the text.
 - Spells: an item that lets you choose a spell from the list of some classes, such as the primers of Strixhaven, has this choice and its free cast. Some species of partner content have the spell pick that only their text has.
+- Sheet: "Notes for rolls and values" names the saving throws that a feature or an item makes others roll, with the ability, your DC and the moment, such as Stunning Strike, the maneuvers and many magic weapons. This works in both rules, with partner content and homebrew too.
+- Sheet: a part of a trait that needs a second pick of the trait counts only after that pick. Before, 96 traits of partner content had the value at once. An advantage with a limited number of uses is a note and no longer counts all the time.
+- Sheet: more counters for features and items in rare wordings, such as "regaining all expended uses daily at dusk", dice that you record after a rest, and spells that cost points of a class. A weapon that deals another damage type in its text has this type.
+- Builder: a text that lets you choose the ability scores that go up or down is now a choice.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".

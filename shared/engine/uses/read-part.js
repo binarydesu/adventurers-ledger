@@ -44,8 +44,9 @@ function add (limit, found) {
 function readLines (lines) {
 	const limit = {};
 	let stock = null;
-	const isPool = lines.some(line => firstMatch(POOL_RULES, line)?.times);
-	for (const text of lines.map(withoutLead)) {
+	const own = lines.map(withoutLead);
+	const isPool = own.some(line => firstMatch(POOL_RULES, line)?.times);
+	for (const text of own) {
 		const later = limit.times || limit.rest ? null : CASTS_LATER.exec(text);
 		const line = later ? text.slice(later[0].length) : text;
 		if (isNoLimit(line)) continue;

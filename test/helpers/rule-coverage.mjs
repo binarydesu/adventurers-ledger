@@ -10,6 +10,7 @@ import {fill} from "../../shared/engine/decisions.js";
 import {newCharacter} from "../../shared/character.js";
 import {entKey, lc, stripTags} from "../../shared/util.js";
 import {reasonFor} from "./text-on-purpose.mjs";
+import {textGrants} from "../../shared/engine/text-grants.js";
 
 /** Values that a feature can give for good. The other kinds, such as advantage, mostly count only at a moment. */
 const LASTING = new Set(["ac", "hp", "speed", "initiative", "save", "resist", "immune", "sense", "critical", "proficiency"]);
@@ -244,7 +245,9 @@ function owners (idx, isOwn) {
 	for (const [key, feat] of idx.feats) add("feat", key, feat, {pools: {"extra:feats": [key]}}, isEntry(key));
 	const classOf = classesWithOptions(idx);
 	for (const [key, option] of idx.optionalfeatures) {
-		add("option", key, option, {pools: {"extra:options": [key]}, ...classOf(option, rulesetOf(option, idx))}, isEntry(key));
+		// "If you take this trait twice": the character has each pick that the text allows.
+		const picks = textGrants(option).times > 1 ? [key, `${key}*2`] : [key];
+		add("option", key, option, {pools: {"extra:options": picks}, ...classOf(option, rulesetOf(option, idx))}, isEntry(key));
 	}
 	return list;
 }
