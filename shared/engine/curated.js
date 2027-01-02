@@ -275,6 +275,10 @@ export const FEATURE_RESOURCES = [
 	{feature: "Manifest Mind", cls: "wizard", label: "Manifest Mind: Cast From Its Space", uses: (l, c) => c.pb, recharge: "long"},
 	// One spell of the current phase, and from level 6 on one of each of the three phases.
 	{feature: "Lunar Embodiment", cls: "sorcerer", uses: l => (l >= 6 ? 3 : 1), recharge: "long"},
+	// The power of each of the three phases once.
+	{feature: "Lunar Phenomenon", cls: "sorcerer", uses: () => 3, recharge: "long"},
+	{feature: "Natural Recovery", cls: "druid", ruleset: "2024", label: "Natural Recovery (Free Spell)", uses: () => 1, recharge: "long"},
+	{feature: "Natural Recovery", cls: "druid", ruleset: "2024", label: "Natural Recovery (Spell Slots)", uses: () => 1, recharge: "long"},
 	{feature: "Stroke of Luck", cls: "rogue", uses: () => 1, recharge: "short"},
 	{feature: "Dread Lord", cls: "paladin", uses: () => 1, recharge: "long"},
 	{feature: "Tireless", cls: "ranger", ruleset: "2024", uses: (l, c) => Math.max(1, c.mod.wis), recharge: "long"},
@@ -288,6 +292,8 @@ export const FEATURE_RESOURCES = [
 	...["Beasthide", "Longtooth", "Swiftstride", "Wildhunt"].map(kind => (
 		{feature: `Shifting (${kind})`, origin: "species", uses: (l, c) => c.pb, recharge: "long"}
 	)),
+	// The text also has a limit for two spells, and the data has the counters of these.
+	{feature: "Eerie Token", origin: "species", ruleset: "2024", uses: () => 1, recharge: "long"},
 	{feature: "Large Form", origin: "species", uses: () => 1, recharge: "long"},
 	{feature: "Martial Adept", origin: "feat", label: "Superiority Die (Martial Adept)", uses: () => 1, recharge: "short"},
 	{feature: "Superior Technique", origin: "optionalfeature", label: "Superiority Die (Superior Technique)", uses: () => 1, recharge: "short"},

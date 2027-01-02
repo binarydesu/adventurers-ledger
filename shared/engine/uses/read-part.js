@@ -17,8 +17,12 @@ const LEAD = new RegExp(`^(?:${[
 
 const withoutLead = (line, i) => (i ? line : line.replace(GETS_IT, "")).replace(LEAD, "").replace(/:$/, ".");
 
-/** Whether two sentences say the same number, and only one of them has a rest: "You can use this only once. You can't do so again until …" */
-const isSameNumber = (one, other) => one.times === other.times && !(one.rest && other.rest) && !one.isCast === !other.isCast;
+/**
+ * Whether two sentences say the same number, and only one of them has a rest: "You can use this only once. You can't do so
+ * again until …" The first one can be about a cast: "You can cast it once. Once you use this feature, you can't …"
+ */
+const isSameNumber = (one, other) => one.times === other.times && !(one.rest && other.rest)
+	&& (!one.isCast === !other.isCast || Boolean(one.isCast && other.rest));
 
 /** Adds what the next sentence says to `limit`. False when the two do not fit together. */
 function add (limit, found) {

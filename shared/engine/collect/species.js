@@ -118,6 +118,9 @@ export function addSpecies (collectors) {
 	grants.add(race, idPrefix, origin);
 	featQueue.addGranted(race.feats, idPrefix, origin, 1);
 	spells.add(race.additionalSpells, idPrefix, origin, {level, entries: race.entries});
+	// The text names the spells of all versions, and the player has not picked one yet.
+	const hasOwnVersions = !race._versionOf && (race.name === base.name || versions.some(version => version._isOfSubrace));
+	if (hasOwnVersions && versions.some(version => version.additionalSpells?.length)) spells.leaveTextsOf(origin);
 
 	const traits = speciesTraits(race, idx);
 	if (traits) addTraitPool({name: race.name, size, traits}, origin, {decisions, values, options});

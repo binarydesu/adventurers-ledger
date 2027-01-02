@@ -2,7 +2,7 @@
 // free use of a granted spell can have a counter already.
 import {ANYTHING, ONE_SPELL, REST, THIS, THIS_WAY} from "./phrases.js";
 
-const WITH = `(?: (?:with|using|without) ${ANYTHING}{1,120})?`;
+const WITH = `(?: (?:with|using|without) ${ANYTHING}{1,240})?`;
 const IT_THIS_WAY = `cast (?:it|${ONE_SPELL})(?: ${THIS_WAY})?`;
 
 /** Two groups at most, and one of them has the rest. */
