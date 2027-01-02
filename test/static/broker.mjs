@@ -6,7 +6,11 @@ const peers = new Map();
 export async function broker (req, res, id) {
 	if (req.method === "POST") {
 		let text = "";
-		for await (const chunk of req) text += chunk;
+		try {
+			for await (const chunk of req) text += chunk;
+		} catch {
+			return; // The page closed or reloaded before it sent the complete message, so the message is lost.
+		}
 		const to = peers.get(id);
 		to?.write(`data: ${withAddress(text)}\n\n`);
 		res.writeHead(to ? 204 : 404);
