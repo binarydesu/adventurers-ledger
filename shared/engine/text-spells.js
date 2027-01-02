@@ -9,7 +9,9 @@ import {lc, stripTags} from "../util.js";
 const SPELL_TAG = /\{@spell ([^|}]{1,80})(\|[^|}]*)?[^}]*\}/g;
 const NAMED = /«([^»]{1,120})»/g;
 /** Each text on its own: homebrew can have a tag without its end, and such a tag must not take in what comes after the text. */
-const withMarks = text => text.replace(SPELL_TAG, (_, name, source = "") => `«${name}${source.replace("|", "^")}»`);
+/** Homebrew can name a spell without a tag: "you know the alter self spell, which counts as a bard spell for you" */
+const WITHOUT_TAG = /(?<=\byou know the )([a-z][a-z' -]{2,30})(?= spell, which counts as an? [a-z]+ spell for you\b)/gi;
+const withMarks = text => text.replace(SPELL_TAG, (_, name, source = "") => `«${name}${source.replace("|", "^")}»`).replace(WITHOUT_TAG, "«$1»");
 
 /** "without expending a spell slot", "without using a 3rd-level spell slot", "once with this trait" */
 const NO_SLOT = "(?:without (?:(?:expending|using|spending|needing|requiring|consuming) )?(?:a|any|one of your|your)? ?(?:\\d\\w\\w-level )?(?:spell )?slots?"
@@ -38,6 +40,9 @@ const ACTION = /\b(?:action|reaction|turn|movement)\b/;
 const KNOWN = /\byou (?:also |already |now )?(?:know|learn|gain) (?:the )?(?:spells? |cantrips? )?((?:«[^»]+»(?:,? (?:and|or) |, )?)+)/;
 const PREPARED = /\byou always have (?:the )?((?:«[^»]+»(?:,? and |, )?)+)(?: spells?)? prepared\b/;
 const OR = /»,? or «/;
+/** "Your cantrip is Poison Spray, and your spells are Fog Cloud and Misty Step": the text around it gives each spell once per long rest. */
+const OWN_CANTRIP = /^your cantrip is («[^»]+»)/;
+const OWN_SPELLS = /\byour spells are ((?:«[^»]+»(?:,? and |, )?)+)/;
 
 /** The level that a sentence needs: "starting at 7th level, you can ..." */
 const FROM_LEVEL = /(?:^|, )(?:(?:starting|beginning|also|then) )?(?:at|when you reach|once you reach|after you reach) (?:(\d+)(?:st|nd|rd|th) level|(?:[a-z ]+ )?level (\d+))\b/;
@@ -70,12 +75,13 @@ function freeCast (line, last) {
 }
 
 /**
- * The spells in the text of a feature: [{ref, kind, minLevel, isAtWill?, isOpen?, cost?, block?}]. `kind` is "free" (without a
+ * The spells in the text of a feature: [{ref, kind, minLevel, isAtWill?, isOpen?, isOnce?, cost?, block?}]. `kind` is "free" (without a
  * spell slot), "known" or "prepared". `ref` is "name" or "name|source". `minLevel` is the level that the sentence needs.
- * `isOpen`: the text has no limit and no moment for the cast. `cost` is {name, count}, what a cast uses up. `block` is the name of the part with the sentence.
+ * `isOnce`: one cast for each long rest. `isOpen`: the text has no limit and no moment for the cast. `cost` is
+ * {name, count}, what a cast uses up. `block` is the name of the part with the sentence.
  */
 export function spellsInText (entries) {
-	if (!JSON.stringify(entries ?? null).includes("{@spell ")) return [];
+	if (!/\{@spell | spell, which counts as /.test(JSON.stringify(entries ?? null))) return [];
 	const marked = JSON.parse(JSON.stringify(entries), (_, value) => (typeof value === "string" ? withMarks(value) : value));
 	const found = [];
 	const hasLimit = A_LIMIT.test(lc(stripTags(JSON.stringify(entries))));
@@ -89,6 +95,10 @@ export function spellsInText (entries) {
 			if (known && !isChoice) add(namesIn(known[1]), "known");
 			const prepared = PREPARED.exec(line);
 			if (prepared) add(namesIn(prepared[1]), "prepared");
+			const [, ownCantrip] = OWN_CANTRIP.exec(line) || [];
+			if (ownCantrip) add(namesIn(ownCantrip), "known");
+			const [, ownSpells] = OWN_SPELLS.exec(line) || [];
+			if (ownSpells) add(namesIn(ownSpells), "free", {isOnce: true});
 			const free = freeCast(line, last);
 			const isOpen = !hasLimit && PLAIN.test(line);
 			if (free) add(free.names, "free", {isAtWill: free.isAtWill, ...(isOpen ? {isOpen} : {}), ...(free.cost ? {cost: free.cost} : {})});
@@ -122,6 +132,10 @@ export function spellTableInText (entries) {
 	}));
 }
 
+const PREPARES_MARK = /\byou always have the spells on your spells of the mark list\b[^.]*\bprepared\b/;
+/** Whether the text prepares the spells that a dragonmark only adds to the list of a class. */
+export const preparesSpellsOfMark = entries => blocksOf(null, entries, READING.asWritten).some(({lines}) => lines.some(line => PREPARES_MARK.test(lc(line))));
+
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
 const CASTS_WITH = new RegExp(`\\b${ABILITY} is your spellcasting ability for\\b|\\busing ${ABILITY} as (?:the|your) spellcasting (?:ability|modifier)\\b`);
 /** The ability that the text names for its spells, such as "wis", or null. */
@@ -132,6 +146,25 @@ export function spellAbilityInText (entries) {
 }
 
 // ---------- Picks ----------
+
+/** "Choose one {@filter level 6 Magus spell|spells|level=6|class=magus} as your surge spell." */
+const TAGGED_PICK = new RegExp("(?:^|[.!] |\\bin addition, )(?:you )?(?:can )?choose (?:an?|one) \\{@filter [^|{}]{3,80}\\|spells\\|([^{}]{3,120})\\}"
+	+ "(?: list)?(?: as (?:your|this) [a-z' -]{3,40}| from any spell list of a level for which you have spell slots)?\\.", "i");
+const CAST_PICK_ONCE = /\bcast (?:it|this spell|that spell|your [a-z]+ spell|this [a-z]+) once\b[^.]*\bwithout (?:expending |using )?a spell slot\b/i;
+const AFTER_LONG_REST = /\bfinish a long rest\b/i;
+/**
+ * The spell that the player picks for a free cast, with the filter that the data has in its text, or null:
+ * {filter, isPrepared}. The cast comes back with a long rest.
+ */
+export function taggedSpellPick (entries) {
+	if (!/\|spells\|/.test(JSON.stringify(entries ?? null))) return null;
+	for (const {raw, lines} of blocksOf(null, entries, READING.asWritten)) {
+		const filter = raw.map(text => TAGGED_PICK.exec(text)?.[1]).find(Boolean);
+		if (!filter || !lines.some(line => CAST_PICK_ONCE.test(line)) || !lines.some(line => AFTER_LONG_REST.test(line))) continue;
+		return {filter, isPrepared: lines.some(line => /\byou always have (?:that|this|the) spell prepared\b/i.test(line))};
+	}
+	return null;
+}
 
 const COUNT = "(an?|one|two|three)";
 const OF_BOOK = "(?: of your choice)?(?: that are)? (?:in|from) your spellbook";

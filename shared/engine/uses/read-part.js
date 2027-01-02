@@ -29,6 +29,8 @@ const isSameNumber = (one, other) => one.times === other.times && !(one.rest && 
 /** Adds what the next sentence says to `limit`. False when the two do not fit together. */
 function add (limit, found) {
 	const {steps = [], ...rest} = found;
+	// "a number of times per day", and the next sentence has the long rest that gives them back.
+	if (limit.rest === "day" && / rest$/.test(rest.rest || "")) delete limit.rest;
 	for (const [key, value] of Object.entries(rest).filter(([, value]) => value)) {
 		const fits = !limit[key] || (key === "label" && limit.label === value) || (/^(?:times|isCast)$/.test(key) && isSameNumber(limit, found));
 		if (!fits) return false;

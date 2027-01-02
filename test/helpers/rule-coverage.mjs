@@ -35,7 +35,7 @@ export const STATES = ["full", "part", "text", "decision", "none", "unknown"];
 const rowsOf = type => sheet => [...sheet.actions.rows, ...sheet.actions.more].filter(row => row.type === type && !row.spell).map(row => [row.name, row.uses.length]);
 const {raw} = String;
 /** Another creature acts, not the character. */
-const NOT_YOUR_ACTION = /\bwithout having to (?:use|take) your\b|\bif you (?:use|take) an action to\b|\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
+const NOT_YOUR_ACTION = /\bimmediately after you take an action\b|\bwithout having to (?:use|take) your\b|\bif you (?:use|take) an action to\b|\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
 const NOT_YOURS = /\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
 
 const spellsOf = ({spellcasting: {classes, other}}) => [...classes.flatMap(({grants}) => grants || []), ...other];
@@ -190,6 +190,14 @@ function answered (char, idx) {
 	return ids.length ? fill(char, idx, {ids, rand: first}).char : char;
 }
 
+/** A feature of a class can let the player take one of some features, such as "Divine Order": a character for each other one. */
+const IS_FEATURE_PICK = /:fo:/;
+function withOtherFeatures (char, idx) {
+	const choices = evaluate(char, idx).choices.filter(({id}) => IS_FEATURE_PICK.test(id));
+	return choices.flatMap(({id, value, options}) => options.filter(option => ![value].flat().includes(option.value))
+		.map(option => answered({...char, choices: {...char.choices, [id]: Array.isArray(value) ? [option.value] : option.value}}, idx)));
+}
+
 // ---------- The count ----------
 
 /** A number of a text that is the same on each computer. */
@@ -265,6 +273,60 @@ export function lineOf ({group, kind, ruleset}, set, feature, values) {
 /** The line for an entry that stops the count. */
 export const errorLine = (owner, set, e) => lineOf(owner, set, {name: `(error) ${e.message}`, source: owner.source, entries: [], ref: owner.group}, null);
 
+/** With more options, a Decision is a list such as all feats. Then the first ones tell enough. */
+const MAX_OPTIONS = 16;
+/** So many answers of a Decision whose options are no simple list, such as the one for two ability scores. */
+const OTHER_ANSWERS = 6;
+/** A Decision for one ability score, such as in "Resilient", has a value for each score. */
+const scoresOf = ({type, spec}) => (type === "ability" && spec?.kind === "choose" && spec.count === 1 ? spec.from.map(score => ({[score]: spec.amount})) : []);
+/** Expertise needs a proficiency, so the character picks the skills first. */
+const isSkills = ({id}) => /:skill:\d+$/.test(id);
+/** The character with each option of what a feature lets the player pick. An option can open one more Decision, such as a skill. */
+function withOptions ({char, choices, picks}, idx) {
+	const values = ({options = []}) => options.slice(0, MAX_OPTIONS).map(({value}) => value).filter(value => typeof value === "string");
+	const filled = ({id}) => Array.from({length: OTHER_ANSWERS}, (_, i) => fill(char, idx, {ids: [id], rand: count => 1 + (i % count)}).char);
+	const answers = choices.flatMap(choice => {
+		const all = values(choice);
+		const scores = scoresOf(choice);
+		if (scores.length) return scores.map(value => ({...char, choices: {...char.choices, [choice.id]: value}}));
+		if (!all.length) return filled(choice);
+		// The answer of a Decision with more than one pick is a list.
+		const answer = i => (Array.isArray(choice.value) ? Array.from({length: Math.min(choice.count || 1, all.length)}, (_, n) => all[(i + n) % all.length]) : all[i]);
+		return all.map((_, i) => ({...char, choices: {...char.choices, [choice.id]: answer(i)}}));
+	});
+	const modes = picks.flatMap(pick => values(pick).map(value => ({...char, state: {...char.state, modes: {...char.state?.modes, [pick.id]: value}}})));
+	return [...answers.map(one => answered(one, idx)), ...modes];
+}
+
+/**
+ * The kinds of values that the picks of a Pool give. The app keeps a pick above the limit of its Pool, so a character without
+ * the feature still has its value. That is why this compares the character without the picks and with them.
+ */
+function kindsOfPools (check, char, pools, idx) {
+	const skills = evaluate(char, idx).choices.filter(isSkills).map(({id}) => id);
+	const filled = ids => fill(char, idx, {ids, rand: () => 1}).char;
+	return pools.flatMap(({id}) => check.kindsBetween(filled(skills), filled([...skills, id])));
+}
+
+/**
+ * `valuesOf` of only-text.js. `empty` is the character without answers. For the kinds behind a Decision, it looks again with
+ * each option. A kind that no option gives is missing: a feat can open a Decision for an ability score, and have another value
+ * that the app does not know.
+ */
+function valuesWithOptions (check, idx, feature, empty) {
+	const values = check.valuesOf(feature);
+	if (!values?.behindDecision.length) return values;
+	const opened = check.openedBy(feature);
+	const fromPools = kindsOfPools(check, empty, opened[0].pools, idx);
+	let open = values.behindDecision.filter(kind => !fromPools.includes(kind));
+	for (const other of opened.flatMap(one => withOptions(one, idx))) {
+		if (!open.length) break;
+		const found = createTextCheck(other, idx, MORE).valuesOf(feature);
+		if (found) open = open.filter(kind => [...found.missing, ...found.behindDecision].includes(kind));
+	}
+	return {...values, missing: open, behindDecision: []};
+}
+
 /** Looks at each feature of a group once. `more(feature)` gives fields that the lines get too. */
 export function measureGroup (idx, set, group, more = () => ({})) {
 	const found = new Map();
@@ -272,10 +334,12 @@ export function measureGroup (idx, set, group, more = () => ({})) {
 		const add = line => found.set(line.id, line);
 		try {
 			const full = answered(owner.char, idx);
-			const check = createTextCheck(full, idx, MORE);
-			for (const feature of evaluate(full, idx).features) {
-				if (!owner.has(feature) || found.has(idOf(`${set.name} / ${owner.group}`, feature))) continue;
-				add({...lineOf(owner, set, feature, check.valuesOf(feature)), ...more(feature)});
+			for (const char of [full, ...withOtherFeatures(full, idx)]) {
+				const check = createTextCheck(char, idx, MORE);
+				for (const feature of evaluate(char, idx).features) {
+					if (!owner.has(feature) || found.has(idOf(`${set.name} / ${owner.group}`, feature))) continue;
+					add({...lineOf(owner, set, feature, valuesWithOptions(check, idx, feature, owner.char)), ...more(feature)});
+				}
 			}
 		} catch (e) {
 			add(errorLine(owner, set, e));

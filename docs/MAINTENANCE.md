@@ -81,6 +81,8 @@ What no reader applies stays only in the text, and the sheet says so (`only-text
 
 All readers get their sentences from `feature-text.js`. It goes through the entries, takes the tags away, puts the sentence into the usual words and limits the depth and the length. `READING` in this module has the settings of each reader. `natural-weapons.js`, `text-grants.js`, `fixed-values.js` and `actions.js` go through the entries on their own, because the order of the paragraphs or a reference counts there. They use the same limits. `damage-words.js`, `ability-words.js`, `number-words.js` and `pick-words.js` have the parts of the patterns that several readers need.
 
+A feature can let the player choose named options of its text. `named-options.js` finds them, and each picked option is then a feature of its own. So a reader needs no code for options.
+
 Attacks have the most rules that stand only in a text. Each module knows one kind of sentence:
 
 | Module | What it reads |
@@ -318,6 +320,8 @@ The numbers are not exact in these points:
 `promises.js` finds the values in a sentence, and `test/helpers/rule-coverage.mjs` adds uses, actions and spells. A change of these two files changes the numbers without a change of the app. Then store the result again.
 
 Some values stay text on purpose, for example a value of another creature or one that only the DM can decide. `test/helpers/text-on-purpose.mjs` names each of them with its reason. The count does not call them missing, and the list shows the reason in `onPurpose`. There are few reasons, and the file explains them. Before you add an entry, read the text of the feature. If a reader can find the value, change the reader.
+
+A value behind a Decision counts too. The count answers each Decision, Mode and state with options of the feature, and looks at the sheet after each answer. A feature with a list of options is complete only if each option is on the sheet.
 
 ### List every rules text
 

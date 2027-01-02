@@ -37,7 +37,36 @@ const TEXTS = {
 	"divine domain|phb": {spell: "elsewhere"},
 	"vestige spells|au": {spell: "elsewhere"},
 	"fey gift|efa": {spell: "elsewhere"},
+	"sacred oath|phb": {spell: "elsewhere"},
+	// The armor class counts with one weapon only.
+	"revenant blade|erlw": {ac: "needs"},
+	// The spells come from the dragonmark of the character.
+	"potent dragonmark|efa": {spell: "needs"},
+	// Each portal has its own limit.
+	"planar wanderer|sato": {uses: "story"},
 	// Partner books. The creature, the companion or an ally has the value.
+	"motorist|obojimatalesyatamon": {ac: "others"},
+	"dark bargain|humblewoodcampaignsetting": {damage: "noValue"},
+	"perfect weapon|exploringeberron24": {ac: "row"},
+	"symbiotic reinforcement|helianasguidetomonsterhunting": {ac: "row"},
+	"self improvement|helianasguidetomonsterhunting": {save: "note"},
+	"shadow bind|bookofebontides": {save: "note"},
+	"fox|obojimatallgrass": {save: "note"},
+	"vocalist arcanist|obojimatallgrass": {attack: "note"},
+	// The benefits of a critical hit, of the combo and of the cantrip are no bonus of this kind.
+	"heroic rush|northlandsworldbook": {attack: "note"},
+	"special moves|valdaplayerpack": {attack: "noValue"},
+	"lightning caster|grimhollowpg24": {reaction: "noValue"},
+	"final fzeg bloodline|grimhollowpg24": {attack: "noValue"},
+	"faster crafting|northlandsworldbook": {uses: "noLimit"},
+	// The player and the DM choose the spell again and again, or the DM says which of two rules counts.
+	"arcane prototype|exploringeberron24": {spell: "story"},
+	"blessing of angrboda and bergelmir|northlandsworldbook": {spell: "story"},
+	"osteoderms|partnereddddod": {ac: "story"},
+	// The number grows with the stage of the transformation, which only the DM gives.
+	"sangromancy specialist|grimhollowpg24": {uses: "story"},
+	// The data has no list of these curses.
+	"grandmother's curse|grimhollowpg24": {spell: "needs"},
 	"group assault|cthulhutorchlight": {damage: "others", attack: "others"},
 	"tactical assault|cthulhutorchlight": {check: "others"},
 	"bone spikes|whereevillives": {damage: "others", attack: "others"},

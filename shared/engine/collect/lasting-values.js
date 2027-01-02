@@ -163,11 +163,15 @@ export class LastingValues {
 	/** Bonuses and defenses that stand only in the text of a trait of the species. A field of the data counts first. */
 	addTraitText (trait, species) {
 		this.#addArmor(trait);
-		const {rules: all, ...values} = fixedValues(trait);
+		const {rules: all, senses, speeds, ...values} = fixedValues(trait);
 		const rules = withoutArmorClass(all);
 		for (const kind of DEFENSE_KINDS.filter(field => !species[field]?.length)) {
 			for (const type of values[kind]) this.addDefense(kind, type, trait.name);
 		}
+		if (!species.senses?.length && !species.bonusSenses?.length) {
+			for (const sense of senses.filter(one => !species[one.sense])) this.#addTextSense(sense);
+		}
+		this.textSpeeds.push(...speeds.filter(({mode}) => !species.speed?.[mode]));
 		if (rules.length) this.textEffects.push({name: trait.name, rules, isSpecies: true});
 	}
 

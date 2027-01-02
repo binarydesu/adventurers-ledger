@@ -35,13 +35,14 @@ const LEVEL_OF = /^(?:([a-z' -]+) )?level$/;
 const EITHER = new RegExp(`^(${ABILITY}) or (${ABILITY}) modifier$`);
 /**
  * What the number depends on: "charisma modifier" as {ability: "cha"}, "warlock level" as {levelOf: "warlock"}, or null.
- * `ability` is "spell" for the ability of the spells, and a list for the better one of two abilities.
+ * `ability` is "spell" for the ability of the spells, "raised" for the one that the feat increases, and a list for the better one of two abilities.
  */
 function basisOf (text) {
 	if (text === "proficiency bonus") return {pb: true};
 	const [, ability] = ABILITY_MODIFIER.exec(text) || [];
 	if (ability) return {ability: ability.slice(0, 3)};
 	if (/\bspellcasting (?:ability )?modifier$/.test(text)) return {ability: "spell"};
+	if (text === "raised modifier") return {ability: "raised"};
 	const either = EITHER.exec(text);
 	if (either) return {ability: either.slice(1).map(name => name.slice(0, 3))};
 	if (/\btransformation stage$/.test(text)) return {isStage: true};

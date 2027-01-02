@@ -1,9 +1,10 @@
 // The spells that species, backgrounds, feats, options and classes give, besides the ones that a class learns.
 import {ABILITIES, displayName, entKey, lc, slug} from "../../util.js";
 import {slotLevelOf} from "../class-table.js";
+import {ownEntries} from "../named-options.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
-import {spellAbilityInText, spellPicksInText, spellTableInText, spellsInText} from "../text-spells.js";
+import {preparesSpellsOfMark, spellAbilityInText, spellPicksInText, spellTableInText, spellsInText, taggedSpellPick} from "../text-spells.js";
 import {followsSpellLevels, spellLists} from "./spell-lists.js";
 import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
 
@@ -254,7 +255,8 @@ export class GrantedSpells {
 	 * species, a feat or an option with Decisions for its spells has all of them, so its text gives none.
 	 */
 	addFromTexts (features) {
-		for (const feature of features) {
+		for (const one of features) {
+			const feature = one.withoutOptions ? {...one, entries: ownEntries(one)} : one;
 			if (feature.state || (!feature.origin?.classKey && this.complete.has(originKey(feature.origin)))) continue;
 			const {type, name, classKey} = feature.origin || {};
 			const at = {feature, origin: {type, name, ...(classKey ? {classKey} : {})}, classKey};
@@ -262,11 +264,12 @@ export class GrantedSpells {
 			const listed = classKey && !this.classes.of(classKey)?.subclass?.additionalSpells ? spellTableInText(feature.entries) : [];
 			for (const spell of [...spellsInText(feature.entries), ...listed]) if (spell.minLevel <= level) this.#addFromText(spell, at);
 			this.#addPicks(at);
+			if (preparesSpellsOfMark(feature.entries)) this.#prepareSpellsOfMark(at.origin);
 		}
 	}
 
 	/** The data can have the spell already, or it has it "at will" although the feature has a limit. */
-	#addFromText ({ref, kind, isAtWill, isOpen, cost, block}, {feature, origin, classKey}) {
+	#addFromText ({ref, kind, isAtWill, isOpen, isOnce, cost, block}, {feature, origin, classKey}) {
 		const {ent, key, name, source} = findSpell(this.rules, ref);
 		if (!ent) return;
 		const isSameOrigin = from => (classKey ? from?.classKey === classKey : from?.type === origin.type && from.name === origin.name);
@@ -275,12 +278,25 @@ export class GrantedSpells {
 			if (!before.length) this.list.push(this.#grantOfText({key, name, source, kind}, {feature, origin, classKey}));
 			return;
 		}
-		const uses = isAtWill ? {will: true} : cost ? {per: "resource", resourceName: displayName(cost.name), count: cost.count}
-			: {per: "feature", feature: feature.name, ...(block ? {part: block} : {}), ...(isOpen ? {isOpen} : {})};
+		const once = isOnce ? {per: "long", count: 1} : null;
+		const uses = isAtWill ? {will: true} : once || (cost ? {per: "resource", resourceName: displayName(cost.name), count: cost.count}
+			: {per: "feature", feature: feature.name, ...(block ? {part: block} : {}), ...(isOpen ? {isOpen} : {})});
 		const limited = before.filter(g => g.uses);
 		if (limited.some(g => !g.uses.will || isAtWill)) return;
 		if (limited.length) for (const grant of limited) Object.assign(grant, {uses: uses.per === "feature" ? {...uses, isOpen: true} : uses, useList: null});
 		else this.list.push({...this.#grantOfText({key, name, source, kind: "innate"}, {feature, origin, classKey}), uses});
+	}
+
+	/** The spells of a dragonmark up to the level of the slot for them: half the character level, and at most 5. */
+	#prepareSpellsOfMark (origin) {
+		const {idx, totalLevel} = this.rules;
+		const marks = new Set([...idx.feats.values()].filter(({category}) => category === "D").map(({name}) => name));
+		const highest = Math.min(5, Math.ceil(totalLevel / 2));
+		const ofMark = this.list.filter(g => g.kind === "expanded" && g.origin?.type === "feat" && marks.has(g.origin.name));
+		for (const {key, name, source, ability, minLevel} of ofMark) {
+			if (!(idx.spells.get(key)?.level <= highest) || this.list.some(g => g.key === key && g.kind === "prepared")) continue;
+			this.list.push({key, name, source, ability, minLevel, kind: "prepared", useList: null, slots: false, origin});
+		}
 	}
 
 	#grantOfText (spell, {feature, origin, classKey}) {
@@ -291,6 +307,7 @@ export class GrantedSpells {
 
 	/** "Choose two level 3 spells in your spellbook as your signature spells." */
 	#addPicks ({feature, origin, classKey}) {
+		this.#addTaggedPick({feature, origin, classKey});
 		const picks = classKey && spellPicksInText(feature.entries);
 		if (!picks) return;
 		const {cls, subclass} = this.classes.of(classKey);
@@ -303,6 +320,26 @@ export class GrantedSpells {
 		const uses = picks.per === "will" ? {will: choices} : {[picks.per]: {"1e": choices}};
 		const block = {[picks.isPrepared ? "prepared" : "innate"]: {_: uses}};
 		this.add([block], `txt:${slug(classKey)}:${slug(feature.name)}`, {...origin, feature: feature.name}, {classKey, feature: feature.name});
+	}
+
+	/** A class or a subclass has picks for spells of this level in a field of its data, such as Mystic Arcanum. */
+	#hasPicksOfLevel (classKey, level) {
+		const {cls, subclass} = classKey ? this.classes.of(classKey) : {};
+		const fixed = [cls, subclass].flatMap(ent => Object.values(ent?.spellsKnownProgressionFixedByLevel || {}));
+		if (fixed.some(countBySpellLevel => countBySpellLevel?.[level])) return true;
+		return JSON.stringify([cls?.additionalSpells, subclass?.additionalSpells]).includes(`"choose":"level=${level}`);
+	}
+
+	/** A pick that only the text has. */
+	#addTaggedPick ({feature, origin, classKey}) {
+		const {filter, isPrepared} = taggedSpellPick(feature.entries) || {};
+		if (!filter || !hasSpellOfFilter(this.rules, filter)) return;
+		const [, level] = /\blevel=(\d+)/.exec(filter) || [];
+		if (level && this.#hasPicksOfLevel(classKey, level)) return;
+		const uses = {daily: {"1e": [{choose: filter}]}};
+		const block = {[isPrepared ? "prepared" : "innate"]: {_: uses}};
+		const id = `txt:${slug(classKey || origin.type)}:${slug(feature.name)}:pick`;
+		this.add([block], id, {...origin, feature: feature.name}, {...(classKey ? {classKey} : {}), feature: feature.name});
 	}
 
 	/** Spells that the character has by the rules, but that the data does not have. Returns the rows of all of them. */

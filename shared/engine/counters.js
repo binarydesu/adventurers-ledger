@@ -186,14 +186,14 @@ function ruleCounter (feature, rule, {classes, inventory, mod, pb, totalLevel}) 
 const castingAbility = ({cls, subclass} = {}) => subclass?.spellcastingAbility || cls?.spellcastingAbility;
 
 /** A value that the number of uses depends on, see `amountOf` in uses/amounts.js. */
-function basisValue ({pb: isPb, ability, levelOf, isStage}, {mod, pb, totalLevel, stage, classes = []}, cls) {
+function basisValue ({pb: isPb, ability, levelOf, isStage}, {mod, pb, totalLevel, stage, raised = [], classes = []}, cls) {
 	if (isPb) return pb;
 	if (isStage) return stage || 0;
 	if (levelOf === "character") return totalLevel;
 	if (levelOf) return levelOf === lc(cls?.cls?.name) ? cls.level : 0;
 	// A trait or a feat names no class. Then the best of the abilities of the character counts.
 	const ofSpells = () => [castingAbility(cls)].filter(Boolean).concat(cls ? [] : classes.map(castingAbility).filter(Boolean));
-	const abilities = ability === "spell" ? ofSpells() : [ability].flat();
+	const abilities = ability === "spell" ? ofSpells() : ability === "raised" ? raised : [ability].flat();
 	return abilities.length ? Math.max(...abilities.map(one => mod[one] || 0)) : 0;
 }
 
@@ -360,11 +360,14 @@ function counterList (ruleset, own) {
  * `classes` are {key, level, cls, subclass} with the entries of the data, and `features` are {name, origin, cls,
  * classKey, entries, feature}, as `matchesRule` reads them. A feature without a rule can have its uses in the text of `entries`.
  * The part of a feature for one option of a Mode has its own name, and `of` and `part` say where it stands.
- * `granted` are the spells from features, `itemSpells` the ones of active items, `inventory` has {entry, item}, and
+ * `raised` has the ability that each feat increases: {feat, ability}. `granted` are the spells from features, `itemSpells`
+ * the ones of active items, `inventory` has {entry, item}, and
  * `own` are the counters that the player added. One with a name in TAKES_OWN_COUNTER is no counter of its own: the
  * counter of the rules has its id.
  */
-export function buildCounters ({ruleset, classes = [], features = [], granted = [], inventory = [], itemSpells = [], own = [], mod, pb, totalLevel}) {
+export function buildCounters ({
+	ruleset, classes = [], features = [], granted = [], inventory = [], itemSpells = [], own = [], raised = [], mod, pb, totalLevel,
+}) {
 	const mine = own.filter(r => r && r.id && r.name);
 	const list = counterList(ruleset, mine);
 	for (const counter of tableCounters({ruleset, classes, features})) {
@@ -379,8 +382,9 @@ export function buildCounters ({ruleset, classes = [], features = [], granted = 
 	const texts = textUses(features.filter(f => f.origin !== "class" || f.classKey));
 	const shared = {mod, pb, totalLevel, classes};
 	for (const feature of features) {
-		const values = {...shared, stage: stageOf(feature, features)};
 		const {name, origin, classKey} = feature;
+		const ofFeat = origin === "feat" ? raised.filter(({feat}) => feat === name).map(({ability}) => ability) : [];
+		const values = {...shared, stage: stageOf(feature, features), raised: ofFeat};
 		if (hasPicks(feature)) continue;
 		const rules = FEATURE_RESOURCES.filter(r => matchesRuleOfOwner(r, {...feature, ruleset}));
 		const uses = texts.get(feature);

@@ -50,6 +50,8 @@ const WORDS = [
 	[/(?<=\bper (?:short or long|long or short|short|long)) rests\b/g, " rest"],
 	[/\b(once|twice|times) (?:a|each|every) day\b/g, "$1 per day"],
 	// The number
+	// "the ability modifier of the score increased by this feat"
+	[/\bthe (?:ability )?modifier of the (?:ability score|ability|score) (?:increased by|(?:that )?you increased with) this feat\b/g, "your raised modifier"],
 	[/\bpb\b|\bproficiency modifier\b/g, "proficiency bonus"],
 	[/\b(strength|dexterity|constitution|intelligence|wisdom|charisma) bonus\b/g, "$1 modifier"],
 	// "half of your proficiency (round up, minimum of 1)". A half is always rounded down, so only "rounded up" stays.
@@ -82,6 +84,18 @@ const WORDS = [
 	[/,? then (?=regain|you must finish)/g, ", and "],
 	[/\band can't (?=use this [a-z]+ again\b)/g, "and you can't "],
 	[/\bnumber of times up to (?=(?:one|\d|your|twice|half)\b)/g, "number of times equal to "],
+	// "you can gain inspiration a number of times, instead of once, before you must finish a long rest"
+	[/, instead of once,(?= (?:before|per)\b)/g, ""],
+	[/\b(?<=times equal to your [a-z ]{5,40}) before you must (?=finish a\b)/g, " per "],
+	[/\byou can regain the use of your reaction in this way (?=a number of times\b)/g, "you can do so "],
+	// "You can detonate a total number of Cubes, all at once or one by one, equal to your modifier, and you regain all expended uses"
+	[/\byou can [a-z]+ a total number of [^.]{3,90}?[ —](?=equal to\b[^.]*\bregain[^.]* uses\b)/g, "you can do so a number of times "],
+	[/\b(all expended uses) of doing so\b/g, "$1"],
+	[/, after which this ability always [^.]{3,60}(?=\.)/g, ""],
+	[/^after casting one of these spells using this, /, "once you use it, "],
+	[/\bonce you use this (?:feat|feature) to cast the spell, (?=you can't use it again\b)/g, "once you use it, "],
+	// "you can't gain it in this way again until", and a word is missing in "you can't use the again until"
+	[/\bcan't (?:gain (?:it|this benefit)(?: in this way)?|use the) again\b/g, "can't do so again"],
 	// "you can't do this again", "you can't use it until", "you can't use this feature in this way again"
 	[/\bcan't (?:do (?:it|this|that)|use (?:this|that)) (?=again\b|until\b)/g, "can't do so "],
 	[new RegExp(`\\b(can't (?:do so|use (?:it|${THIS}))) (?:in )?this way again\\b`, "g"), "$1 again"],

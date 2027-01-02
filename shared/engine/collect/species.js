@@ -1,5 +1,5 @@
 // The species of a character: which entry of the data it is, and what it gives.
-import {entKey, lc, SIZE_NAMES} from "../../util.js";
+import {entKey, lc, SIZE_NAMES, slug} from "../../util.js";
 import {settleVariant, speciesTraits, speciesVariants, variantOfOptions, withoutVariantOptions} from "../species.js";
 import {addTraitPool} from "./species-traits.js";
 import {chooseTraitOptions} from "./trait-choices.js";
@@ -132,6 +132,8 @@ export function addSpecies (collectors) {
 		const ref = {prop: "raceFeature", raceName: race.name, raceSource: race.source};
 		features.add({name: ent.name, source: race.source, entries: ent.entries}, origin, {speciesTrait: true, ref});
 		values.addTraitText(ent, race);
+		// The data of homebrew can leave the fields for proficiencies empty.
+		grants.addFromText({name: ent.name, entries: ent.entries}, `species:text:${slug(ent.name)}`, origin, null, race);
 		const about = {idPrefix: "species", source: race.source, flags: {speciesTrait: true}};
 		chooseTraitOptions(ent, origin, about, {rules, decisions, features, values});
 	}

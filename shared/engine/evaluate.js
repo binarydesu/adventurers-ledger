@@ -120,7 +120,7 @@ function rollFacts ({char, ruleset, inventory, proficiencies, state: {activeEffe
  * What the modules of the sheet read, see `Facts` in sheet/sheet.js. `found` has the values that the last steps gave:
  * {species, background, size, hpLevelRolls, scores, mod, named, withUses, effects, mastery}.
  */
-function sheetFacts ({rules, classes, features, modes, values, proficiencies, spells}, inventory, state, found) {
+function sheetFacts ({rules, classes, features, modes, values, proficiencies, increases, spells}, inventory, state, found) {
 	const {char, idx, ruleset} = rules;
 	return {
 		...found,
@@ -133,6 +133,7 @@ function sheetFacts ({rules, classes, features, modes, values, proficiencies, sp
 		classes: classes.keys.map(key => classes.of(key)),
 		abilities: rules.abilities,
 		skills: rules.skills,
+		raised: increases.all.filter(({origin}) => origin?.type === "feat").map(({ability, origin}) => ({feat: origin.name, ability})),
 		prof: proficiencies,
 		features: features.all,
 		atTable: featuresAtTable(features.all, classes),

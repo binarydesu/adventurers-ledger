@@ -169,3 +169,19 @@ test("a value of one option of a Mode is on the sheet", () => {
 		{type: "entries", name: "Guard", entries: ["You gain a +1 bonus to AC."]}, {type: "entries", name: "Scout", entries: ["Your speed increases by 5 feet."]}]};
 	for (const ruleset of RULESETS) assert.deepEqual(onlyText({features: [armor], ruleset}), {}, ruleset);
 });
+
+test("what a feature lets the player pick, and what a pick changes", () => {
+	const entries = ["Choose one of the following options:", {type: "list", items: [
+		{type: "item", name: "Bark", entry: "You have resistance to fire damage."}, {type: "item", name: "Roots", entry: "Your speed increases by 10 feet."},
+	]}];
+	for (const ruleset of RULESETS) {
+		const {char, idx} = keeperCase({ruleset, features: [{name: "Gift", entries}, {name: "Plain", entries: ["You glow."]}]});
+		const check = createTextCheck(char, idx);
+		const [gift, plain] = ["Gift", "Plain"].map(name => evaluate(char, idx).features.find(one => one.name === name));
+		const [{char: probe, choices: [choice], picks}] = check.openedBy(gift);
+		assert.deepEqual([choice.options.map(({label}) => label), picks], [["Bark", "Roots"], []]);
+		assert.ok(check.openedBy(plain).every(({choices, pools}) => !choices.length && !pools.length));
+		const kinds = value => check.kindsBetween(probe, {...probe, choices: {...probe.choices, [choice.id]: [value]}});
+		assert.deepEqual(choice.options.map(({value}) => kinds(value)), [["resist"], ["speed"]]);
+	}
+});

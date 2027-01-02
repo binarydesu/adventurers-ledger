@@ -28,7 +28,9 @@ function isOfClass ({idx, coreSource}, spell, name) {
  */
 export function spellFilter (rules, text) {
 	const filter = readFilter(text);
-	const [levels, schools, classes] = ["level", "school", "class"].map(name => filter.get(name));
+	const [levels, schools, subschools] = ["level", "school", "subschool"].map(name => filter.get(name));
+	// "magus (tmc'24)" has the short name of the book behind the class.
+	const classes = filter.get("class")?.map(name => name.replace(/ \([^)]*\)$/, ""));
 	const sources = filter.get("source") || [];
 	const only = sources.filter(x => !x.startsWith("!"));
 	const without = sources.filter(x => x.startsWith("!")).map(x => x.slice(1));
@@ -39,6 +41,7 @@ export function spellFilter (rules, text) {
 		const source = lc(spell.source);
 		if (levels && !levels.includes(String(spell.level))) return false;
 		if (schools && !schools.includes(lc(spell.school))) return false;
+		if (subschools && !(spell.subschools || []).some(name => subschools.includes(lc(name)))) return false;
 		if (only.length && !only.includes(source)) return false;
 		if (without.includes(source)) return false;
 		if (misc.includes("ritual") && !spell.meta?.ritual) return false;

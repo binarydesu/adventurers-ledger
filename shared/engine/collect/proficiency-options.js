@@ -1,6 +1,6 @@
 // The options for the skills, tools, languages, weapons and saving throws that the player chooses. `rules` is what
 // `rulesOf` gives.
-import {displayName, entKey, summarizeEntries, lc} from "../../util.js";
+import {SKILLS, displayName, entKey, summarizeEntries, lc} from "../../util.js";
 import {isWeapon, toolOptionItems} from "../items.js";
 import {withFreeAbilities} from "../more-abilities.js";
 import {bookVersion, isNewerBook} from "../rules-version.js";
@@ -62,6 +62,8 @@ const ANY_OF_GROUP = new Map([
 	["anyTool", tools("any")], ["anyArtisansTool", tools("artisan")], ["anyMusicalInstrument", tools("instrument")], ["anyGamingSet", tools("gaming")],
 ]);
 
+const TOOL_GROUPS = ["anyArtisansTool", "anyMusicalInstrument", "anyGamingSet"];
+
 /** The options of `{choose: {from}}` or, for weapons, `{choose: {fromFilter}}`. */
 function namedChoice (rules, kind, {from, fromFilter, count}, {added, chosen}) {
 	const names = (from || []).map(x => lc(String(x).split("|")[0]));
@@ -96,6 +98,10 @@ export function mixedOptions (rules, from) {
 			}
 		} else if (group === "anyTool") {
 			options.push(...toolOptions(rules, "any").map(o => ({...o, value: `tool:${o.value}`, group: "tool"})));
+		} else if (TOOL_GROUPS.includes(group)) {
+			options.push(...ANY_OF_GROUP.get(group).optionsOf(rules).map(o => ({...o, value: `tool:${o.value}`, group: "tool"})));
+		} else if (Object.hasOwn(SKILLS, group)) {
+			options.push(...skillOptions(rules, [group]).map(o => ({...o, group: "skill", value: `skill:${o.value}`})));
 		} else if (group === "anyLanguage") options.push(...languageOptions(rules).map(o => ({...o, value: `language:${o.value}`})));
 	}
 	return options;

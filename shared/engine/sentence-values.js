@@ -72,6 +72,11 @@ const HIT_POINTS_OF_LEVEL = new RegExp("^your hit points? maximum increases by a
 	+ "|,? and (?:it )?increases by (?:an additional )?1 (?:every|each) time you gain a (?:\\2 )?level)?$", "i");
 /** "increases by an amount equal to 10 + your level", "increases by 1 for each level you have attained" */
 const HIT_POINTS_OF_ITEM = /^your hit points? maximum increases by (?:an amount equal to (\d+) (?:\+|plus) your level|(\d+) for each level you have attained)$/i;
+/** "You gain a Hit Die, a d6, and your hit points maximum increases by 1d6 (or 4) + your Constitution modifier": the average counts. */
+const HIT_DIE = /^you gain an? (?:extra |additional )?hit (?:point )?die, an? d(\d+)$/i;
+const HIT_POINTS_OF_DIE = /^your hit points? maximum increases by 1d\d+ \(or (\d+)\) (?:\+|plus) your constitution modifier$/i;
+/** "Your Blindsight is increased to 90 feet" */
+const SENSE_BECOMES = /^your (darkvision|blindsight|tremorsense|truesight)(?: range)? (?:is increased|increases) to (\d+) feet$/i;
 const ABILITY = "(strength|dexterity|constitution|intelligence|wisdom|charisma)";
 const NO_ARMOR = "(?:(?:while|when|if) )?(?:you (?:aren['’]t|are not) wearing (?:any )?armou?r|you(?: are wearing| wear) no armou?r|unarmou?red)";
 const NO_SHIELD = "( (?:and|or) (?:(?:not )?(?:(?:wielding|using|carrying) )?a|wield no) shield)?";
@@ -195,6 +200,15 @@ const VALUES = [
 	}],
 	[HIT_POINTS_PER_LEVEL, (m, out) => addHitPoints(out, {more: Number(m[1]), className: m[2]})],
 	[HIT_POINTS_OF_LEVEL, (m, out) => addHitPoints(out, {more: m[1] ? 2 : 1, className: m[2]})],
+	[HIT_DIE, (m, out) => {
+		out.rules.push({hitDie: Number(m[1])});
+		return true;
+	}],
+	[HIT_POINTS_OF_DIE, (m, out) => {
+		out.rules.push({hpFlat: Number(m[1]), hpOfLevels: 1});
+		return true;
+	}],
+	[SENSE_BECOMES, readSenses],
 	[HIT_POINTS_OF_ITEM, (m, out) => {
 		out.rules.push(m[1] ? {hpPerLevel: 1, hpFlat: Number(m[1])} : {hpPerLevel: Number(m[2])});
 		return true;

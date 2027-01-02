@@ -297,6 +297,8 @@ export const FEATURE_RESOURCES = [
 	{feature: "Large Form", origin: "species", uses: () => 1, recharge: "long"},
 	{feature: "Martial Adept", origin: "feat", label: "Superiority Die (Martial Adept)", uses: () => 1, recharge: "short"},
 	{feature: "Superior Technique", origin: "optionalfeature", label: "Superiority Die (Superior Technique)", uses: () => 1, recharge: "short"},
+	// The slot has half the character level, up to level 5. Only the spells of the mark use it.
+	{feature: "Potent Dragonmark", origin: "feat", label: "Dragonmark Spell Slot", uses: () => 1, recharge: "short"},
 	{feature: "Metamagic Adept", origin: "feat", label: "Sorcery Points (Metamagic Adept)", uses: () => 2, recharge: "long"},
 	{feature: "Lucky", origin: "feat", ruleset: "2014", uses: () => 3, recharge: "long", label: "Luck Points"},
 	{feature: "Lucky", origin: "feat", ruleset: "2024", uses: (l, c) => c.pb, recharge: "long", label: "Luck Points"},

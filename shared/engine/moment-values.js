@@ -23,12 +23,24 @@ const HAVE = `${YOU}(?:have|gain|get)\\b`;
 /** More values can stand in front of this one: "you have advantage on saving throws, a fly speed of 30 feet, and resistance to fire damage". */
 const WITH_MORE = `${HAVE}(?:(?!\\b(?:the|that|each|any) (?:target|creature)|;)[^.]){0,160}?`;
 
+/** "you can take a Reaction to gain", and not "the ally can use its reaction to gain" */
+const BY_ACTION = "\\b(?:an?|your) (?:bonus |magic )?(?:action|reaction) to gain";
+
+/** "a +4 bonus to AC, and you have advantage on saving throws" has no bonus to saving throws. */
+const NO_ADVANTAGE = "(?:(?!\\badvantage\\b)[^.])";
+
 /** [the part of the sheet, form]. The group "value" has the words of the value. What stands behind it can say when it counts. */
 const FORMS = [
-	["rolls", `${HAVE}(?: yourself)? (?<value>advantage\\b(?! or disadvantage).{5,})`],
+	["rolls", `${HAVE}(?: yourself)? (?<value>advantage\\b(?! or disadvantage).*)`],
 	["rolls", `(?:${YOU}|\\bto )(?:give|grant) yourself (?<value>advantage\\b.{5,})`],
 	["rolls", `\\byou (?:can )?make (?<value>(?:all|any|this|that|the|your|each|an?)\\b[^,.]{3,80} with advantage\\b.*)`],
+	["rolls", "\\bconferring (?<value>advantage on .{5,})"],
 	["resist", `${WITH_MORE} (?<value>resistance to .+)`],
+	["rolls", "\\byou can (?<value>reroll one of the (?:dice|d20s)\\b.*)"],
+	["rolls", `${BY_ACTION} (?<value>advantage\\b.{5,})`],
+	["resist", `${BY_ACTION} (?<value>resistance to .+)`],
+	["immune", `${BY_ACTION} (?<value>immunity (?:to|against) .+)`],
+	["ac", `${BY_ACTION} (?<value>an? \\+\\d+ bonus to (?:your )?(?:ac|armor class)\\b.*)`],
 	["resist", `${YOU}(?:are|become) (?<value>resistant to .+)`],
 	["immune", `${WITH_MORE} (?<value>immunity to .+)`],
 	["immune", `\\b(?:you|and)(?:'re)? (?:also |now |both )*(?:are |become )?(?<value>immune to .+)`],
@@ -41,10 +53,10 @@ const FORMS = [
 	["sense", `\\b(?<value>your ${SENSE}(?:'s)?(?: range)? (?:increases|is increased|becomes) .+)`],
 	["speed", `${WITH_MORE} (?<value>(?:an? )?${MODE} speed (?:of|equal to|up to) .+)`],
 	["speed", "\\b(?<value>your (?:walking |base |fly(?:ing)? |climb(?:ing)? |swim(?:ming)? )?speed "
-		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?\\d+.*)"],
+		+ "(?:is|becomes|equals|increases by|is increased by) (?:now )?(?:\\d+|a number of feet equal to ).*)"],
 	["critical", "(?:^|, (?:and )?)(?<value>(?:your|any|all|attack rolls|weapon attacks|attacks|you)\\b(?:(?!, )[^.])*"
 		+ "\\bscores? a critical hit on a roll of \\d+.*)"],
-	["ac", "\\b(?<value>your (?:base )?(?:ac|armor class) (?:is|becomes|equals) .+)"],
+	["ac", "\\b(?<value>your (?:base )?(?:ac|armor class) (?:is|becomes|equals)(?: equal to)? .+)"],
 	["ac", `${HAVE} (?<value>(?:an? )?\\+\\d+ (?:bonus )?to (?:your )?(?:ac|armor class)\\b.*)`],
 	["ac", `(?:${HAVE}|\\bto gain) (?<value>a bonus to (?:your )?(?:ac|armor class)\\b.* equal to the number .+)`],
 	["ac", "\\b(?<value>(?:lowers|reduces) your (?:ac|armor class) by \\d+.*)"],
@@ -52,33 +64,37 @@ const FORMS = [
 	["ac", "\\b(?<value>(?:this|the|your) (?:shield|armor) (?:increases|raises) your (?:ac|armor class) by \\d+.*)"],
 	["ac", "\\byou benefit from (?<value>(?:a )?(?:perpetual )?(?:half|three-quarters) cover\\b.*)"],
 	["speed", `\\b(?<value>your ${MODE} speed (?:increases|is increased) by \\d+.*)`],
-	["damage", `\\b(?:deals?|takes?|dealing|adds?|causes?) (?<value>(?:an? )?(?:bonus|extra|additional) (?:[^.,]{1,40} )?damage\\b(?! rolls?\\b).*)`],
+	["damage", "\\b(?:deals?|takes?|dealing|adds?|causes?) (?<value>(?:an? )?(?:bonus|extra|additional) "
+		+ "(?:(?:[^.,]{1,40} )?damage\\b(?! rolls?\\b)|\\d*d\\d+ of (?:that|the same) type\\b).*)"],
 	["damage", `\\b(?<value>(?:an? )?(?:\\+\\d+ )?bonus to (?:[a-z]+ )?(?:attack (?:rolls )?and )?damage rolls?\\b.*)`],
 	["damage", `\\b(?<value>${ADD} (?:your |the |its |an? )?[^.,]{2,70} ${TO}damage\\b.*)`],
 	["save", "\\b(?<value>\\+\\d+ bonus to (?:your )?(?:ac|armor class) and [a-z]+ saving throws\\b.*)"],
 	["save", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}(?:saving throws?|saves?)\\b.*)`],
-	["save", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to [^.]{0,60}\\bsaving throws?\\b.*)`],
+	["save", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bsaving throws?\\b.*)`],
 	["check", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{3,70} ${TO}(?:\\([a-z ]+\\) )?checks?\\b.*)`],
-	["check", `${HAVE} (?<value>an? (?:\\+\\d+ )?bonus to [^.]{0,60}\\bchecks?\\b.*)`],
+	["check", `(?:${HAVE}|${YOU}give yourself) (?<value>an? (?:\\+\\d+ )?bonus to ${NO_ADVANTAGE}{0,60}\\bchecks?\\b.*)`],
 	["attack", `\\b(?<value>${ADD} (?:your |the |an? )?[^.,]{2,70} ${TO}attack(?: rolls?)?\\b(?!'s).*)`],
 	["attack", "\\byou (?:can |may |must )?(?<value>use (?:your|its|the) [^.]{3,40}\\bmodifier\\b,? (?:instead of|in place of|rather than) .*)"],
+	["attack", "\\byou can choose to (?<value>use your [a-z]+ modifier for the attack (?:roll )?and damage rolls?\\b.*)"],
 	["proficiency", `${HAVE} (?<value>(?:proficiency|expertise) (?:in|with) .+)`],
-	["proficiency", "\\b(?<value>your proficiency bonus is doubled (?:for|on|if|with)\\b.+)"],
+	["proficiency", "\\b(?<value>your proficiency bonus is doubled(?:$| (?:for|on|if|with)\\b.+))"],
 	["proficiency", `\\b(?:and|damage,) (?<value>proficiency (?:in|with) .+)`],
 	["proficiency", "\\byou (?:also |can )?(?:know|learn|speak) (?<value>all languages\\b.*)"],
+	["initiative", `${HAVE} (?<value>an? (?:\\+\\d+|\\d*d\\d+) bonus to (?:your )?initiative\\b.*)`],
 	["hp", "\\b(?<value>your hit points? maximum (?:also )?(?:increases|is increased) by .+)"],
-	["reach", "\\b(?<value>your reach (?:also )?(?:increases|is increased) by .+)"],
+	["reach", "\\b(?<value>your reach (?:(?:for|with) [a-z ]{3,40} )?(?:also )?(?:increases|is increased) by .+)"],
 ].map(([target, form]) => [target, new RegExp(form, "i")]);
 
 /** "advantage on your next attack roll" says itself when it counts. */
-const SAYS_WHEN = new RegExp("^all ability checks for [a-z]+ing\\b|\\([a-z ]+\\) and [a-z]+ \\(|"
+const SAYS_WHEN = new RegExp("^advantage (?:when|whenever|while)\\b|^all ability checks for [a-z]+ing\\b|\\([a-z ]+\\) and [a-z]+ \\(|"
 	+ "\\b(?:next|first|this|that|these|those|new)\\b|\\bto hit a target\\b|\\badvantage on .{4,} (?:against|to|made|vs|when|while|if"
-	+ "|related|involving|connected|relating|from|of|using|with|until|before|during|as)\\b", "i");
+	+ "|whenever|related|involving|connected|relating|from|of|using|with|until|before|during|as)\\b", "i");
 /** Without words of a condition, only such a value is a note. */
 const SAYS_ITSELF = {
 	rolls: SAYS_WHEN, critical: /\b(?:against|with|during)\b/i, immune: /\b(?:any|that would|effects of|[a-z]+-blindness)\b/i,
 	speed: /\bscore\b/i, proficiency: /^all languages\b|^expertise in .+ checks when\b/i,
 	save: /\b(?:death|against)\b/i, damage: /\b(?:with|using)\b/i, attack: /\binstead of\b/i,
+	check: /\bbonus to [a-z]+ checks\b/i,
 };
 /** "Your flying speed increases by 10 feet" gives nothing to a character without one. */
 const IF_HAS_IT = new RegExp(`^your ${MODE} speed (?:increases|is increased) by`, "i");
@@ -93,7 +109,7 @@ const OF_OTHERS = new RegExp(`\\b(?:the|that|this|each|one|another|chosen|an?) (
 	+ "|\\b(?:allies|creatures|targets|they)(?:(?!\\byou\\b)[^,.]){0,60} (?:have|gain|are|become)\\b"
 	+ "|\\bignores?\\b|\\bto gain this benefit\\b|\\byou can't benefit\\b", "i");
 
-const WHO = "you(?:r|'re)?\\b|attack rolls\\b|any\\b|attacks\\b|this\\b|weapon attacks\\b|(?:choose|spend|expend|deal|add|roll|that|the|an?)\\b";
+const WHO = "it deals\\b|you(?:r|'re)?\\b|attack rolls\\b|any\\b|attacks\\b|this\\b|weapon attacks\\b|(?:choose|spend|expend|deal|add|roll|that|the|an?)\\b";
 const plain = text => text.replace(/[’‘]/g, "'").replace(/\bcannot\b/g, "can't").replace(/[.!]+$/, "");
 const CLAUSE = new RegExp("^(?:(?:in addition|additionally|also|finally|moreover|furthermore),? |[^.]{3,120},? and (?=when\\b))?"
 	+ "((?:as an? (?=(?:magic |bonus )?(?:action|reaction)\\b)|if|the next time|when|whenever|while|once|for|during|until|as long as"
@@ -111,7 +127,7 @@ const CHOOSES = new RegExp("\\b(?:choos(?:e|ing)|select(?:ing)?|gain|have) (?:yo
 	+ "(?:following|from the (?:list|options))\\b|\\bchoosing from the (?:list|options) below\\b|\\bone of (?:the following|these) [a-z]+ of your choice\\b"
 	+ "|\\bof your choice from the options below\\b", "i");
 /** In a sentence before the value, only a state or an act of the character counts for it. */
-const STATE = /^(?:while|during|for|until|as long as|so long as)\b|^(?:when|whenever|if|once|after) you(?:r|'re)?\b/i;
+const STATE = /^(?:while|during|for|until|as long as|so long as)\b|^once per turn,? when(?:ever)? you\b|^(?:when|whenever|if|once|after) you(?:r|'re)?\b/i;
 const GAINS_LIST = /,? (?:and )?(?:you |to )?(?:gain|have) the following [a-z]+\b/i;
 const SAYS_MORE = /^(?:in addition|additionally|also|finally|moreover|furthermore)\b/i;
 /** The words behind a value that say when it counts. */
@@ -171,7 +187,7 @@ const MAY_NAME_OTHERS = new Set(["rolls", "damage"]);
 
 function partsOf (words, target) {
 	// "a critical hit on a roll of 19 or 20" and "truesight within 60 feet" belong together.
-	const roll = / on a roll of \d+(?:(?:-|–| or | to | through )\d+)?(?: on the d20)?|^[a-z]+ within \d+ feet/i.exec(words);
+	const roll = / on a roll of \d+(?:(?:-|–| or | to | through )\d+)?(?: on the d20)?|^[a-z]+ within \d+ feet|^your reach .*? by \d+ feet/i.exec(words);
 	const text = wordsOf(words, target);
 	const isTime = words => TIME.test(words) && !NOT_A_TIME[target]?.test(words);
 	const from = roll ? roll.index + roll[0].length : 0;
@@ -183,8 +199,11 @@ function partsOf (words, target) {
 	return [text.slice(0, end).replace(/,? and$/, ""), isOther ? "" : text.slice(end).replace(/^,? /, "")];
 }
 
-/** The notes of one sentence. `before` are the sentences before it, the nearest first, and `next` is the one behind it. */
-function notesOf (written, before, next) {
+/**
+ * The notes of one sentence. `option` is the name of the picked option, for a value that has no other condition. `before` are
+ * the sentences before it, the nearest first, and `next` is the one behind it.
+ */
+function notesOf (written, before, next, option) {
 	const line = plain(written);
 	const limit = LIMITS.test(plain(next)) ? inWords(plain(next)) : null;
 	const notes = [];
@@ -197,7 +216,8 @@ function notesOf (written, before, next) {
 		const start = line.slice(0, match.index + match[0].length - match.groups.value.length);
 		const first = clauseIn(start) || (SAYS_MORE.test(start) && behind ? null : timeOf(before));
 		const condition = [behind, first, limit].filter(Boolean).join(", ").replace(TAKES, "")
-			|| (target === "speed" && IF_HAS_IT.test(value) ? "if you have this speed" : null);
+			|| (target === "speed" && IF_HAS_IT.test(value) ? "if you have this speed" : null)
+			|| (SAYS_ITSELF[target]?.test(value) ? null : option);
 		if (condition && OTHER_ACTS.test(condition)) continue;
 		if (SAYS_NO_MORE[target]?.test(`${value} ${condition || ""}`.trim())) continue;
 		if (ROLLS.has(target) && OTHER_ROLLS.test(`${value} ${condition || ""}`.trim())) continue;
@@ -231,13 +251,17 @@ function linesIn (node, around = [], depth = 0) {
 	return list;
 }
 
+const notesIn = (entries, option = null) => {
+	const notes = linesIn(entries).flatMap(({line, before, next}) => notesOf(line, before, next, option));
+	return [...new Map(notes.map(note => [lc(`${note.targets} ${note.value} ${note.condition}`), note])).values()];
+};
+/** The same for the option that the player picked for a state, also with the values that always count in it. */
+export const valuesOfOption = (entries, option) => (Array.isArray(entries) ? notesIn(entries, option) : []);
+
 const known = new WeakMap();
 /** The values of a text for a moment, as notes of the sheet: [{targets, kind: "gets", value, condition}]. */
 export function momentValuesIn (entries) {
 	if (!Array.isArray(entries)) return [];
-	if (!known.has(entries)) {
-		const notes = linesIn(entries).flatMap(({line, before, next}) => notesOf(line, before, next));
-		known.set(entries, [...new Map(notes.map(note => [lc(`${note.targets} ${note.value} ${note.condition}`), note])).values()]);
-	}
+	if (!known.has(entries)) known.set(entries, notesIn(entries));
 	return known.get(entries);
 }

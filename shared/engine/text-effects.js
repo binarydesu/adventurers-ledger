@@ -89,6 +89,13 @@ const FORMS = [
 		([list, half, amount, minimum]) => rollsRule(list, amountOf(amount, minimum), Boolean(half)),
 	],
 	[
+		form("you (?:gain|have) a bonus to (?:your )?", ABILITY, " \\(([a-z ]{4,20}?)(?: or ([a-z ]{4,20}))?\\) checks equal to ", AMOUNT),
+		([one, other, amount, minimum]) => {
+			const skills = [one, other].filter(Boolean);
+			return skills.every(skill => SKILLS[skill]) ? {skillBonus: amountOf(amount, minimum), skills} : null;
+		},
+	],
+	[
 		form("you (?:gain|have) a bonus to ", SAVES, " equal to ", AMOUNT),
 		([names, amount, minimum]) => saveRule(names, amountOf(amount, minimum)),
 	],

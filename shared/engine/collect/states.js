@@ -6,6 +6,7 @@ import {tableValues} from "../class-dice.js";
 import {canGoOn, featureDuration} from "../durations.js";
 import {itemValues} from "../item-values.js";
 import {isMagicWeapon, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes} from "../items.js";
+import {ownEntries} from "../named-options.js";
 import {pickedMode} from "../modes.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {merge} from "../state-sentence.js";
@@ -25,7 +26,8 @@ const plainName = name => String(name).replace(/ \([^)]*\)$/, "").trim();
 /** The features whose text the character has for itself, and the ones that only the text of another one names. */
 function splitFeatures ({features, modes, rules}) {
 	const inOther = features.all.filter(feature => feature.state);
-	const own = features.all.filter(feature => !feature.state && !isLostInForm(rules, feature) && !modes.of(feature, feature.classKey));
+	const own = features.all.filter(feature => !feature.state && !isLostInForm(rules, feature) && !modes.of(feature, feature.classKey))
+		.map(feature => (feature.withoutOptions ? {...feature, entries: ownEntries(feature)} : feature));
 	return {inOther, own};
 }
 

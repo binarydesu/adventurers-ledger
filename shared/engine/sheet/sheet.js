@@ -99,8 +99,8 @@ import {characterSpells} from "./spellcasting.js";
 
 /** Counters, and the Modes with the counters of the options that are not in use. */
 function countersAndModes (facts, {grants, spellcasting: {itemSpells}}) {
-	const {char, ruleset, mod, pb, totalLevel, classes, withUses, idleParts, inventory} = facts;
-	const ofClasses = {ruleset, mod, pb, totalLevel, classes};
+	const {char, ruleset, mod, pb, totalLevel, classes, withUses, idleParts, inventory, raised} = facts;
+	const ofClasses = {ruleset, mod, pb, totalLevel, classes, raised};
 	const resources = buildCounters({...ofClasses, features: withUses, granted: grants, inventory, itemSpells, own: char.customResources || []});
 	// Only a character with a Mode has the other two fields.
 	if (!facts.modes.size) return {resources};
@@ -243,7 +243,7 @@ export function buildSheet (given, {choose, addPool, warn, noteMissing}) {
 		...initiativeRoll(now),
 		deathSave: deathSave(now),
 		hp: hitPoints(facts),
-		hitDice: hitDice(facts.hpLevelRolls),
+		hitDice: hitDice(facts.hpLevelRolls, facts.effects),
 		...speeds(now),
 		...formFields(facts),
 		...effectFields(facts),

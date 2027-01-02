@@ -3,6 +3,7 @@ import {entKey, progressionAt, slug, stripTags} from "../../util.js";
 import {optionTimes, picksOf, pickId, pickName} from "../option-picks.js";
 import {comesFromOption} from "../origins.js";
 import {textGrants} from "../text-grants.js";
+import {chooseNamedOptions} from "./trait-choices.js";
 
 /** How many entries the player can add for what the DM gives. */
 const EXTRA_LIMIT = 40;
@@ -187,7 +188,11 @@ export class OptionalFeatures {
 		const ent = isOnlyText ? fromText : {...fromText, ...of};
 		const key = entKey(of.name, of.source);
 		const more = {...extra, ...(isMutagen(of) ? {isForATime: true} : {}), ...transformationOf(of)};
-		if (pick === 1) this.favored.add(this.features.add(of, origin, more), idPrefix, origin);
+		if (pick === 1) {
+			const feature = this.features.add(of, origin, more);
+			this.favored.add(feature, idPrefix, origin);
+			if (!isMutagen(of)) chooseNamedOptions(of, feature, {idPrefix}, this);
+		}
 		this.spells.add(ent.additionalSpells, idPrefix, origin, {entries: of.entries});
 		if (fromText.listSpell && !of.additionalSpells) this.spells.addFromClassList(fromText.listSpell, key, idPrefix, origin);
 		if (!isOnlyText) this.increases.add(of.ability, idPrefix, origin);

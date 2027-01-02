@@ -11,6 +11,8 @@ import {lc} from "../util.js";
 
 /** "You gain a bonus to damage rolls against the cursed target. The bonus equals your proficiency bonus." is one value. */
 const BONUS_EQUALS = /\b(you gain a bonus to [^.]{3,120})\. The bonus equals (your [^.]{3,60})\./gi;
+/** "In addition, your connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals …" */
+const GIVES_BONUS = /(?:\bin addition, )?\byour [a-z ]{3,40} gives you (a bonus to [^.]{3,120}\. The bonus equals your )/gi;
 /** "You gain a +1 bonus to AC, as your skin hardens. This bonus increases to +2 when you reach Ranger level 11." is one value too. */
 const LOOKS = "(?:,? as (?!long\\b|if\\b|though\\b)[^.]{3,120})?";
 const BONUS_GROWS = new RegExp(`\\b(you gain a \\+\\d bonus to (?:your )?(?:AC|Armor Class))${LOOKS}\\. `
@@ -18,8 +20,10 @@ const BONUS_GROWS = new RegExp(`\\b(you gain a \\+\\d bonus to (?:your )?(?:AC|A
 /** "You also gain resistance to all damage when you teleport using this trait. The resistance lasts until the start of your next turn." */
 const DEFENSE_LASTS = new RegExp("\\byou (?:also )?gain (resistance|immunity) to ([^.,]{3,60}?) when(?:ever)? you [^.,]{3,60}\\. "
 	+ "The \\1 lasts until ([^.,]{3,60})\\.", "gi");
-export const inOneSentence = text => text.replace(DEFENSE_LASTS, "you gain $1 to $2 until $3.")
-	.replace(BONUS_EQUALS, "$1 equal to $2.").replace(BONUS_GROWS, "$1, or $2 at $3 level $4.");
+/** The amount of a bonus stands in the sentence after it. */
+export const withAmount = text => text.replace(GIVES_BONUS, "You gain $1").replace(BONUS_EQUALS, "$1 equal to $2.");
+export const inOneSentence = text => withAmount(text.replace(DEFENSE_LASTS, "you gain $1 to $2 until $3."))
+	.replace(BONUS_GROWS, "$1, or $2 at $3 level $4.");
 
 const THE_TARGET = "(?:the|your) (?:[a-z]+ )?(?:target|creature|foe|enemy|quarry)";
 /** What counts only against the target of the state. The player switches the state off for another target. */

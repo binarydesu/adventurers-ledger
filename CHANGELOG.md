@@ -21,6 +21,10 @@
 - Sheet: a pool whose number stands in a table, such as the points in the table of a subclass, has a counter. Features with named techniques that each have their own uses have one counter for each technique.
 - Spells: a subclass whose spells stand only in a table of its text has these spells. A free cast whose limit the app cannot read says "as its feature says".
 - Sheet: a resistance to damage from one source, such as traps or falling, is in the list of resistances. A bonus to keep the concentration on a spell is in the notes for rolls, with its number. A bonus to the armor class that grows with the level has the right number. A class that has "Scholar" from the wizard picks its Expertise.
+- Builder: a feature of partner content or homebrew that says "choose one of the following options" is now a choice. The sheet then has the values, the uses and the actions of the option that you picked.
+- Sheet: if an option changes after a rest, its switch is on the sheet, and "Notes for rolls and values" shows the values of the option that is on.
+- Sheet: the bonus of Magician and Thaumaturge to checks with two skills is now in both skills. Uses that depend on the ability that a feat increases have a counter. Potent Dragonmark has its slot and prepares the spells of the mark.
+- Sheet: more wordings of partner content count, such as one more Hit Die, a sense that grows, a skill that becomes Expertise, a pick between a skill and an instrument, and senses that only the text of a species has.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".
@@ -178,6 +182,7 @@
 
 **Fixed**
 
+- Spells: a pick from a list with a filter that the app did not know, such as a subschool of homebrew or a class with the short name of its book, offered all spells. It now offers only the spells of the list.
 - New character for a party: class, species and background wait for the rules of the party. Before, a pick that you made in that moment got lost.
 - Monsters: a monster that a book makes from another one with a template now has the changes of the template, as on 5etools. This counts for 187 official monsters, such as "Cat Skeleton", for both rules versions and for homebrew. Type, size, speed, senses, skills, resistances and actions were missing. An undead copy of a beast is no form for Wild Shape any more. Companions, forms and encounters that you saved get the correct values by themselves.
 - Encounter planner: a monster that has its own experience points in the book, such as the harmless Frog with 0, counts with them. Before, the planner took those of the challenge rating.

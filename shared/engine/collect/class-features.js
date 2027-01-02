@@ -4,6 +4,7 @@ import {getClassFeature, getSubclassFeature} from "../data-index.js";
 import {collectOptionBlocks} from "../feature-refs.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {scoreIncreases} from "../score-texts.js";
+import {chooseNamedOptions} from "./trait-choices.js";
 
 const FOR_A_TIME = /\b(while|until|as a reaction|bonus action|for (the next )?(\d+|one|a) (minute|hour|round|turn)s?)\b/i;
 
@@ -35,6 +36,7 @@ export class ClassFeatures {
 			this.grants.addResistanceFromText(ent, id, origin);
 			this.grants.addFromText(ent, id, origin, this.rules.idx.classes.get(extra.classKey));
 			this.favored.add(feature, id, origin);
+			chooseNamedOptions(ent, feature, {idPrefix: id, classKey: extra.classKey, flags: {classKey: extra.classKey}}, this);
 		}
 		return feature;
 	}

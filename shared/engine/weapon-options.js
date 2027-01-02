@@ -29,15 +29,15 @@ function nameOfText (text) {
 	return nounIn(lines) || (words.length > NAME_WORDS ? `${words.slice(0, NAME_WORDS).join(" ")}…` : words.join(" "));
 }
 
-/** An entry of a list as {name, entries}, or null when it is no option. */
+/** An entry of a list as {name, entries, isNamed?}, or null when it is no option. */
 function optionOf (entry) {
 	if (typeof entry === "string") return {name: nameOfText(entry), entries: [entry]};
 	const entries = Array.isArray(entry?.entries) ? entry.entries : [entry?.entry].filter(text => typeof text === "string");
-	return typeof entry?.name === "string" && entry.name && entries.length ? {name: entry.name.replace(/[.:]$/, ""), entries} : null;
+	return typeof entry?.name === "string" && entry.name && entries.length ? {name: entry.name.replace(/[.:]$/, ""), entries, isNamed: true} : null;
 }
 
 /** The options behind the sentence that asks: a list or a box of entries, or the named blocks that follow it. */
-function optionsBehind (entries) {
+export function optionsBehind (entries) {
 	const [next] = entries;
 	const inside = next?.items || (next?.name ? null : next?.entries);
 	const list = Array.isArray(inside) ? inside : entries.filter(entry => entry?.name);
@@ -62,7 +62,7 @@ export function weaponOptions (trait, depth = 0) {
 		if (typeof entry === "string") {
 			const count = pickCount(entry);
 			const options = count ? optionsBehind(entries.slice(i + 1)) : [];
-			if (options.length > count && options.some(givesWeapon)) return {count, options};
+			if (options.length > count && options.some(givesWeapon)) return {count, options: options.map(({name, entries: own}) => ({name, entries: own}))};
 		} else if (depth < MAX_DEPTH) {
 			const inner = weaponOptions(entry, depth + 1);
 			if (inner) return inner;

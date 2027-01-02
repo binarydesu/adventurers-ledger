@@ -96,11 +96,20 @@ export class Grants {
 		const hasField = kind => isMixed(kind) || PROFICIENCIES.some(([k, field]) => k === kind && fields[field]?.length);
 		const isInExpertisePool = EXPERTISE_FEATURES.some(rule => rule.grantsProficiency && lc(rule.feature) === lc(ent.name));
 		const idOf = textIds(idPrefix);
-		grants.forEach(({kind, grant, instead, isPicked, expertIfKnown}) => {
+		grants.forEach(({kind, grant, instead, isPicked, expertIfKnown, orExpertise}) => {
+			if (kind === "mixed") {
+				if (!hasField("skill") && !hasField("tool")) this.#addMixed([{choose: [grant]}], `${idPrefix}:text`, origin);
+				return;
+			}
 			const id = idOf(kind, isPicked);
+			if (orExpertise && hasField(kind)) this.#addExpertiseOfSecond(grant.choose.from, idPrefix);
 			if (hasField(kind) || (kind === "skill" && isInExpertisePool)) return;
 			if (kind === "weaponName") {
 				this.#addWeaponNames(grant, origin);
+				return;
+			}
+			if (orExpertise) {
+				this.#addSkillOrExpertise(grant.choose.from, id, origin);
 				return;
 			}
 			if (expertIfKnown) this.#addExpertiseIfKnown(kind, grant);
@@ -119,6 +128,26 @@ export class Grants {
 	/** Expertise in what the character is proficient in before this text gives it. */
 	#addExpertiseIfKnown (kind, grant) {
 		for (const name of Object.keys(grant).filter(one => this.proficiencies.has(kind, one))) this.proficiencies.addExpertise(name);
+	}
+
+	/** The data has the pick of the skill, and only the text has the Expertise for a skill that the character has already. */
+	#addExpertiseOfSecond (from, idPrefix) {
+		const isTwice = name => {
+			const sources = this.proficiencies.sources.get(`skill:${name}`) || [];
+			return sources.length > 1 && sources.at(-1)?.id?.startsWith(`${idPrefix}:`);
+		};
+		for (const name of from.filter(isTwice)) this.proficiencies.addExpertise(name);
+	}
+
+	/** One skill of a list: the character gets the proficiency, or Expertise when it has the proficiency already. */
+	#addSkillOrExpertise (from, id, origin) {
+		const known = from.filter(name => this.proficiencies.has("skill", name));
+		const options = skillOptions(this.rules, from);
+		const picked = this.decisions.choose({id: `${id}:skill:0`, type: "pick", labelKey: "choice.skills", params: {count: 1}, count: 1, options, origin});
+		for (const name of picked) {
+			if (known.includes(name)) this.proficiencies.addExpertise(name);
+			else this.proficiencies.grant("skill", name, {id: `${id}:skill:0`, origin});
+		}
 	}
 
 	/** The proficiencies from the text of an item. A choice stays text: the character can put the item away. */
@@ -243,7 +272,8 @@ export class Grants {
 		(alternatives[0].choose || []).forEach(({from, count: wanted}, i) => {
 			const [id, count] = [`${idPrefix}:stl:${i}`, wanted || 1];
 			const options = mixedOptions(this.rules, from);
-			const labelKey = MIXED_LABELS.get([...(from || [])].sort().join()) || "choice.skillToolLanguage";
+			const isSkillOrTool = (from || []).every(name => !["anySkill", "anyLanguage"].includes(name));
+			const labelKey = MIXED_LABELS.get([...(from || [])].sort().join()) || (isSkillOrTool ? "choice.skillTool" : "choice.skillToolLanguage");
 			const picked = this.decisions.choose({id, type: "pick", labelKey, params: {count}, count, options, origin});
 			for (const value of picked) {
 				const [kind, name] = value.split(/:(.+)/);

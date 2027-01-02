@@ -2,6 +2,7 @@
 // are what `FeatureList` has, `modes` is the ModePicks of the character, and `classes` its ClassProgress.
 import {unarmoredMovement} from "../class-table.js";
 import {FLAT_EFFECTS, matchesRule, matchesRuleOfOwner} from "../curated.js";
+import {ownEntries} from "../named-options.js";
 import {criticalRules} from "../text-criticals.js";
 import {gearRules} from "../text-gear.js";
 import {lc} from "../../util.js";
@@ -29,7 +30,7 @@ export function namedFeatures (features, modes, classes) {
 		const classKey = feature.classKey || feature.origin?.classKey || null;
 		const cls = classKey ? classes.ruleName(classKey) : null;
 		const picked = origin === "class" ? modes.pickedIn(feature, classKey) : null;
-		const {entries} = picked ? picked.parts.common : feature;
+		const entries = picked ? picked.parts.common.entries : ownEntries(feature);
 		list.push({name: feature.name, origin, cls, classKey, entries, feature});
 		const option = picked?.parts.blocks.get(picked.mode.value);
 		if (option) list.push(optionPart(feature, option, cls, classKey));

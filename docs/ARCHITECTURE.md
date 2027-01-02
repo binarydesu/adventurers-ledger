@@ -91,6 +91,9 @@ The engine is plain JavaScript without framework or server code. It runs in the 
   each weapon. Of several such bonuses for one weapon, only the best one counts.
 - `companion-notes.js` reads what a feature gives to a companion. The sheet does not know which companion it is for, so it
   changes no stat block. `sheet.companionNotes` has the sentences for the tab "Companions".
+- `named-options.js` finds the named options of a text, such as "choose one of the following options" with a list. `chooseNamedOptions`
+  in `collect/trait-choices.js` makes a Decision of them. A picked option is a feature with the name of the option, so all
+  readers work on it. The readers of the feature itself do not get the texts of the options (`ownEntries`).
 - `text-spells.js` reads the spells that a feature gives only in its text, such as "You can cast the haste spell without
   expending a spell slot", and the picks from the spellbook. The field `additionalSpells` of the data comes first.
   `GrantedSpells.addFromTexts` adds the rest. `withFeatureCounters` in `counters.js` ties such a cast to the counter of its

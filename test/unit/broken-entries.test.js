@@ -16,13 +16,17 @@ const BROKEN = {
 	"a block with a number in place of entries": {type: "entries", name: "Moss", entries: 7},
 	"a block with a number as its name": {type: "entries", name: 7, entries: ["You glow."]},
 	"a tag without its end": "You can cast {@spell fog|tst|it without expending a spell slot.",
+	"options without a name": ["Choose one of the following options:", {type: "list", items: [{type: "item", entry: "You glow."}, null, {type: "item", name: 7}]}],
+	"options without a text": ["Choose one of the following options:", {type: "entries", name: "Shell"}, {type: "entries", name: "Root", entries: {}}],
+	"an inset with an object in place of entries": ["You learn each of the following techniques.", {type: "inset", name: "Techniques", entries: {}}],
+	"a filter without a value": `Choose one {@filter moss spell|spells|level} as your surge spell. ${TEXT}`,
 	nothing: null,
 };
 
 for (const ruleset of ["2014", "2024"]) {
 	for (const [name, entry] of Object.entries(BROKEN)) {
 		test(`the sheet comes with ${name} (${ruleset})`, () => {
-			const {sheet} = runKeeper({ruleset, features: [{name: "Moss", entries: [TEXT, entry, AFTER]}]});
+			const {sheet} = runKeeper({ruleset, features: [{name: "Moss", entries: [TEXT, entry, AFTER].flat()}]});
 			assert.ok(sheet.hp.max > 0);
 		});
 	}

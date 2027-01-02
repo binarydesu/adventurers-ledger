@@ -97,3 +97,15 @@ test("a value also counts as lost when only a decision could still give it, or w
 	assert.deepEqual([[sheet, decision], [decision, text], [sheet, text]].map(([a, b]) => lostValues(a, b).length), [1, 1, 1]);
 	assert.deepEqual([[decision, sheet], [text, decision], [text, sheet]].map(([a, b]) => lostValues(a, b).length), [0, 0, 0]);
 });
+
+test("a value behind a Decision counts when an option gives it, also after one more Decision", () => {
+	const options = (...entries) => ["You gain one of the following benefits of your choice.", ...entries.map(([name, text]) => ({type: "entries", name, entries: [text]}))];
+	const features = [
+		{name: "Skilled", entries: options(["Guest", "You eat for free."], ["Walker", "You gain proficiency in your choice of one of the following skills: Athletics or History."])},
+		{name: "Lost", entries: options(["Guest", "You eat for free."], ["Hum", "The oak hums, which gives a bonus to your AC."])},
+	];
+	for (const edition of RULESETS) {
+		const found = homebrewOf(homebrewCase({edition, features}));
+		assert.deepEqual(features.map(({name}) => stateOf(found, name)), ["full", "text"]);
+	}
+});

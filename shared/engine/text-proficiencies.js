@@ -242,6 +242,17 @@ function readLanguages (text) {
 
 const PICKS_SKILL = new RegExp(`^choose ${COUNT} of the following skills: (.{5,300})$`);
 const HAS_PICKED_SKILL = /^you (?:gain|have) proficiency (?:in|with) (?:that|the chosen) skill$/;
+/** "Choose the Acrobatics or Athletics skill. If you lack proficiency with it, you gain it, and if you have it, you gain Expertise." */
+const PICKS_ONE_OF = /^choose (?:either )?the ([a-z ]{5,20}) or (?:the )?([a-z ]{5,20}) skill$/;
+const HAS_PICKED_OR_EXPERT = new RegExp("^if you lack proficiency (?:in|with) the chosen skill, you gain proficiency (?:in|with) it"
+	+ ",? and if you already have proficiency (?:in|with) it, you gain expertise (?:in|with) it$");
+/** "proficiency in the Performance skill or with one kind of musical instrument" */
+const SKILL_OR_TOOL = new RegExp(`^you (?:also )?(?:gain|have) proficiency (?:in|with) (?:the )?([a-z ]{5,20}?)(?: skill)? or (?:in|with) ${COUNT} `
+	+ "(?:(?:types?|kinds?) of )?(artisan's tool|musical instrument|gaming set)s?(?: of your choice)?$");
+function readSkillOrTool (text) {
+	const [, skill, count, group] = SKILL_OR_TOOL.exec(text) || [];
+	return group && isSkill(skill) && countOf(count) === 1 ? [{kind: "mixed", grant: {from: [skill, TOOL_GROUPS.get(group)], count: 1}}] : null;
+}
 const PICKS_SAVE = /^choose one (?:ability in which you lack saving throw proficiency|saving throw in which you lack proficiency)$/;
 const HAS_PICKED_SAVE = /^you (?:gain|have) (?:saving throw proficiency (?:in|with) the chosen ability|proficiency in (?:that|the chosen) saving throw)$/;
 const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} of your skill proficiencies(?: with which you lack expertise)?$`);
@@ -256,6 +267,8 @@ function readPick (text) {
 		const skills = ofList(list, countOf(count));
 		return skills && {skills};
 	}
+	const [, ...either] = PICKS_ONE_OF.exec(text) || [];
+	if (either.length && either.every(isSkill)) return {skills: choose(either), orExpertise: true};
 	if (PICKS_SAVE.test(text)) return {save: choose(ABILITIES)};
 	const [, number] = PICKS_EXPERTISE.exec(text) || [];
 	return number ? {expertise: countOf(number)} : null;
@@ -310,8 +323,8 @@ function readExpertise (text) {
 
 /** After such words, a value can depend on an action, a time or a rest. */
 const STARTS = /\bas an? (?:[a-z]+ )?(?:action|reaction)\b|\b(?:bonus|magic) action\b|\b(?:until|while|during|lasts?|expend|spend|transform)\b|\bfor (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?\b|\b(?:when|whenever|each time|after) you (?:finish|complete|take) a\b/;
-/** "you can ignore the effects of exhaustion until you suffer level 6 exhaustion": no state starts here. */
-const TO_THE_LAST_LEVEL = /\buntil you suffer level \d exhaustion\b/g;
+/** "you can ignore the effects of exhaustion until you suffer level 6 exhaustion", "the time you must spend to copy a spell": no state starts here. */
+const TO_THE_LAST_LEVEL = /\buntil you suffer level \d exhaustion\b|\byou must spend to copy\b/g;
 /** "While they are more subtle than others, their motives are selfish": a story about others starts nothing. */
 const STORY = /^(?:while|when) (?:they|most|many|some|others)\b(?!.*\b(?:your?|active|lasts?|effects?|duration)\b)/;
 const startsSomething = line => !STORY.test(line) && STARTS.test(line.replace(TO_THE_LAST_LEVEL, ""));
@@ -329,7 +342,8 @@ const READ = {
 const FROM_LEVEL = /^(?:also )?(?:(?:starting|beginning) )?(?:at|from|by|when you reach) (?:the )?(?:level )?(\d+)(?:st|nd|rd|th)?\b/;
 const isLater = (text, level) => Boolean(level) && Number(FROM_LEVEL.exec(text)?.[1]) > level;
 
-const pickedGrant = ({skills, save}) => (save ? {kind: "save", grant: save} : {kind: "skill", grant: skills, isPicked: true});
+const pickedGrant = ({skills, save, orExpertise}) => (save ? {kind: "save", grant: save}
+	: {kind: "skill", grant: skills, isPicked: true, ...(orExpertise ? {orExpertise} : {})});
 
 function readBlock ({lines, above}, {className, level}, out) {
 	const isStarted = line => startsSomething(lc(line)) || isOption(line);
@@ -365,10 +379,10 @@ function readBlock ({lines, above}, {className, level}, out) {
 			continue;
 		}
 		const isPickedSave = before?.save && HAS_PICKED_SAVE.test(text);
-		const isPicked = isPickedSave || (before?.skills && HAS_PICKED_SKILL.test(text));
+		const isPicked = isPickedSave || (before?.skills && (before.orExpertise ? HAS_PICKED_OR_EXPERT : HAS_PICKED_SKILL).test(text));
 		// A choice for something else: what follows can depend on it.
 		if (before && !isPicked) break;
-		const found = isPicked ? [pickedGrant(before)] : readLanguages(text) || readSentence(text);
+		const found = isPicked ? [pickedGrant(before)] : readLanguages(text) || readSkillOrTool(text) || readSentence(text);
 		if (found) {
 			grants.push(...found);
 			last = found;

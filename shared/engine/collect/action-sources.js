@@ -1,5 +1,6 @@
 // The features that the action list reads, and how it finds a feature that only the text of another one names.
 import {getClassFeature, getSubclassFeature} from "../data-index.js";
+import {ownEntries} from "../named-options.js";
 import {traitOptions} from "../species.js";
 import {lc} from "../../util.js";
 
@@ -22,6 +23,7 @@ function referencedFeature ({rules, features, classes}, ref, parent) {
 
 /** A trait without the lists of options from which the player picks for good. A picked option is a feature of its own. */
 function withoutTraitOptions (feature) {
+	if (feature.withoutOptions) return {...feature, entries: ownEntries(feature)};
 	const lists = traitOptions(feature);
 	if (!lists.length) return feature;
 	return {...feature, entries: feature.entries.filter(entry => entry?.type !== "list")};

@@ -15,17 +15,22 @@ const GIVES_ONE = /\b(?:an?|one) (?:[a-z]+ ){0,3}(?:trait|benefit|ability|power|
 
 /** Such a block says something about all options. */
 const IS_NO_OPTION = /^(?:(?:[a-z]+ )?techniques|options|tricks|using .*|.*\b(?:dc|saving throws?))$/i;
+/** The names in a box with all of them: "You learn each of the following techniques." */
+function namesInBox (entries) {
+	const boxes = entries.filter(entry => entry?.type === "inset" && /\beach of the following\b/i.test(entry.entries?.[0]));
+	return boxes.flatMap(box => box.entries.map(entry => entry?.name)).filter(name => typeof name === "string");
+}
 /** "You can use each trick once": every named block has the limit `own` for itself. Null when no two of them have a name. */
-function usesOfEach ({found, name: ofAll}, parts) {
-	const names = [...new Set(parts.map(({name}) => name))].filter(name => name && name !== ofAll && !IS_NO_OPTION.test(name));
+function usesOfEach ({found, name: ofAll}, parts, more = []) {
+	const names = [...new Set([...parts.map(({name}) => name), ...more])].filter(name => name && name !== ofAll && !IS_NO_OPTION.test(name));
 	return names.length > 1 ? {parts: names.map(part => ({...found.times, recharge: rechargeOf(found.rest), part}))} : false;
 }
 
 /** The limit of a feature from its parts, as `own` of `readUses`. Two parts with a limit are clear only when each has a name. */
-function ownUses (parts) {
+function ownUses (parts, named = []) {
 	const all = parts.map(({name, lines}) => ({name, lines, found: readPart(lines)})).filter(p => p.found !== null);
 	if (!all.length) return null;
-	if (all.length === 1 && all[0].found?.isEach) return usesOfEach(all[0], parts);
+	if (all.length === 1 && all[0].found?.isEach) return usesOfEach(all[0], parts, named);
 	const ofFirst = all.filter(isOfFirstPick);
 	const own = ofFirst.length ? ofFirst : all;
 	// "Level 3: you regain the use of this feature when you finish a short rest" adds to the limit of the text around it.
@@ -85,7 +90,7 @@ function readUses ({name: featureName, entries}) {
 		else if (changesOthers(line)) found.changes.push(line);
 		return !other;
 	};
-	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.map(plain).filter(isAboutThis)})));
+	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.map(plain).filter(isAboutThis)})), namesInBox(entries));
 	found.spells = new Set(parts.flatMap(part => part.raw).flatMap(spellsIn));
 	// With more spells than uses, or with one that the player picks, the text does not say which spell has the free use.
 	// "your surge spell" is one that the player picked before.

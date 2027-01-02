@@ -2,6 +2,7 @@
 // its own with the values in its text.
 import {slug, summarizeEntries} from "../../util.js";
 import {traitOptions} from "../species.js";
+import {namedOptions} from "../named-options.js";
 import {weaponOptions} from "../weapon-options.js";
 
 /** The lists of options in the text: [{level, count, options}]. */
@@ -10,6 +11,31 @@ function optionLists (trait) {
 	if (byLevel.length) return byLevel.map(list => ({count: 1, ...list}));
 	const withWeapon = weaponOptions(trait);
 	return withWeapon ? [{level: 1, ...withWeapon}] : [];
+}
+
+/**
+ * Opens the Decision for the options that the text of a feature gives for good, see named-options.js. `feature` is the one
+ * of the sheet, and `about` is {idPrefix, classKey?, flags}. The picked options are features of their own.
+ */
+export function chooseNamedOptions (ent, feature, {idPrefix, classKey = null, flags = {}}, {decisions, features, values, grants}) {
+	const {count, options, rest} = namedOptions(ent) || {};
+	if (!count) return;
+	const {origin} = feature;
+	feature.withoutOptions = rest;
+	const byValue = new Map(options.map(option => [slug(option.name), option]));
+	const picked = decisions.choose({
+		id: `${idPrefix}:option:${slug(ent.name)}`, type: "pick", count, params: {count, name: ent.name}, labelKey: "choice.featureOption",
+		origin: {...origin, feature: ent.name},
+		options: [...byValue].map(([value, {name, entries}]) => ({value, label: name, source: ent.source, summary: summarizeEntries(entries, 200)})),
+	});
+	feature.picked = picked.map(value => byValue.get(value).name);
+	for (const value of picked) {
+		const option = {...byValue.get(value), source: ent.source, level: ent.level, className: ent.className};
+		features.add(option, origin, {...flags, traitOption: true, hiddenInList: true});
+		values.addFromText(option, classKey);
+		grants.addFromText(option, `${idPrefix}:option:${value}`, origin);
+		grants.addResistanceFromText(option, `${idPrefix}:option:${value}`, origin);
+	}
 }
 
 /**

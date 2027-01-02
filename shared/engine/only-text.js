@@ -27,7 +27,7 @@ const FACETS = {
 	initiative: s => [s.initiative, notesFor(s, "initiative")],
 	saves: s => [Object.values(s.saves).map(save => [save.prof, save.total]), notesFor(s, "save")],
 	skills: s => [Object.values(s.skills).map(skill => [skill.prof, skill.total]), notesFor(s, "skill"), notesFor(s, "check"), s.tools],
-	proficiencies: s => [s.proficiencies, notesFor(s, "proficiency")],
+	proficiencies: s => [s.proficiencies, notesFor(s, "proficiency"), (s.rollNotes || []).filter(({kind}) => kind === "twice")],
 	resist: s => [s.resist, notesFor(s, "resist")],
 	immune: s => [s.immune, s.conditionImmune, notesFor(s, "immune")],
 	senses: s => [s.senses, notesFor(s, "sense")],
@@ -57,11 +57,12 @@ const OF_STATES = {
 };
 const inStates = (sheet, name) => (sheet.states || []).flatMap(({gives}) => gives.filter(({kind}) => OF_STATES[name]?.includes(kind.split(".")[0])));
 
+const picksOf = sheet => [...(sheet.modes || []), ...(sheet.states || []).filter(one => one.options.length)];
+
 function facetsOf ({sheet, choices, pools}, read) {
 	const facets = Object.entries(read).map(([name, valuesOf]) => [name, JSON.stringify([valuesOf(sheet), inStates(sheet, name)])]);
 	// A Decision, a Mode or a state with options gives the value once the player has picked it.
-	const picks = [...(sheet.modes || []), ...(sheet.states || []).filter(one => one.options.length)];
-	const open = JSON.stringify([choices.map(c => c.id), pools.map(p => [p.id, p.limit]), picks.map(pick => pick.id)]);
+	const open = JSON.stringify([choices.map(c => c.id), pools.map(p => [p.id, p.limit]), picksOf(sheet).map(pick => pick.id)]);
 	return {...Object.fromEntries(facets), [OPEN]: open};
 }
 
@@ -268,6 +269,12 @@ export function createTextCheck (char, idx, more = {}) {
 	}
 
 	return {
+		/** The kinds of values that change on the sheet when the character answers a Decision: from `before` to `after`, both characters. */
+		kindsBetween (before, after) {
+			const changes = new Set(changesOf(...[before, after].map(one => facetsOf(evaluate(one, idx), facetsRead))));
+			return Object.keys(kinds).filter(kind => kinds[kind].facets.some(name => changes.has(name)));
+		},
+
 		/** The kinds that the feature names and that the sheet does not have from it. A Decision can give each value, so it counts as all. */
 		kindsOf (feature) {
 			const promises = promisesIn(feature.entries, kinds);
@@ -291,6 +298,21 @@ export function createTextCheck (char, idx, more = {}) {
 			if (!variants.length) return null;
 			const {missing, opens} = compare(feature, promises, variants, {untilOpen: false});
 			return {promised, missing: opens ? [] : missing, behindDecision: opens ? missing : []};
+		},
+
+		/**
+		 * What the feature lets the player pick, for the same count: [{char, choices, pools, picks}], one for each equipment.
+		 * `picks` are Modes and states with options.
+		 */
+		openedBy (feature) {
+			const variants = withoutFeature(feature, idx);
+			return [...Array(inForm).keys()].map(i => {
+				const [all, less] = [resultOf(i), variants.map(({idx: data}) => evaluateProbe(i, data))];
+				const isOwn = listOf => one => less.some(result => !listOf(result).some(({id, limit}) => id === one.id && limit === one.limit));
+				const ofKind = kind => all[kind].filter(isOwn(result => result[kind]));
+				const picks = picksOf(all.sheet).filter(isOwn(({sheet}) => picksOf(sheet)));
+				return {char: probes[i], choices: ofKind("choices"), pools: ofKind("pools"), picks};
+			});
 		},
 	};
 }

@@ -1,6 +1,7 @@
 // The values that a feature of a class or a subclass always gives, from its text. The books and homebrew often leave the
 // fields of 5etools for resistances, senses and speeds empty. This module goes through the entries and finds out whether a
 // value depends on an action, a time, a state or a choice. sentence-values.js reads the value of each sentence.
+import {withAmount} from "./state-sentence.js";
 import {MAX_SENTENCE, allTexts, sentences} from "./feature-text.js";
 import {numberOf} from "./number-words.js";
 import {OPENS_PARTS, PICKED_ONCE, PICKS_SOME} from "./pick-words.js";
@@ -30,7 +31,7 @@ const BULLET = /^[•*–-] ?(?=[a-z])/i;
  * Not a state of the character: "you don't choose a separate species", how the feature starts, more damage of a critical hit, and a
  * limit that belongs to its own sentence only.
  */
-const HARMLESS = /\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bif you(?:['’]re| are) playing an?\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
+const HARMLESS = /\bwhile (?:underground|underwater|submerged in water)\b|\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bif you(?:['’]re| are) playing an?\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|(?<=^)(?:as|so) long as you\b|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** With such words, a sentence of `STARTS` is about a state, a time or a condition. "Whenever a creature hits you" is only a moment. */
@@ -54,7 +55,7 @@ const NAMES_CHOICE = /\(choose (?:\d|one|two)\)/i;
 const NAMED_LEVEL = /^level (\d+)\b/i;
 const BLOCK_LEVEL = /^you gain this [a-z ]{0,20}feature at (\d+)(?:st|nd|rd|th) level$/i;
 /** A sentence that limits what stands before it: "This benefit lasts for 1 hour", "To use this speed, ...". */
-const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bthis (?:form|mode|stance)\b[^.]*\b(?:lasts?|ends?)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b|\bignores? (?:this|these) resistances?\b/i;
+const LIMITS = /^(?:it|they|to use (?:this|these|it))\b[^.]*\b(?:lasts?|ends?|wear(?:ing)?)\b|(?<!\brange of )\b(?:this|these|that)(?: \w+){0,3} (?:benefits?|effects?|resistances?|immunit(?:y|ies)|senses?|darkvision|blindsight|speeds?|increases?|bonus|features?)\b[^.]*\b(?:lasts?|ends?|until|while|when|if|unless|only|wearing)\b|\bthis (?:form|mode|stance)\b[^.]*\b(?:lasts?|ends?)\b|\bto use (?:this|these)\b|\byou lose (?:this|these|it)\b|\bignores? (?:this|these) resistances?\b/i;
 export {LIMITS};
 /** This limits what the feature starts, and not the values before the sentence that starts it. */
 const USED_UP = /^once you use this (?:feature|trait), you (?:can['’]t|cannot) use it again until\b/i;
@@ -169,7 +170,7 @@ function refOf (entry) {
  */
 function readEntries (entries, state, out, level, depth) {
 	const now = {...state};
-	const texts = entries.map(e => (typeof e === "string" ? sentences(e) : []));
+	const texts = entries.map(e => (typeof e === "string" ? sentences(withAmount(stripTags(e))) : []));
 	// A very long sentence has no known form, and it can say anything.
 	const startsLater = allTexts(entries).flatMap(sentences).some(line => ACTION.test(line));
 	const isLimit = line => LIMITS.test(line) && !(startsLater && USED_UP.test(line));
