@@ -206,6 +206,7 @@ function otherSpells (grants, boxes, hasSlots, numbersOf) {
 		...(g.isInText ? {isInText: true} : {}),
 		origin: g.origin,
 		minLevel: g.minLevel,
+		...(g.castLevel ? {castLevel: g.castLevel} : {}),
 		...(g.slots && hasSlots ? {slots: true} : {}),
 		...(counterIds.has(g) ? {counterId: counterIds.get(g)} : {}),
 		...numbersOf(g.ability),

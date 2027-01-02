@@ -73,6 +73,7 @@ All editions have the features on this page. What only one edition has is in its
 - Drag and drop moves items into bags and out of them, with a mouse or a finger.
 - Each bag has a box of its own with its contents. It shows its load, and its weight limit if the data has one.
 - A spell scroll stores its spell. The row shows if the character can read it, with the save DC and the attack bonus.
+- Another item that holds one spell of choice, such as an enspelled staff, stores its spell too. The character casts it in the tab "Spells".
 - Use a spell scroll with its ability check, or copy it into the spellbook of a wizard for the time and the coins.
 - A list for the armor model of an armorer. The sheet has the speed, the counters and the actions of this model only. The dialog of a rest also has the list.
 - Custom modifiers, counters, resistances and immunities for what the app does not know.

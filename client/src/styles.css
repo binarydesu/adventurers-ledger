@@ -2291,6 +2291,7 @@ html.night .cast__time--reaction { color: #d58be0; }
 .cast-choice { display: flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
 .cast-choice input { flex: none; margin: 0; }
 .cast-rolls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.cast-rolls__fixed { align-self: center; }
 .cast-results { margin: 0 0 8px; padding-left: 18px; }
 .cast-higher { padding-top: 6px; border-top: 1px solid var(--c-border); }
 /* The class dice below the attacks. A bonus is no die: it is only text. */

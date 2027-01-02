@@ -131,11 +131,17 @@ export function scrollInfo (idx, {entry, item, casters, ruleset, features, check
 	return out;
 }
 
-/** The spells that a scroll of a level can hold: from the allowed sources, in the version of the rules year. */
-export function scrollSpells (idx, {ruleset, policy, level}) {
+/** Whether a scroll or another item can hold this spell of the data. */
+export const canHold = ({least, most, schools}, spell) => spell.level >= least && spell.level <= most && (!schools || schools.includes(spell.school));
+
+/**
+ * The spells that a scroll of a level can hold: from the allowed sources, in the version of the rules year. Another item can
+ * hold the spells of several levels (`least` to `level`), or only those of some schools.
+ */
+export function scrollSpells (idx, {ruleset, policy, level, least = level, schools = null}) {
 	const allowed = makeSourceFilter(policy);
 	return [...idx.spells]
-		.filter(([, spell]) => spell.level === level && allowed(spell.source) && spellFitsRuleset(idx, spell, ruleset))
+		.filter(([, spell]) => canHold({least, most: level, schools}, spell) && allowed(spell.source) && spellFitsRuleset(idx, spell, ruleset))
 		.map(([key, spell]) => ({key, spell}))
 		.sort((a, b) => a.spell.name.localeCompare(b.spell.name));
 }

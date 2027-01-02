@@ -15,7 +15,7 @@ const ORDINAL = "(?:st|nd|rd|th)";
 /** "an extra 9 (2d8) radiant damage": a stat block and some items have the average in front of the dice. */
 const AVERAGE = /(?<=\b(?:extra|additional|bonus|takes?|deals?|taking|dealing) )\d{1,3} \((\d{1,2}d\d{1,3}(?: ?\+ ?\d+)?)\)/g;
 /** The sentences of a feature in small letters. The Dungeon Master's Guide of 2014 writes "his or her" for "your". */
-const linesOf = entries => allTexts(entries || []).flatMap(sentences).map(line => lc(line).replace(/\bhis or her\b/g, "your").replace(AVERAGE, "$1"));
+export const linesOf = entries => allTexts(entries || []).flatMap(sentences).map(line => lc(line).replace(/\bhis or her\b/g, "your").replace(AVERAGE, "$1"));
 
 // ---------- Growth ----------
 
@@ -39,15 +39,15 @@ function stepsIn (line) {
 }
 
 /** "The extra damage of your Divine Strike increases to 2d8." stands in another feature: {of, dice}, or null. */
-const OF_ANOTHER = new RegExp("\\bdamage (?:and (?:the )?healing )?(?:of|you deal with|dealt by) (?:your|the) ([a-z' -]{3,40}?)(?: feature)? "
+const OF_ANOTHER = new RegExp("\\bdamage (?:and (?:the )?healing )?(?:of|you deal with|dealt by) (?:your |the )?([a-z' -]{3,40}?)(?: feature)? "
 	+ `(?:(?:both )?increases? to|becomes) ${DICE}`);
-function growthOfAnother (line) {
+export function growthOfAnother (line) {
 	const [, of, dice] = OF_ANOTHER.exec(line) || [];
 	return of ? {of, dice} : null;
 }
 
 /** The names that another feature can call a feature by: its own and the ones of its parts, such as "Dreadful Strike". */
-function namesIn (node, depth = 0) {
+export function namesIn (node, depth = 0) {
 	if (!node || typeof node !== "object" || depth > MAX_DEPTH) return [];
 	const own = typeof node.name === "string" ? [lc(stripTags(node.name)).replace(/[.:]$/, "")] : [];
 	return [...own, ...Object.values(node).flatMap(child => namesIn(child, depth + 1))];
@@ -134,7 +134,7 @@ const ONCE = /\bonce (?:per turn|on each of (?:your|the [a-z]+'s) turns|during e
 // ---------- The features of a character ----------
 
 /** The level that counts for a feature: the one of its class, or the one of the character. */
-const levelFor = ({owner, classKey}, isTotal) => (isTotal ? null : owner.classes.find(({key}) => key === classKey)?.level) ?? owner.level;
+export const levelFor = ({owner, classKey}, isTotal) => (isTotal ? null : owner.classes.find(({key}) => key === classKey)?.level) ?? owner.level;
 
 /** A sentence that says how large the damage of the sentence before it is. */
 const CONTINUES = /^the (?:bonus|damage) equals |^you (?:gain|deal)\b[^.]*\bequal to the (?:number|total) rolled\b/;

@@ -1,12 +1,15 @@
 // The items of a character with their entries of the data, and what the active ones give.
 import {isBag} from "../bags.js";
+import {findSpell} from "./spell-search.js";
+import {castLevels} from "../cast-levels.js";
 import {getAnyItem} from "../data-index.js";
-import {sentenceReader} from "../feature-text.js";
+import {plainTexts, sentenceReader} from "../feature-text.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
 import {withLastingBonuses} from "../item-limits.js";
 import {itemValues, ownCriticalRanges} from "../item-values.js";
 import {itemSpellsInText} from "../text-spells.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
+import {heldSpell} from "../spell-holders.js";
 import {itemSpellNumbers, parseAttachedSpells} from "../spell-list.js";
 import {lc, stripTags} from "../../util.js";
 
@@ -46,8 +49,32 @@ function defensesOf (item) {
 	return found.map(({kind, value, isField}) => ({kind, value, isField: Boolean(isField), from: itemLabel(item)}));
 }
 
-/** A row with the spells of its item: a field of the data has them, or only the text. */
-const withSpells = row => ({...row, attached: row.item.attachedSpells || itemSpellsInText(row.item.entries)});
+/** A row with the spells of its item: the one that the player chose for it, those in a field of the data, or those in its text. */
+const withSpells = idx => row => ({
+	...row, attached: heldSpell(row.entry, row.item, key => idx.spells.get(key)) || row.item.attachedSpells || itemSpellsInText(row.item.entries),
+});
+
+const AFTER_LONG_REST = /\b(?:finish|complete) a long rest\b/i;
+const EACH_DAY = /\b(?:dawn|dusk|sunset|sunrise|midnight|noon|nightfall|(?:per|each|every|a) day|24 hours|daily)\b/i;
+/** The uses of a spell in a field of the data are for each day. The text of the item can name a long rest instead. */
+function afterLongRest (entries) {
+	const texts = plainTexts(entries || []);
+	return texts.some(text => AFTER_LONG_REST.test(text)) && !texts.some(text => EACH_DAY.test(text));
+}
+
+/** The spells of an item with what only its text says: the level of the cast, and a long rest for the uses. */
+function withTexts (spells, {entries}, rules) {
+	const inText = castLevels(entries);
+	const isLong = spells.some(({limit}) => limit?.recharge === "day") && afterLongRest(entries);
+	return spells.map(one => {
+		const level = one.castLevel ? null : inText.get(lc(one.uid.split("|")[0]));
+		return {
+			...one,
+			...(level > findSpell(rules, one.uid).ent?.level ? {castLevel: level} : {}),
+			...(isLong && one.limit?.recharge === "day" ? {usage: {...one.usage, id: "longRest"}, limit: {...one.limit, recharge: "long"}} : {}),
+		};
+	});
+}
 
 /** An item with the score that only its text sets: "your Strength is 20". */
 function withScore (item) {
@@ -69,12 +96,10 @@ export function readInventory (rules, notes) {
 		rows,
 		active: inUse.map(row => withScore(row.item)),
 		attunedCount: rows.filter(({entry, item}) => entry.attuned && item.reqAttune).length,
-		spells: inUse.map(withSpells).filter(({attached}) => attached).map(({entry, item, attached}) => ({
-			item: itemLabel(item),
-			entryId: entry.id,
-			numbers: itemSpellNumbers(item.entries),
-			...parseAttachedSpells(attached),
-		})),
+		spells: inUse.map(withSpells(rules.idx)).filter(({attached}) => attached).map(({entry, item, attached}) => {
+			const {ability, spells} = parseAttachedSpells(attached);
+			return {item: itemLabel(item), entryId: entry.id, numbers: itemSpellNumbers(item.entries), ability, spells: withTexts(spells, item, rules)};
+		}),
 		defenses: inUse.flatMap(({item}) => defensesOf(item).filter(one => isLasting(one, item, notes)).map(({kind, value, from}) => ({kind, value, from}))),
 	};
 }
@@ -92,7 +117,9 @@ const ONE_TYPE = {
 	resist: /\bresistance to (?:one of the following damage types|a damage type of your choice|the chosen damage type)\b/i,
 	immune: /\bimmun(?:e|ity) to (?:one of the following damage types|a damage type of your choice|the chosen damage type)\b/i,
 };
-const DEFENSE_WORD = {__proto__: null, resist: /\bresistan(?:ce|t)\b/i, immune: /\bimmun(?:e|ity)\b/i};
+const DEFENSE_WORD = {
+	__proto__: null, resist: /\bresistan(?:ce|t)\b/i, immune: /\bimmun(?:e|ity)\b/i, conditionImmune: /\bimmun(?:e|ity)\b|\b(?:can't|cannot) be\b/i,
+};
 const oneTypeKinds = sentenceReader(line => Object.keys(ONE_TYPE).find(kind => ONE_TYPE[kind].test(stripTags(line))));
 const withoutTables = entries => JSON.parse(JSON.stringify(entries, (_, value) => (value?.type === "table" ? null : value)));
 const wordsIn = kind => line => DEFENSE_WORD[kind].test(stripTags(line));
@@ -106,9 +133,29 @@ function isOneOfField (kind, item) {
 	return isOnlyInTable || oneTypeKinds(item.entries).includes(kind);
 }
 
+const CONDITIONS = "(?:blinded|charmed|deafened|exhaust(?:ed|ion)|frightened|fear|grappled|paralyzed|petrified|poisoned|prone|restrained|stunned)";
+const DEFENDS = {
+	__proto__: null, resist: /\bdamage\b/i, immune: /\bdamage\b/i, conditionImmune: new RegExp(`\\b(?:${CONDITIONS}|disease)\\b`, "i"),
+};
+/** Words that bind a defense to a use of the item, to a state or to a place: "for 10 minutes", "while furious". */
+const FOR_A_MOMENT = new RegExp("\\bfor (?:the next |up to |another )?(?:\\d+|\\d*d\\d+|one|an?) (?:minute|hour|round|day)s?\\b"
+	+ "|\\bfor (?:that|the) (?:duration|next minute)\\b|\\bduring which time\\b"
+	+ "|\\bwhile (?:furious|in [a-z]+ form|poisoned|you are under the effect|(?:this|the) [a-z]+ is (?:glowing|lit|active))\\b|\\band are inside\\b"
+	+ "|^the painted creature\\b", "i");
+const isAboutField = kind => line => DEFENSE_WORD[kind].test(line) && DEFENDS[kind].test(line);
+const momentIn = kind => line => (isAboutField(kind)(line) ? {isShort: FOR_A_MOMENT.test(line)} : null);
+const momentsOf = Object.fromEntries(Object.keys(DEFENDS).map(kind => [kind, sentenceReader(momentIn(kind))]));
+
+/** Whether the text gives the defense of a field only for a moment. A note then names it with its condition. */
+function isForAMoment (kind, {entries}) {
+	const lines = momentsOf[kind]?.(entries) || [];
+	return lines.length > 0 && lines.every(({isShort}) => isShort);
+}
+
 /** Whether a defense of an item counts while the item is in use. A vulnerability from the fields of the data needs a text for it. */
 function isLasting ({kind, isField}, item, notes) {
 	if (!isField || !Array.isArray(item.entries)) return true;
+	if (isForAMoment(kind, item)) return false;
 	if (kind === "vulnerable" ? lastingVulnerabilities(item.entries).length : !isOneOfField(kind, item)) return true;
 	notes.addData(item.name, "time", kind);
 	return false;

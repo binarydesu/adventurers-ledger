@@ -45,7 +45,7 @@ const NAMED_DIE = /\b((?:one|an?|your|the) (?!damage\b|hit\b)[a-z']+(?: [a-z']+)
  * The roll that "the number rolled" means: the last one that the words before it name. A die without a known size is the
  * one in its words.
  */
-function rolledIn (before, about) {
+export function rolledIn (before, about) {
 	for (const words of before) {
 		const dice = [...words.matchAll(DICE)].filter(([, roll]) => roll !== "d20").at(-1)?.[1];
 		const found = dice ? withCount(dice) : dieOf(words, about);

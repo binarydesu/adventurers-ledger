@@ -6,6 +6,7 @@ import {parseDice} from "../dice.js";
 import {setConcentration} from "./concentration.js";
 import {countersNamed, spendUses, usesLeft} from "./counters.js";
 import {canMakeSlot, makeSlot, pointCost, spentPoints} from "./spell-points.js";
+import {spellAmounts} from "./spell-amounts.js";
 import {cantripGrowth, growthInText} from "./spell-growth.js";
 import {ruleFor} from "./rule-differences.js";
 
@@ -317,11 +318,19 @@ function shownRolls (rolls, abilityMod) {
 	return [...out.values()].slice(0, MAX_ROLLS);
 }
 
+/** The amounts without dice, of the kinds that the dice of the spell do not have. */
+function amountsOf (spell, cast, rolls) {
+	const plain = node => strings(node).map(text => stripTags(text));
+	const amounts = spellAmounts({texts: plain(spell.entries), higher: plain(spell.entriesHigherLevel), level: spell.level}, cast);
+	return amounts.filter(({kind}) => !rolls.some(roll => roll.kind === kind));
+}
+
 /**
  * The rolls of a spell that is cast at `slotLevel` by a character of `characterLevel`. `higher` tells whether the
  * client shows the "higher levels" text: after a cast above the level of the spell, and for a cantrip whose dice
  * the data does not scale. `either` is true when only one of the damage types grows, and the player chooses which
- * one. The rolls then have each type with the higher dice, and after them each type with the base dice.
+ * one. The rolls then have each type with the higher dice, and after them each type with the base dice. A roll with
+ * `isFixed` is a number such as "70", and nobody rolls for it.
  */
 export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLevel = 1, abilityMod = null} = {}) {
 	if (!spell) return {rolls: [], higher: false, either: false};
@@ -333,5 +342,6 @@ export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLeve
 	}
 	const isHigher = slotLevel > spell.level;
 	const {rolls, either} = isHigher ? scaledRolls(spell, slotLevel) : {rolls: textRolls(spell), either: false};
-	return {rolls: shownRolls(rolls, abilityMod), higher: hasText && isHigher, either};
+	const shown = shownRolls(rolls, abilityMod);
+	return {rolls: [...shown, ...amountsOf(spell, {slotLevel, abilityMod}, shown)], higher: hasText && isHigher, either};
 }

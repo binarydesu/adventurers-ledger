@@ -6,6 +6,7 @@ import {textToHtml} from "./text.js";
 import {chargesField, entryCharges} from "./uses.js";
 import {isMagic} from "../engine/item-rules.js";
 import {resolveItem, itemTypeCode, propertyCodes, isArmor, isShield, itemLabel, baseNameOf, ruleNames} from "../engine/items.js";
+import {spellHolder} from "../engine/spell-holders.js";
 import {DMG_TYPE_CODES, lc} from "../util.js";
 
 const gp = cp => Math.round((Number(cp) || 0)) / 100;
@@ -146,14 +147,15 @@ function physicalFields (documents, entry, item) {
 /** What an import of this app needs to get the same entry back. */
 function flagsOf (entry, item) {
 	if (entry.custom) return {custom: true, description: entry.custom.description || "", ...(item.rules ? {rules: item.rules} : {})};
-	const ids = entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref, ...(entry.spell ? {spell: entry.spell} : {})};
+	const ids = entry.variant ? {variant: entry.variant, base: entry.base} : {ref: entry.ref};
 	return {
 		...ids,
+		...(entry.spell ? {spell: entry.spell} : {}),
 		// What the player changed about an item of the data.
 		...(entry.name ? {name: entry.name} : {}),
 		...(entry.weight === undefined ? {} : {weight: entry.weight}),
 		...(entry.notes ? {notes: entry.notes} : {}),
-		...(entry.spell ? {} : entity("item", item)),
+		...(entry.spell && !spellHolder(item) ? {} : entity("item", item)),
 	};
 }
 

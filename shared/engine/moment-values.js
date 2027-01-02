@@ -35,7 +35,9 @@ const FORMS = [
 	["rolls", `(?:${YOU}|\\bto )(?:give|grant) yourself (?<value>advantage\\b.{5,})`],
 	["rolls", `\\byou (?:can )?make (?<value>(?:all|any|this|that|the|your|each|an?)\\b[^,.]{3,80} with advantage\\b.*)`],
 	["rolls", "\\bconferring (?<value>advantage on .{5,})"],
-	["resist", `${WITH_MORE} (?<value>resistance to .+)`],
+	["resist", `${WITH_MORE} (?<value>resistance (?:to|against) .+)`],
+	["resist", "\\b(?:give|grant(?:ing)?) (?:yourself|you) (?<value>resistance (?:to|against) .+)"],
+	["immune", "\\b(?:give|grant(?:ing)?) (?:yourself|you) (?<value>immunity (?:to|against) .+)"],
 	["resist", `${YOU}(?:have|gain) (?<value>resistance to one of the following damage types of your choice: .+)`],
 	["rolls", "\\byou can (?<value>reroll one of the (?:dice|d20s)\\b.*)"],
 	["rolls", `${BY_ACTION} (?<value>advantage\\b.{5,})`],
@@ -121,7 +123,18 @@ const OF_OTHERS = new RegExp(`\\b(?:the|that|this|each|one|another|chosen|an?) (
 	+ "|\\bignores?\\b|\\bto gain this benefit\\b|\\byou can't benefit\\b", "i");
 
 const WHO = "it deals\\b|you(?:r|'re)?\\b|attack rolls\\b|any\\b|attacks\\b|this\\b|weapon attacks\\b|(?:choose|spend|expend|deal|add|roll|that|the|an?)\\b";
-const plain = text => text.replace(/[’‘]/g, "'").replace(/\bcannot\b/g, "can't").replace(/[.!]+$/, "");
+/** A dose or a paint names its user as a creature: "An undead creature subjected to a dose of the ichor is immune to". */
+const USER = new RegExp("^an? ((?:[a-z]+ )?creature) (subjected to a dose of [^,.]{3,40}?) (can't be|is|gains|has)\\b"
+	+ "|^the (painted) creature (can't be|is|gains|has)\\b", "i");
+const YOUR_FORM = {__proto__: null, is: "are", gains: "gain", has: "have", "can't be": "can't be"};
+const asUser = line => line.replace(USER, (_, creature, dose, verb, painted, verb2) => {
+	const state = painted ? "while you are painted" : `when you are a ${creature} ${dose}`
+		.replace("when you are a creature ", "when you are ").replace("a undead", "an undead");
+	return `${state}, you ${YOUR_FORM[lc(verb || verb2)]}`;
+});
+
+export const plain = text => asUser(text.replace(/[’‘]/g, "'")
+	.replace(/\b(resistance|immunity) against\b/gi, "$1 to").replace(/\bcannot\b/g, "can't").replace(/[.!]+$/, ""));
 const CLAUSE = new RegExp("^(?:(?:in addition|additionally|also|finally|moreover|furthermore),? |[^.]{3,120},? and (?=when\\b))?"
 	+ "((?:as an? (?=(?:magic |bonus )?(?:action|reaction)\\b)|if|the next time|when|whenever|while|once|for|during|until|as long as"
 	+ "|so long as|on a|immediately after|after|against|within|at the (?:start|end) of|on your)\\b[^.]{4,200}?)"
@@ -160,11 +173,16 @@ function clauseIn (line) {
 /** "You can use an action to speak its command word": the next sentence has what this gives. */
 const CAN_ACT = /^(?:while [^,]{3,80}, )?you can (use|take) (?=(?:an?|your) )/i;
 
+/** "Once on each of your turns, you can cause the swarm to assist you, immediately after you hit a creature with an attack" */
+const EACH_TURN = /^(once (?:per turn|on each of your turns)),[^.]{3,140}?,? ((?:immediately )?(?:after|when) you [^.:,]{3,100})/i;
+
 /** When the sentences around a value let it count: the nearest clause, or the action that starts it. */
 function timeOf (before) {
 	for (const line of before.map(plain)) {
 		const clause = clauseIn(line);
 		if (clause && STATE.test(clause)) return clause;
+		const [, often, act] = EACH_TURN.exec(line) || [];
+		if (act) return inWords(`${often} ${act}`);
 		if (CHOOSES.test(line)) return "if you choose it";
 		if (ACTS.test(line)) {
 			return inWords(line.replace(/[.:]$/, "").replace(GAINS_LIST, "").replace(CAN_ACT, "when you $1 "));
@@ -217,6 +235,9 @@ function partsOf (words, target) {
 	return [text.slice(0, end).replace(/,? and$/, ""), isOther ? "" : text.slice(end).replace(/^,? /, "")];
 }
 
+/** When a value counts, by the words in front of it in its sentence and by the sentences before it. */
+export const timeIn = (start, before, behind) => clauseIn(start) || (SAYS_MORE.test(start) && behind ? null : timeOf(before));
+
 /**
  * The notes of one sentence. `option` is the name of the picked option, for a value that has no other condition. `before` are
  * the sentences before it, the nearest first, and `next` is the one behind it.
@@ -232,8 +253,7 @@ function notesOf (written, before, next, option) {
 		if (target === "damage" && OTHER_DEALS.test(line)) continue;
 		if ((!MAY_NAME_OTHERS.has(target) && OF_OTHERS.test(line)) || (NAMES_VALUE[target] && !NAMES_VALUE[target].test(value))) continue;
 		const start = line.slice(0, match.index + match[0].length - match.groups.value.length);
-		const first = clauseIn(start) || (SAYS_MORE.test(start) && behind ? null : timeOf(before));
-		const condition = [behind, first, limit].filter(Boolean).join(", ").replace(TAKES, "")
+		const condition = [behind, timeIn(start, before, behind), limit].filter(Boolean).join(", ").replace(TAKES, "")
 			|| (target === "speed" && IF_HAS_IT.test(value) ? "if you have this speed" : null)
 			|| (SAYS_ITSELF[target]?.test(value) ? null : option);
 		if (condition && OTHER_ACTS.test(condition)) continue;
@@ -247,7 +267,7 @@ function notesOf (written, before, next, option) {
 }
 
 /** The sentences of the entries with the ones before them: [{line, before, next}]. A point of a list also has the ones before the list. */
-function linesIn (node, around = [], depth = 0) {
+export function linesIn (node, around = [], depth = 0) {
 	if (depth > MAX_DEPTH) return [];
 	const list = [];
 	let before = around;

@@ -122,6 +122,15 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `moment-bonuses.js` and `moment-values.js` read what counts only for a moment: the first one bonuses with a number, the
   second one all other values, such as a resistance, a speed or extra damage. They keep the words of the condition.
   `sheet/moment-notes.js` adds them to `sheet.rollNotes`, but only when no other reader has the value of this feature.
+- `moment-amounts.js` reads the hit points and the damage that a text gives at a moment, such as "temporary hit points equal
+  to your Charisma modifier + your warlock level". `sheet/amount-notes.js` adds the amount of this character to
+  `sheet.rollNotes`. What the rows of the actions or the damage of the hits show gets no note.
+- `later-dice.js` reads a larger die that a later feature gives to an earlier one. The notes and the effects of spells then
+  have the larger die.
+- `cast-levels.js` reads the level at which a feature or an item casts a spell. `spell-amounts.js` reads the amounts of a
+  spell that have no dice, such as "70 hit points".
+- `spell-holders.js` finds the items that hold one spell of choice, besides the spell scrolls. The entry of the inventory has
+  the spell (`entry.spell`), and the character casts it like the other spells of its items.
 - `attack-boosts.js` reads what changes only some attacks: a lower attack roll for more damage, and one better weapon.
   `sheet/attacks.js` computes the rows once, finds the rows that fit the words, and then computes these rows again.
 - `favored.js` reads the favored enemies and terrains of a ranger. `collect/favored-picks.js` makes the Decisions, and the

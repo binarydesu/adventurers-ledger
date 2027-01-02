@@ -435,14 +435,14 @@ export function SpellRow ({row, sp, values, manyClasses, resources, state, setSt
 		damage={rolls.length ? <>
 			{dice.slice(0, 2).map(({roll: r, kinds: names}, i) => <span key={i}>
 				{i ? " / " : ""}
-				{value(r.expression, r.label || rollName(t, r), () => roll({
+				{r.isFixed ? <b title={rollName(t, r)}>{r.expression}</b> : value(r.expression, r.label || rollName(t, r), () => roll({
 					expression: r.expression, label: `${sp.name}: ${rollName(t, r)}`.slice(0, 80), kind: r.kind === "damage" ? "damage" : "other"
 				}))}{" "}
 				<span className="small muted">{names.filter(Boolean).join(" / ")}</span>
 			</span>)}
 			{dice.length > 2 ? <span className="small muted"> / …</span> : null}
 			{!cast && critical?.of === row.id ? <CriticalDamage key={critical.roll} rule={attacks.rule} onRoll={one => attacks.criticalRoll(one, sp.name)}
-				rolls={rolls.filter(r => r.kind === "damage").map(r => ({dice: r.expression}))} /> : null}
+				rolls={rolls.filter(r => r.kind === "damage" && !r.isFixed).map(r => ({dice: r.expression}))} /> : null}
 			{attack == null ? null : <CriticalFrom critical={spellCritical} />}
 		</> : kinds.length ? <span className="small muted">{kinds.map(k => (k === "heal" ? t("sheet.actions.healing") : k)).join(", ")}</span> : "—"}
 		range={spellRangeShort(sp) || "—"} wideEnd={isWide(resources, MAX_SPELL_COUNTER)} showEnd={showEnd}

@@ -33,7 +33,7 @@ const FIELDS = {
 	// Dueling and Two-Weapon Fighting count in the rows of the attacks.
 	damage: ["note", "offhandAbility"],
 };
-const groupOf = word => Object.keys(FIELDS).find(group => FIELDS[group].includes(word.split(".")[0])) || (/damage|dice$/i.test(word) ? "damage" : null);
+export const groupOf = word => Object.keys(FIELDS).find(group => FIELDS[group].includes(word.split(".")[0])) || (/damage|dice$/i.test(word) ? "damage" : null);
 
 /** The data or another reader gives the proficiencies of such a feature. */
 const PROFICIENCY_FIELDS = ["skillProficiencies", "toolProficiencies", "languageProficiencies", "weaponProficiencies", "armorProficiencies",
@@ -45,9 +45,9 @@ function givesProficiency (feature) {
 }
 
 /** "Shifting (Swiftstride)" is the state "Shifting". "Tale (14th Level)" is a later feature with its own values. */
-const plainName = name => lc(name).replace(/ \((?!\d+(?:st|nd|rd|th)[- ]level\))[^)]*\)$/, "");
+export const plainName = name => lc(name).replace(/ \((?!\d+(?:st|nd|rd|th)[- ]level\))[^)]*\)$/, "");
 /** The table of the class has the value, and the feature only explains it. */
-const isInClassTable = name => /^unarmored movement/i.test(name);
+export const isInClassTable = name => /^unarmored movement/i.test(name);
 
 /** The rules with a table in curated.js: their values count already, or the player can choose another one. */
 const HAS_FORMULA = new Set([...AC_FORMULAS.map(({feature}) => lc(feature)), ...NATURAL_ARMOR_TRAITS]);

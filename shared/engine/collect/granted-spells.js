@@ -1,5 +1,6 @@
 // The spells that species, backgrounds, feats, options and classes give, besides the ones that a class learns.
 import {ABILITIES, displayName, entKey, lc, slug} from "../../util.js";
+import {castLevels, markedLevel} from "../cast-levels.js";
 import {slotLevelOf} from "../class-table.js";
 import {ownEntries} from "../named-options.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
@@ -18,6 +19,9 @@ function classesOf (spell) {
 	const keys = [...(spell?._classes || []), ...(spell?._classVariants || [])];
 	return [...new Set(keys.map(key => key.split("|")[0]))];
 }
+
+/** The level of a cast that is higher than the one of the spell, or null. */
+const raisedLevel = (spell, level) => (level > spell?.level ? level : null);
 
 const originKey = ({type, name} = {}) => `${type}|${name}`;
 
@@ -62,7 +66,8 @@ export class GrantedSpells {
 		const grant = {ability, origin, alwaysPreparedClass: classKey, ...(feature ? {feature} : {})};
 		const levelOf = ref => findSpell(this.rules, ref).ent?.level;
 		const bySlots = ["known", "prepared"].filter(kind => slotLevel !== null && followsSpellLevels(block[kind], levelOf));
-		const shared = {idPrefix, slotLevel, bySlots, countsAsKnown, withSlots: allowsSlots(entries), usesInText: spellUses(entries), grant};
+		const inText = {withSlots: allowsSlots(entries), usesInText: spellUses(entries), levelsInText: castLevels(entries)};
+		const shared = {idPrefix, slotLevel, bySlots, countsAsKnown, ...inText, grant};
 		for (const list of spellLists(block, isReached)) this.#addList(list, shared);
 		// The question for the ability names the spells that it is for.
 		const asked = this.decisions.find(abilityId);
@@ -125,7 +130,7 @@ export class GrantedSpells {
 	}
 
 	/** One list of a block, see `spellLists`. Its entries are names, Choices, or filters for all spells that match. */
-	#addList ({kind, minLevel, spells, uses, isOpen}, {idPrefix, slotLevel, bySlots, countsAsKnown, withSlots, usesInText, grant: shared}) {
+	#addList ({kind, minLevel, spells, uses, isOpen}, {idPrefix, slotLevel, bySlots, countsAsKnown, withSlots, usesInText, levelsInText, grant: shared}) {
 		const isLimited = Boolean(uses?.per) && uses.per !== "resource";
 		// "1e" gives one use for each spell. With "1", all spells of the list share the use.
 		const useList = isLimited && !uses.each ? `${idPrefix}:${minLevel}:${uses.per}:${uses.by || uses.count}` : null;
@@ -145,7 +150,7 @@ export class GrantedSpells {
 		};
 		spells.forEach((entry, i) => {
 			if (typeof entry === "string") {
-				if (this.#addNamed(entry, grant, isInReach, {isOpen, usesInText, withSlots})) reserve(1);
+				if (this.#addNamed(entry, grant, isInReach, {isOpen, usesInText, levelsInText, withSlots})) reserve(1);
 			} else if (entry?.choose != null) {
 				reserve(this.#addChosen(entry, `${idPrefix}:spells:${kind}:${minLevel}:${i}`, grant, isInReach));
 			} else if (entry?.all != null) this.#addAll(entry.all, grant, isInReach);
@@ -159,14 +164,15 @@ export class GrantedSpells {
 	}
 
 	/** Returns whether the character gets the spell. The text can have a limit for it that the data does not have. */
-	#addNamed (ref, listed, isInReach, {isOpen, usesInText, withSlots}) {
+	#addNamed (ref, listed, isInReach, {isOpen, usesInText, levelsInText, withSlots}) {
 		const {ent, key, name, source} = findSpell(this.rules, ref);
 		if (!isInReach(ent)) return false;
 		const uses = ent?.level ? correctUses(listed.uses, isOpen, usesInText.get(lc(name))) : listed.uses;
 		const grant = uses === listed.uses ? listed : {...listed, kind: "innate", uses, useList: uses.each ? null : listed.useList, slots: withSlots};
 		const {kind, origin} = grant;
 		if (!ent && kind !== "expanded") this.#noteMissing({key, name, source, origin, usage: grantUsage({kind, uses})});
-		this.#push(grant, {key, name, source, cantrip: ref.includes("#c")});
+		const higher = uses && raisedLevel(ent, markedLevel(ref) || levelsInText.get(lc(name)));
+		this.#push(grant, {key, name, source, cantrip: ref.includes("#c"), ...(higher ? {castLevel: higher} : {})});
 		return true;
 	}
 
@@ -284,7 +290,10 @@ export class GrantedSpells {
 		const limited = before.filter(g => g.uses);
 		if (limited.some(g => !g.uses.will || isAtWill)) return;
 		if (limited.length) for (const grant of limited) Object.assign(grant, {uses: uses.per === "feature" ? {...uses, isOpen: true} : uses, useList: null});
-		else this.list.push({...this.#grantOfText({key, name, source, kind: "innate"}, {feature, origin, classKey}), uses});
+		else {
+			const castLevel = raisedLevel(ent, castLevels(feature.entries).get(lc(name)));
+			this.list.push({...this.#grantOfText({key, name, source, kind: "innate"}, {feature, origin, classKey}), uses, ...(castLevel ? {castLevel} : {})});
+		}
 	}
 
 	/** The spells of a dragonmark up to the level of the slot for them: half the character level, and at most 5. */

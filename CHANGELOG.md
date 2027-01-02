@@ -136,6 +136,10 @@
 - The sheet calculates faster, because the app reads each rules text only once.
 - Sheet: items now show what they give for a moment or after a hit, as features do: extra damage stands below the attacks, and a bonus with a condition is in "Notes for rolls and values". More wordings of items count, such as a bonus for ranged weapons, your full Dexterity modifier in medium armor or a bonus to death saving throws. This works in both rules, with partner content and homebrew too.
 - Spells: the dice of a spell grow with a higher slot also if the data has only the sentence for it, such as "the damage increases by 1d6 for each slot level above 2nd". This counts for damage, healing and temporary hit points, and for cantrips that grow with your level. It matters most for partner content and homebrew.
+- Sheet: "Notes for rolls and values" now also names temporary hit points, healing, damage and less damage that a feature or an item gives at a moment, with the number of the character. Examples are Dark One's Blessing and Blessed Healer. This works in both rules, with partner content and homebrew too.
+- Inventory: items that hold one spell of choice, such as the Enspelled Staff, the Enspelled Weapon, the Spellwrought Tattoo and the spell gems, have the button "Choose spell". The spell is then in the tab "Spells", with the save DC, the attack bonus and the charges of the item.
+- Spells: amounts without dice, such as the hit points of Heal and the temporary hit points of Armor of Agathys and Heroism, stand in the dialog to cast and in "Actions". A higher slot raises them.
+- Sheet: a later feature that gives an earlier one a larger die now changes the notes, the extra damage and the effects of spells. Examples are the Greater Marks and Foe Slayer (2024).
 
 **Changed**
 

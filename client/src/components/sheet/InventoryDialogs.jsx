@@ -41,7 +41,7 @@ export function ScrollDialogs ({dialog, inv, setInv, char, update, policy, roll,
 			setInv(setScrollSpell(inv, dialog.entryId, key));
 			onClose();
 		};
-		return <ScrollPicker itemName={dialog.itemName} level={dialog.scroll.level} ruleset={char.ruleset} policy={policy} onClose={onClose} onPick={pick} />;
+		return <ScrollPicker itemName={dialog.itemName} scroll={dialog.scroll} ruleset={char.ruleset} policy={policy} onClose={onClose} onPick={pick} />;
 	}
 	return <ScrollDialog key={`${dialog.kind}:${dialog.entryId}`} kind={dialog.kind} entryId={dialog.entryId} scroll={dialog.scroll} char={char} update={update}
 		roll={roll} rollMode={modeOf} onClose={onClose} />;

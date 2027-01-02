@@ -4,7 +4,7 @@
 // This file has the order of the steps. The modules in `collect` collect what species, background, class levels, feats
 // and items give, and `sheet/sheet.js` computes the values.
 
-import {ABILITIES, abilityMod} from "../util.js";
+import {ABILITIES, abilityMod, lc} from "../util.js";
 import {AbilityScores, checkBaseScores, customParts} from "./collect/ability-scores.js";
 import {actionSources} from "./collect/action-sources.js";
 import {addArmorDefenses} from "./collect/armor-defenses.js";
@@ -33,6 +33,8 @@ import {activeSpellEffects} from "./spell-effects.js";
 import {areMasteriesOff} from "./mastery-rules.js";
 import {addFeatureDice} from "./sheet/feature-dice.js";
 import {companionNotes} from "./companion-notes.js";
+import {grownValue, laterDice, withLaterDice} from "./later-dice.js";
+import {addAmountNotes} from "./sheet/amount-notes.js";
 import {addMomentNotes} from "./sheet/moment-notes.js";
 import {textOwner} from "./text-numbers.js";
 import {pickMasteries} from "./weapon-mastery.js";
@@ -56,9 +58,11 @@ function readFeatsAndOptions ({feats, options, optionPools}) {
 }
 
 /** The effects that the player switched on in play, with the ones of spells. */
-function readEffects ({char, idx}, stateEffects) {
+function readEffects ({char, idx}, stateEffects, later) {
 	const own = activeEffects(char);
-	const spellEffects = activeSpellEffects(char.state, idx, own.map(e => e.name));
+	const grown = (change, name) => ({...change, ...(change.dice ? {dice: grownValue(change.dice, [lc(name)], later)} : {})});
+	const spellEffects = activeSpellEffects(char.state, idx, own.map(e => e.name))
+		.map(effect => ({...effect, changes: effect.changes.map(change => grown(change, effect.name))}));
 	return {spellEffects, activeEffects: [...own, ...spellEffects, ...stateEffects]};
 }
 
@@ -192,7 +196,8 @@ export function evaluate (char, idx, opts = {}) {
 	for (const {kind, value} of ownDefenses(rules.char)) values.addDefense(kind, value);
 	values.raiseDefenses();
 	const states = addStates(collectors, inventory);
-	const switchedOn = readEffects(rules, [...states.effects, ...(form?.effects || [])]);
+	const later = laterDice(features.all);
+	const switchedOn = readEffects(rules, [...states.effects, ...(form?.effects || [])], later);
 	for (const {name, values: given} of switchedOn.spellEffects) giveValues(values, name, given);
 	const ofSpells = proficienciesAndNotes(switchedOn.spellEffects);
 	const rollNotes = favored.withNotes([...states.notes, ...ofSpells.notes]);
@@ -231,6 +236,8 @@ export function evaluate (char, idx, opts = {}) {
 	const ofItems = form ? [] : itemsAsFeatures(inventory.active);
 	addFeatureDice(sheet, [...withText, ...ofItems], ownerOf);
 	addMomentNotes(sheet, [...withText, ...ofItems], effects, states.onlyInState);
+	addAmountNotes(sheet, [...withText, ...ofItems]);
+	if (sheet.rollNotes) sheet.rollNotes = withLaterDice(sheet.rollNotes, withText, later);
 	const forCompanions = companionNotes(withText);
 	if (forCompanions.length) sheet.companionNotes = forCompanions;
 	proficiencies.markKnown(decisions.choices);

@@ -1,4 +1,4 @@
-// Spell scrolls on the Inventory tab: the line below the name of a scroll, the picker for the spell that it holds,
+// Spell scrolls, and other items with a spell of choice, on the Inventory tab: the line below the name of a scroll, the picker for the spell that it holds,
 // and the dialogs to use it and to copy it into a spellbook. The rules are in @shared/engine/scrolls.js.
 import {useMemo, useRef, useState} from "react";
 import {useApp} from "../../lib/app.jsx";
@@ -11,7 +11,7 @@ import {d20Expr} from "@shared/dice.js";
 import {formatCp, walletCp} from "@shared/engine/shop.js";
 import {scrollSpells, readScroll, copyScroll} from "@shared/engine/scrolls.js";
 
-const STATE_PILLS = {ready: "pill--ok", check: "pill--warn", unreadable: "pill--bad"};
+const STATE_PILLS = {held: "pill--ok", ready: "pill--ok", check: "pill--warn", unreadable: "pill--bad"};
 
 function stateText (t, scroll) {
 	if (scroll.state !== "check") return t(`scroll.state.${scroll.state}`);
@@ -66,17 +66,30 @@ export function ScrollLine ({scroll, itemName, qty, readOnly, onPick, onUse, onC
 	</div>;
 }
 
-/** The searchable list of the spells that a scroll of this level can hold, from the allowed sources. */
-export function ScrollPicker ({itemName, level, ruleset, policy, onPick, onClose}) {
+/** The sentence above the list: which spells the scroll or the item holds. */
+function pickHint (t, {level, least = level, isHolder}) {
+	if (least !== level) return t("scroll.pickHintUpTo", {level: spellLevelLabel(level)});
+	const isCantrip = level === 0;
+	if (isHolder) return isCantrip ? t("scroll.pickHintHolderCantrip") : t("scroll.pickHintHolder", {level: spellLevelLabel(level)});
+	return isCantrip ? t("scroll.pickHintCantrip") : t("scroll.pickHint", {level: spellLevelLabel(level)});
+}
+
+/** The searchable list of the spells that a scroll or another item can hold, from the allowed sources. `scroll` is its info. */
+export function ScrollPicker ({itemName, scroll, ruleset, policy, onPick, onClose}) {
 	const t = useT();
 	const {idx, setPopover} = useApp();
-	const rows = useMemo(() => scrollSpells(idx, {ruleset, policy, level}).map(({key, spell}) => spellRow(spell, key)), [idx, ruleset, policy, level]);
-	// All spells have the same level, so the list needs no column and no filter for it.
-	const filters = useMemo(() => spellFilterDefs(rows, t).filter(f => f.id !== "level"), [rows, t]);
-	const columns = useMemo(() => spellColumns(t).filter(c => c.id !== "level"), [t]);
-	return <Modal title={t("scroll.pickTitle", {name: itemName})} onClose={onClose} variant="picker">
-		<div className="picker__limits"><p>{level ? t("scroll.pickHint", {level: spellLevelLabel(level)}) : t("scroll.pickHintCantrip")}</p></div>
-		<FilterList kind="spell" rows={rows} columns={columns} filters={filters} emptyText={rows.length ? undefined : t("scroll.pickEmpty")}
+	const rows = useMemo(() => {
+		const {level, least, schools} = scroll;
+		return scrollSpells(idx, {ruleset, policy, level, least, schools}).map(({key, spell}) => spellRow(spell, key));
+	}, [idx, ruleset, policy, scroll]);
+	// When all spells have the same level, the list needs no column and no filter for it.
+	const isOneLevel = (scroll.least ?? scroll.level) === scroll.level;
+	const filters = useMemo(() => spellFilterDefs(rows, t).filter(f => !isOneLevel || f.id !== "level"), [rows, t, isOneLevel]);
+	const columns = useMemo(() => spellColumns(t).filter(c => !isOneLevel || c.id !== "level"), [t, isOneLevel]);
+	return <Modal title={t(scroll.isHolder ? "scroll.pickTitleHolder" : "scroll.pickTitle", {name: itemName})} onClose={onClose} variant="picker">
+		<div className="picker__limits"><p>{pickHint(t, scroll)}</p></div>
+		<FilterList kind="spell" rows={rows} columns={columns} filters={filters}
+			emptyText={rows.length ? undefined : t(scroll.isHolder ? "scroll.pickEmptyHolder" : "scroll.pickEmpty")}
 			onShow={r => setPopover(r.entity)}
 			renderDetail={r => <EntityView kind="spell" entity={r.entity.entity} />}
 			action={{label: () => t("scroll.choose"), onClick: r => onPick(r.key)}} />

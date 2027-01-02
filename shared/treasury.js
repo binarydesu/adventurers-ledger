@@ -142,16 +142,15 @@ export function parseNewItem (input, id) {
 		key: parseKey(input.key),
 	};
 	// The next fields are there only on items that need them.
-	if (item.key) {
-		// The spell of a spell scroll. Only an item from the item list is a scroll.
-		const spell = parseKey(input.spell);
-		if (spell) item.spell = spell;
-	} else if (input.variant || input.base) {
+	// The spell of a spell scroll, or of another item that holds a spell of choice. An own item has none.
+	const spell = item.key || input.variant ? parseKey(input.spell) : null;
+	if (spell) item.spell = spell;
+	if (!item.key && (input.variant || input.base)) {
 		// A magic variant of a base item, for example a "+1 Longsword". It has no key of its own.
 		item.variant = parseKey(input.variant);
 		item.base = parseKey(input.base);
 		if (!item.variant || !item.base) throw new TreasuryError("a magic variant needs a base item");
-	} else {
+	} else if (!item.key) {
 		if (input.weight) item.weight = parseWeight(input.weight);
 		// What an own item does by the rules.
 		const rules = parseItemRules(input.rules, message => {
@@ -325,7 +324,7 @@ export function creditItem (charData, item, qty, entryId, {bag = false, containe
 	const isOwnItem = !item.key && !item.variant;
 	inv.push({
 		id: entryId, ...thingOf(item), qty, equipped: false, attuned: false, notes: isOwnItem ? null : item.note,
-		...(item.key && item.spell ? {spell: item.spell} : {}),
+		...(!isOwnItem && item.spell ? {spell: item.spell} : {}),
 		...(isOwnItem ? {} : own),
 		...place,
 	});
@@ -352,7 +351,7 @@ function lootOf (e, used) {
 	// What the owner changed about the item.
 	const changed = {...(e.name ? {renamed: true} : {}), ...(e.weight === undefined ? {} : {ownWeight: e.weight})};
 	if (e.ref) return {key: e.ref, spell: e.spell, used, ...changed};
-	if (e.variant) return {variant: e.variant, base: e.base, used, ...changed};
+	if (e.variant) return {variant: e.variant, base: e.base, spell: e.spell, used, ...changed};
 	return {weight: e.custom?.weight || 0, rules: e.custom?.rules, used};
 }
 

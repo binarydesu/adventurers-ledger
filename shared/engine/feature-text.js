@@ -187,7 +187,7 @@ export function findForm (lines, forms) {
 	return null;
 }
 
-const CHOOSES_FROM = /\bchoose (?:one|two|three|four|five|\d) [^.]*\b(?:following|below)\b/i;
+const CHOOSES_FROM = /\bchoose (?:one|two|three|four|five|\d) [^.]{0,300}\b(?:following|below)\b/i;
 
 /** The entries without the lists and the parts of which the player takes only some: "Choose three traits from the list below." */
 export function withoutChoices (entries, depth = 0) {

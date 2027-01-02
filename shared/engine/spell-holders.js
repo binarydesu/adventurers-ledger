@@ -1,0 +1,68 @@
+// Items that hold one spell of the choice of the DM or the player, besides the spell scrolls: an Enspelled Staff, a Spellwrought
+// Tattoo, a spell gem. The entry of the inventory has the spell (`entry.spell`), as the one of a scroll. While the item is in
+// use, the character casts it from the item like its other spells.
+import {numberOf} from "./number-words.js";
+import {canHold, scrollLevel} from "./scrolls.js";
+import {allTexts, plainTexts} from "./feature-text.js";
+
+const HOLDS = "(?:bound into this [a-z]+ is|contains?|holds?|stores?)";
+/** "Bound into this staff is a level 3 spell", "contains a single 1st level spell", "contains the essence of a level 1-3 spell" */
+const ONE_SPELL = new RegExp(`\\b${HOLDS} (?:the essence of )?(?:an?|one|a single) `
+	+ "(?:(?<cantrip>cantrip)|level (?<level>\\d)(?:-(?<upper>\\d))? spell|(?<ordinal>\\d)(?:st|nd|rd|th)[- ]level spell)\\b", "i");
+/** "can store one spell of up to 5th level", "can store up to 8th level spells" */
+const UP_TO = new RegExp(`\\b${HOLDS} (?:one |a )?(?:spells? of )?up to (?<level>\\d)(?:st|nd|rd|th)[- ]level\\b`, "i");
+const COST = /\bexpend (an?|one|two|three|\d) charges? to cast (?:its|the|that) spell\b/i;
+/** The schools in the link to the list of spells: {@filter Abjuration or Illusion|spells|school=A;I|level=1} */
+const SCHOOLS = /\{@filter [^{}]{0,200}\|spells\|[^{}]{0,200}\bschool=([A-Z](?:;[A-Z])*)/;
+const known = new WeakMap();
+
+/** What an item holds: {least, most, charges, schools}, or null. */
+export function spellHolder (item) {
+	if (!Array.isArray(item?.entries) || scrollLevel(item) !== null) return null;
+	if (!known.has(item)) known.set(item, readHolder(item.entries));
+	return known.get(item);
+}
+
+/** The levels of the spell: {least, most}, or null. */
+function levelsIn (find) {
+	const one = find(ONE_SPELL)?.groups;
+	if (one) {
+		const level = one.cantrip ? 0 : Number(one.level || one.ordinal);
+		return {least: level, most: Number(one.upper || level)};
+	}
+	const upTo = find(UP_TO)?.groups;
+	return upTo ? {least: 0, most: Number(upTo.level)} : null;
+}
+
+function readHolder (entries) {
+	const texts = plainTexts(entries);
+	const find = form => texts.map(text => form.exec(text)).find(Boolean);
+	const levels = levelsIn(find);
+	if (!levels) return null;
+	const count = find(COST)?.[1];
+	const schools = allTexts(entries).map(text => SCHOOLS.exec(text)?.[1]).find(Boolean);
+	return {...levels, charges: count ? /^an?$/i.test(count) ? 1 : numberOf(count) : null, schools: schools ? schools.split(";") : null};
+}
+
+/** The spell of an entry in the form of the field `attachedSpells`, or null. */
+export function heldSpell (entry, item, findSpell) {
+	const holder = typeof entry.spell === "string" ? spellHolder(item) : null;
+	const spell = holder && findSpell(entry.spell);
+	if (!spell || !canHold(holder, spell)) return null;
+	return holder.charges ? {charges: {[holder.charges]: [entry.spell]}} : {other: [entry.spell]};
+}
+
+/** What the sheet shows for such an item, in the form of `scrollInfo`. `numbers` are the ones of its spells: {dc, attack}. */
+export function holderInfo (entry, item, findSpell, numbers) {
+	const holder = spellHolder(item);
+	if (!holder) return null;
+	const key = typeof entry.spell === "string" ? entry.spell : null;
+	const spell = key && findSpell(key);
+	const state = !key || (spell && !canHold(holder, spell)) ? "none" : spell ? "held" : "missing";
+	const isShown = state === "held";
+	return {
+		level: holder.most, least: holder.least, schools: holder.schools, isHolder: true,
+		spell: state === "none" ? null : key, name: isShown ? spell.name : null,
+		source: isShown ? spell.source : null, state, check: null, copy: null, concentration: false, saveDc: numbers.dc ?? null, attack: numbers.attack ?? null,
+	};
+}

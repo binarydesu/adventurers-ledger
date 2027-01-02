@@ -147,7 +147,8 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, attacks, mo
 	const {critical, rule} = attacks;
 	const from = sheet.spellCritical?.from ?? 20;
 	const hasCritical = attack ? critical?.of === row.key : critical && !critical.isSpell && isWithHit(spell);
-	const criticalRolls = rolls.filter(r => r.kind === "damage").map(r => ({dice: r.expression, ...(rolls.length > 1 ? {name: rollName(t, r)} : {})}));
+	const criticalRolls = rolls.filter(r => r.kind === "damage" && !r.isFixed)
+		.map(r => ({dice: r.expression, ...(rolls.length > 1 ? {name: rollName(t, r)} : {})}));
 	const rollCritical = one => make(t("sheet.criticalOf", {name: one.name || t("cast.damage")}), {expression: one.dice, kind: "damage", critical: true});
 	return <Modal title={title} onClose={onClose} footer={<button type="button" className="btn btn-primary" onClick={onClose}>{t("common.close")}</button>}>
 		<div className="cast-dialog">
@@ -163,11 +164,14 @@ export function CastDialog ({cast, char, sheet, idx, setState, roll, attacks, mo
 					}), from, true)}>{t("cast.attack")} <b>
 						<RollBonus value={row.attackDice ?? row.attack} mods={sheet.rollMods} tags={["spellAttack"]} />
 					</b></button> : null}
-				{rolls.map((r, i) => <button key={i} type="button" className="btn"
+				{rolls.map((r, i) => (r.isFixed ? <span key={i} className="cast-rolls__fixed">
+					{rollName(t, r)}{" "}
+					<b>{r.expression}</b>
+				</span> : <button key={i} type="button" className="btn"
 					onClick={() => make(rollName(t, r), {expression: r.expression, kind: r.kind === "damage" ? "damage" : "other"})}>
 					{rollName(t, r)}{" "}
 					<b>{r.expression}</b>
-				</button>)}
+				</button>))}
 				{hasCritical ? <CriticalDamage key={critical.roll} rolls={criticalRolls} rule={rule} onRoll={rollCritical} /> : null}
 			</div> : <p className="muted">{t("cast.noDice")}</p>}
 			{attack ? <CriticalFrom critical={sheet.spellCritical} /> : null}

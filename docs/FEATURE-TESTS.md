@@ -241,6 +241,9 @@ The list has the features of FEATURES.md up to "What version 1 promises". It doe
 - A spell scroll stores its spell
   - e2e/inventory.spec.js: spell scrolls: choose the spell of a scroll, and see whether the character can read it
   - unit/scrolls.test.js: scrollNumbers: the DCs and the attack bonus come from the text of the rules year of the character
+- Another item that holds one spell of choice
+  - unit/spell-holders.test.js: the chosen spell is one of the character, with the numbers of the item (${ruleset})
+  - unit/spell-holders.test.js: the list of the picker has the levels and the schools of the item
 - Use a spell scroll
   - e2e/inventory.spec.js: spell scrolls: a failed check loses the scroll, and a spell with concentration starts it
   - e2e/inventory.spec.js: spell scrolls: a wizard copies a scroll into the spellbook and pays for it

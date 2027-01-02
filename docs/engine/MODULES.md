@@ -411,6 +411,12 @@ Import of a 5etools "Blocklist" export (file type "content-blocklist") into the 
 
 Exports: `BLOCKLIST_LIMITS`, `POLICY_LIMITS`, `BlocklistError`, `parseBlocklist`, `parseBlocklistText`, `mergeIntoContentPolicy`, `mergeIntoSourcePolicy`
 
+### cast-levels.js
+
+The level of a spell that a feature or an item casts higher than its own: "you can cast hellish rebuke as a 2nd-level spell", "you can cast thunderwave at 3rd level from the lance". The data marks most of them ("hellish rebuke#2"). This module knows the mark, and it reads the text where the mark is not there.
+
+Exports: `markedLevel`, `castLevels`
+
 ### casting.js
 
 Casting a spell from the sheet: what a cast can spend, the dice of a spell at a slot level, and the change of the play state. The results hold ids and numbers. The client turns them into text. The data is untrusted, so every field is checked.
@@ -667,7 +673,7 @@ Exports: `hasWords`, `Held`
 
 The extra damage that a feature deals under a condition, such as Divine Strike: "you can cause the attack to deal an extra 1d8 radiant damage". The player knows when it counts, so the sheet shows it as a roll beside the class dice. The module also reads the dice with a name of their own, such as the Superiority Dice, and how both of them grow.
 
-Exports: `hitDamage`, `namedDice`
+Exports: `linesOf`, `growthOfAnother`, `namesIn`, `levelFor`, `hitDamage`, `namedDice`
 
 ### hit-points.js
 
@@ -735,6 +741,12 @@ Inventory item resolution (base items, magic items, magic variants) and helpers.
 
 Exports: `itemTypeCode`, `propertyCodes`, `isArmor`, `isShield`, `isWeapon`, `isMagicWeapon`, `itemLabel`, `baseNameOf`, `ruleNames`, `baseItemsFor`, `shownItem`, `templateRules`, `detailsOf`, `resolveItem`, `variantName`, `itemBonus`, `itemParts`, `itemActive`, `damageTypeName`, `meleeOnlyMastery`, `isRangedWeapon`, `weaponKinds`, `masteryWeapons`, `toolOptionItems`, `isOfLaterAge`, `equipmentTypeOptions`
 
+### later-dice.js
+
+The larger dice that a later feature gives to an earlier one: "When you use the Deductive Intuition benefit of your Mark of Detection feat, you can roll 1d6 instead of 1d4", "The damage die of your Hunter's Mark is a d10 rather than a d6".
+
+Exports: `laterDice`, `grownValue`, `withLaterDice`
+
 ### level-changes.js
 
 What a new level changes, and which one choice it lets the player replace. Both compare two results of `evaluate`: the character before the level and the character with it.
@@ -765,17 +777,23 @@ A Mode is what a player picks for a feature during play and can change again (GL
 
 Exports: `modeId`, `modeRule`, `modeOptions`, `modeParts`, `pickedMode`, `setMode`
 
+### moment-amounts.js
+
+The hit points and the damage that a text gives at a moment: "When you reduce a hostile creature to 0 hit points, you gain temporary hit points equal to your Charisma modifier + your warlock level". The sheet cannot know when that is, so it shows the amount of this character as a note with the words that say when it counts. A feature with a row in "Actions" has the amounts there. Extra damage of a hit belongs to hit-damage.js, and values to moment-values.js.
+
+Exports: `momentAmountsIn`
+
 ### moment-bonuses.js
 
 The bonus that a text gives only for a moment or for some rolls: "When you fail an ability check, you can roll 1d10 and add the number rolled to the check", "You gain a +2 bonus to AC against that attack". The sheet cannot know when that is, so it shows the bonus with its number as a note, and the player decides. Bonuses that always count, or that a switch turns on, belong to text-effects.js and text-states.js, and this module leaves them out.
 
-Exports: `momentBonusesIn`
+Exports: `rolledIn`, `momentBonusesIn`
 
 ### moment-values.js
 
 The defenses, senses and speeds that a text gives only for a moment or under a condition: "While you manifest your other form, you are immune to the charmed condition". The sheet cannot know when that is, so it shows the value with the words of the rule that say when it counts. Values that always count, or that a switch turns on, belong to fixed-values.js and text-states.js.
 
-Exports: `valuesOfOption`, `momentValuesIn`
+Exports: `plain`, `timeIn`, `linesIn`, `valuesOfOption`, `momentValuesIn`
 
 ### more-abilities.js
 
@@ -991,7 +1009,7 @@ Exports: `scoreIncreases`, `maximumOverFixed`, `abilityMaximum`
 
 Spell scrolls. An inventory entry of a scroll holds one spell (`entry.spell`). This module says whether a character can read it, what the text of the scroll states (DCs and attack bonus), what the copy into a spellbook costs, and how reading or copying changes the character. All functions return new values and never change what they get. The data and the character are untrusted.
 
-Exports: `scrollLevel`, `scrollNumbers`, `COPY_PER_LEVEL`, `copyCost`, `scrollInfo`, `scrollSpells`, `setScrollSpell`, `readScroll`, `copyScroll`
+Exports: `scrollLevel`, `scrollNumbers`, `COPY_PER_LEVEL`, `copyCost`, `scrollInfo`, `canHold`, `scrollSpells`, `setScrollSpell`, `readScroll`, `copyScroll`
 
 ### sentence-values.js
 
@@ -1023,6 +1041,12 @@ Species with a fixed set of variants ("Tiefling; Abyssal Legacy", "Dragonborn (B
 
 Exports: `settleVariant`, `speciesVariants`, `withoutVariantOptions`, `variantOfOptions`, `isOlderPrint`, `traitOptions`, `speciesTraits`
 
+### spell-amounts.js
+
+The amounts of a spell without dice: "You gain 5 temporary hit points", "restoring 70 hit points", "takes 20 radiant damage", and "temporary hit points equal to your spellcasting ability modifier". casting.js reads the dice.
+
+Exports: `spellAmounts`
+
 ### spell-attacks.js
 
 The spell attacks that a feature gives without a spell: "As a bonus action, you can make a ranged spell attack against a creature within 60 feet of you. On a hit, it takes 1d8 radiant damage." The text must have the die, the type and the range. Without one of them, it gives nothing.
@@ -1040,6 +1064,12 @@ Exports: `spellEffect`, `cleanSpellEffects`, `usualValues`, `activeSpellEffects`
 How the dice of a spell grow, when only the text says it: "The damage increases by 1d6 for each spell slot level above 1." Most spells of the books have a tag for it ({@scaledamage 8d6|3-9|1d6}), and casting.js reads the tag first. Partner content and homebrew often have only the words. Words that do not say which dice grow give nothing: the dialog then shows the text, and no number is better than a wrong one.
 
 Exports: `growthInText`, `cantripGrowth`
+
+### spell-holders.js
+
+Items that hold one spell of the choice of the DM or the player, besides the spell scrolls: an Enspelled Staff, a Spellwrought Tattoo, a spell gem. The entry of the inventory has the spell (`entry.spell`), as the one of a scroll. While the item is in use, the character casts it from the item like its other spells.
+
+Exports: `spellHolder`, `heldSpell`, `holderInfo`
 
 ### spell-list.js
 
@@ -1177,7 +1207,7 @@ Exports: `rollTargets`, `advantageOf`, `rollsOf`
 
 The spells that a feature gives only in its text: "You can cast the haste spell without expending a spell slot." The data has most of them in the field `additionalSpells`. This module reads the others, and the picks of a feature such as "Choose two level 3 spells in your spellbook". It knows a small set of forms, and another sentence gives nothing.
 
-Exports: `spellsInText`, `spellTableInText`, `preparesSpellsOfMark`, `spellAbilityInText`, `taggedSpellPick`, `spellPicksInText`
+Exports: `spellsInText`, `itemSpellsInText`, `spellTableInText`, `preparesSpellsOfMark`, `spellAbilityInText`, `taggedSpellPick`, `spellPicksInText`
 
 ### text-states.js
 
@@ -1545,6 +1575,12 @@ The rows of the action list on the sheet, each with its counters and with the at
 
 Exports: `actionRows`, `markAttacksInRows`
 
+### amount-notes.js
+
+The hit points and the damage that a feature gives at a moment, as notes of the sheet. moment-amounts.js reads them.
+
+Exports: `addAmountNotes`
+
 ### armor-class.js
 
 The armor class: worn armor, the features that replace it, natural armor, and what adds to each of them. The highest way counts, and the sheet shows the others too.
@@ -1595,7 +1631,7 @@ Exports: `givenFor`
 
 ### held-scrolls.js
 
-What the sheet shows for the spell scrolls in the inventory.
+What the sheet shows for the spell scrolls in the inventory, and for the other items that hold a spell of choice.
 
 Exports: `heldScrolls`
 
@@ -1615,7 +1651,7 @@ Exports: `carriedLoad`, `encumbrance`, `withEncumbrance`
 
 The bonuses that a feature gives for a moment, as notes of the sheet. moment-bonuses.js reads them from the texts. A value that the sheet has from the same feature already, as a number or as a switch, gets no note.
 
-Exports: `addMomentNotes`
+Exports: `groupOf`, `plainName`, `isInClassTable`, `addMomentNotes`
 
 ### movement.js
 

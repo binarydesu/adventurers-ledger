@@ -2,6 +2,7 @@
 // of the boxes, and the spells that a character could prepare after a long rest. The results hold ids and
 // numbers. The client turns them into text. The data is untrusted, so every field is checked.
 import {ABILITIES, displayName} from "../util.js";
+import {markedLevel} from "./cast-levels.js";
 import {canRitual} from "./casting.js";
 import {chargeId} from "./counters.js";
 import {allTexts, plainTexts, READING, sentencesOf} from "./feature-text.js";
@@ -79,8 +80,7 @@ export function parseAttachedSpells (attached) {
 		for (const raw of list) {
 			if (spells.length >= MAX_ITEM_SPELLS) return;
 			if (typeof raw !== "string" || !raw || raw.length > 200) continue;
-			const level = /#([1-9])(?=$|\|)/.exec(raw);
-			spells.push({uid: raw.replace(/#[^|]*/g, ""), usage, castLevel: level ? Number(level[1]) : null, ...(limit ? {limit} : {})});
+			spells.push({uid: raw.replace(/#[^|]*/g, ""), usage, castLevel: markedLevel(raw), ...(limit ? {limit} : {})});
 		}
 	};
 	if (Array.isArray(attached)) add(attached, {id: "item"});
@@ -107,8 +107,8 @@ export function parseAttachedSpells (attached) {
 	return {ability: ABILITIES.includes(attached.ability) ? attached.ability : null, spells};
 }
 
-const ITEM_SAVE = /\b(?:sav(?:e|ing throws?)(?: DC)?(?: of)? ?\(?|spell )\{@dc (\d{1,2})\}|\bsave DC (\d{1,2})\b/gi;
-const ITEM_ATTACK = /\{@hit (\d{1,2})\} to hit|\battack bonus of \{@hit (\d{1,2})\}/gi;
+const ITEM_SAVE = /\b(?:sav(?:e|ing throws?)(?: DC)?(?: of)? ?\(?|spell )\{@dc (\d{1,2})\}|\bsave DC (\d{1,2})\b|\bsav(?:e|ing throw) DC (?:is|of) (?:\{@dc )?(\d{1,2})\b/gi;
+const ITEM_ATTACK = /\{@hit (\d{1,2})\} to hit|\battack bonus (?:of|is) (?:\{@hit |\+)?(\d{1,2})\b|\bspell attack bonus \+(\d{1,2})\b/gi;
 const OWN_NUMBERS = /\byour (?:own )?(?:normal )?spell(?:casting ability| save DC| attack)/i;
 
 /**
@@ -122,8 +122,8 @@ export function itemSpellNumbers (entries) {
 	const walk = (node, depth) => {
 		if (typeof node === "string") {
 			const text = node.slice(0, 4000);
-			for (const m of text.matchAll(ITEM_SAVE)) found.save.add(Number(m[1] || m[2]));
-			for (const m of text.matchAll(ITEM_ATTACK)) found.attack.add(Number(m[1] || m[2]));
+			for (const m of text.matchAll(ITEM_SAVE)) found.save.add(Number(m[1] || m[2] || m[3]));
+			for (const m of text.matchAll(ITEM_ATTACK)) found.attack.add(Number(m[1] || m[2] || m[3]));
 			own = own || OWN_NUMBERS.test(text);
 		} else if (node && typeof node === "object" && depth < 8) for (const child of Object.values(node)) walk(child, depth + 1);
 	};

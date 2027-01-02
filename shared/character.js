@@ -253,8 +253,8 @@ function validateItemKeys (e, path) {
 	// An own name and an own weight of an item of the data. An own item has them in `custom`.
 	const name = str(e.name, LIMITS.name, `${path}.name`)?.trim();
 	const weight = e.weight == null ? null : weightOf(e.weight, `${path}.weight`);
-	// The spell of a spell scroll. Only an item of the item list is a scroll.
-	const spell = keys.ref && e.spell !== "" ? key(e.spell, `${path}.spell`) : null;
+	// The spell of a spell scroll, or of another item that holds a spell of choice.
+	const spell = e.spell !== "" ? key(e.spell, `${path}.spell`) : null;
 	return {...keys, ...(name ? {name} : {}), ...optional("weight", weight), ...optional("spell", spell)};
 }
 
