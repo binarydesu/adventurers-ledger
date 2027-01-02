@@ -155,7 +155,7 @@ export function ActionsPanel ({char, sheet, features, attacks, update, change, s
 	const weapons = useMemo(() => attackRows(sheet.attacks, char.actionList), [sheet.attacks, char.actionList]);
 	const spells = useMemo(() => new Map([...sheet.actions.rows, ...sheet.actions.more].filter(row => row.spell).map(row => {
 		const sp = idx.spells.get(row.spell.key);
-		return [row.id, {row, sp, values: spellValues(sp, row.spell.row, {characterLevel: sheet.totalLevel, mod: sheet.mod})}];
+		return [row.id, {row, sp, values: spellValues(sp, row.spell.row, {characterLevel: sheet.totalLevel, mod: sheet.mod, hitDice: sheet.hitDice})}];
 	})), [sheet, idx]);
 	const {rows, more} = sheet.actions;
 	const groups = ACTION_TYPES.map(type => {

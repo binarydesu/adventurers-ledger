@@ -50,8 +50,11 @@ const WORDS = [
 	[/\byour proficiency bonus is doubled for (?:any |all |every )?(?:ability )?checks? (?:(?:that )?you make )?(?:(?:that|which) uses?|using|with|in) /g,
 		"your proficiency bonus is doubled for any ability check you make using "],
 	[/\byou instead (?=gain\b)/g, "you "],
+	// "You have training with all ranged weapons (including thrown weapons and firearms), and you do not have ..."
+	[/(?<=\btraining with all (?:ranged|melee) weapons) \([^)]{3,60}\)/, ""],
 	// Languages
 	[/\b(?:read, write,? and speak|read, speak,? and write|speak, read and write)\b/g, "speak, read, and write"],
+	[/\byou are able to (?=speak\b|read\b|understand\b)/, "you can "],
 	// "You can speak and understand Draconic", "you gain the ability to understand the Draconic language", "you can speak Aquan fluently"
 	[/^(in addition, |also, )?you (?:(?:can|may)(?: also)?|(?:also )?(?:gain|have) the ability to) (?:(?:speak|understand|comprehend|read|write)(?:,? and |, )){1,3}(?:speak|understand|comprehend|read|write) (?!all\b|any\b|every\b)(?:your choice of )?(?:either )?(?=[a-z][a-z ,'-]{2,60}\.?$)/,
 		"$1you know "],

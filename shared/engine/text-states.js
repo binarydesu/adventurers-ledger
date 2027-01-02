@@ -74,6 +74,8 @@ const FOR_THE_NEXT = /\bfor the next (?:minute|hour|round)\b/i;
 const GOES_ON = /^(?:additionally|in addition)\b/i;
 /** Behind a list, for what is in the list. */
 const EFFECT_LASTS = /^(?:this|the|these) (?:effects?|benefits?|bonus(?:es)?) lasts?\b/i;
+/** Such a part of an item counts as long as the character has the item, whatever a use of it before that part gives. */
+const ALWAYS_COUNTS = /^(?:curse|flaw|drawback|side effect)s?$/i;
 const ACTS = /\b(?:as an? (?:bonus |magic )?action|(?:use|take) (?:an?|your|the) (?:bonus |magic )?action to)\b/i;
 
 /** The changes and the notes of a sentence that count only under a condition: all of them are notes. */
@@ -233,7 +235,8 @@ class Reader {
 			const label = nameOf(entry);
 			const isOption = isList && at.isChoice && isBlock(entry) && slug(label) && !at.option;
 			const inAct = !isBlock(entry) && at.acts;
-			const inner = {...at, inAct, time: at.time || (lasts ? "short" : null), isChoice: entry.type === "options" || (at.isChoice && !isBlock(entry))};
+			const time = ALWAYS_COUNTS.test(label) ? null : at.time || (lasts ? "short" : null);
+			const inner = {...at, inAct, time, isChoice: entry.type === "options" || (at.isChoice && !isBlock(entry))};
 			this.read(children, {...inner, ...(isOption ? {option: {value: slug(label).slice(0, 60), label, all}} : {})}, depth + 1);
 		}
 	}

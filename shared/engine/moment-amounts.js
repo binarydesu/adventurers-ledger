@@ -33,6 +33,8 @@ const FORMS = [
 	["harm", `\\b(?<verb>takes?|taking|deals?|dealing) ${WHO}(?:extra |additional )?(?<type>${TYPE} )?damage${EQUAL}`],
 	["less", "\\bdamage\\b[^.;]{0,60}? (?:is )?reduced by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
 	["less", "\\b(?:reduces?|reducing) [^.;]{0,50}?\\bdamage\\b[^.;]{0,50}? by (?:an amount equal to |a number equal to )?(?<formula>.+)"],
+	// "You can reduce the total damage you take, to a minimum of 0. The reduction equals your Constitution modifier plus your level."
+	["less", "^the reduction equals (?<formula>.+)"],
 ].map(([kind, form]) => [kind, new RegExp(form, "i")]);
 
 /** What the note of each kind is about, in the words of sheet/moment-notes.js. */
@@ -76,12 +78,15 @@ function diceIn (before, about) {
 	return /^\d/.test(die || "") ? die : null;
 }
 
+/** The player sees these dice on the table: "the roll's total" of Second Wind, "the number rolled on the weapon's damage dice". */
+const ON_THE_TABLE = /^the roll's total$|^the number rolled on the weapon's damage (?:die|dice)$/;
+
 /** The number of an amount for this character, or the words when only the player knows it: {value, end}. */
 function amountOf (words, before, about) {
 	const written = lc(words).trim();
 	const dice = ROLLED.test(written) ? diceIn(before, about) : null;
 	// Without the dice, "the total" says nothing.
-	if (ROLLED.test(written) && !dice) return null;
+	if (ROLLED.test(written) && !dice) return ON_THE_TABLE.test(written) ? written : null;
 	const text = dice ? written.replace(ROLLED, dice) : written;
 	const own = amountIn(text, about);
 	if (own) return own.replace(/^\+/, "");

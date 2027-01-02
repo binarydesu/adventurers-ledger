@@ -2,6 +2,7 @@
 import {entKey, progressionAt, slug, stripTags} from "../../util.js";
 import {optionTimes, picksOf, pickId, pickName} from "../option-picks.js";
 import {comesFromOption} from "../origins.js";
+import {scoreIncreases} from "../score-texts.js";
 import {textGrants} from "../text-grants.js";
 import {chooseNamedOptions} from "./trait-choices.js";
 
@@ -209,6 +210,7 @@ export class OptionalFeatures {
 		if (!fields.resist) this.grants.addResistanceFromText(of, idPrefix, origin);
 		// The collector reads each entry once, so a further pick with the same effect needs an entry of its own.
 		this.values.addFromText(pick > 1 ? {...of} : of);
+		for (const {amounts, max} of scoreIncreases(of)) this.increases.addEach(amounts, origin, max);
 	}
 
 	/** The Decisions about feats and the Pools that an optional feature opens. A later step reads both. `id` is its `pickId`. */

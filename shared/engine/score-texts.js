@@ -8,9 +8,22 @@ const LEVEL_OF = "(?:(?:(?:starting|beginning) )?at (\\d+)(?:st|nd|rd|th) level,
 const SCORES = `your ((?:${ABILITY_NAMES})(?:(?:, | and |, and )(?:${ABILITY_NAMES}))*)(?: ability)? scores?(?: each| both)? increases? by (\\w+)`;
 const NEW_MAXIMUM = "your maximum for (?:(?:this|that|those|these)(?: ability)? scores?|[a-z]+) is now (\\d+)";
 /** "Your Strength and Constitution scores increase by 4, to a maximum of 25.", also with the maximum behind it. */
-const SCORES_AND_MAXIMUM = new RegExp(`^${LEVEL_OF}${SCORES}(?:,? (?:up )?to a maximum of (\\d+)|[,;]? and ${NEW_MAXIMUM})\\.$`, "i");
+const SCORES_AND_MAXIMUM = new RegExp(
+	`^${LEVEL_OF}${SCORES}(?:,? (?:(?:up )?to a maximum of|but can(?:'t|not) increase above) (\\d+)(?: in this way)?|[,;]? and ${NEW_MAXIMUM})\\.$`, "i",
+);
 const SCORES_ONLY = new RegExp(`^${LEVEL_OF}${SCORES}\\.$`, "i");
 const MAXIMUM_ONLY = new RegExp(`^${NEW_MAXIMUM.replace("your", "(?:your|the)")}\\.$`, "i");
+
+/** "You gain the following features:", and nothing before it says that the list ends after a time. */
+const OPENS_LIST = /^(?![^]*\b(?:while|until|when|choose|minutes?|hours?|rounds?|action)\b)[^]*\byou gain the following (?:features|benefits|traits):$/i;
+/** The texts of an entry outside of named blocks, with the points of a list that always count. */
+function ownLines (entries) {
+	const isOpen = at => typeof entries[at] === "string" && OPENS_LIST.test(entries[at].trim());
+	return entries.flatMap((entry, i) => {
+		if (/^ability score (?:increase|improvement)s?\.?$/i.test(entry?.name || "")) return entry.entries || [];
+		return entry?.type === "list" && isOpen(i - 1) ? entry.items : [entry];
+	}).filter(entry => typeof entry === "string");
+}
 
 /**
  * The increases of ability scores that a feature of a class gives for good in its own text, as [{amounts: {str: 4}, max}].
@@ -18,7 +31,7 @@ const MAXIMUM_ONLY = new RegExp(`^${NEW_MAXIMUM.replace("your", "(?:your|the)")}
  */
 export function scoreIncreases ({ability, level, entries}) {
 	if (ability || !Array.isArray(entries)) return [];
-	return entries.filter(entry => typeof entry === "string").flatMap(text => {
+	return ownLines(entries).flatMap(text => {
 		const lines = sentences(text);
 		return lines.flatMap((line, i) => {
 			const whole = SCORES_AND_MAXIMUM.exec(line);

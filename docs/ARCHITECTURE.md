@@ -128,7 +128,11 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `word-values.js` reads the abilities that a text gives in words only, such as "see normally in darkness" or "understand all
   spoken languages". `roll-extras.js` reads what a text adds to the dice of a roll. `sheet/word-notes.js` adds both to `sheet.rollNotes`.
 - `later-dice.js` reads a larger die that a later feature gives to an earlier one. The notes and the effects of spells then
-  have the larger die.
+  have the larger die. `more-uses.js` reads the additional uses that a feature or a worn item gives to another feature.
+- `item-stock.js` reads what an item holds until it is used up, such as the uses of a healer's kit. `item-uses.js` takes it
+  only if the item has no other limit.
+- `spell-hit-dice.js` reads the Hit Dice that a spell lets the caster roll. `spell-list-picks.js` reads the spells that a
+  feature lets the player learn from the list of another class.
 - `cast-levels.js` reads the level at which a feature or an item casts a spell. `spell-amounts.js` reads the amounts of a
   spell that have no dice, such as "70 hit points".
 - `spell-holders.js` finds the items that hold one spell of choice, besides the spell scrolls. The entry of the inventory has

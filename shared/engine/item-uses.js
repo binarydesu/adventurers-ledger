@@ -1,6 +1,7 @@
 // How often a character can use an item, when only its text says it: "Once used, it can't be used again until the next
 // dawn." The data has a field only for charges. A limit in another form gives nothing: no counter is better than a wrong one.
 import {blocksOf, READING} from "./feature-text.js";
+import {stockOf} from "./item-stock.js";
 import {numberOf} from "./number-words.js";
 import {lc} from "../util.js";
 
@@ -208,6 +209,7 @@ function readParts (entries) {
  * null. A block with two limits gives none, because nobody can say which use has which limit. `counted` are the names of
  * the spells that have a counter from the data already: what the text says about them does not count again.
  * `count` is "pb" for the proficiency bonus. `hasCharges`: the data has the charges of the item, so the text does not count them again.
+ * An item without a limit can have a stock that the player uses up, see item-stock.js.
  * A pause such as "for 1 hour" gives way to a limit such as "until the next dawn" in the same block.
  */
 export function itemUses (entries, counted = new Set(), {hasCharges = false} = {}) {
@@ -216,6 +218,8 @@ export function itemUses (entries, counted = new Set(), {hasCharges = false} = {
 	const parts = readParts(entries).map(({part, limits}) => ({part, limits: withoutPauses(limits.filter(isNew))}));
 	// "Your ability to gain a bonus can be used three times between rests": the better state of the item changes the number before it.
 	const last = parts.findLastIndex(({limits}) => limits.some(({isRaised}) => isRaised));
+	const stock = !hasCharges && parts.every(({limits}) => !limits.length) && stockOf(entries);
+	if (stock) return [{part: null, recharge: "none", ...stock}];
 	return parts.slice(Math.max(0, last)).filter(({limits}) => limits.length === 1)
 		.map(({part, limits: [{count, recharge, unit}]}) => ({part, count, recharge, ...(unit ? {unit} : {})}));
 }

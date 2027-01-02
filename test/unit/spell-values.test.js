@@ -42,6 +42,27 @@ test("a spell without a lasting effect, or with one for somebody else, has none"
 	assert.equal(spellValues(undefined), null);
 });
 
+test("the creature can hold an object, stand in a place or be \"it\" in the next sentence", () => {
+	const modes = text => read(text).changes.map(({target, mode}) => `${mode} ${target}`);
+	assert.deepEqual(modes("Any creature holding the pebble has Advantage on Charisma checks."), ["advantage check.cha"]);
+	assert.deepEqual(modes("A creature holding the pebble has Advantage on Strength checks and on Strength saving throws."), ["advantage check.str", "advantage save.str"]);
+	assert.deepEqual(modes("You can choose yourself or a willing creature within 30 feet of yourself to have Advantage on Dexterity (Stealth) checks."),
+		["advantage skill.stealth"]);
+	assert.deepEqual(modes("While another creature carries the pebble, that creature has Advantage on Charisma checks."), ["advantage check.cha"]);
+	assert.deepEqual(read("Creatures in the sphere (including you) can't gain moss levels and have immunity to necrotic damage.").values, {immune: ["necrotic"]});
+	assert.deepEqual(read("The target has resistance to cold damage. In addition, it has a Fly Speed of 30 feet.").values,
+		{resist: ["cold"], speeds: [{mode: "fly", feet: 30}]});
+	assert.deepEqual(read("You touch a willing creature. It grows green fins and gains a swimming speed equal to its walking speed.").values, {speeds: [{mode: "swim", feet: null}]});
+});
+
+test("a bonus in other words, and a sentence without a period in front of the next one, count", () => {
+	assert.deepEqual(read("Until the spell ends, the target gains a +1 bonus to AC As a bonus action, it can take the Dash action.").values, {rules: [{ac: 1}]});
+	const veil = read("The target gains a +1 bonus to their armor class and makes Stealth checks with advantage for the duration of the spell.");
+	assert.deepEqual([veil.values, veil.changes], [{rules: [{ac: 1}]}, [{target: "skill.stealth", mode: "advantage"}]]);
+	assert.deepEqual(read("Increase your Speed by 20 feet.").values, {rules: [{speed: 20}]});
+	assert.deepEqual(read("The target's Speed doubles, and creatures that make Opportunity Attacks against the target have Disadvantage.").values, {rules: [{speedTimes: 2}]});
+});
+
 test("options never come together, also when nobody named them", () => {
 	const picks = {type: "list", items: ["{@b Bat.} You gain {@sense blindsight} out to 10 feet.", "{@b Owl.} You gain {@sense darkvision} out to 60 feet."]};
 	const {values, options} = read(["Choose one of the following options.", picks]);

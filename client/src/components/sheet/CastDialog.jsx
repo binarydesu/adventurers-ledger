@@ -23,7 +23,7 @@ const DONE_TIME = 7000; // ms. Long enough to read the saving throw to the table
  */
 function afterCast ({spell, row, done, sheet, idx}) {
 	const abilityMod = row.ability ? sheet.mod[row.ability] : null;
-	const found = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod});
+	const found = spellRolls(spell, {slotLevel: done.level, characterLevel: sheet.totalLevel, abilityMod, hitDice: sheet.hitDice});
 	const attack = Boolean(spell.spellAttack?.length) && row.attack != null;
 	const hasEffect = canPutOnMe(row.key, spell.name, sheet, idx);
 	return {...found, attack, isEmpty: done.kind !== "dice" && !found.rolls.length && !found.higher && !attack && !hasEffect};

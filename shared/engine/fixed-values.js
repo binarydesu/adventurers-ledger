@@ -31,7 +31,7 @@ const BULLET = /^[•*–-] ?(?=[a-z])/i;
  * Not a state of the character: "you don't choose a separate species", how the feature starts, more damage of a critical hit, and a
  * limit that belongs to its own sentence only.
  */
-const HARMLESS = /\bwhile (?:underground|underwater|submerged in water)\b|\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bif you(?:['’]re| are) playing an?\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
+const HARMLESS = /\byour reactions slow\b|\bwhile (?:underground|underwater|submerged in water)\b|\byou (?:do not|don['’]t) (?:choose|select)\b[^.]*|\beven (?:when|while|if)\b[^.]*|\bwhen you (?:choose|select|join|adopt|take|reach)\b[^,.]*\blevel\b|(?<=\S )while you (?:aren['’]t|are not) (?:wearing|wielding)\b[^.]*|\b(?:while|(?:as|so) long as) you (?:(?:aren['’]t|are not) incapacitated|are conscious)\b|\bif you already have\b[^.]*|\bif you(?:['’]re| are) playing an?\b[^.]*|\bwhen(?:ever)? you (?:land|score) a critical hit, the damage is (?:doubled|tripled|quadrupled)(?=\.?$)/gi;
 /** A sentence that starts something: what follows it can depend on an action, a time or a state. */
 const STARTS = /\b(?:while|(?<=^)(?:as|so) long as you\b|when|whenever|if|until|during|once|(?:re)?actions?|duration|lasts?|active|activated?|expend|spend|for (?:the next |up to )?(?:\d+|one|an?|ten) (?:minute|hour|round|turn|day)s?)\b/i;
 /** With such words, a sentence of `STARTS` is about a state, a time or a condition. "Whenever a creature hits you" is only a moment. */
@@ -74,6 +74,8 @@ const SHIELD_ENDS_IT = /^you (?:can['’]t|cannot) (?:use|wield) a shield and (?
 /** The character is always in its own aura, so a value for "you and your allies" is one for the character. */
 const AURA = new RegExp("^(?:[^.;]{1,200}; )?you and (?:your allies (.+) while in (?:your|the) aura(?: of [a-z]+)?"
 	+ "|(?:(?:any )?friendly creatures|(?:your )?allies) within \\d+ feet of you (.+?)(?: while (?:you are|you['’]re) conscious)?)$", "i");
+/** "You and creatures of your choice within 10 feet of you cannot be grappled" */
+const OF_CHOICE = /^(?:while (?:you are|you['’]re) not incapacitated, )?you and creatures of your choice within \d+ feet of you (?=(?:cannot|can['’]t) be\b)/i;
 /** What happens to somebody else in the aura is no limit for the character. */
 const ENDS_FOR_ONE = /\b(?:neither benefit|this benefit doesn't) works? against that creature\b/i;
 const ALLY_ENTERS = /^if an? (?:[a-z]+ )?(?:ally|creature) enters the aura\b/i;
@@ -93,7 +95,7 @@ function bodyOf (written, isOnlyEntry, className) {
 	const at = AT_LEVEL.exec(line);
 	const words = line.slice(at?.[0].length || 0).replace(WHO_DEALS, "").replace(HOW_IT_CHANGES, "")
 		.replace(HAS_NO_PART, "you ").replace(HAS_ITS_OBJECT, "").replace(GRANTS_YOU, "you gain ")
-		.replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
+		.replace(OF_CHOICE, "you ").replace(NEEDS_NO_FOOD, "").replace(CRITICAL_IS_NORMAL, "");
 	const body = words.replace(JOINED, "").replace(isOnlyEntry ? /[.,]$/ : /\.$/, "");
 	const [, ofAllies, ofCreatures] = AURA.exec(body) || [];
 	const value = ofAllies || ofCreatures;

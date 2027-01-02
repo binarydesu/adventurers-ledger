@@ -1,6 +1,7 @@
 // The resistances, immunities, senses and speeds that a character always has, and the effects that only a text gives.
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {fixedValues} from "../fixed-values.js";
+import {moreSpeedFrom} from "../hit-damage.js";
 import {naturalArmor} from "../natural-armor.js";
 import {lc} from "../../util.js";
 
@@ -140,6 +141,7 @@ export class LastingValues {
 		const source = picked ? picked.parts.common : ent;
 
 		const {senses, speeds, walk, rules, armorClass, isRaised, ...defenses} = fixedValues(source);
+		this.#raiseSpeed(moreSpeedFrom(source));
 		if (isRaised) this.raising.add(source.name || ent.name);
 		for (const kind of DEFENSE_KINDS.filter(field => !source[field]?.length)) {
 			for (const value of defenses[kind]) this.addDefense(kind, value, source.name || ent.name);
@@ -151,6 +153,13 @@ export class LastingValues {
 		if (isSpecies) this.#addArmor(source, true);
 		const all = [...(walk ? [{speed: walk}] : []), ...(isSpecies ? withoutArmorClass(rules) : rules)];
 		if (all.length || armorClass) this.textEffects.push({name: source.name, rules: all, armorClass, classKey, ...(isSpecies ? {isSpecies} : {})});
+	}
+
+	/** A later feature raises the bonus to the speed that an earlier one gives. */
+	#raiseSpeed (faster) {
+		if (!faster) return;
+		const raised = rule => (Number.isInteger(rule.speed) ? {...rule, speed: Math.max(rule.speed, faster.feet)} : rule);
+		this.textEffects = this.textEffects.map(one => (lc(one.name) === faster.of ? {...one, rules: one.rules.map(raised)} : one));
 	}
 
 	/** What an active item gives only in its text, see `itemValues`. */

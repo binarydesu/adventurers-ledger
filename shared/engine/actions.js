@@ -304,13 +304,13 @@ const texts = list => (Array.isArray(list) ? list : []).filter(x => typeof x ===
  * spell. `kinds` says what the spell does where its text has no dice, such as "cold" or "heal". `cast`: a roll needs
  * the dialog "Cast" first, because the spell has a cost. `row` tells whether there is a value to show at all.
  */
-export function spellValues (spell, listRow, {characterLevel = 1, mod = {}} = {}) {
+export function spellValues (spell, listRow, {characterLevel = 1, mod = {}, hitDice = null} = {}) {
 	const attack = Boolean(spell.spellAttack?.length) && listRow.attack != null ? listRow.attackDice ?? listRow.attack : null;
 	const abilities = [...new Set(texts(spell.savingThrow).map(a => SHORT_ABILITY.get(a)).filter(Boolean))];
 	const types = texts(spell.damageInflict);
 	const abilityMod = listRow.ability ? mod[listRow.ability] : null;
 	const onlyType = types.length === 1 ? types[0] : null;
-	const rolls = spellRolls(spell, {slotLevel: listRow.castLevel || spell.level, characterLevel, abilityMod}).rolls
+	const rolls = spellRolls(spell, {slotLevel: listRow.castLevel || spell.level, characterLevel, abilityMod, hitDice}).rolls
 		.filter(r => r.kind !== "other")
 		.map(r => (onlyType && r.kind === "damage" && !r.type ? {...r, type: onlyType} : r));
 	const kinds = rolls.length ? [] : [...types, ...(spell.miscTags?.includes?.("HL") ? ["heal"] : [])];

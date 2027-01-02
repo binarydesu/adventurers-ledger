@@ -7,8 +7,10 @@ import {parseDice} from "../dice.js";
 import {FEATURE_MODES, FEATURE_RESOURCES, RESOURCE_COLUMNS, TAKES_OWN_COUNTER, matchesRuleOfOwner} from "./curated.js";
 import {sentenceReader} from "./feature-text.js";
 import {gainInText} from "./item-text-fixes.js";
+import {highestOf} from "./item-stock.js";
 import {itemUses} from "./item-uses.js";
 import {itemLabel} from "./items.js";
+import {withMoreUses} from "./more-uses.js";
 import {numberOf} from "./number-words.js";
 import {poolOf} from "./uses/table-pools.js";
 import {textUses, withoutUses} from "./text-uses.js";
@@ -63,7 +65,7 @@ export function rechargeAmount (raw) {
  * while it is attuned. `recharge` is "day", "short", "long" or "none" (the player counts them back).
  */
 export function itemCharges (entry, item) {
-	const max = item?.charges;
+	const max = typeof item?.charges === "string" ? highestOf(stripTags(item.charges)) : item?.charges;
 	if (!Number.isInteger(max) || max < 1 || max > 999) return null;
 	if (item.reqAttune && !entry?.attuned) return null;
 	if (!(Number(entry?.qty ?? 1) > 0)) return null;
@@ -423,7 +425,9 @@ export function buildCounters ({
 	const ofItems = [...chargeCounters(inventory), ...itemUseCounters(inventory, itemSpells, pb), ...itemSpellCounters(itemSpells)];
 	list.counters.push(...ofItems);
 	for (const counter of mine) if (!list.isTaken(counter)) list.add(ownCounter(counter));
-	return withPartsBack(withoutLimits(list.counters, features), features);
+	const isWorn = ({entry, item}) => entry.equipped !== false && (!item.reqAttune || entry.attuned);
+	const all = withMoreUses(list.counters, [...features, ...inventory.filter(isWorn).map(({item}) => item)]);
+	return withPartsBack(withoutLimits(all, features), features);
 }
 
 const PER = {__proto__: null, short: "rest", long: "daily", short1: "daily", day: "daily"};

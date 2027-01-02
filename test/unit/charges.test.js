@@ -28,7 +28,10 @@ test("the data fields become charges, and an item that needs attunement has them
 	assert.equal(itemCharges({attuned: false}, {charges: 7, reqAttune: true}), null);
 	assert.deepEqual(itemCharges({}, {charges: 3, recharge: "restShort", rechargeAmount: 1}), {max: 3, recharge: "short", amount: null});
 	assert.deepEqual(itemCharges({}, {charges: 3, recharge: "special"}), {max: 3, recharge: "none", amount: null});
-	assert.equal(itemCharges({}, {charges: "{@dice 1d6}"}), null);
+	// The player marks what the own item does not have.
+	assert.deepEqual(itemCharges({}, {charges: "{@dice 1d6 + 1}"}), {max: 7, recharge: "none", amount: null});
+	assert.equal(itemCharges({}, {charges: "3"}).max, 3);
+	assert.equal(itemCharges({}, {charges: "many"}), null);
 	assert.equal(itemCharges({qty: 0}, {charges: 3}), null);
 	assert.deepEqual(["5", 2, null, "all of them", "{@dice 1d3}"].map(rechargeAmount), ["5", "2", null, null, "1d3"]);
 });

@@ -29,6 +29,11 @@
 - Spells: more spells of partner content and homebrew show the right dice after a cast with a higher slot, also if only the words of the text say what grows. Cantrips with two damages, dice without a tag, less damage and the hit points of a magic shield count too. Temporary hit points have a name of their own in the row and in the dialog "Cast".
 - Spells: more spells of partner content have a ready-made effect, for example Dark Sacrament, Steal Immortality, Magecraft and Inequality. An effect also counts if only the text says how long it lasts.
 - Sheet: more items of partner content count. Their counters know more wordings, spells that an item has at will only in its text are in the tab "Spells", and a bonus to a list such as "AC and Constitution saving throws" counts for each part. A fixed number of extra damage, such as the one of Vicious Weapon, stands below the attacks.
+- Sheet: an item that you use up has a counter for what it holds, such as a healer's kit, an ointment or the beads of a necklace. If the text gives dice for the number, the counter starts with the highest number.
+- Sheet: a feature or a worn item that gives one more use of another feature raises the counter of this feature. A later part of a feature, such as "Divine Strike (14th Level)", raises the dice or the speed of the first part.
+- Spells: spells that let you spend and roll Hit Dice, such as Arcane Vigor, roll your own Hit Dice. Twenty more spells have a ready-made effect.
+- Builder: a feature that lets you learn a spell from the list of another class is a choice, also if only its text says so.
+- Sheet: more wordings of partner content count: languages that no book lists, vulnerabilities, a lower speed, increases of ability scores, and more dice for Sneak Attack.
 - Parties: "QR code" shows the invite link as a QR code that a phone can scan. "Copy image" copies the picture, "Save image" saves it. The static and the hosted edition have it.
 - Builder: the bar at the bottom is as wide as the page with its side columns, so its text and buttons have more room.
 - Sheet: the name of what gives a bonus or a penalty opens its rules, for example "Dueling" in "+2 with Dueling". This counts for the names below the attacks and in "Where the numbers come from".

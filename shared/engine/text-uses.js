@@ -4,6 +4,7 @@
 // cost something, such as a Focus Point. The limit counts all the same.
 import {blocksOf, READING} from "./feature-text.js";
 import {PICKS_SOME} from "./pick-words.js";
+import {addsUses} from "./more-uses.js";
 import {aboutOthers, changesOthers} from "./uses/other-features.js";
 import {rechargeOf} from "./uses/phrases.js";
 import {readPart} from "./uses/read-part.js";
@@ -87,7 +88,7 @@ function readUses ({name: featureName, entries}) {
 	const isAboutThis = line => {
 		const other = aboutOthers(line);
 		if (other) found[other.kind].push(other.value);
-		else if (changesOthers(line)) found.changes.push(line);
+		else if (!addsUses(line) && changesOthers(line)) found.changes.push(line);
 		return !other;
 	};
 	const uses = ownUses(parts.map(({name, lines}) => ({name, lines: lines.map(plain).filter(isAboutThis)})), namesInBox(entries));

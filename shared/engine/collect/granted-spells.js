@@ -5,6 +5,7 @@ import {slotLevelOf} from "../class-table.js";
 import {ownEntries} from "../named-options.js";
 import {allowsSlots, grantUsage, spellBlockLabel} from "../spell-list.js";
 import {correctUses, spellUses} from "../spell-uses.js";
+import {spellListPicks} from "../spell-list-picks.js";
 import {preparesSpellsOfMark, spellAbilityInText, spellPicksInText, spellTableInText, spellsInText, taggedSpellPick} from "../text-spells.js";
 import {followsSpellLevels, spellLists} from "./spell-lists.js";
 import {findSpell, hasSpellOfFilter, spellsOfFilter, spellsOfList} from "./spell-search.js";
@@ -317,6 +318,7 @@ export class GrantedSpells {
 	/** "Choose two level 3 spells in your spellbook as your signature spells." */
 	#addPicks ({feature, origin, classKey}) {
 		this.#addTaggedPick({feature, origin, classKey});
+		this.#addListPicks({feature, origin, classKey});
 		const picks = classKey && spellPicksInText(feature.entries);
 		if (!picks) return;
 		const {cls, subclass} = this.classes.of(classKey);
@@ -337,6 +339,23 @@ export class GrantedSpells {
 		const fixed = [cls, subclass].flatMap(ent => Object.values(ent?.spellsKnownProgressionFixedByLevel || {}));
 		if (fixed.some(countBySpellLevel => countBySpellLevel?.[level])) return true;
 		return JSON.stringify([cls?.additionalSpells, subclass?.additionalSpells]).includes(`"choose":"level=${level}`);
+	}
+
+	/** "You learn one cantrip of your choice from the Artificer, Cleric, or Wizard spell list." A pick of the data counts first. */
+	#addListPicks ({feature, origin, classKey}) {
+		// The spellcasting of a class or a subclass has its picks from the table.
+		if (/^(?:spellcasting|pact magic)\b/i.test(feature.name)) return;
+		const own = classKey ? this.classes.of(classKey) : {};
+		const slotLevel = classKey ? slotLevelOf(own) : Math.ceil(this.rules.totalLevel / 2);
+		const picks = spellListPicks(feature.entries, {own: own.cls?.name, slotLevel})
+			// text-grants.js has the cantrip "from any spell list" of an option.
+			.filter(({filter}) => (classKey || filter.includes("class=")) && hasSpellOfFilter(this.rules, filter));
+		picks.forEach(({count, filter, isPrepared}, i) => {
+			const [, level] = /^level=(\d)/.exec(filter);
+			if (this.#hasPicksOfLevel(classKey, level)) return;
+			const id = `txt:${slug(classKey || origin.type)}:${slug(feature.name)}:list${i || ""}`;
+			this.add([{[isPrepared ? "prepared" : "known"]: {_: [{choose: filter, count}]}}], id, origin, {classKey, entries: feature.entries});
+		});
 	}
 
 	/** A pick that only the text has. */

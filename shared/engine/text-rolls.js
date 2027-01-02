@@ -74,7 +74,19 @@ const HARMLESS = / (?:unless you (?:have the incapacitated condition|are incapac
 const OPENING = /^(?:(?:thanks to|because of|due to|by|at|starting at|beginning at|also) [^,]{3,60}, )?(?:[^,.]{3,60} (?:is|are) so [a-z]+ that )?(?=you )/i;
 /** "Your innate defenses grant you advantage on" */
 const GRANTED = /^your [a-z' -]{3,60} grants? you (?=(?:dis)?advantage on\b)/i;
-const toRule = sentence => sentence.replace(/\.$/, "").replace(GRANTED, "you have ").replace(HARMLESS, "").replace(OPENING, "");
+/** Other forms of the same rule: [form, usual words]. */
+const OTHER_FORMS = [
+	[/^(?:in addition|additionally|also), (?=when(?:ever)? you make\b)/i, ""],
+	[/^(when(?:ever)? you make an?)(?: ranged| melee) (?=attack roll with this\b)/i, (all, start) => start.replace(/ an?$/, " an ")],
+	[/^when(?:ever)? you make (an? [^,.]{5,80}? (?:check|saving throw)), you can choose to have (advantage) on the (?:check|roll|save)(?: \(no action required\))?$/i,
+		"you have $2 on $1 when you choose it"],
+	[/^when(?:ever)? you make (an? [^.]{5,160}?), you have ((?:dis)?advantage) on (?:the|that) (?:check|roll|save|saving throw|attack roll)$/i,
+		"you have $2 on $1"],
+	[/^(attack rolls) (?:you make|made) with this (?:magic )?weapon have ((?:dis)?advantage) (?=(?:if|when|while|against)\b)/i, "you have $2 on $1 made with this weapon "],
+	[/^you have (a \+\d+ bonus) to any roll to (?=(?:resist|end)\b)/i, "you have $1 to saving throws to "],
+];
+const inUsualForm = sentence => OTHER_FORMS.reduce((text, [form, usual]) => text.replace(form, usual), sentence);
+const toRule = sentence => inUsualForm(sentence.replace(/\.$/, "")).replace(GRANTED, "you have ").replace(HARMLESS, "").replace(OPENING, "");
 /** ", and you have resistance to poison damage" is no part of the condition. */
 const NEXT_RULE = /,? and (?:you (?:have|are|gain|can|take)|take |they have|magic can't|spell attack|creatures? have|the [^,]{3,40} glow)\b.*$/i;
 
@@ -169,7 +181,9 @@ const REROLL_LOW = /^when(?:ever)? you (?:make an? )?([^,.]{4,60}), you can rero
 const HIT_DIE_AT_LEAST = /\broll a hit die\b.*\bthe minimum number of hit points you regain from the roll equals twice your ([a-z]+) modifier \(minimum of 2\)$/i;
 
 /** "You have disadvantage on attack rolls against demons and on saving throws against their spells": each roll has its own words. */
-const SAME_MODE = /^(you (?:also )?have ((?:dis)?advantage) on [^,.]{3,60}\b(?:against|to|made|that) [^,.]{3,80}?) and on (?=[^,.]{0,40}\b(?:rolls?|throws?|checks?)\b)/i;
+const SAME_MODE = new RegExp("^(you (?:also )?have ((?:dis)?advantage) on [^,.]{3,60}\\b(?:(?:against|to|made|that) [^,.]{3,80}?"
+	// Words behind the last roll that say when it counts can count for all of them.
+	+ "|(?:rolls|throws|checks)(?! and on [^.]{0,200}\\b(?:when|while|if|that)\\b))) and on (?=[^,.]{0,40}\\b(?:rolls?|throws?|checks?)\\b)", "i");
 
 /** The advantage and the disadvantage of a sentence with one or both, as a list, or null. */
 function modesOf (sentence) {
@@ -199,7 +213,7 @@ function fromModes (modes) {
 export function rollsOf (sentence) {
 	const modes = modesOf(sentence);
 	if (modes) return fromModes(modes);
-	const line = sentence.replace(/\.$/, "");
+	const line = inUsualForm(sentence.replace(/\.$/, ""));
 	const [, total, ability] = AT_LEAST.exec(line) || [];
 	const least = total && rollsIn(total);
 	if (least) return {changes: [], notes: [{...least, kind: "atLeast", value: ({scores}) => scores[abilityOf(lc(ability))]}]};

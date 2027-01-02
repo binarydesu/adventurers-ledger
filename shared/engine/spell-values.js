@@ -5,10 +5,10 @@ import {BOLD_NAME, readStates} from "./text-states.js";
 import {MAX_DEPTH, sentences} from "./feature-text.js";
 import {spellSentence} from "./spell-sentences.js";
 
-const CREATURE = "(?:(?:the|each|that|an|a|any|one) )?(?:(?:affected|willing|friendly|nonhostile|chosen|warded|cursed|allied) )*"
+const CREATURE = "(?:(?:the|each|that|an|a|any|one|all|another|you and(?: any)?) )?(?:(?:affected|willing|friendly|nonhostile|chosen|warded|cursed|allied) )*"
 	+ "(?:target|creature|recipient|subject)s?"
 	+ "(?: you (?:touch|choose)| of your choice| (?:in|within|inside) the (?:aura|area|sphere|emanation)| (?:within|in) (?:it|range)"
-	+ "| affected by (?:this|the) spell"
+	+ "| affected by (?:this|the) spell| (?:holding|wearing|carrying|wielding) (?:the|this|these) [a-z]{3,12}| you designate"
 	+ "| that fails? (?:its|the|this) sav(?:e|ing throw)| (?:that (?:you can see|is|are) )?within \\d+ feet of you)*(?: \\(including you(?:rself)?\\))?";
 const VERBS = {
 	__proto__: null, gains: "gain", gain: "gain", has: "have", have: "have", is: "are", are: "are", adds: "add", add: "add", subtracts: "subtract",
@@ -20,6 +20,9 @@ const FRAME = [
 	[/^(?:on|with) a fail(?:ed save|ed saving throw|ure), (?:it|they) (?=(?:has|have|is|are|gains?|subtracts?|suffers?) )/i, "the target "],
 	[/^(?:on|with) a fail(?:ed save|ed saving throw|ure), /i, ""],
 	[/,? and (?:it|they|the target|that creature) (?:can't|cannot)\b[^.]*/gi, ""],
+	[/[,;]? and (?:it|they|the target|that creature) can (?:also )?(?:move|breathe|hide)\b[^.]*/gi, ""],
+	[/,? and (?:can't|cannot) (?:be surprised|gain)\b[^.]*/gi, ""],
+	[/^(?:when (?:it|the target) does so|while (?:another|the) creature (?:holds|carries|wears) (?:the|this) [a-z]+), /i, ""],
 	[/^(?:in addition|additionally|also|furthermore|moreover), /i, ""],
 	[/^(?:for the duration(?: of (?:the|this) spell)?|for the spell's duration|during (?:this|that) time|until (?:the|this) spell ends|while (?:the spell lasts|in (?:the|that) (?:aura|area|emanation)|affected by this spell|(?:it|the (?:target|creature)) is (?:cursed|affected)(?: in this way)?)), /i, ""],
 	[/\b(strength|dexterity|constitution|intelligence|wisdom|charisma) saves\b/gi, "$1 saving throws"],
@@ -35,12 +38,24 @@ const ONLY_CASTER = [
 /** [other words for the creature, the words of a feature]. */
 const WORDING = [
 	...FRAME,
+	[/^increase your speed by (?=\d)/i, "your speed increases by "],
+	[/^you can choose yourself or [^.,]{5,60} to have /i, "you have "],
+	[new RegExp(`\\b${CREATURE} can(?:'t|not) [^.,]{3,50} and (have|has|gains?) `, "gi"), (_, verb) => `you ${VERBS[verb.toLowerCase()]} `],
+	[/(?<=\bbonus to )their (?=ac\b|armor class\b)/gi, "your "],
+	[/,? and makes ([a-z() ]{4,40} checks) with (advantage|disadvantage)\b/gi, ", and you have $2 on $1"],
+	[/\bimmune to all damage types except\b/gi, "immune to all damage except"],
+	[/\bthe (?:target|creature)'s speed doubles\b/gi, "your speed is doubled"],
+	[/,? and creatures that make opportunity attacks\b.*$/i, ""],
+	[/;(?= it (?:has|gains|is|can)\b)/gi, ", and"],
 	[/\byou or (?:one|a) willing creature [^.,]{0,60}? has\b/gi, "you have"],
 	[/\byou and (?:your allies|(?:all |each |any )?(?:friendly |allied )?creatures?(?: of your choice)?(?: within \d+ feet of you)?) (have|gain)s?\b/gi, "you $1"],
 	[/\bcreatures of your choice in the emanation have\b/gi, "you have"],
 	[/^granting it /i, "you gain "],
 	[/^(?:.{5,140}), granting it (?=an? \+\d)/i, "you gain "],
 	[new RegExp(`\\b${CREATURE} (?:also |can |must )*${VERB}\\b`, "gi"), (_, verb) => `you ${VERBS[verb.toLowerCase()]}`],
+	[/\byou have its walking speed increased by (\d+ feet)[^.,]*/gi, "your walking speed increases by $1"],
+	[/\byou have ((?:dis)?advantage) on ([^.,]{4,60} (?:checks|rolls|throws)) and on (?=[^.,]{4,60} (?:checks|rolls|throws)(?:[.,]|$))/gi,
+		"you have $1 on $2, and you have $1 on "],
 	[new RegExp(`\\b${CREATURE}'s(?= (?:walking )?speed\\b)`, "gi"), "your"],
 	[/\b(?:the target|that creature|the creature)'s\b/gi, "your"],
 ];
@@ -83,10 +98,27 @@ function withoutTurns (lines) {
 	});
 }
 
+/** What says that "it" at the start of the next sentence is the creature: "The target can't stand heavy clothing.", "You touch a willing creature." */
+const NAMES_CREATURE = new RegExp(`^${CREATURE}\\b(?!'s )|\\bwilling creature\\b`, "i");
+const IT_GETS = new RegExp("^it (?:also |grows [^.,]{3,40} and )?(has|gains) (?=an? (?:fly|flying|swim|swimming|climb|climbing|burrow|burrowing) speed\\b"
+	+ "|(?:resistance|immunity|vulnerability|(?:dis)?advantage)\\b)", "i");
+/** The sentences with the creature in place of "it". */
+function withCreature (lines) {
+	let isCreature = false;
+	return lines.map(line => {
+		const all = replaceAll(line, FRAME);
+		isCreature = NAMES_CREATURE.test(all) || (isCreature && /^it\b/i.test(all));
+		return isCreature && IT_GETS.test(all) ? all.replace(IT_GETS, "the target $1 ") : line;
+	});
+}
+
+/** Some data has no period in front of the next sentence: "a +1 bonus to AC As a bonus action, it can …" */
+const NO_PERIOD = /(?<=\b(?:[a-z]{2,}|AC|\d)) (?=(?:As an? (?:bonus )?(?:action|reaction)|In addition|Until|When|While|If|The (?:spell|target)|An affected)\b)/g;
+
 /** The text in the words of a feature. The name of an option in bold stays. `reader` is {isShort, isOwn}, see readSpell. */
 function reword (text, {isShort, isOwn}) {
 	const [name = ""] = BOLD_NAME.exec(text) || [];
-	const all = sentences(text.slice(name.length));
+	const all = withCreature(sentences(text.slice(name.length).replace(NO_PERIOD, ". ")));
 	const lines = isShort ? all.map(line => line.replace(UNTIL_NEXT_TURN, "")) : withoutTurns(all);
 	return name + lines.filter(line => line && !FOR_A_PART.test(line)).map(line => (isOwn ? replaceAll(line, ONLY_CASTER) : rewordLine(line))).join(" ");
 }

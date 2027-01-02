@@ -96,7 +96,7 @@ export class Grants {
 		const hasField = kind => isMixed(kind) || PROFICIENCIES.some(([k, field]) => k === kind && fields[field]?.length);
 		const isInExpertisePool = EXPERTISE_FEATURES.some(rule => rule.grantsProficiency && lc(rule.feature) === lc(ent.name));
 		const idOf = textIds(idPrefix);
-		grants.forEach(({kind, grant, instead, isPicked, expertIfKnown, orExpertise}) => {
+		grants.forEach(({kind, grant, instead, isPicked, spoken, expertIfKnown, orExpertise}) => {
 			if (kind === "mixed") {
 				if (!hasField("skill") && !hasField("tool")) this.#addMixed([{choose: [grant]}], `${idPrefix}:text`, origin);
 				return;
@@ -115,8 +115,8 @@ export class Grants {
 			if (expertIfKnown) this.#addExpertiseIfKnown(kind, grant);
 			const known = instead ? Object.keys(grant).filter(name => this.proficiencies.has(kind, name)) : [];
 			const isNew = ([name]) => !known.includes(name);
-			this.addProficiencies(kind, [this.#usualGrant(kind, Object.fromEntries(Object.entries(grant).filter(isNew)), cls)], id, origin);
-			known.forEach((_, n) => this.addProficiencies(kind, [this.#usualGrant(kind, instead, cls)], n ? `${id}:${n}` : id, origin));
+			this.addProficiencies(kind, [this.#usualGrant(kind, Object.fromEntries(Object.entries(grant).filter(isNew)), {cls, spoken})], id, origin);
+			known.forEach((_, n) => this.addProficiencies(kind, [this.#usualGrant(kind, instead, {cls})], n ? `${id}:${n}` : id, origin));
 		});
 		if (fields.expertise?.length) return;
 		for (const name of expertise) this.proficiencies.addExpertise(name);
@@ -152,9 +152,9 @@ export class Grants {
 
 	/** The proficiencies from the text of an item. A choice stays text: the character can put the item away. */
 	addFromItem (grants, origin) {
-		for (const {kind, grant} of grants.filter(one => !one.grant.choose && !one.grant.ofClass)) {
+		for (const {kind, grant, spoken} of grants.filter(one => !one.grant.choose && !one.grant.ofClass)) {
 			if (kind === "weaponName") this.#addWeaponNames(grant, origin);
-			else this.addProficiencies(kind, [this.#usualGrant(kind, grant)], "item", origin);
+			else this.addProficiencies(kind, [this.#usualGrant(kind, grant, {spoken})], "item", origin);
 		}
 	}
 
@@ -164,17 +164,17 @@ export class Grants {
 		if (choice && !ent.resist?.length) this.#addDefenses("resist", {name: ent.name, resist: [{choose: choice}]}, `${idPrefix}:text`, origin);
 	}
 
-	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree. */
-	#knownLanguages (grant) {
-		const names = new Set([...this.rules.idx.languages.values()].flatMap(({name, dialects = []}) => [name, ...dialects].map(lc)));
+	/** The part of a grant of languages that the data knows. "You know Old Oak" can also be about a tree, and `spoken` are no trees. */
+	#knownLanguages (grant, spoken = []) {
+		const names = new Set([...spoken, ...[...this.rules.idx.languages.values()].flatMap(({name, dialects = []}) => [name, ...dialects].map(lc))]);
 		if (grant.choose) return {choose: {...grant.choose, from: grant.choose.from.filter(name => names.has(name))}};
 		return Object.fromEntries(Object.entries(grant).filter(([name, value]) => value !== true || names.has(name)));
 	}
 
 	/** The grant of a text in the form of the data: with the skills of a class, and without the saving throws that are known. */
-	#usualGrant (kind, grant, cls) {
+	#usualGrant (kind, grant, {cls, spoken}) {
 		if (grant.ofClass) return this.#skillsOfClass(grant, cls);
-		if (kind === "language") return this.#knownLanguages(grant);
+		if (kind === "language") return this.#knownLanguages(grant, spoken);
 		if (kind !== "save" || !grant.choose) return grant;
 		const from = grant.choose.from.filter(name => !this.proficiencies.has("save", name));
 		return from.length ? {choose: {...grant.choose, from}} : {};

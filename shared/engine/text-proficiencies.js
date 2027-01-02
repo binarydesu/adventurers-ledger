@@ -90,6 +90,8 @@ const WEAPON_CHOICE = new RegExp(`^${COUNT} (?:(?:types?|kinds?) of )?(one-hande
 function readWeaponGroup (text) {
 	const plain = /^(?:all )?(?:(simple|martial) (melee|ranged)|(melee|ranged) (simple|martial)) weapons$/.exec(text);
 	if (plain) return weaponFilter(plain.slice(1).filter(Boolean));
+	const [, only] = /^all (melee|ranged) weapons$/.exec(text) || [];
+	if (only) return weaponFilter(["simple", "martial", only]);
 	const without = WEAPONS_WITHOUT.exec(text);
 	if (without) return weaponFilter([without[2], without[1]].filter(Boolean), without.slice(3).filter(Boolean).map(name => `!${name}`));
 	const withThem = WEAPONS_WITH.exec(text);
@@ -241,6 +243,13 @@ function readLanguages (text) {
 	return null;
 }
 
+/** "You can read, speak, and understand Old Oakish": the verb and the capital letter show a language, also one that no data has. */
+const SPOKEN = /\b(?:speak|read|write|understand),? (?:the )?(\p{Lu}[\p{L}'’-]+(?: (?:and |or )?\p{Lu}[\p{L}'’-]+)*)(?= language|[,.]|$)/u;
+function withSpoken (grants, line) {
+	const [, names] = SPOKEN.exec(line) || [];
+	return names && grants ? grants.map(grant => ({...grant, spoken: lc(names).split(/ and | or /)})) : grants;
+}
+
 const PICKS_SKILL = new RegExp(`^choose ${COUNT} of the following skills: (.{5,300})$`);
 const HAS_PICKED_SKILL = /^you (?:gain|have) proficiency (?:in|with) (?:that|the chosen) skill$/;
 /** "Choose the Acrobatics or Athletics skill. If you lack proficiency with it, you gain it, and if you have it, you gain Expertise." */
@@ -256,9 +265,9 @@ function readSkillOrTool (text) {
 }
 const PICKS_SAVE = /^choose one (?:ability in which you lack saving throw proficiency|saving throw in which you lack proficiency)$/;
 const HAS_PICKED_SAVE = /^you (?:gain|have) (?:saving throw proficiency (?:in|with) the chosen ability|proficiency in (?:that|the chosen) saving throw)$/;
-const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} of your skill proficiencies(?: with which you lack expertise)?$`);
+const PICKS_EXPERTISE = new RegExp(`^choose ${COUNT} (?:of your skill proficiencies|skills?)(?: with which you lack expertise)?$`);
 const PICKED_SKILLS = "(?:that|(?:either of )?(?:the chosen|those)) (?:skills?|proficienc(?:y|ies))";
-const HAS_PICKED_EXPERTISE = new RegExp("^(?:you (?:gain|have) expertise (?:in|with)|your proficiency bonus is doubled for any"
+const HAS_PICKED_EXPERTISE = new RegExp("^(?:(?:you )?(?:gain|have) expertise (?:in|with)|your proficiency bonus is doubled for any"
 	+ ` ability checks? you make (?:that uses?|using)) ${PICKED_SKILLS}$`);
 const SOME_EXPERTISE = new RegExp(`^you (?:also )?(?:gain|have) expertise in ${COUNT} of your skill proficiencies(?: of your choice)?$`);
 /** What a sentence lets the player choose, for the next sentence: {skills}, {save} or {expertise}, or null. */
@@ -366,7 +375,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 		const text = words.replace(LEAD, "").replace(LEAD, "").replace(ALREADY, "");
 		if (isAfterChoice) {
 			if (STARTS.test(words)) break;
-			if (SPEAKS.test(text)) grants.push(...readLanguages(text));
+			if (SPEAKS.test(text)) grants.push(...withSpoken(readLanguages(text), line));
 			continue;
 		}
 		const before = picked;
@@ -385,7 +394,7 @@ function readBlock ({lines, above}, {className, level}, out) {
 		const isPicked = isPickedSave || (before?.skills && (before.orExpertise ? HAS_PICKED_OR_EXPERT : HAS_PICKED_SKILL).test(text));
 		// A choice for something else: what follows can depend on it.
 		if (before && !isPicked) break;
-		const found = isPicked ? [pickedGrant(before)] : readLanguages(text) || readSkillOrTool(text) || readSentence(text);
+		const found = isPicked ? [pickedGrant(before)] : withSpoken(readLanguages(text), line) || readSkillOrTool(text) || readSentence(text);
 		if (found) {
 			grants.push(...found);
 			last = found;

@@ -41,8 +41,11 @@ function remembered (read) {
 
 /** The end of a sentence, also where the period is missing: "is halved In addition, you gain". The period of "saves vs. poison" and "30 ft. of you" is none. */
 const SENTENCE_END = /(?<=[a-z]) (?=(?:In addition|Additionally|As an action), )|(?<=[.!?])(?<!\b(?:vs|i\.e|e\.g)\.)(?<!\bft\.(?=\s+[a-z(]))\s+/;
+/** Some books part the story of an item from what it does: "Appearance: ...", "Rules: While wearing this ring, ...". */
+const RULES_LEAD = /^\s*Rules: /;
+const withoutLead = text => plainSigns(stripTags(text)).replace(RULES_LEAD, "");
 /** The sentences of a text, without tags. */
-export const sentences = remembered(text => withPeriods(plainSigns(stripTags(text))).split(SENTENCE_END).map(s => s.trim()).filter(Boolean));
+export const sentences = remembered(text => withPeriods(withoutLead(text)).split(SENTENCE_END).map(s => s.trim()).filter(Boolean));
 
 /** Lower case, with one form of the apostrophe and of the space. */
 export const lowerWords = text => lc(plainSigns(text));

@@ -161,7 +161,7 @@ export const READERS = {
 
 /** For each reader of the text of a spell, what it gives. */
 export const SPELL_READERS = {
-	"spell-rolls": (m, spell) => [0, 2].map(higher => m.spellRolls(spell, {slotLevel: spell.level + higher, characterLevel: 11, abilityMod: 3}).rolls),
+	"spell-rolls": (m, spell) => [0, 2].map(higher => m.spellRolls(spell, {slotLevel: spell.level + higher, characterLevel: 11, abilityMod: 3, hitDice: {d8: 3}}).rolls),
 };
 
 const MODULES = [

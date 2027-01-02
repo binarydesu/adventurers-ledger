@@ -8,6 +8,8 @@ import {countersNamed, spendUses, usesLeft} from "./counters.js";
 import {canMakeSlot, makeSlot, pointCost, spentPoints} from "./spell-points.js";
 import {spellAmounts} from "./spell-amounts.js";
 import {cantripGrowth, growthInText} from "./spell-growth.js";
+import {sentences} from "./feature-text.js";
+import {hitDiceRolls} from "./spell-hit-dice.js";
 import {ruleFor} from "./rule-differences.js";
 
 // -------------------------------------------------------------------------------------------------
@@ -41,9 +43,12 @@ function costsOf ({usage = [], charges = [], freeUses = [], from}, resources) {
 	const byId = ({id, count}) => ({resource: resources.find(r => r.id === id), count});
 	const costs = [...charges, ...freeUses].map(byId);
 	const isItem = from?.type === "item";
+	// The beads of a necklace that casts a spell a number of times: the counter of what the item holds.
+	const stock = isItem && resources.find(({recharge, origin}) => recharge === "none" && origin?.type === "item" && origin.name === from.name);
 	let isUnknown = false;
 	for (const {id, resource, count} of usage) {
-		if (isItem && (id === "charge" || id === "charges")) isUnknown ||= !charges.length;
+		if (id === "uses" && stock) costs.push({resource: stock, count: 1});
+		else if (isItem && (id === "charge" || id === "charges")) isUnknown ||= !charges.length;
 		else if (LIMITED.has(id)) isUnknown ||= !freeUses.length;
 		else if (id === "resource") costs.push({resource: countersNamed(resources, resource, {part: true})[0], count: count || 1});
 		else if (isItem && !FREE.has(id) && id !== "ritual") isUnknown = true;
@@ -341,23 +346,30 @@ function amountsOf (spell, cast, rolls) {
 	return amounts.filter(({kind}) => !rolls.some(roll => roll.kind === kind));
 }
 
+/** The rolls of the character's own Hit Dice. */
+function ownDice (spell, cast, abilityMod) {
+	const lines = node => strings(node).flatMap(sentences);
+	return shownRolls(hitDiceRolls({texts: lines(spell.entries), higher: lines(spell.entriesHigherLevel), level: spell.level}, cast), abilityMod);
+}
+
 /**
  * The rolls of a spell that is cast at `slotLevel` by a character of `characterLevel`. `higher` tells whether the
  * client shows the "higher levels" text: after a cast above the level of the spell, and for a cantrip whose dice
  * the data does not scale. `either` is true when only one of the damage types grows, and the player chooses which
  * one. The rolls then have each type with the higher dice, and after them each type with the base dice. A roll with
- * `isFixed` is a number such as "70", and nobody rolls for it.
+ * `isFixed` is a number such as "70", and nobody rolls for it. `hitDice` are the ones of the sheet, for a spell that rolls them.
  */
-export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLevel = 1, abilityMod = null} = {}) {
+export function spellRolls (spell, {slotLevel = spell?.level || 0, characterLevel = 1, abilityMod = null, hitDice = null} = {}) {
 	if (!spell) return {rolls: [], higher: false, either: false};
 	const hasText = strings(spell.entriesHigherLevel).length > 0;
+	const own = ownDice(spell, {slotLevel, characterLevel, hitDice}, abilityMod);
 	if (!spell.level) {
 		const tables = cantripTables(spell, characterLevel);
 		const rolls = tables.length ? rollsFromTables(textRolls(spell), tables) : textRolls(spell);
-		return {rolls: shownRolls(rolls, abilityMod), higher: hasText && !tables.length, either: false};
+		return {rolls: [...shownRolls(rolls, abilityMod), ...own], higher: hasText && !tables.length && !own.length, either: false};
 	}
 	const isHigher = slotLevel > spell.level;
 	const {rolls, either} = isHigher ? scaledRolls(spell, slotLevel) : {rolls: textRolls(spell), either: false};
-	const shown = shownRolls(rolls, abilityMod);
+	const shown = [...shownRolls(rolls, abilityMod), ...own];
 	return {rolls: [...shown, ...amountsOf(spell, {slotLevel, abilityMod}, shown)], higher: hasText && isHigher, either};
 }

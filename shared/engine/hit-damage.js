@@ -23,6 +23,14 @@ export const linesOf = entries => allTexts(entries || []).flatMap(sentences).map
 const AT_LEVEL = new RegExp(`${DICE} (?:at|when you reach) (?:([a-z]+) )?(?:level )?(\\d{1,2})${ORDINAL}?\\b`, "g");
 /** "5th level (2d10)", "levels 11 (3d4) and 17 (4d4)" */
 const IN_BRACKETS = new RegExp(`\\b(\\d{1,2})${ORDINAL}?(?: level)? \\(${DICE}\\)`, "g");
+const MORE_SPEED = /\bthe speed bonus increases to (\d{1,2}) feet\b/;
+/** "Swift improvement": "The speed bonus increases to 10 feet when you reach 6th level.": {of: "swift", feet: 10}, or null. */
+export function moreSpeedFrom ({name, entries}) {
+	const of = firstName(name || "");
+	if (of === lc(name)) return null;
+	const [, feet] = linesOf(entries).map(line => MORE_SPEED.exec(line)).find(Boolean) || [];
+	return feet ? {of, feet: Number(feet)} : null;
+}
 /** "When you reach 14th level, the extra damage increases to 2d8" */
 const FROM_LEVEL = new RegExp(`^(?:at|when (?:you reach|the [a-z]+ reaches)) (?:([a-z]+) )?(?:level )?(\\d{1,2})${ORDINAL}?\\b[^.]*\\bincreases to ${DICE}`);
 
@@ -44,6 +52,19 @@ const OF_ANOTHER = new RegExp("\\bdamage (?:and (?:the )?healing )?(?:of|you dea
 export function growthOfAnother (line) {
 	const [, of, dice] = OF_ANOTHER.exec(line) || [];
 	return of ? {of, dice} : null;
+}
+
+/** "Divine Strike (14th Level)", "Hands of a Healer (d8)", "Mark improvement": a later part of the feature with the first words as its name. */
+const LATER_PART = /^(.{3,60}?)(?: \((?:level \d{1,2}|\d{1,2}(?:st|nd|rd|th) level|\d*d\d{1,2})\)| improvements?)$/;
+/** The name of the feature to which a feature belongs: its own one without the level. */
+export const firstName = name => LATER_PART.exec(lc(name))?.[1] || lc(name);
+/** "When you reach 14th level, the extra damage increases to 2d8." */
+const BY_ITSELF = new RegExp(`\\b(?:extra|additional|bonus) (?:damage|healing|hit points)\\b[^.]*\\bincreases? to ${DICE}`);
+/** The larger dice that a feature gives to others, in the form of `growthOfAnother`. */
+export function growthFrom (name, line) {
+	const first = firstName(name);
+	const [, dice] = (first !== lc(name) && BY_ITSELF.exec(line)) || [];
+	return [growthOfAnother(line), dice ? {of: first, dice} : null].filter(Boolean);
 }
 
 /** The names that another feature can call a feature by: its own and the ones of its parts, such as "Dreadful Strike". */
@@ -73,6 +94,8 @@ const EXTRA_AMOUNT = new RegExp(`\\b(?:extra|additional) ${TYPES} ?damage\\b[^.]
 const DAMAGE_EQUALS = new RegExp(`\\b(?:the|this) extra ${TYPES} ?damage equals `);
 /** Not "to the attack and damage rolls", where the ability of the attack changes, and not the rolls of a companion. */
 const ADD_TO_DAMAGE = /\badd (?=(?:half |twice )?your\b(?:(?!\battack and damage\b|\battack rolls\b|\binstead\b|\bbeast's\b)[^.])*\bto (?:one|the|that|any|a)\b(?:(?!\battack and\b|\battack rolls\b|\bbeast's\b)[^.])*\bdamage rolls?\b(?! equal))/;
+/** "Your Sneak Attack damage against that target increases by 3d6", "your Sneak Attack damage increases by 2d6 damage for the attack" */
+const MORE_SNEAK = /\byour sneak attack damage (?:against [^.,]{3,40} )?increases by (\d{1,2}d\d{1,2})\b/;
 /**
  * "gain a 1d8 bonus to the attack's damage roll", "gain a +5 bonus to the attack's damage roll". A number for all rolls,
  * such as "a +2 bonus to damage rolls with that weapon", belongs to the attacks.
@@ -122,7 +145,7 @@ function amountOf (line, about) {
 	const many = NUMBER_OF_DICE.map(form => form.exec(line)).find(Boolean);
 	const count = many && amountIn(line.slice(many.index + many[0].length), about);
 	if (count) return {value: `${count.slice(1)}d${many[1]}`, types: typesOf(many[2]), isFixed: true};
-	const bonus = [BONUS_TO, ADD_DICE].flatMap(form => (form.exec(line) || []).slice(1)).find(Boolean);
+	const bonus = [BONUS_TO, ADD_DICE, MORE_SNEAK].flatMap(form => (form.exec(line) || []).slice(1)).find(Boolean);
 	if (bonus) return {value: bonus, types: []};
 	for (const form of [EXTRA_AMOUNT, DAMAGE_EQUALS, THEN_EQUALS, BONUS_EQUAL, ADD_TO_DAMAGE]) {
 		const match = form.exec(line);
@@ -160,7 +183,7 @@ function damageOf (lines, about) {
  */
 export function hitDamage (named, aboutOf, isKnown) {
 	const read = named.map(({name, entries, feature}) => ({name, entries, about: aboutOf(feature), lines: linesOf(entries)}));
-	const better = read.flatMap(({lines}) => lines.map(growthOfAnother).filter(Boolean));
+	const better = read.flatMap(({name, lines}) => lines.flatMap(line => growthFrom(name, line)));
 	const found = new Map();
 	for (const {name, entries, about, lines} of read) {
 		const [first, ...others] = isKnown(name) ? [] : damageOf(lines, about);

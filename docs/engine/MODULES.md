@@ -673,7 +673,7 @@ Exports: `hasWords`, `Held`
 
 The extra damage that a feature deals under a condition, such as Divine Strike: "you can cause the attack to deal an extra 1d8 radiant damage". The player knows when it counts, so the sheet shows it as a roll beside the class dice. The module also reads the dice with a name of their own, such as the Superiority Dice, and how both of them grow.
 
-Exports: `linesOf`, `growthOfAnother`, `namesIn`, `levelFor`, `hitDamage`, `namedDice`
+Exports: `linesOf`, `moreSpeedFrom`, `growthOfAnother`, `firstName`, `growthFrom`, `namesIn`, `levelFor`, `hitDamage`, `namedDice`
 
 ### hit-points.js
 
@@ -710,6 +710,12 @@ Exports: `makesShield`, `withLastingBonuses`, `forbiddenForBonus`
 What an own item is and what it does by the rules: `rules` at an own item of a character, of the treasury or of a loot drop. The player or the DM fills it in. `kind` says what it is. `base` is the template, an item of the data: the own item keeps from it what the form does not have, such as its text and its spells. The rules count like those of an item of the data: only while the character has it equipped, and attuned where it needs that. All input is untrusted: `parseItemRules` builds a new object from known fields only. ruled-item.js gives an own item the fields of the data, item-template.js reads the rules of an item of the data, and item-form.js has the form.
 
 Exports: `BONUSES`, `BONUS_FIELDS`, `ITEM_KINDS`, `kindGroup`, `ARMOR_WEIGHTS`, `WEAPON_CATEGORIES`, `WEAPON_PROPERTIES`, `AMMUNITION`, `RECHARGES`, `RULE_LIMITS`, `signed`, `codeOf`, `diceText`, `wholeIn`, `parseItemRules`, `readItemRules`, `isMagic`, `extraDamageText`
+
+### item-stock.js
+
+What an item holds when the character finds it: "The kit has ten uses", "This jar contains 1d4 + 1 doses". The player counts it down. A number of dice gives the highest number, and the player marks at once what the own one does not have.
+
+Exports: `highestOf`, `stockOf`
 
 ### item-template.js
 
@@ -812,6 +818,12 @@ Exports: `plain`, `timeIn`, `linesIn`, `valuesOfOption`, `momentValuesIn`
 The additional abilities of a variant of the rules: Honor and Sanity. They work like the six standard ones, but no class, item or monster has them. A character document keeps them beside the six scores: - `abilities.more`: {hon: 11}, the score at character creation. Without a value, the Decision about the scores is open. - `abilities.moreRolled`: {hon: 14}, what the player rolled for it. - `state.scoreChange`: {hon: -1}, what happened to the score during play. It is play state, so the DM can change it too. The values stay when the DM switches the variant off.
 
 Exports: `MORE_ABILITIES`, `MORE_SCORE`, `RAISED_BY_LEVELS`, `moreAbilities`, `withFreeAbilities`, `abilitiesOf`, `baseScore`, `openAbilities`, `withScores`, `standardArray`, `pointBudget`, `rolledScores`, `pointsSpent`, `scoresFit`
+
+### more-uses.js
+
+One or two more uses of another feature: "You gain an additional use of your Second Wind and Action Surge class features", "You can use your Shifting trait one additional time". A feature or a worn item says it. uses/other-features.js reads a new number of uses.
+
+Exports: `addsUses`, `withMoreUses`
 
 ### multiclass.js
 
@@ -1083,11 +1095,23 @@ How the dice of a spell grow, when only the text says it: "The damage increases 
 
 Exports: `growthInText`, `cantripGrowth`
 
+### spell-hit-dice.js
+
+The Hit Dice that a spell rolls: "Roll one of your unexpended Hit Point Dice, and regain a number of Hit Points equal to the roll". The text has no dice for them, because each character has other ones. casting.js reads the dice that the text names.
+
+Exports: `hitDiceRolls`
+
 ### spell-holders.js
 
 Items that hold one spell of the choice of the DM or the player, besides the spell scrolls: an Enspelled Staff, a Spellwrought Tattoo, a spell gem. The entry of the inventory has the spell (`entry.spell`), as the one of a scroll. While the item is in use, the character casts it from the item like its other spells.
 
 Exports: `spellHolder`, `heldSpell`, `holderInfo`
+
+### spell-list-picks.js
+
+The spells that a text lets the player learn from the list of another class: "You learn one cantrip of your choice from the Artificer, Cleric, or Wizard spell list", "choose a level 1 spell from the Warlock spell list. You always have it prepared."
+
+Exports: `spellListPicks`
 
 ### spell-list.js
 

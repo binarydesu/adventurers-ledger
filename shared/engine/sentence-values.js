@@ -30,6 +30,8 @@ const VULNERABILITY = new RegExp("^you (?:also )?(?:(?:have|gain) vulnerability|
 	+ "|,? (?:but|and) (?:cannot|can't|take|have disadvantage)\\b.*)?$", "i");
 /** "You have resistance to all damage except psychic damage" */
 const RESISTS_ALL = /^you (?:have|gain) resistance to (?:all (?:types of )?damage|every damage type)(?:,? (?:except(?: for)?|but|other than|excluding) ([a-z, ]{4,80}?)(?: damage)?)?$/i;
+/** "You have vulnerability to bludgeoning damage from silvered weapons" */
+const LIMITED_VULNERABILITY = /^you (?:have|gain) vulnerability to ([a-z, ]{1,120}) damage (?:from|caused by) ((?:silvered|magic) weapons)$/i;
 /** "from nonmagical attacks" is less than a resistance to the type, so the sheet shows the words. */
 const LIMITED_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) ([a-z, ]{1,120}) damage (?:from|caused by) (nonmagical (?:attacks|weapons)(?: that aren't silvered)?|falling)$/i;
 const SPELL_RESISTANCE = /^you (?:have|gain) resistance (?:to|against) (?:the )?damage of spells$/i;
@@ -60,7 +62,7 @@ const SPEEDS = new RegExp(`^you (?:have|gain) an? (?:magical )?${MODE} speed(?: 
 	+ "(?: and (?:you )?can (?:hover|breathe? (?:normally )?(?:underwater|air and water|in water)))?$", "i");
 /** "Your flying speed increases to 60 feet": only for a character that has this speed. */
 const FASTER = new RegExp(`^your ${MODE} speed (?:increases|becomes) (?:to )?(\\d+) feet$`, "i");
-const WALK = /^your (?:walking )?speed increases by (\d+)(?: feet)?$/i;
+const WALK = /^your (?:walking )?speed increases by (-?\d+)(?: feet)?$/i;
 
 const NAMED_LEVEL = "(?:an?|another) ([a-z' -]{2,30}) level|a level in the ([a-z' -]{2,30}) (?:class|calling)";
 /** "Your hit point maximum increases by 3, and it increases by 1 again whenever you gain a level in this class" */
@@ -142,6 +144,11 @@ const VALUES = [
 		out.vulnerable.push(...types);
 		out.resist.push(...resisted);
 		return true;
+	}],
+	[LIMITED_VULNERABILITY, (m, out) => {
+		const types = damageTypes(m[1]);
+		if (types) out.vulnerable.push(`${types.join(", ")} from ${lc(m[2])}`);
+		return Boolean(types);
 	}],
 	[LIMITED_RESISTANCE, (m, out) => {
 		const types = damageTypes(m[1]);

@@ -382,7 +382,7 @@ test("export: an item without charges is as before", () => {
 	assert.deepEqual(plain.items.map(i => i.type), ["equipment", "equipment", "weapon", "weapon"], "the last one is the unarmed strike");
 	// An entry with no item left has no charges. Bad data gives none.
 	assert.deepEqual(usesOf(exported(carrier([["a", "spark stick", {qty: 0}]]), chargedIndex())), {});
-	for (const charges of ["7", 0, -1, 2.5, 1e9, null, {}, [7]]) {
+	for (const charges of ["many", 0, -1, 2.5, 1e9, null, {}, [7]]) {
 		const index = chargedIndex();
 		index.items.set("bad|tst", {name: "bad", source: "TST", charges, recharge: {a: 1}, rechargeAmount: [1]});
 		assert.deepEqual(usesOf(exported(carrier([["a", "bad"]]), index)), {});
