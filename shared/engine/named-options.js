@@ -52,7 +52,7 @@ function read (entries, depth = 0) {
 			continue;
 		}
 		const inner = read(entry?.entries, depth + 1);
-		if (inner) return {...inner, rest: entries.with(i, {...entry, entries: inner.rest})};
+		if (inner) return {...inner, rest: entries.map((one, at) => (at === i ? {...entry, entries: inner.rest} : one))};
 	}
 	return null;
 }

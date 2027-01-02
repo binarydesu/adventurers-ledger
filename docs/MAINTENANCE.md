@@ -60,7 +60,7 @@ A rule can come from three places. Look in this order:
 
 1. **A field of the data**, such as `skillProficiencies`. The modules of `shared/engine/collect` read it, most fields in `grants.js`.
 2. **A curated table** in `shared/engine/curated.js`. It has what 5etools says only in prose, such as "Tough gives 2 hit points for each level". The key is the English name of the feature.
-3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixed-values.js` reads resistances, immunities, senses, speeds, hit points and armor class that are always on. `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives, and `Grants` adds them like the ones of a field. `text-effects.js` reads bonuses to initiative, saving throws, checks, spells and armor class for both. `item-values.js` and `item-uses.js` do this for items, and `test/realdata/item-texts.test.js` counts what they find. If one is missing, look at the sentence there first.
+3. **The text of an entry.** `text-grants.js`, `text-uses.js` and `actions.js` read a few fixed sentence forms. For class features, `fixed-values.js` reads resistances, immunities, senses, speeds, hit points and armor class that are always on. `text-proficiencies.js` reads the proficiencies and the Expertise that a class feature gives, and `Grants` adds them like the ones of a field. `text-effects.js` reads bonuses to initiative, saving throws, checks, spells and armor class for both. `item-values.js` and `item-uses.js` do this for items, `item-limits.js` leaves out the field of a bonus that the text gives only for a time, and `test/realdata/item-texts.test.js` counts what they find. If one is missing, look at the sentence there first.
 
    If the books know the sentence in other words, add a row to `value-wording.js` or `proficiency-wording.js`, not a new form to a reader. A row must not take away a word that limits the value, such as "while" or "nonmagical". Read the new hits in their texts before you keep the row. No value is better than a wrong one.
 
@@ -353,7 +353,7 @@ The list is not exact in these points:
 
 - A spell counts by its row on the sheet: attack, saving throw, dice and the growth at higher levels. An effect on other creatures does not count.
 - An item counts for a character who uses it. A score that an item sets and most effects of potions do not count as a value yet.
-- The features of sidekicks are `unknown`, because nothing compares them yet.
+- A sidekick is an NPC. Its proficiencies, scores, attacks, armor class and spells count when a level changes them. For all other values, the text in the stat block is enough. After a change in `shared/npc`, run the script with `--all`.
 
 ### Legal notice and privacy notice
 

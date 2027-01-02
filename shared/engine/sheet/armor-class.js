@@ -1,7 +1,8 @@
 // The armor class: worn armor, the features that replace it, natural armor, and what adds to each of them. The highest
 // way counts, and the sheet shows the others too.
-import {AC_FORMULAS, NO_ARMOR_ITEMS, matchesRule} from "../curated.js";
+import {AC_FORMULAS, matchesRule} from "../curated.js";
 import {ARMOR_KINDS, lacksTraining} from "../gear-rules.js";
+import {forbiddenForBonus} from "../item-limits.js";
 import {isArmor, isShield, isWeapon, itemBonus, itemLabel, itemTypeCode, propertyCodes, ruleNames} from "../items.js";
 import {sum} from "../numbers.js";
 import {coverParts} from "./cover.js";
@@ -22,8 +23,11 @@ function wornGear ({inventory, prof, ruleset}) {
 	const equipped = inventory.filter(i => i.entry.equipped);
 	const armor = equipped.find(i => isArmor(i.item));
 	const shield = equipped.find(i => isShield(i.item));
-	const others = equipped.filter(i => i !== armor && i !== shield && i.active)
-		.filter(i => !(NO_ARMOR_ITEMS.has(lc(i.item.name)) && (armor || shield)));
+	const isForbidden = ({item}) => {
+		const without = forbiddenForBonus(item);
+		return Boolean(without && (armor || (shield && without.shield)));
+	};
+	const others = equipped.filter(i => i !== armor && i !== shield && i.active && !isForbidden(i));
 	const canUse = ruleFor(ruleset, "untrainedShield").givesArmorClass || prof.armor.has("shield");
 	const shieldBonus = shield ? (canUse ? Number(shield.item.ac) || 2 : 0) + (shield.active ? itemBonus(shield.item, "bonusAc") : 0) : 0;
 	const parts = [part(shield ? itemLabel(shield.item) : null, shieldBonus), ...others.map(({item}) => part(itemLabel(item), itemBonus(item, "bonusAc")))];

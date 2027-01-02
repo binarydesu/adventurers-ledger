@@ -22,6 +22,11 @@ test("the phrases of both editions give their type", () => {
 		["When a creature misses you, you can use your reaction to strike it.", ["reaction"]],
 		["When a creature leaves, you can make an Opportunity Attack against it.", ["reaction"]],
 		["As an action, you mark a creature. As a bonus action, you move the mark.", ["action", "bonus"]],
+		["Opening the box requires you to use an action.", ["action"]],
+		["If you take a Magic action to throw the figurine, it becomes a fox.", ["action"]],
+		["When you wind its crank as a Magic action, a tune plays.", ["action"]],
+		["You can use an action or a bonus action to fold the boat.", ["action", "bonus"]],
+		["A creature that holds the banner can use a bonus action to wave it.", ["bonus"]],
 		["You have darkvision.", []],
 	];
 	for (const [text, types] of cases) assert.deepEqual(typesOfText(text), types, text);

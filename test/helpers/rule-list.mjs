@@ -13,6 +13,8 @@ import {basesFor} from "../../shared/engine/loot-generator.js";
 import {createTextCheck} from "../../shared/engine/only-text.js";
 import {promisesIn} from "../../shared/engine/promises.js";
 import {spellEffect} from "../../shared/engine/spell-effects.js";
+import {emptyNpc, npcStat, parseNpc} from "../../shared/npc/npc.js";
+import {takeSteps} from "../../shared/npc/sidekick.js";
 import {entKey, lc, stripTags} from "../../shared/util.js";
 
 const hashOf = value => createHash("sha1").update(JSON.stringify(plain(value)) ?? "").digest("hex").slice(0, 16);
@@ -90,16 +92,21 @@ function owner20 (ruleset, ent, more) {
 
 const sourceOf = ent => ent.inherits?.source || ent.source;
 
-/** One entry of the data that counts as one text. `inHand` is what the character gets with it, and null when nothing fits. */
-function entryUnit ({idx, set, kind, key, ent, origin, inHand}) {
+/**
+ * One entry of the data that counts as one text. `inHand` is what the character gets with it, and null when nothing fits.
+ * `inHandToo` is another way to have it. A value that one of both shows is on the sheet.
+ */
+function entryUnit ({idx, set, kind, key, ent, origin, inHand, inHandToo = () => null}) {
 	const source = sourceOf(ent);
 	const ruleset = rulesetOf({edition: ent.edition, source}, idx);
 	const feature = {name: ent.name, source, entries: ent.entries ?? ent.inherits?.entries, origin: {type: origin}};
 	const owner = {group: `${kind} ${key}`, kind, ruleset, source: feature.source};
 	const measure = () => {
 		try {
-			const more = inHand(ruleset);
-			const values = more && createTextCheck(owner20(ruleset, ent, more), idx, MORE).valuesOf(feature);
+			const valuesWith = more => more && createTextCheck(owner20(ruleset, ent, more), idx, MORE).valuesOf(feature);
+			const values = valuesWith(inHand(ruleset));
+			const others = values?.missing.length ? valuesWith(inHandToo(ruleset)) : null;
+			if (others) values.missing = values.missing.filter(kind => others.missing.includes(kind));
 			return [{...lineOf(owner, set, feature, values), ...withText(feature)}];
 		} catch (e) {
 			return [errorLine(owner, set, e)];
@@ -108,12 +115,16 @@ function entryUnit ({idx, set, kind, key, ent, origin, inHand}) {
 	return {id: owner.group, data: ent, texts: [textOf(ent.name, feature, PROPS[kind])], measure};
 }
 
-const inUse = item => ({inventory: [{id: "own", qty: 1, equipped: true, attuned: true, ...item}]});
+const inHands = items => ({inventory: items.map((item, i) => ({id: `own${i || ""}`, qty: 1, equipped: true, attuned: true, ...item}))});
+const inUse = item => inHands([item]);
+/** A bonus to the attacks with other weapons, such as the one of Bracers of Archery, needs such weapons. */
+const WEAPONS = ["longsword", "longbow", "shortbow"];
+const withWeapons = (item, ruleset) => inHands([item, ...WEAPONS.map(name => ({ref: entKey(name, ruleset === "2024" ? "XPHB" : "PHB")}))]);
 const hasText = ent => Boolean((ent.entries ?? ent.inherits?.entries)?.length);
 
 function itemUnits ({idx, isOwn}, set) {
 	const items = [...idx.items].filter(([, ent]) => isOwn(ent.source) && hasText(ent))
-		.map(([key, ent]) => entryUnit({idx, set, kind: "item", key, ent, origin: "item", inHand: () => inUse({ref: key})}));
+		.map(([key, ent]) => entryUnit({idx, set, kind: "item", key, ent, origin: "item", inHand: () => inUse({ref: key}), inHandToo: ruleset => withWeapons({ref: key}, ruleset)}));
 	const variants = [...idx.magicvariants].filter(([, ent]) => isOwn(sourceOf(ent)) && hasText(ent)).map(([key, ent]) => {
 		const inHand = ruleset => {
 			const [base] = basesFor(idx, ent, ruleset);
@@ -141,15 +152,19 @@ const diceOf = (spell, castLevel, characterLevel) => rowValues(spell, {...ROW, c
 function spellCheck (idx, key, spell) {
 	const [low, high] = [diceOf(spell, spell.level, 1), diceOf(spell, HIGH.level, HIGH.characterLevel)];
 	const [text, higher] = [readable(spell.entries), readable(spell.entriesHigherLevel)];
+	const [heals = ""] = HEALS.exec(text) || [];
 	const hasDice = kind => low.rolls.some(roll => roll.kind === kind);
 	const effects = [...new Set(promisesIn(spell.entries).map(({kind}) => kind))];
 	const named = {
 		toHit: [spell.spellAttack?.length, low.attack != null],
 		savingThrow: [spell.savingThrow?.length, low.save],
 		spellDamage: [spell.damageInflict?.length && /\{@(?:damage|dice)/.test(JSON.stringify(spell.entries)), hasDice("damage")],
-		healing: [HEALS.test(text) && /\d/.test(HEALS.exec(text)[0]), hasDice("heal")],
-		higherLevel: [GROWS.test(higher) || spell.scalingLevelDice, JSON.stringify(low.rolls) !== JSON.stringify(high.rolls)],
+		// The row of a spell with a fixed number says that it heals, and nobody rolls for it. The dialog "Cast" shows the text.
+		healing: [/\d/.test(heals), hasDice("heal") || (low.kinds.includes("heal") && !/\dd\d/.test(heals))],
+		higherLevel: [(GROWS.test(higher) && /\dd\d/.test(higher)) || spell.scalingLevelDice, JSON.stringify(low.rolls) !== JSON.stringify(high.rolls)],
 		...Object.fromEntries(effects.map(kind => [kind, [true, spellEffect(key, idx)]])),
+		// "The target takes an extra 1d6 Fire damage": the row has these dice.
+		...(effects.includes("damage") ? {damage: [true, hasDice("damage") || spellEffect(key, idx)]} : {}),
 	};
 	const promised = Object.keys(named).filter(kind => named[kind][0]).sort();
 	return {promised, missing: promised.filter(kind => !named[kind][1]), behindDecision: []};
@@ -171,13 +186,53 @@ function spellUnits ({idx, isOwn}, set) {
 
 // ---------- Sidekicks ----------
 
-/** The list names these features, but nothing compares them yet: a sidekick is an NPC and not a character. */
+/** What the text of a feature gives for good, and where the level of the sidekick has it. The rest counts with the text in the stat block. */
+const SIDEKICK_VALUES = {
+	saves: [/\bgains proficiency in [^.]*\bsaving throws?\b/i, level => level.saves.length],
+	skills: [/\bproficiency in [^.]*\bskills?\b/i, level => level.skills.length],
+	expertise: [/\bproficiency bonus is doubled\b/i, level => level.expertise.length],
+	scores: [/\bincreases? [^.]*\bability scores?\b/i, level => Object.keys(level.scores).length],
+	attack: [/\bbonus to (?:all )?(?:its )?attack rolls\b/i, level => level.attack],
+	ac: [/\barmor class increases\b/i, level => level.ac],
+	spell: [/\bability to cast spells\b/i, level => level.role && level.cast],
+};
+
+/** The first answers to all decisions of a level. A decision with more than one answer takes as many as it asks for. */
+const firstAnswers = ({decisions}) => Object.fromEntries(decisions.map(({id, count, from, kind}) => [id, kind === "scores" ? Array(count).fill(from[0]) : from.slice(0, count)]));
+
+/** An NPC with the class at level 20. Each level has its own choices, so they depend on the levels before. */
+function sidekick20 (idx, cls, ruleset) {
+	let npc = parseNpc({...emptyNpc(ruleset), name: "Sidekick"});
+	for (let to = 1; to <= LEVEL; to++) {
+		const answersFor = known => ({levels: {[to]: firstAnswers(takeSteps(npc, {idx, cls, to, answers: known}).steps[0])}});
+		// Some choices are only there after the first answers, such as the skill that a doubled bonus needs.
+		npc = takeSteps(npc, {idx, cls, to, answers: answersFor(answersFor())}).npc;
+	}
+	return npc;
+}
+
+/** What a feature of a sidekick names and what the sidekick has. Without a value for good, its text in the stat block is enough. */
+function sidekickCheck (npc, {name, level, entries}) {
+	const [text, own] = [readable(entries), npc.sidekick.levels[level - 1]];
+	const isShown = Boolean(own.role?.title === name) || npcStat(npc).traits.some(trait => trait.name === name || trait.name.startsWith(`${name}: `));
+	const named = Object.keys(SIDEKICK_VALUES).filter(kind => SIDEKICK_VALUES[kind][0].test(text));
+	return {promised: [...named, "text"], missing: [...named.filter(kind => !SIDEKICK_VALUES[kind][1](own)), ...(isShown ? [] : ["text"])], behindDecision: []};
+}
+
 function sidekickUnits ({idx, isOwn}, set) {
 	return [...idx.classes].filter(([, cls]) => cls.isSidekick && isOwn(cls.source)).map(([key, cls]) => {
 		const owner = {group: `sidekick ${key}`, kind: "sidekick", ruleset: rulesetOf(cls, idx), source: cls.source};
-		const features = entriesOf({ent: cls}, idx);
-		const measure = () => features.slice(1).filter(({entries}) => entries).map(one => ({...lineOf(owner, set, one, null), ...withText(one)}));
-		return {id: owner.group, data: features, texts: [], measure};
+		// A note about the class itself, such as what a creature needs for it, is no feature.
+		const features = entriesOf({ent: cls}, idx).slice(1).filter(({entries, type}) => Array.isArray(entries) && type !== "inset");
+		const measure = () => {
+			try {
+				const npc = sidekick20(idx, cls, owner.ruleset);
+				return features.map(one => ({...lineOf(owner, set, one, sidekickCheck(npc, one)), ...withText(one)}));
+			} catch (e) {
+				return [errorLine(owner, set, e)];
+			}
+		};
+		return {id: owner.group, data: [cls, ...features], texts: [], measure};
 	});
 }
 

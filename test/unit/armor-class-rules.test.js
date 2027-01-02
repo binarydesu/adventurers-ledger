@@ -146,7 +146,8 @@ test("what needs or belongs to worn armor does not raise the natural armor", () 
 	index.optionalfeatures = new Map(idx.optionalfeatures).set("defense|hb", {name: "Defense", source: "HB", featureType: ["FS:F"], entries: ["Test."]});
 	index.items = new Map(idx.items)
 		.set("magic leather|hb", {name: "Magic Leather", source: "HB", type: "LA", ac: 11, armor: true, rarity: "rare", bonusAc: "+1"})
-		.set("bracers of defense|hb", {name: "Bracers of Defense", source: "HB", rarity: "rare", wondrous: true, reqAttune: true, bonusAc: "+2"});
+		.set("bracers of defense|hb", {name: "Bracers of Defense", source: "HB", rarity: "rare", wondrous: true, reqAttune: true, bonusAc: "+2",
+			entries: ["The bonus to AC counts if you are wearing no armor and using no shield."]});
 	const values = (worn, extra) => Object.fromEntries(ac(lizard(worn, extra), index).candidates.map(c => [c.label, c.value]));
 	const style = {pools: {"extra:options": ["defense|hb"]}};
 	assert.deepEqual(values(["leather armor|tst"], style), {"Leather Armor": 14, "Natural Armor": 15});

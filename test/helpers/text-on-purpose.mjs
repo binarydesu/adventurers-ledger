@@ -126,6 +126,57 @@ const TEXTS = {
 	"strength of mind|uathemysticclass": {proficiency: "playtest"},
 	"elemental mastery|uathemysticclass": {immune: "playtest"},
 	"arcane dabbler|uathemysticclass": {spell: "playtest"},
+	// ---------- Items ----------
+	// The attack with the weapon has the bonus while this ammunition is loaded.
+	...Object.fromEntries(["+1", "+2", "+3"].flatMap(bonus => ["dmg", "xdmg"].map(book => [`${bonus} ammunition|${book}`, {damage: "elsewhere"}]))),
+	// The player or the maker of the item picks the spell again and again.
+	"lorehold primer|scc": {spell: "story"},
+	"prismari primer|scc": {spell: "story"},
+	"quandrix primer|scc": {spell: "story"},
+	"silverquill primer|scc": {spell: "story"},
+	"witherbloom primer|scc": {spell: "story"},
+	"thayan spell tattoo|frhof": {spell: "story"},
+	// Chance says what a card gives.
+	"deck of many things|dmg": {check: "story", proficiency: "story"},
+	"deck of many things|xdmg": {advantage: "story", proficiency: "story"},
+	"deck of many more things|bmt": {speed: "story", immune: "story", proficiency: "story"},
+	"deck of several things|llk": {advantage: "story", proficiency: "story", check: "story"},
+	"deck of wonder|bmt": {hp: "story", damage: "story", resist: "story", initiative: "story", sense: "story"},
+	"gambler's blade|llk": {damage: "story"},
+	"pyroconverger|ggr": {uses: "story"},
+	// Another use before the rest costs a saving throw, and the item has no limit.
+	"ring of x-ray vision|dmg": {uses: "noLimit"},
+	"ring of x-ray vision|xdmg": {uses: "noLimit"},
+	"ring of the copycat|coa": {uses: "others"},
+	"lost crown of besilmer|pota": {save: "others"},
+	// The proficiency or the bonus belongs to this weapon, or the item needs an upgrade, a score or a weapon.
+	"claws of the umber hulk|pota": {proficiency: "elsewhere"},
+	"snicker-snack|wbtw": {proficiency: "needs"},
+	"travel alchemical kit|ai": {proficiency: "needs"},
+	"bow of melodies|bmt": {proficiency: "needs"},
+	"donjon's sundering sphere|bmt": {damage: "needs"},
+	"nightbringer|mcv2dc": {sense: "needs"},
+	// ---------- Spells ----------
+	// The row of the spell has its text, and the advantage is for one roll or against one target.
+	"bigby's hand|phb": {advantage: "row"},
+	"shocking grasp|phb": {advantage: "row"},
+	"guided prayer|wow": {advantage: "row"},
+	"infernal calling|xge": {advantage: "row", check: "noValue"},
+	"shadow blade|xge": {advantage: "row"},
+	"zephyr strike|xge": {advantage: "row", speed: "row"},
+	"rain of fire|wow": {advantage: "row"},
+	"true strike|phb": {advantage: "row"},
+	"storm sphere|xge": {advantage: "row"},
+	"fel rush|wow": {speed: "row"},
+	"fiery brand|wow": {resist: "row"},
+	"fabricate|phb": {proficiency: "noValue"},
+	"fabricate|xphb": {proficiency: "noValue"},
+	"shapechange|phb": {sense: "noValue"},
+	"danse macabre|xge": {damage: "others"},
+	"simulacrum|xphb": {healing: "others"},
+	"animate objects|xphb": {higherLevel: "others"},
+	// The book does not say which of the two kinds of damage grows.
+	"emberstorm|wow": {higherLevel: "story"},
 };
 
 /** The reason why a value of a feature is text, as a key of REASONS, or null. */

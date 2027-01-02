@@ -35,7 +35,7 @@ export const STATES = ["full", "part", "text", "decision", "none", "unknown"];
 const rowsOf = type => sheet => [...sheet.actions.rows, ...sheet.actions.more].filter(row => row.type === type && !row.spell).map(row => [row.name, row.uses.length]);
 const {raw} = String;
 /** Another creature acts, not the character. */
-const NOT_YOUR_ACTION = /\bimmediately after you take an action\b|\bwithout having to (?:use|take) your\b|\bif you (?:use|take) an action to\b|\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
+const NOT_YOUR_ACTION = /\bmust (?:use|take) your action\b|\bimmediately after you take an action\b|\bwithout having to (?:use|take) your\b|\bif you (?:use|take) an action to\b|\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
 const NOT_YOURS = /\b(?:creatures?|targets?|it|they|ally|allies|companion|servant)\b(?:(?!\byou\b)[^.]){0,30}\b(?:can|must|uses?|takes?)\b/i;
 
 const spellsOf = ({spellcasting: {classes, other}}) => [...classes.flatMap(({grants}) => grants || []), ...other];
@@ -63,6 +63,11 @@ function hasCounter ({resources}, {name}) {
 /** "You now regain all your expended uses of Bardic Inspiration": the counter of the other feature has this rest. */
 const isAboutCounter = ({resources}, sentence) => /\bregain\b/i.test(sentence) && resources.some(({name}) => lc(sentence).includes(lc(name).replace(/ \(.*$/, "")));
 
+/** The app knows some items by their name or type, such as a potion. Then the row stays without the text of the item. */
+const hasRowOfItem = type => ({actions: {rows, more}}, sentence, {origin}) => (
+	["item", "magicvariant"].includes(origin?.type) && [...rows, ...more].some(row => row.type === type && row.origin?.type === "item")
+);
+
 /** These are no values, so the sheet does not mark them with "see text". For the count, they are a part of the rules. */
 export const MORE = {
 	kinds: {
@@ -77,7 +82,7 @@ export const MORE = {
 		},
 		// "once you move or take an action" ends something.
 		action: {form: /\b(?:as an?|(?<!when(?:ever)? you )(?<!\bor )(?:use|take) (?:your|an|a)) (?:magic )?action\b(?! surge)/i, not: NOT_YOUR_ACTION, facets: ["actions"]},
-		bonusAction: {form: /\b(?:as a|(?<!(?:when(?:ever)?|if) you )(?:use|take) (?:your|a)) bonus action\b/i, not: NOT_YOURS, facets: ["bonusActions"]},
+		bonusAction: {form: /(?<!\b(?:dismiss|end|sever) (?:it|the [a-z]+) )\b(?:as a|(?<!(?:when(?:ever)?|if) you )(?:use|take) (?:your|a)) bonus action\b/i, not: NOT_YOURS, facets: ["bonusActions"]},
 		reaction: {form: /\b(?:as a|(?<!when(?:ever)? you )(?:use|take) (?:your|a)) reaction\b/i, not: NOT_YOURS, facets: ["reactions"]},
 		spell: {
 			form: new RegExp([
@@ -94,12 +99,18 @@ export const MORE = {
 		actions: rowsOf("action"),
 		bonusActions: rowsOf("bonus"),
 		reactions: rowsOf("reaction"),
-		spells: ({spellcasting: {classes, other}}) => [
+		spells: ({spellcasting: {classes, other, itemSpells = []}}) => [
+			itemSpells.map(({key, usage, from}) => [key, usage, from?.name]),
 			classes.map(({cantrips, prepared, known, grants}) => [cantrips, prepared, known, grants]),
 			other.map(({key, kind, uses}) => [key, kind, uses]),
 		],
 	},
 	alsoFrom: {
+		action: hasRowOfItem("action"),
+		bonusAction: hasRowOfItem("bonus"),
+		reaction: hasRowOfItem("reaction"),
+		// "Your walking speed becomes 30 feet, unless it is higher."
+		speed: ({speed}, sentence) => speed.walk >= Number(/\bspeed (?:becomes|increases to) (\d+) feet,? unless\b/i.exec(sentence)?.[1]),
 		spell: hasSpells,
 		uses: (sheet, sentence, feature) => (
 			hasCounter(sheet, feature) || isAboutCounter(sheet, sentence) || hasSpells(sheet, sentence, feature, ({uses}) => Boolean(uses))

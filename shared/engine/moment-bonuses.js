@@ -212,12 +212,16 @@ const SAYS_NO_TIME = /^you (?:make|made)$|^instead of your normal proficiency bo
 /** "You can add 1d4 to one roll, and you can do so after seeing the d20 roll but before the effects of the roll are resolved" */
 const DO_SO = /, and you can do so ((?:after|before) .+)$/;
 
+/** "You can reference the book whenever you make an Intelligence check to recall lore. When you do so, ..." */
+const AFTER_ACT = /^you can [^,.]{3,60} (whenever you [^.]{5,160})$/;
+
 /** The words of the condition: what stands behind the roll, then the clause of the sentence or of the one before it. */
 function conditionOf ({kindOf, behind, start}, before, texts) {
 	const tail = behind.replace(EQUAL, "").replace(NEXT_RULE, "").replace(/,? (?:potentially|possibly)\b.*$|, which\b.*$/, "").replace(NEXT, "")
 		.replace(/^[, ]+/, "").replace(SAYS_NO_TIME, "").trim();
 	const own = clauseIn(start) || DO_SO.exec(behind)?.[1] || null;
-	const first = own || (SAYS_MORE.test(start) ? null : before.slice(0, 2).map(clauseIn).find(Boolean)) || "";
+	const named = /^(?:when|if) you do(?: so)?,/.test(start) ? AFTER_ACT.exec(before[0])?.[1] : null;
+	const first = own || named || (SAYS_MORE.test(start) ? null : before.slice(0, 2).map(clauseIn).find(Boolean)) || "";
 	return [[kindOf, asWritten(tail, texts)].filter(Boolean).join(" "), asWritten(first, texts)].filter(Boolean).join(", ");
 }
 
@@ -233,6 +237,9 @@ const SPEED_FOR_NOW = /\byou (?:also )?(?:have|gain) (an? (?:flying|fly|climbing
 /** "Your proficiency bonus is doubled for any Persuasion check you make", "... is doubled if it applies to the check" */
 const DOUBLED = /\bproficiency bonus is (?:now |instead |also )?doubled (?:for|on|with) (.+)$|\bdouble your proficiency bonus (?:when (?:you make|making)|for|on|to) (.+)$/;
 const DOUBLED_FOR_IT = /\bproficiency bonus is doubled if it applies to (?:the|that) (?:check|roll)$/;
+
+/** "+2 bonus to the saving throws of your twin" */
+const OF_SOMEONE = /^ ?of (?:your|an?|another|each|any|all|the|that) (?!choice\b)/;
 
 const noteOf = (found, condition) => ({...found, condition: condition || null, ...(condition ? {} : {isOpen: true})});
 
@@ -257,7 +264,7 @@ function notesOf (written, earlier, next, about) {
 	const whole = goesOn ? `${first} equal to ${clean(next).replace(CONTINUES, "")}` : first;
 	const read = part => {
 		const bonus = bonusIn(part, [line, ...before], about);
-		if (!bonus) return null;
+		if (!bonus || (OF_SOMEONE.test(bonus.behind || "") && !bonus.targets.some(target => /attack|damage/i.test(target)))) return null;
 		const condition = conditionOf(part === whole ? bonus : {...bonus, start: first}, before, texts);
 		const isNumber = /^\+?\d/.test(bonus.value);
 		const value = isNumber ? bonus.value.replace(/^\+/, "") : asWritten(bonus.value, [...texts, next || ""]);

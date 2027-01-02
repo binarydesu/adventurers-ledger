@@ -229,3 +229,57 @@ both("a die for initiative counts in the roll", ruleset => {
 	}
 	assert.equal(sheetWith("As an action, you add 1d10 to the initiative rolls of your allies.", {ruleset}).rollMods?.length ?? 0, 0);
 });
+
+/** An item and things of the fixtures in use, with a high Dexterity and training in all of them. */
+const ready = (item, refs, ruleset) => sheetWith({name: "Moss Charm", ...item}, {
+	ruleset, cls: {startingProficiencies: {armor: ["light", "medium", "heavy"], weapons: ["simple", "martial"]}},
+	char: {
+		abilities: {method: "manual", base: {str: 10, dex: 18, con: 10, int: 10, wis: 10, cha: 10}},
+		inventory: [{id: "i0", ref: "moss charm|hb", qty: 1, equipped: true, attuned: true}, ...refs.map((ref, i) => ({id: `r${i}`, ref, qty: 1, equipped: true}))],
+	},
+});
+
+both("medium armor can have the whole Dexterity modifier", ruleset => {
+	const ac = text => ready({entries: [text]}, ["scale mail|tst"], ruleset).ac.value;
+	assert.equal(ac("The charm is green."), 16, "14 and at most 2");
+	assert.equal(ac("While you wear the charm, you can add your full Dexterity modifier to your AC."), 18);
+});
+
+both("a bonus for melee or ranged weapons counts for these attacks only", ruleset => {
+	const damageOf = text => Object.fromEntries(ready({entries: [text]}, ["dagger|tst", "longbow|tst"], ruleset).attacks.map(({name, damage}) => [name, damage]));
+	const plainDamage = damageOf("The charm is green.");
+	const melee = damageOf("You gain a +2 bonus to damage rolls with melee weapons.");
+	const ranged = damageOf("You gain a +2 bonus to damage rolls with ranged weapons.");
+	assert.notDeepEqual(melee.Dagger, plainDamage.Dagger);
+	assert.deepEqual(melee.Longbow, plainDamage.Longbow);
+	assert.deepEqual(ranged.Dagger, plainDamage.Dagger);
+	assert.notDeepEqual(ranged.Longbow, plainDamage.Longbow);
+});
+
+both("other words for what an item gives", ruleset => {
+	const before = plain(ruleset);
+	assert.equal(sheetWith("The crown gives the user a +1 bonus to AC.", {ruleset}).ac.value, before.ac.value + 1);
+	assert.equal(sheetWith("The wearer receives resistance to cold damage.", {ruleset}).resist.includes("cold"), true);
+	const {skills} = sheetWith("While wearing it, you have a passive +5 to Charisma ({@skill Persuasion}) checks.", {ruleset});
+	assert.equal(skills.persuasion.total, before.skills.persuasion.total + 5);
+});
+
+both("what an item gives after an action is a note with the action", ruleset => {
+	const notesOf = text => (sheetWith({name: "Moss Charm", entries: [text]}, {ruleset}).rollNotes || []).map(({value, targets, condition}) => [value, targets.join(), condition]);
+	const [[value, target, condition]] = notesOf("As a bonus action, you click the heels together. Doing so doubles your walking speed for 10 minutes.");
+	assert.deepEqual([value, target], ["doubles your walking speed", "speed"]);
+	assert.match(condition, /bonus action/);
+	assert.deepEqual(notesOf("As an action, you can grant a +2 bonus to the saving throws of your twin."), [], "the bonus of somebody else");
+	assert.deepEqual(notesOf("You gain a +1 bonus to ability checks and saving throws while you wear this charm."), [], "the numbers have it");
+	assert.deepEqual(notesOf("If you take damage, the glow ends. It does nothing while your speed is 0."), []);
+	assert.deepEqual(notesOf("If your attunement to the vial ends, it breaks. You gain a +1 bonus to the saving throw DCs of your spells."), []);
+	const [[, , open]] = notesOf("You can read the book whenever you make an Intelligence check about moss. When you do so, you gain advantage on the check.");
+	assert.equal(open, null, "the sheet sends the player to the text");
+});
+
+both("the sheet names the bonus to unarmed strikes of an item once", ruleset => {
+	const {attacks} = sheetWith("You gain a +1 bonus to the attack and damage rolls of your unarmed strikes.", {ruleset});
+	const before = plain(ruleset).attacks.find(({name}) => /unarmed/i.test(name));
+	const after = attacks.find(({name}) => /unarmed/i.test(name));
+	assert.equal(after.toHit, before.toHit + 1);
+});

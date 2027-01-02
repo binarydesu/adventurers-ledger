@@ -392,9 +392,6 @@ export const PACT_ATTACK_FEATURES = {__proto__: null, "thirsting blade": 2, "dev
 /** Class columns of partner content with a die for the unarmed strike. It counts in light armor too, and it does not allow Dexterity. */
 export const STRIKE_COLUMNS = ["fisticuffs"];
 
-/** Items whose AC bonus only applies without armor/shield. */
-export const NO_ARMOR_ITEMS = new Set(["bracers of defense"]);
-
 /** Standard full-caster slot table, used for multiclass spellcasters (rows = caster level 1..20, cols = spell level 1..9). */
 export const MULTICLASS_SLOTS = [
 	[2, 0, 0, 0, 0, 0, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0, 0], [4, 2, 0, 0, 0, 0, 0, 0, 0], [4, 3, 0, 0, 0, 0, 0, 0, 0],

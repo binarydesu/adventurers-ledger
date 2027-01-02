@@ -48,6 +48,7 @@ function fightingStyle ({mod, effects, classes, inventory, ruleset, modifierPart
 		strikeColumn: strikeColumnDie(classes, equipped),
 		lightWeapons: equipped.filter(({item}) => isLight(item)).map(i => i.entry),
 		ranged: partsOf("rangedAttack"),
+		rangedDamage: partsOf("rangedWeaponDamage"),
 		hasDueling: effects.some(e => e.rule.note === "dueling"),
 		hasTwoWeaponFighting: effects.some(e => e.rule.offhandAbility),
 		thrown: partsOf("thrownDamage"),
@@ -163,7 +164,7 @@ function weaponAttack (facts, style, {entry, item: usual, active, own = null, is
 	const ofTexts = facts.effects.filter(({rule}) => rule.weapons?.some(name => ruleNames(item).includes(name)))
 		.map(({rule, named: {name}}) => part(name, rule.weaponDamage));
 	const damageParts = [
-		ofAbility, ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? [] : style.melee),
+		ofAbility, ...magicDamage, ...style.damage, ...style.ofStrength(ability, isRanged), ...ofTexts, ...(isRanged ? style.rangedDamage : style.melee),
 		...(isThrown && isRanged ? style.thrown : []), ...style.boost(entry.id, "damage"),
 	];
 	const bonus = totalOf(damageParts);

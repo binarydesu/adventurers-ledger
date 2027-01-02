@@ -12,8 +12,10 @@ const DICE = "(\\d{1,2}d\\d{1,3})";
 const MAX_DEPTH = 12;
 const ORDINAL = "(?:st|nd|rd|th)";
 
+/** "an extra 9 (2d8) radiant damage": a stat block and some items have the average in front of the dice. */
+const AVERAGE = /(?<=\b(?:extra|additional|bonus|takes?|deals?|taking|dealing) )\d{1,3} \((\d{1,2}d\d{1,3}(?: ?\+ ?\d+)?)\)/g;
 /** The sentences of a feature in small letters. The Dungeon Master's Guide of 2014 writes "his or her" for "your". */
-const linesOf = entries => allTexts(entries || []).flatMap(sentences).map(line => lc(line).replace(/\bhis or her\b/g, "your"));
+const linesOf = entries => allTexts(entries || []).flatMap(sentences).map(line => lc(line).replace(/\bhis or her\b/g, "your").replace(AVERAGE, "$1"));
 
 // ---------- Growth ----------
 

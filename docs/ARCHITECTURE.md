@@ -74,6 +74,10 @@ The engine is plain JavaScript without framework or server code. It runs in the 
 - `item-values.js` brings the text of an item into the form of a feature, and the same readers find its values. The words
   "While wearing this cloak" stand for an item in use, so the values count only for an active item. `addItemValues` in
   `collect/inventory.js` adds them. A field of the data counts first. A choice in the text of an item stays text.
+- `item-limits.js` looks at the fields of an item with a bonus, such as `bonusAc`. If each sentence about the bonus gives it
+  only for a time, against something or for one roll, the field does not count, and the sheet has a note with the condition.
+- `spell-growth.js` reads how the dice of a spell grow with a higher slot, when the data has no tag for it. `casting.js` asks
+  it first and then reads the tags. Words that do not say which dice grow give nothing.
 - `only-text.js` finds the values that stand only in the text of a feature. It calculates the character with and without
   the feature. A value that `promises.js` finds in the text, and that changes nothing on the sheet, is only text. The tab
   "Features" does this work in small steps after it is on the screen.

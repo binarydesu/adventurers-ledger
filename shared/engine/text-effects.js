@@ -20,7 +20,7 @@ const ONE_WEAPON = "(?:while|when) you(?: are|['’]re) (?:holding|wielding) an?
 
 const BONUS_TO = "(?:you (?:gain|have) an? |an? )\\+(\\d+) bonus to ";
 const ROLLS = "(?:made |you make )?";
-const UNARMED = "(?:with|using) (?:your )?unarmed strikes?( and (?:your )?natural weapons)?";
+const UNARMED = "(?:with|using|of) (?:your )?unarmed strikes?( and (?:your )?natural weapons)?";
 /** "attack and damage rolls", "the attack rolls and the damage rolls" */
 const ATTACK_AND_DAMAGE = "(?:the )?attack (?:rolls )?and (?:the )?damage rolls ";
 const SPELL_ATTACK = "(?:your )?spell attack(?: rolls?| modifier| bonus|s)?";
@@ -59,6 +59,8 @@ function rollsRule (list, amount, isHalf) {
 		...(saves.length ? {saveBonus: bonus, saves: saves.map(([, name]) => abilityOf(name))} : {}),
 	};
 }
+/** More than any modifier, for medium armor with the whole Dexterity modifier. */
+const NO_CAP = 99;
 const spellRule = bonus => ({spellAttack: Number(bonus), spellDc: Number(bonus)});
 
 const strikeRule = (bonus, andNatural) => ({
@@ -103,9 +105,14 @@ const FORMS = [
 		form("you (?:gain|have) an? \\+(\\d+) bonus to ", SAVES, "( (?:per|for each) magic item (?:that )?you are (?:currently )?attuned to)?"),
 		([bonus, names, ofItems]) => saveRule(names, c => Number(bonus) * (ofItems ? c.attuned : 1)),
 	],
+	[form("you (?:gain|have) an? \\+(\\d+) bonus to (?:your )?death saving throws?"), ([bonus]) => ({deathSaveBonus: Number(bonus)})],
 	[
 		form("you (?:can )?add ", AMOUNT, " to (?:your )?", SAVES),
 		([amount, minimum, names]) => saveRule(names, amountOf(amount, minimum)),
+	],
+	[
+		form("you can (?:apply|add|use) your full dexterity modifier(?: \\([^)]{5,60}\\))? (?:when determining|to) your (?:ac|armor class)"),
+		() => ({mediumArmorDexCap: NO_CAP}),
 	],
 	[form("you (?:gain|have) an? \\+(\\d+) bonus to ", ARMOR_CLASS), ([bonus]) => ({ac: Number(bonus)})],
 	// One sentence from two, see `inOneSentence` in state-sentence.js
@@ -189,6 +196,10 @@ const FORMS = [
 	[
 		form(BONUS_TO, "damage rolls (?:on ranged attacks )?", ROLLS, "with (?:the )?([a-z]+) and (?:the )?([a-z]+)"),
 		([bonus, ...weapons]) => ({weaponDamage: Number(bonus), weapons: weapons.map(name => name.replace(/s$/, ""))}),
+	],
+	[
+		form(BONUS_TO, "damage rolls ", ROLLS, "(?:(?:with|using) (melee|ranged) weapons|(?:for|of|with|on) (melee|ranged) (?:weapon )?attacks)"),
+		([bonus, ofWeapon, ofAttack]) => ((ofWeapon || ofAttack) === "melee" ? {meleeWeaponDamage: () => Number(bonus)} : {rangedWeaponDamage: Number(bonus)}),
 	],
 	[form("(?:all (?:of )?)?your speeds increase by (\\d+) feet"), ([feet]) => ({speeds: Number(feet)})],
 	[

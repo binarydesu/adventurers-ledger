@@ -48,12 +48,12 @@ export const PROMISES = {
 	},
 	initiative: {
 		form: anyOf(raw`${NUMBER}.{0,20}\binitiative\b`, raw`\broll(?:ing)? initiative\b[^.]*\b(?:add|bonus)\b`),
-		not: /\bdon't add\b/i,
+		not: /\bdon't add\b|\bafter you roll initiative\b/i,
 		facets: ["initiative"],
 	},
 	save: {
 		form: anyOf(raw`${NUMBER}\b(?:saving throws?|saves?)\b`),
-		not: /\b(?:saving throw|save) dcs?\b|\bdc\b|\bsubtract/i,
+		not: /\b(?:saving throw|save) dcs?\b|\bon a (?:failed|successful) save\b|\bdc\b|\bsubtract/i,
 		facets: ["saves"],
 	},
 	check: {
@@ -80,7 +80,11 @@ export const PROMISES = {
 		form: anyOf(raw`${YOU}(?:have|gain)\b[^.]{0,40}\b${SENSE}\b`, raw`\b(?:range|radius) of your ${SENSE}\b`, raw`\byour ${SENSE}\b[^.]*\bincrease`),
 		facets: ["senses"],
 	},
-	attack: {form: anyOf(raw`${NUMBER}\battack rolls?\b`), not: /\bsubtract/i, facets: ["attacks", "spellcasting"]},
+	attack: {
+		form: anyOf(raw`${NUMBER}\battack rolls?\b`),
+		not: /\bsubtract|\bagainst (?:ranged |melee )?attack rolls?\b/i,
+		facets: ["attacks", "spellcasting"],
+	},
 	attackAbility: {
 		form: anyOf(
 			raw`\byou (?:can|may|must) (?:choose to )?(?:use|add) (?:your|its|the) [^.]{3,40}\bmodifier\b[^.]*`

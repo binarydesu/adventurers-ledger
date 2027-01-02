@@ -28,6 +28,7 @@ for (const ruleset of ["2014", "2024"]) {
 			["Once used you may not use this fury again until you finish a short or long rest.", 1, "short"],
 			["Once you use the belt's Storm property, that property can't be used again until the next dawn.", 1, "day"],
 			["Once per day, you can gain blindsight out to a range of 30 feet for 5 minutes.", 1, "day"],
+			["Once before you finish a Long Rest, you can replace a roll with the number of the coin.", 1, "long"],
 		]) assert.deepEqual(one(text, ruleset), [[max, recharge]], text);
 	});
 

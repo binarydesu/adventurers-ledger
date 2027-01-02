@@ -3,7 +3,8 @@ import {isBag} from "../bags.js";
 import {getAnyItem} from "../data-index.js";
 import {sentenceReader} from "../feature-text.js";
 import {itemActive, itemLabel, resolveItem} from "../items.js";
-import {itemValues} from "../item-values.js";
+import {withLastingBonuses} from "../item-limits.js";
+import {itemValues, ownCriticalRanges} from "../item-values.js";
 import {DEFENSE_KINDS} from "../own-defenses.js";
 import {itemSpellNumbers, parseAttachedSpells} from "../spell-list.js";
 import {lc, stripTags} from "../../util.js";
@@ -19,7 +20,9 @@ function missingRef (idx, entry) {
 function inventoryRows ({char, idx}, notes) {
 	const rows = [];
 	for (const entry of Array.isArray(char.inventory) ? char.inventory : []) {
-		const item = resolveItem(idx, entry);
+		const found = resolveItem(idx, entry);
+		// What the form of an own item says counts all the time.
+		const item = found && !found.rules ? withLastingBonuses(found) : found;
 		if (!item) {
 			notes.add("warn.unknownItem", {ref: missingRef(idx, entry)});
 			continue;
@@ -136,3 +139,22 @@ export function addItemValues ({values, proficiencies, grants}, inventory, speci
 		grants.addFromItem(found.proficiencies, {type: "item", name: item.name});
 	}
 }
+
+/** The fields of an item with a value that the sheet has, and what such a value is about: the groups of sheet/moment-notes.js. */
+const GROUPS_OF_FIELDS = {
+	bonusWeapon: ["attack", "damage"], bonusWeaponAttack: ["attack"], bonusWeaponDamage: ["damage"], bonusAc: ["ac"], bonusSavingThrow: ["save"],
+	bonusAbilityCheck: ["check"], bonusSpellAttack: ["attack"], bonusSpellSaveDc: ["spellDc"], modifySpeed: ["speed"], critThreshold: ["critical"],
+};
+/** The sheet adds the bonus of a weapon only to the attacks with it, so another item needs its text. */
+const OF_WEAPON = /^bonusWeapon/;
+const WITH_ATTACKS = /^(?:M|R|A|AF)(?:\||$)/;
+const knownFields = item => Object.keys(GROUPS_OF_FIELDS)
+	.filter(field => item[field] && (field !== "critThreshold" || ownCriticalRanges(item).length))
+	.filter(field => (!OF_WEAPON.test(field) || WITH_ATTACKS.test(item.type || "")));
+
+/** The items in use in the form of `namedFeatures`, for the readers of what counts only for a moment or after a hit. */
+export const itemsAsFeatures = items => items.filter(({entries}) => entries?.length).map(item => ({
+	name: item.name, origin: "item", entries: itemValues(item).texts,
+	feature: {name: item.name, source: item.source, origin: {type: "item", name: item.name}, entries: item.entries},
+	known: [...knownFields(item).flatMap(field => GROUPS_OF_FIELDS[field]), ...itemValues(item).rules.flatMap(rule => Object.keys(rule))],
+}));
